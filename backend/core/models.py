@@ -438,8 +438,26 @@ class MobileAccount(models.Model):
         return f"{self.profile.name}: {self.balance} {self.currency}"
 
 
+class MobileReplay(models.Model):
+    """A replay session of the mobile terminal: trading in the past, on one symbol, from the stored
+    ticks (core/mobile.py). Its own balance; its positions / orders / deals carry it (live ones don't).
+    `cursor`: the replay's moment (unix s), as far as the server has played its ticks."""
+    account = models.ForeignKey(MobileAccount, on_delete=models.CASCADE, related_name='replays')
+    symbol = models.CharField(max_length=20)
+    start_time = models.FloatField()
+    cursor = models.FloatField()
+    balance = models.DecimalField(max_digits=16, decimal_places=2, default=100000)
+    deposit = models.DecimalField(max_digits=16, decimal_places=2, default=100000)
+    created_at = models.DateTimeField(auto_now_add=True)
+    ended = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-created_at']
+
+
 class MobilePosition(models.Model):
     account = models.ForeignKey(MobileAccount, on_delete=models.CASCADE, related_name='positions')
+    replay = models.ForeignKey(MobileReplay, on_delete=models.CASCADE, null=True, blank=True, related_name='positions')
     symbol = models.CharField(max_length=20)
     side = models.CharField(max_length=4, choices=[('buy', 'Buy'), ('sell', 'Sell')])
     volume = models.DecimalField(max_digits=10, decimal_places=2)
@@ -461,6 +479,7 @@ class MobilePosition(models.Model):
 class MobileOrder(models.Model):
     KINDS = [('buy_limit', 'Buy Limit'), ('sell_limit', 'Sell Limit'), ('buy_stop', 'Buy Stop'), ('sell_stop', 'Sell Stop'), ('buy', 'Buy'), ('sell', 'Sell')]
     account = models.ForeignKey(MobileAccount, on_delete=models.CASCADE, related_name='orders')
+    replay = models.ForeignKey(MobileReplay, on_delete=models.CASCADE, null=True, blank=True, related_name='orders')
     symbol = models.CharField(max_length=20)
     kind = models.CharField(max_length=12, choices=KINDS)
     volume = models.DecimalField(max_digits=10, decimal_places=2)
@@ -480,6 +499,7 @@ class MobileOrder(models.Model):
 
 class MobileDeal(models.Model):
     account = models.ForeignKey(MobileAccount, on_delete=models.CASCADE, related_name='deals')
+    replay = models.ForeignKey(MobileReplay, on_delete=models.CASCADE, null=True, blank=True, related_name='deals')
     symbol = models.CharField(max_length=20)
     side = models.CharField(max_length=4)
     volume = models.DecimalField(max_digits=10, decimal_places=2)

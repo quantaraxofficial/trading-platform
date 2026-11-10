@@ -434,7 +434,7 @@ def ingest(request):
 @authentication_classes([])
 @permission_classes([AllowAny])
 def ticks(request):
-    """?symbol=XAUUSD&start=<unix s>[&end=<unix s>] -> {"ticks": [[t_ms, bid], …] oldest first, at most
+    """?symbol=XAUUSD&start=<unix s>[&end=<unix s>][&ask=1] -> {"ticks": [[t_ms, bid(, ask)], …] oldest first, at most
     MAX_TICKS_SERVED and MAX_TICK_WINDOW_S from start; "to": unix s they cover up to (the next
     request starts there); "next": the first stored tick at or after start (null: none), so a
     replay knows where tick data begins}"""
@@ -454,14 +454,15 @@ def ticks(request):
         _ensure_ticks(ch)
         _store_ticks(sym, [], force=True)          # what's waiting in the batch is servable too
         base = f"FROM {_db()}.ticks_raw FINAL WHERE symbol = '{sym}'"
-        rows = ch.query(f"SELECT toUnixTimestamp64Milli(ts) AS t, bid {base} AND ts >= toDateTime64({start:.3f}, 3, 'UTC') "
+        with_ask = request.query_params.get("ask") == "1"
+        rows = ch.query(f"SELECT toUnixTimestamp64Milli(ts) AS t, bid{', ask' if with_ask else ''} {base} AND ts >= toDateTime64({start:.3f}, 3, 'UTC') "
                         f"AND ts < toDateTime64({end:.3f}, 3, 'UTC') ORDER BY ts LIMIT {MAX_TICKS_SERVED}")
         first = ch.query(f"SELECT toUnixTimestamp64Milli(min(ts)) AS t {base} AND ts >= toDateTime64({start:.3f}, 3, 'UTC')")
     except Exception as e:
         import logging
         logging.getLogger("core.market").warning("ticks unavailable for %s: %s", sym, e)
         return Response({"error": "ticks unavailable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-    out = [[int(r["t"]), float(r["bid"])] for r in rows]
+    out = [[int(r["t"]), float(r["bid"]), max(float(r["ask"]), float(r["bid"]))] if with_ask else [int(r["t"]), float(r["bid"])] for r in rows]
     nxt = int(first[0]["t"]) if first and first[0].get("t") not in (None, "", 0, "0") else None
     # (a full answer stops at its last tick: the next request starts just after it)
     covered = out[-1][0] / 1000 + 0.001 if len(out) >= MAX_TICKS_SERVED else end

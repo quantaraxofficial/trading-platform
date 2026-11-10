@@ -5,7 +5,8 @@
 // iPhones get the Apple layout, Android phones the Android one (from the user's screen recordings
 // of the two apps). Quotes, Chart(s), Trade, History, and Messages (Android) / Settings (Apple).
 // Trading is on the server (core/mobile.py): fills at the live MT5 bid / ask, SL / TP and pending
-// orders triggered there as ticks come in.
+// orders triggered there as ticks come in. A replay (replay.ts) trades gold in the past, from the
+// stored ticks, on its own balance: the rewind button on the chart starts one.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
@@ -16,6 +17,7 @@ import {
   modifyPosition, placeOrder, pointOf, refreshAccount, splitPrice, startQuotes, useAccount, useQuotes,
   type Position, type Quote,
 } from "./data";
+import { REPLAY_FROM, REPLAY_SYMBOLS, SPEEDS, TICKS_FROM, exitReplay, listReplays, resumeReplay, setPlaying, setSpeed, startReplay, useReplay, type ReplaySession, type ReplayState } from "./replay";
 
 type Skin = "ios" | "android";
 type Tab = "quotes" | "chart" | "trade" | "history" | "messages" | "settings";
@@ -57,6 +59,9 @@ const ICON = {
   sort: "M7 4v16M4 17l3 3 3-3M17 20V4M14 7l3-3 3 3",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
   oneclick: "M4 7h7v10H4zM13 7h7v10h-7z",
+  rewind: "M11 6 4 12l7 6zM20 6l-7 6 7 6z",
+  play: "M7 5v14l11-7z",
+  pause: "M7 5h3v14H7zM14 5h3v14h-3z",
 };
 
 // ---------------------------------------------------------------- pieces
@@ -126,6 +131,7 @@ type Overlay =
   | { kind: "sheet"; title: string; items: { label: string; red?: boolean; run: () => void }[] }
   | { kind: "chartSettings" }
   | { kind: "timeframes" }
+  | { kind: "replay" }
   | null;
 
 function Terminal({ skin, uid }: { skin: Skin; uid: string }) {
@@ -142,6 +148,8 @@ function Terminal({ skin, uid }: { skin: Skin; uid: string }) {
   const [overlay, setOverlay] = useState<Overlay>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
+  const replay = useReplay();
+  const symbols = replay ? REPLAY_SYMBOLS : SYMBOLS;
 
   useEffect(() => {
     startQuotes();
@@ -191,13 +199,18 @@ function Terminal({ skin, uid }: { skin: Skin; uid: string }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "#000", color: "#fff", fontFamily: font, display: "flex", flexDirection: "column", overflow: "hidden", userSelect: "none", WebkitTapHighlightColor: "transparent" } as React.CSSProperties}>
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", paddingBottom: ios ? 86 : 0 }}>
-        {tab === "quotes" && <QuotesScreen ios={ios} quotes={quotes} onTap={quoteMenu} />}
+        {replay && <ReplayBar ios={ios} r={replay} onExit={() => setOverlay({ kind: "sheet", title: "Replay", items: [
+          { label: "Leave for now", run: () => { setOverlay(null); exitReplay(uid, false); } },
+          { label: "End the replay", red: true, run: () => { setOverlay(null); exitReplay(uid, true); } },
+        ] })} />}
+        {tab === "quotes" && <QuotesScreen ios={ios} quotes={quotes} symbols={symbols} onTap={quoteMenu} />}
         {tab === "chart" && (
           <ChartScreen ios={ios} symbol={symbol} tf={tf} quote={quotes[symbol]} prefs={prefs} oneClick={oneClick} volume={volume} setVolume={setVolume}
             positions={(acc?.positions || []).filter(p => p.symbol === symbol)} orders={(acc?.orders || []).filter(o => o.symbol === symbol)}
             selected={selected} onSelect={setSelected} onTrade={oneClickTrade} onToggleOneClick={() => setOneClick(o => !o)}
             onTimeframes={() => setOverlay({ kind: "timeframes" })} onNewOrder={() => setOverlay({ kind: "order", symbol })}
-            onSymbolList={() => setOverlay({ kind: "sheet", title: "Symbols", items: SYMBOLS.map(s => ({ label: s, run: () => openChart(s) })) })}
+            onSymbolList={() => setOverlay({ kind: "sheet", title: "Symbols", items: symbols.map(s => ({ label: s, run: () => openChart(s) })) })}
+            replayId={replay?.id ?? null} onReplay={() => setOverlay({ kind: "replay" })}
             onChartMenu={() => setOverlay({ kind: "sheet", title: `${symbol}: ${SYMBOL_NAMES[symbol] || symbol}`, items: [
               { label: "Trade", red: true, run: () => setOverlay({ kind: "order", symbol }) },
               { label: "Indicators", run: () => setOverlay({ kind: "chartSettings" }) },
@@ -217,7 +230,7 @@ function Terminal({ skin, uid }: { skin: Skin; uid: string }) {
             { label: "Delete order", red: true, run: async () => { setOverlay(null); await cancelOrder(o.id); } },
             { label: "Chart", run: () => openChart(o.symbol) },
           ] })} />}
-        {tab === "history" && <HistoryScreen ios={ios} />}
+        {tab === "history" && <HistoryScreen key={replay?.id ?? "live"} ios={ios} />}
         {tab === "messages" && <Empty icon={ICON.messages} text="No messages" />}
         {tab === "settings" && <SettingsScreen onChart={() => setOverlay({ kind: "chartSettings" })} acc={acc} />}
       </div>
@@ -251,6 +264,8 @@ function Terminal({ skin, uid }: { skin: Skin; uid: string }) {
       {overlay?.kind === "result" && <ResultScreen ios={ios} ok={overlay.ok} title={overlay.title} lines={overlay.lines} onDone={() => setOverlay(null)} />}
       {overlay?.kind === "sheet" && <Sheet ios={ios} title={overlay.title} items={overlay.items} onCancel={() => setOverlay(null)} />}
       {overlay?.kind === "chartSettings" && <ChartSettings prefs={prefs} onChange={savePrefs} onBack={() => setOverlay(null)} />}
+      {overlay?.kind === "replay" && <ReplayStart ios={ios} uid={uid} active={replay} onBack={() => setOverlay(null)}
+        onStarted={() => { setSymbol("XAUUSD"); setTab("chart"); setSelected(null); setOverlay(null); }} />}
       {overlay?.kind === "timeframes" && <TimeframeWheel tf={tf} onPick={t => { setTf(t); setOverlay(null); }} onCancel={() => setOverlay(null)} />}
     </div>
   );
@@ -296,13 +311,13 @@ function Header({ ios, title, sub, left, right }: { ios: boolean; title: React.R
 }
 
 // ---------------------------------------------------------------- quotes
-function QuotesScreen({ ios, quotes, onTap }: { ios: boolean; quotes: Record<string, Quote>; onTap: (s: string) => void }) {
+function QuotesScreen({ ios, quotes, symbols, onTap }: { ios: boolean; quotes: Record<string, Quote>; symbols: string[]; onTap: (s: string) => void }) {
   return (
     <>
       <Header ios={ios} title="Quotes" left={<span><I d={ios ? ICON.menu : ICON.menu} /></span>}
         right={<span style={{ display: "flex", gap: 16 }}>{!ios && <I d={ICON.plus} />}<I d={ICON.pencil} />{ios && <I d={ICON.search} />}</span>} />
       <div style={{ flex: 1, overflowY: "auto" }}>
-        {SYMBOLS.map(s => {
+        {symbols.map(s => {
           const q = quotes[s], d = digitsOf(s);
           const chg = q?.prevClose ? q.bid - q.prevClose : null;
           const pct = chg !== null && q?.prevClose ? (chg / q.prevClose) * 100 : null;
@@ -335,7 +350,7 @@ function ChartScreen(props: {
   ios: boolean; symbol: string; tf: string; quote?: Quote; prefs: ChartPrefs; oneClick: boolean; volume: number; setVolume: (v: number) => void;
   positions: Position[]; orders: any[]; selected: number | null; onSelect: (id: number | null) => void; onTrade: (k: "buy" | "sell") => void;
   onToggleOneClick: () => void; onTimeframes: () => void; onNewOrder: () => void; onSymbolList: () => void; onChartMenu: () => void; onSettings: () => void;
-  onClosePos: (id: number) => void; onModifyPos: (id: number) => void;
+  onClosePos: (id: number) => void; onModifyPos: (id: number) => void; replayId: number | null; onReplay: () => void;
 }) {
   const { ios, symbol, tf, quote, prefs } = props;
   const d = digitsOf(symbol);
@@ -346,6 +361,7 @@ function ChartScreen(props: {
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 50, padding: "0 10px", flexShrink: 0 }}>
         {ios ? <button type="button" onClick={props.onTimeframes} style={btnBare("#fff", 15)}>{tf}</button> : <span><I d={ICON.menu} /></span>}
         <span style={{ display: "flex", gap: 22, alignItems: "center" }}>
+          <button type="button" aria-label="Replay" onClick={props.onReplay} style={{ ...btnBare(props.replayId !== null ? ORANGE : "#fff"), padding: 0, display: "flex" }}><I d={ICON.rewind} fill size={22} /></button>
           <I d={ICON.cross} /><span onClick={props.onSettings}><I d={ICON.indicators} /></span>
           {!ios && <button type="button" onClick={props.onTimeframes} style={btnBare("#fff", 15)}>{tf}</button>}
           <span onClick={props.onTimeframes} style={{ color: RED }}><I d={ICON.clock} /></span>
@@ -371,7 +387,7 @@ function ChartScreen(props: {
         <div onClick={props.onSymbolList} style={{ position: "absolute", left: 4, top: 4, zIndex: 5, fontSize: 13, lineHeight: "16px" }}>
           <span style={{ color: BLUE }}>{symbol}</span> • {tf}<div style={{ color: "#d1d4dc" }}>{SYMBOL_NAMES[symbol] || symbol}</div>
         </div>
-        <MobileChart symbol={symbol} interval={interval} prefs={prefs} positions={props.positions} orders={props.orders} quote={quote}
+        <MobileChart symbol={symbol} interval={interval} prefs={prefs} positions={props.positions} orders={props.orders} quote={quote} replayId={props.replayId}
           onSelectPosition={id => (id === null && ios ? props.onChartMenu() : props.onSelect(id))} />
         {props.selected !== null && (
           <div style={{ position: "absolute", left: "50%", bottom: 14, transform: "translateX(-50%)", display: "flex", alignItems: "center", gap: 10, padding: "6px 10px", borderRadius: 22, background: "rgba(40,40,42,0.95)", zIndex: 6 }}>
@@ -431,6 +447,82 @@ function TradeScreen({ ios, acc, quotes, onNew, onPosition, onOrder }: {
 const SectionHead = ({ title }: { title: string }) => (
   <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 14px", background: "#111", color: "#cfcfcf", fontSize: 15, fontWeight: 600 }}><span>{title}</span><span>•••</span></div>
 );
+
+// ---------------------------------------------------------------- replay
+// The bar over every screen while a replay runs: its moment, play / pause, speed, leaving it
+function ReplayBar({ ios, r, onExit }: { ios: boolean; r: ReplayState; onExit: () => void }) {
+  const next = SPEEDS[(SPEEDS.indexOf(r.speed) + 1) % SPEEDS.length];
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8, height: 40, padding: "0 10px", background: "#1d1406", borderBottom: "1px solid #4a3200", flexShrink: 0, marginTop: ios ? 4 : 0 }}>
+      <span style={{ fontSize: 11, fontWeight: 700, color: "#000", background: ORANGE, borderRadius: 4, padding: "2px 6px", letterSpacing: 0.5 }}>REPLAY</span>
+      <span style={{ flex: 1, fontSize: 13, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        {dateTime(r.now)}{r.done ? <span style={{ color: MUTED }}> · now reached</span> : null}
+      </span>
+      <button type="button" aria-label={r.playing ? "Pause" : "Play"} disabled={r.done} onClick={() => setPlaying(!r.playing)}
+        style={{ ...btnBare(r.done ? MUTED : "#fff"), padding: 4, display: "flex" }}><I d={r.playing ? ICON.pause : ICON.play} fill size={22} /></button>
+      <button type="button" aria-label="Speed" onClick={() => setSpeed(next)} style={{ ...btnBare(ORANGE, 14), padding: "4px 6px", minWidth: 44, fontWeight: 600 }}>{r.speed}×</button>
+      <button type="button" aria-label="Leave replay" onClick={onExit} style={{ ...btnBare("#fff"), padding: 4, display: "flex" }}><I d={ICON.close} size={20} /></button>
+    </div>
+  );
+}
+
+const pad = (n: number) => String(n).padStart(2, "0");
+const localInput = (s: number) => { const d = new Date(s * 1000); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+// Picking the moment a replay starts from (gold, from 10 Nov), or carrying on an earlier one
+function ReplayStart({ ios, uid, active, onBack, onStarted }: { ios: boolean; uid: string; active: ReplayState | null; onBack: () => void; onStarted: () => void }) {
+  const latest = Date.now() / 1000 - 120;
+  const [when, setWhen] = useState(() => localInput(Math.max(TICKS_FROM, latest - 86400)));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [sessions, setSessions] = useState<ReplaySession[]>([]);
+  useEffect(() => { listReplays(uid).then(setSessions); }, [uid]);
+  const go = async (fn: () => Promise<string | null>) => {
+    setBusy(true); setError(null);
+    if (active) await exitReplay(uid, false);
+    const err = await fn();
+    setBusy(false);
+    if (err) setError(err); else onStarted();
+  };
+  const t = new Date(when).getTime() / 1000;
+  const valid = isFinite(t) && t >= REPLAY_FROM && t <= latest;
+  const others = sessions.filter(x => x.id !== active?.id);
+  return (
+    <Screen>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, height: 56, padding: "0 10px" }}>
+        <button type="button" onClick={onBack} style={btnBare("#fff")}><I d={ICON.back} /></button>
+        <span style={{ fontSize: 18, fontWeight: ios ? 600 : 400 }}>Replay</span>
+      </div>
+      <div style={{ flex: 1, overflowY: "auto", padding: "0 16px" }}>
+        <div style={{ fontSize: 14, color: "#cfcfcf", lineHeight: 1.45, padding: "4px 0 14px" }}>
+          Trade in the past, tick by tick, as the market really moved. The chart, the prices and your orders are those of the moment you pick;
+          stops and pending orders fill at the tick that reaches them. A replay has its own 100 000.00 USD balance.
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: "12px 0", borderBottom: `1px solid ${LINE}` }}>
+          <span style={{ color: MUTED }}>Symbol</span><span>XAUUSD <span style={{ color: MUTED }}>· gold only for now</span></span>
+        </div>
+        <label style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 0", borderBottom: `1px solid ${LINE}` }}>
+          <span style={{ color: MUTED }}>Start from</span>
+          <input type="datetime-local" value={when} min={localInput(REPLAY_FROM)} max={localInput(latest)} onChange={e => setWhen(e.target.value)}
+            style={{ background: "#1a1a1a", color: "#fff", border: "1px solid #3a3a3a", borderRadius: 6, padding: "6px 8px", fontSize: 15, colorScheme: "dark", fontFamily: "inherit" }} />
+        </label>
+        <div style={{ fontSize: 12, color: MUTED, padding: "6px 0" }}>From {dateTime(REPLAY_FROM)} until a couple of minutes ago.</div>
+        {error && <div style={{ color: RED, fontSize: 14, padding: "6px 0" }}>{error}</div>}
+        <button type="button" disabled={busy || !valid} onClick={() => go(() => startReplay(uid, "XAUUSD", t))}
+          style={{ width: "100%", height: 46, marginTop: 10, border: "none", borderRadius: ios ? 10 : 0, background: valid ? BLUE : "#2a2a2a", color: "#fff", fontSize: 16, fontFamily: "inherit" }}>
+          {busy ? "Starting…" : "START REPLAY"}
+        </button>
+        {others.length > 0 && <div style={{ color: MUTED, fontSize: 13, padding: "22px 0 6px" }}>Carry on</div>}
+        {others.map(x => (
+          <div key={x.id} onClick={() => !busy && go(() => resumeReplay(uid, x))} style={{ display: "flex", alignItems: "center", padding: "10px 0", borderBottom: `1px solid ${LINE}`, cursor: "pointer" }}>
+            <div style={{ flex: 1 }}><div style={{ fontSize: 15 }}>{x.symbol} · {dateTime(x.cursor)}</div><div style={{ fontSize: 12, color: MUTED }}>started at {dateTime(x.start)}</div></div>
+            <span style={{ fontSize: 15, color: BLUE }}>{fmtMoney(x.balance)}</span>
+          </div>
+        ))}
+      </div>
+    </Screen>
+  );
+}
 
 // ---------------------------------------------------------------- history
 function HistoryScreen({ ios }: { ios: boolean }) {

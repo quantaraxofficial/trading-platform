@@ -4,11 +4,13 @@
 // moving with the live ticks; a moving average; the ask line; the account's positions, pending
 // orders and their SL / TP as lines labelled on the left ("SELL 0.01, +0.03 USD"), as MT5's mobile
 // chart draws them. Tapping a position's line selects it (the caller shows Close / SL / TP).
+// In a replay (replayId) the bars are those of the replay's moment, moved by its ticks.
 
 import React, { useEffect, useRef, useState } from "react";
 import { createChart, ColorType, CandlestickSeries, LineSeries, LineStyle, type IChartApi, type ISeriesApi } from "lightweight-charts";
 import { fetchVantageCandles, vantageBarTime } from "../lib/vantageFeed";
 import { digitsOf, feedSymbol, fmtMoney, liveProfit, type Order, type Position, type Quote } from "./data";
+import { barsAt, onReplayTicks, recentTicks, replayNow, type Tick } from "./replay";
 
 export const TIMEFRAMES: { label: string; interval: string }[] = [
   { label: "M1", interval: "1min" }, { label: "M5", interval: "5min" }, { label: "M15", interval: "15min" }, { label: "M30", interval: "30min" },
@@ -30,9 +32,9 @@ function sma(bars: Bar[], n: number) {
   return out;
 }
 
-export default function MobileChart({ symbol, interval, prefs, positions, orders, quote, onSelectPosition }: {
+export default function MobileChart({ symbol, interval, prefs, positions, orders, quote, onSelectPosition, replayId = null }: {
   symbol: string; interval: string; prefs: ChartPrefs; positions: Position[]; orders: Order[]; quote?: Quote;
-  onSelectPosition: (id: number | null) => void;
+  onSelectPosition: (id: number | null) => void; replayId?: number | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -67,8 +69,52 @@ export default function MobileChart({ symbol, interval, prefs, positions, orders
   const onSelectRef = useRef(onSelectPosition);
   onSelectRef.current = onSelectPosition;
 
+  // a replay's: the bars at its moment, then its ticks (those played while they load wait)
+  useEffect(() => {
+    if (replayId === null) return;
+    let alive = true, ready = false;
+    barsRef.current = [];
+    candles.current?.setData([]);
+    const t0 = replayNow() ?? Date.now() / 1000;
+    const waiting: Tick[] = recentTicks(Math.floor(t0 / 60) * 60_000);
+    const off = onReplayTicks(ticks => { if (!ready) waiting.push(...ticks); else applyTicks(ticks); });
+    barsAt(symbol, interval, t0).then(bars => {
+      if (!alive || !candles.current) return;
+      barsRef.current = (bars || []).map(b => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close }));
+      candles.current.setData(barsRef.current as any);
+      maRef.current?.setData(prefsRef.current.ma ? sma(barsRef.current, prefsRef.current.maPeriod) as any : []);
+      ready = true;
+      applyTicks(waiting);
+      chartRef.current?.timeScale().scrollToRealTime();
+    });
+    return () => { alive = false; off(); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, interval, replayId]);
+  // (a batch of ticks: each one into its bar; the series told once per changed bar)
+  const applyTicks = (ticks: Tick[]) => {
+    const bars = barsRef.current, c = candles.current;
+    if (!c || !ticks.length) return;
+    const before = bars.length;
+    let firstChanged = Infinity;
+    for (const [ms, bid] of ticks) {
+      const t = vantageBarTime(interval, ms);
+      if (t === null) continue;
+      const last = bars[bars.length - 1];
+      if (!last || t > last.time) { bars.push({ time: t, open: bid, high: bid, low: bid, close: bid }); firstChanged = Math.min(firstChanged, bars.length - 1); }
+      else if (t === last.time) { last.high = Math.max(last.high, bid); last.low = Math.min(last.low, bid); last.close = bid; firstChanged = Math.min(firstChanged, bars.length - 1); }
+    }
+    if (firstChanged === Infinity) return;
+    for (let i = firstChanged; i < bars.length; i++) { try { c.update({ ...bars[i] } as any); } catch { /* replaced */ } }
+    const p = prefsRef.current;
+    if (p.ma && bars.length >= p.maPeriod) {
+      if (bars.length !== before) maRef.current?.setData(sma(bars, p.maPeriod) as any);
+      else { const tail = bars.slice(-p.maPeriod); try { maRef.current?.update({ time: bars[bars.length - 1].time, value: tail.reduce((a, b) => a + b.close, 0) / p.maPeriod } as any); } catch { /* replaced */ } }
+    }
+  };
+
   // its bars
   useEffect(() => {
+    if (replayId !== null) return;
     let alive = true;
     barsRef.current = [];
     candles.current?.setData([]);
@@ -80,7 +126,7 @@ export default function MobileChart({ symbol, interval, prefs, positions, orders
       chartRef.current?.timeScale().scrollToRealTime();
     });
     return () => { alive = false; };
-  }, [symbol, interval]);
+  }, [symbol, interval, replayId]);
   const prefsRef = useRef(prefs);
   prefsRef.current = prefs;
   useEffect(() => {
@@ -90,7 +136,7 @@ export default function MobileChart({ symbol, interval, prefs, positions, orders
 
   // the live tick moves the last bar (or starts a new one)
   useEffect(() => {
-    if (!quote || !candles.current) return;
+    if (!quote || !candles.current || replayId !== null) return;
     const bars = barsRef.current;
     const t = vantageBarTime(interval, quote.time);
     if (t === null || !bars.length) return;
@@ -103,7 +149,7 @@ export default function MobileChart({ symbol, interval, prefs, positions, orders
       const n = prefs.maPeriod, tail = bars.slice(-n);
       try { maRef.current?.update({ time: bars[bars.length - 1].time, value: tail.reduce((a, b) => a + b.close, 0) / n } as any); } catch { /* replaced */ }
     }
-  }, [quote, interval, prefs.ma, prefs.maPeriod]);
+  }, [quote, interval, prefs.ma, prefs.maPeriod, replayId]);
 
   // the lines: the ask, positions, pending orders, SL / TP (labelled on the left, as MT5 does)
   const wanted: Line[] = [];

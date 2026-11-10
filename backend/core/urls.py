@@ -33,6 +33,10 @@ urlpatterns = [
     path('m/position/<str:uid>/<int:pid>/close/', mobile.close_position, name='m_close'),
     path('m/order/<str:uid>/<int:oid>/cancel/', mobile.cancel_order, name='m_cancel'),
     path('m/history/<str:uid>/', mobile.history, name='m_history'),
+    path('m/replay/<str:uid>/', mobile.replays, name='m_replays'),
+    path('m/replay/<str:uid>/start/', mobile.replay_start, name='m_replay_start'),
+    path('m/replay/<str:uid>/<int:rid>/advance/', mobile.replay_advance, name='m_replay_advance'),
+    path('m/replay/<str:uid>/<int:rid>/end/', mobile.replay_end, name='m_replay_end'),
     # Analytics (core/analytics.py): saved backtests, backtest sessions, trade journals
     path('analytics/<str:uid>/backtests/', analytics.backtests, name='analytics_backtests'),
     path('analytics/<str:uid>/backtests/<int:bid>/', analytics.backtest, name='analytics_backtest'),
