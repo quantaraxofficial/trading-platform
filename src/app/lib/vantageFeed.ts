@@ -160,10 +160,16 @@ function connect(symbol: string) {
   };
 }
 
-// Keep a live socket open for exactly these symbols (the Vantage ones among them)
-export function watchVantageSymbols(symbols: string[]) {
+// Keep a live socket open for exactly these symbols (the Vantage ones among them). Each caller
+// (owner) has its own list and the sockets follow all of them together, so the paper-trading feed
+// (on every page) doesn't close the ones another page opened, such as the mobile terminal's.
+const owners = new Map<string, string[]>();
+export function watchVantageSymbols(symbols: string[], owner = "main") {
+  owners.set(owner, symbols);
+  const all: string[] = [];
+  owners.forEach(list => all.push(...list));
   const want = new Map<string, Set<string>>();
-  for (const name of symbols) {
+  for (const name of all) {
     const s = norm(name);
     if (!VANTAGE_SYMBOLS.has(s)) continue;
     if (!want.has(s)) want.set(s, new Set());

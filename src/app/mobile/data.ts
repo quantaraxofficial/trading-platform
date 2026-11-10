@@ -51,7 +51,7 @@ export function startQuotes() {
   if (started || typeof window === "undefined") return;
   started = true;
   window.addEventListener("tv:live-price", onLivePrice);
-  watchVantageSymbols(SYMBOLS.map(feedSymbol));
+  watchVantageSymbols(SYMBOLS.map(feedSymbol), "mobile");
   SYMBOLS.forEach(async s => {
     const bars = await fetchVantageCandles(feedSymbol(s), "1day").catch(() => null);
     if (!bars?.length) return;
