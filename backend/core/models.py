@@ -10,6 +10,9 @@ class TraderProfile(models.Model):
     tier = models.CharField(max_length=20, default='free', choices=[('free', 'Free'), ('pro', 'Pro'), ('basic', 'Premium without voice & live replay')])
     created_at = models.DateTimeField(auto_now_add=True)
     last_login = models.DateTimeField(auto_now=True)
+    # The site open in a visible tab: pinged every minute (core/presence.py); active now = the last 2 minutes
+    last_seen = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_where = models.CharField(max_length=40, blank=True, default='')
 
     def __str__(self):
         return f"{self.name} ({self.email})"

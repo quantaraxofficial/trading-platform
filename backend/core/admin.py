@@ -108,6 +108,24 @@ class AccessFilter(admin.SimpleListFilter):
         return qs
 
 
+class ActiveNowFilter(admin.SimpleListFilter):
+    """Who has the site open right now (core/presence.py)"""
+    title = 'activity'
+    parameter_name = 'online'
+
+    def lookups(self, request, model_admin):
+        return [('now', 'Active now'), ('today', 'Seen in the last 24 hours')]
+
+    def queryset(self, request, qs):
+        from .presence import ACTIVE_WINDOW
+        now = timezone.now()
+        if self.value() == 'now':
+            return qs.filter(last_seen__gte=now - ACTIVE_WINDOW)
+        if self.value() == 'today':
+            return qs.filter(last_seen__gte=now - timezone.timedelta(days=1))
+        return qs
+
+
 class CreateAccountForm(forms.Form):
     name = forms.CharField(max_length=255)
     login = forms.CharField(max_length=254, label="Email or user ID",
@@ -149,8 +167,30 @@ def _extend_action(months):
 
 @admin.register(TraderProfile)
 class TraderProfileAdmin(admin.ModelAdmin):
-    list_display = ('name', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'created_at', 'last_login')
-    list_filter = (AccessFilter, 'tier', 'created_at')
+    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'created_at', 'last_login')
+    list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'created_at')
+
+    @admin.display(description='Online', ordering='-last_seen')
+    def online(self, obj):
+        from .presence import ACTIVE_WINDOW
+        if not obj.last_seen:
+            return '—'
+        ago = timezone.now() - obj.last_seen
+        if ago <= ACTIVE_WINDOW:
+            return format_html('<b style="color:#1a7f37">● Active now</b>{}', f' · {obj.last_where}' if obj.last_where else '')
+        mins = int(ago.total_seconds() // 60)
+        return f'{mins} min ago' if mins < 60 else f'{mins // 60} h ago' if mins < 1440 else f'{mins // 1440} d ago'
+
+    def changelist_view(self, request, extra_context=None):
+        # how many are on the site right now, and who, above the list
+        from .presence import active_now
+        people = list(active_now()[:50])
+        if people:
+            names = ', '.join(f'{p.name} ({p.last_where or "site"})' for p in people)
+            self.message_user(request, f'Active now: {len(people)} — {names}', messages.INFO)
+        else:
+            self.message_user(request, 'Active now: 0', messages.INFO)
+        return super().changelist_view(request, extra_context)
     search_fields = ('name', 'email', 'phone', 'uid')
     ordering = ('-created_at',)
     inlines = [SubscriptionInline]

@@ -14,6 +14,7 @@ import LockedFeatureDialog from "./components/LockedFeatureDialog";
 import { AlertsProvider } from "@/context/AlertsContext";
 import { PaperTradingProvider } from "@/context/PaperTradingContext";
 import CloudSync from "./components/CloudSync";
+import PresencePing from "./components/PresencePing";
 
 export default function RootLayout({
   children,
@@ -29,6 +30,7 @@ export default function RootLayout({
       <body>
         <AuthProvider>
           <CloudSync />
+          <PresencePing />
           <LockedFeatureDialog />
           <PaperTradingProvider>
             <AlertsProvider>
