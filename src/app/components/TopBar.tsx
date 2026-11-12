@@ -206,7 +206,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
 
         {/* Compare symbols */}
         <Tip text="Compare symbols" placement="bottom">
-          <button className="tv-hdr-btn" aria-label="Compare symbols"><TVCompareIcon size={28} /></button>
+          <button className="tv-hdr-btn tv-hdr-optional" aria-label="Compare symbols"><TVCompareIcon size={28} /></button>
         </Tip>
 
         <div className="tv-hdr-sep" />
@@ -353,10 +353,10 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
 
         {/* Undo / Redo */}
         <Tip text={<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>Undo <TipKey>Ctrl</TipKey>+<TipKey>Z</TipKey></span>} placement="bottom">
-          <button className="tv-hdr-btn" disabled={!canUndo} onClick={undo} aria-label="Undo"><TVUndoIcon size={28} /></button>
+          <button className="tv-hdr-btn tv-hdr-optional" disabled={!canUndo} onClick={undo} aria-label="Undo"><TVUndoIcon size={28} /></button>
         </Tip>
         <Tip text={<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>Redo <TipKey>Ctrl</TipKey>+<TipKey>Y</TipKey></span>} placement="bottom">
-          <button className="tv-hdr-btn" disabled={!canRedo} onClick={redo} aria-label="Redo"><TVRedoIcon size={28} /></button>
+          <button className="tv-hdr-btn tv-hdr-optional" disabled={!canRedo} onClick={redo} aria-label="Redo"><TVRedoIcon size={28} /></button>
         </Tip>
       </div>
 
@@ -371,7 +371,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
 
         {/* Quick search (Ctrl+K) */}
         <Tip text={<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>Quick search <TipKey>Ctrl</TipKey>+<TipKey>K</TipKey></span>} placement="bottom">
-          <button className="tv-hdr-btn" onClick={onQuickSearchClick} aria-label="Quick search"><TVQuickSearchIcon size={28} /></button>
+          <button className="tv-hdr-btn tv-hdr-optional" onClick={onQuickSearchClick} aria-label="Quick search"><TVQuickSearchIcon size={28} /></button>
         </Tip>
 
         {/* Settings, Fullscreen, Snapshot */}
