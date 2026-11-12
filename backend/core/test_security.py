@@ -62,6 +62,17 @@ class SignInTests(TestCase):
         UserSession.objects.filter(session_key=k2).update(last_active=timezone.now() - timedelta(days=31))
         self.assertIn("session_key", self.sync({"uid": "u1"}, claims).json())
 
+    def test_lifetime_accounts_have_no_device_limit(self):
+        from datetime import timedelta as td
+        from core.models import Subscription, TraderProfile
+        claims = {"user_id": "life", "email": "life@example.com"}
+        self.sync({"uid": "life"}, claims)
+        p = TraderProfile.objects.get(uid="life")
+        Subscription.objects.create(profile=p, starts_at=timezone.now(), ends_at=timezone.now() + td(days=36500))
+        keys = [self.sync({"uid": "life"}, claims).json().get("session_key") for _ in range(3)]
+        self.assertTrue(all(keys))
+        self.assertEqual(UserSession.objects.filter(user=p).count(), 4)
+
     def test_idle_session_ends_and_unknown_users_look_the_same(self):
         p = TraderProfile.objects.create(uid="u2", name="B", email="b@example.com")
         s = UserSession.objects.create(user=p, session_key="k" * 43)

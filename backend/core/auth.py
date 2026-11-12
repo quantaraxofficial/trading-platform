@@ -20,7 +20,8 @@ from .models import TraderProfile, UserSession
 _google_request = None
 SESSION_IDLE_DAYS = 30
 # One device per account: while it's signed in somewhere, signing in anywhere else is refused
-# (sign out there first, or an admin signs it out: Trader profiles → Sign out all devices)
+# (sign out there first, or an admin signs it out: Trader profiles → Sign out all devices). Accounts
+# with unlimited access (the lifetime ones) have no limit
 MAX_DEVICES = 1
 TOUCH_EVERY = timedelta(hours=1)   # how often a session's last use is written down
 

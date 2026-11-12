@@ -54,7 +54,9 @@ def sync_user(request):
     else:
         # (sessions left unused long enough have ended)
         UserSession.objects.filter(user=profile, last_active__lt=timezone.now() - timedelta(days=SESSION_IDLE_DAYS)).delete()
-        if UserSession.objects.filter(user=profile).count() >= MAX_DEVICES:
+        # (the lifetime accounts, with unlimited access, may be signed in on any number of devices)
+        unlimited = access_of(profile).get("unlimited")
+        if not unlimited and UserSession.objects.filter(user=profile).count() >= MAX_DEVICES:
             # one device per account: no taking over the other one (`force` is not honoured)
             return Response({
                 "limit_reached": True,
