@@ -94,6 +94,7 @@ class AccessTests(TestCase):
         with patch("core.views.verified_claims", return_value={"user_id": "ub", "email": "ub@example.com"}):   # someone else's token
             self.assertEqual(self.c.post("/api/users/sync/", {**body, "id_token": "x"}, format="json").status_code, 401)
         self.assertFalse(UserSession.objects.filter(session_key="evil").exists())
+        UserSession.objects.filter(user=self.a).delete()     # (one device per account: none signed in yet)
         with patch("core.views.verified_claims", return_value={"user_id": "ua", "email": "ua@example.com"}):
             r = self.c.post("/api/users/sync/", {**body, "id_token": "x"}, format="json")
         self.assertEqual(r.status_code, 200)

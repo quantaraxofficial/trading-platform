@@ -181,6 +181,12 @@ class TraderProfileAdmin(admin.ModelAdmin):
         mins = int(ago.total_seconds() // 60)
         return f'{mins} min ago' if mins < 60 else f'{mins // 60} h ago' if mins < 1440 else f'{mins // 1440} d ago'
 
+    @admin.action(description="Sign out all devices (they can then sign in on a new one)")
+    def sign_out_devices(self, request, queryset):
+        from .models import UserSession
+        n, _ = UserSession.objects.filter(user__in=queryset).delete()
+        self.message_user(request, f"Signed out {n} device(s) of {queryset.count()} account(s).", messages.SUCCESS)
+
     def changelist_view(self, request, extra_context=None):
         # how many are on the site right now, and who, above the list
         from .presence import active_now
@@ -194,7 +200,7 @@ class TraderProfileAdmin(admin.ModelAdmin):
     search_fields = ('name', 'email', 'phone', 'uid')
     ordering = ('-created_at',)
     inlines = [SubscriptionInline]
-    actions = [_extend_action(1), _extend_action(3), _extend_action(6), _extend_action(12), 'end_access', 'send_reset']
+    actions = [_extend_action(1), _extend_action(3), _extend_action(6), _extend_action(12), 'end_access', 'send_reset', 'sign_out_devices']
 
     @admin.display(description='Subscription')
     def access_status(self, obj):

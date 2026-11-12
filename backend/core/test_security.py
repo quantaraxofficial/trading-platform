@@ -45,15 +45,22 @@ class SignInTests(TestCase):
         self.assertEqual(r2.json()["session_key"], key)
         self.assertEqual(UserSession.objects.filter(user=p).count(), 1)
 
-    def test_device_limit_and_force(self):
+    def test_one_device_per_account(self):
         claims = {"user_id": "u1", "email": "a@example.com"}
         k1 = self.sync({"uid": "u1"}, claims).json()["session_key"]
-        k2 = self.sync({"uid": "u1"}, claims).json()["session_key"]
+        # a second device is refused, even asking to take over
         self.assertTrue(self.sync({"uid": "u1"}, claims).json()["limit_reached"])
-        k3 = self.sync({"uid": "u1", "force": True}, claims).json()["session_key"]
-        keys = set(UserSession.objects.filter(user__uid="u1").values_list("session_key", flat=True))
-        self.assertEqual(keys, {k2, k3})
-        self.assertNotIn(k1, keys)
+        self.assertTrue(self.sync({"uid": "u1", "force": True}, claims).json()["limit_reached"])
+        self.assertEqual(list(UserSession.objects.filter(user__uid="u1").values_list("session_key", flat=True)), [k1])
+        # the first device signing in again keeps its key
+        self.assertEqual(self.sync({"uid": "u1", "session_key": k1}, claims).json()["session_key"], k1)
+        # signed out there, another device may sign in
+        self.c.post(f"/api/users/sign-out/u1/", {"session_key": k1}, format="json")
+        k2 = self.sync({"uid": "u1"}, claims).json()["session_key"]
+        self.assertNotEqual(k2, k1)
+        # an unused session (past the idle days) doesn't block a new device
+        UserSession.objects.filter(session_key=k2).update(last_active=timezone.now() - timedelta(days=31))
+        self.assertIn("session_key", self.sync({"uid": "u1"}, claims).json())
 
     def test_idle_session_ends_and_unknown_users_look_the_same(self):
         p = TraderProfile.objects.create(uid="u2", name="B", email="b@example.com")

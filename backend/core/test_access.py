@@ -174,7 +174,7 @@ class CreateAccountAdminTests(TestCase):
     def test_creates_login_profile_and_subscription(self):
         fb = FakeFirebase()
         with mock.patch("core.access.requests.post", fb):
-            r = self.client.post(self.url, {"name": "Ravi K", "login": "Ravi@Example.com", "months": 3, "days": 2, "amount": "4500 UPI"})
+            r = self.client.post(self.url, {"name": "Ravi K", "login": "Ravi@Example.com", "months": 3, "days": 2, "amount": "4500 UPI", "plan": "pro"})
         self.assertEqual(r.status_code, 200)
         created = r.context["created"]
         self.assertEqual(created["email"], "ravi@example.com")
@@ -190,18 +190,18 @@ class CreateAccountAdminTests(TestCase):
         TraderProfile.objects.create(uid="x", name="X", email="taken@example.com")
         fb = FakeFirebase()
         with mock.patch("core.access.requests.post", fb):
-            r = self.client.post(self.url, {"name": "T", "login": "TAKEN@example.com", "months": 1})
+            r = self.client.post(self.url, {"name": "T", "login": "TAKEN@example.com", "months": 1, "plan": "pro"})
         self.assertContains(r, "already exists")
         self.assertEqual(fb.calls, [])
         with mock.patch("core.access.requests.post", FakeFirebase(fail="EMAIL_EXISTS")):
-            r = self.client.post(self.url, {"name": "N", "login": "new@example.com", "months": 1})
+            r = self.client.post(self.url, {"name": "N", "login": "new@example.com", "months": 1, "plan": "pro"})
         self.assertContains(r, "extend its subscription instead")
         self.assertFalse(TraderProfile.objects.filter(email="new@example.com").exists())
 
     def test_user_id_instead_of_email(self):
         fb = FakeFirebase()
         with mock.patch("core.access.requests.post", fb):
-            r = self.client.post(self.url, {"name": "Siddhant", "login": " Siddhant ", "months": -1})
+            r = self.client.post(self.url, {"name": "Siddhant", "login": " Siddhant ", "months": -1, "plan": "pro"})
         created = r.context["created"]
         self.assertContains(r, "Valid until: unlimited")
         self.assertEqual(created["user_id"], "siddhant")
@@ -213,9 +213,9 @@ class CreateAccountAdminTests(TestCase):
         self.assertTrue(a["active"] and a["unlimited"])
         # the same ID again, and IDs that aren't allowed
         with mock.patch("core.access.requests.post", FakeFirebase()):
-            self.assertContains(self.client.post(self.url, {"name": "S2", "login": "SIDDHANT", "months": 1}), "user ID already exists")
+            self.assertContains(self.client.post(self.url, {"name": "S2", "login": "SIDDHANT", "months": 1, "plan": "pro"}), "user ID already exists")
             for bad in ("ab", "has space", "-dash", "x" * 33):
-                self.assertContains(self.client.post(self.url, {"name": "B", "login": bad, "months": 1}), "A user ID is 3")
+                self.assertContains(self.client.post(self.url, {"name": "B", "login": bad, "months": 1, "plan": "pro"}), "A user ID is 3")
         # the list shows the ID, and a reset email is skipped for it
         cl = "/admin/core/traderprofile/"
         self.assertContains(self.client.get(cl), "<b>siddhant</b>")
@@ -225,7 +225,7 @@ class CreateAccountAdminTests(TestCase):
         self.assertContains(r, "signs in with a user ID")
 
     def test_needs_some_time(self):
-        r = self.client.post(self.url, {"name": "N", "login": "n@example.com", "months": 0, "days": 0})
+        r = self.client.post(self.url, {"name": "N", "login": "n@example.com", "months": 0, "days": 0, "plan": "pro"})
         self.assertContains(r, "Give at least some months or days")
 
     def test_list_actions(self):

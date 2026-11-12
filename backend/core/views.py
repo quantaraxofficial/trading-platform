@@ -5,7 +5,8 @@ from .access import access_of, plan_info
 from .models import TraderProfile, DrawingTemplate, UserDrawing, UserSession, PineScript, UserStrategyNote, UserSetting, FailedRequest, FeedbackMessage
 from django.utils import timezone
 from django.conf import settings
-from .auth import verified_claims, require_session, session_owner, session_key_of, live_session, new_session_key
+from datetime import timedelta
+from .auth import verified_claims, require_session, session_owner, session_key_of, live_session, new_session_key, MAX_DEVICES, SESSION_IDLE_DAYS
 from .throttles import FeedbackThrottle, ReportThrottle, SignInThrottle
 from .middleware import get_client_ip
 from django.core.files.storage import default_storage
@@ -24,7 +25,6 @@ def sync_user(request):
     devices at most; force replaces the oldest) and sends it back as `session_key`."""
     data = request.data if isinstance(request.data, dict) else {}
     uid = str(data.get('uid') or '')[:128]
-    force = data.get('force') is True
 
     if not uid:
         return Response({"error": "UID is required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -52,15 +52,15 @@ def sync_user(request):
         UserSession.objects.filter(id=session.id).update(last_active=timezone.now())
         new_key = session.session_key
     else:
-        current_sessions = UserSession.objects.filter(user=profile).order_by('last_active')
-        if current_sessions.count() >= 2:
-            if not force:
-                return Response({
-                    "limit_reached": True,
-                    "message": "You have already reached the limit of number of devices per account."
-                })
-            for old in current_sessions[:current_sessions.count() - 1]:
-                old.delete()   # room for this one (the oldest go)
+        # (sessions left unused long enough have ended)
+        UserSession.objects.filter(user=profile, last_active__lt=timezone.now() - timedelta(days=SESSION_IDLE_DAYS)).delete()
+        if UserSession.objects.filter(user=profile).count() >= MAX_DEVICES:
+            # one device per account: no taking over the other one (`force` is not honoured)
+            return Response({
+                "limit_reached": True,
+                "message": "This account is already signed in on another device. Sign out there first, "
+                           "or contact us to sign it out.",
+            })
         new_key = new_session_key()
         UserSession.objects.create(user=profile, session_key=new_key, device_info=str(data.get('device_info') or '')[:255])
 
@@ -70,6 +70,15 @@ def sync_user(request):
         "is_new": created,
         "session_key": new_key,
     })
+
+
+@api_view(['POST'])
+def sign_out(request, uid):
+    """Ends this device's session, so the account can be signed in on another one"""
+    key = session_key_of(request)
+    if key:
+        UserSession.objects.filter(user__uid=uid, session_key=key).delete()
+    return Response({"ok": True})
 
 
 @api_view(['GET'])

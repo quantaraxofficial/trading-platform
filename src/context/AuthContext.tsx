@@ -124,23 +124,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             keepKey(syncResult);
             
             if (syncResult.limit_reached) {
-              const confirm = window.confirm(syncResult.message + "\n\nDo you want to log out of one of your other devices and log in here?");
-            if (confirm) {
-              const forced = await fetch(`${BACKEND_URL}/api/users/sync/`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  uid: activeUser.uid,
-                  name: activeUser.displayName || 'Trader',
-                  email: activeUser.email,
-                  phone: '',
-                  session_key: storedKey(),
-                  id_token: fbUser ? await fbUser.getIdToken() : undefined,
-                  force: true
-                })
-              });
-              if (forced.ok) keepKey(await forced.json().catch(() => null));
-            } else {
+              // One device per account: signed in elsewhere, so not here (DeviceLimitDialog says why)
+              window.dispatchEvent(new CustomEvent("tv:device-limit", { detail: { message: syncResult.message } }));
               if (fbUser) {
                 await signOut(auth);
               } else {
@@ -151,7 +136,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               return;
             }
           }
-        }
           if (waitForKey) setUser(activeUser);
           
         // Fetch full profile from Django
@@ -234,6 +218,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
   const logout = async () => {
     try {
+      // the server ends this device's session too, so the account can be signed in on another one
+      const key = storedKey(), uid = user?.uid;
+      if (key && uid) {
+        await fetch(`${BACKEND_URL}/api/users/sign-out/${encodeURIComponent(uid)}/`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_key: key }),
+        }).catch(() => {});
+      }
       localStorage.removeItem('tv_mock_user');
       localStorage.removeItem('tv_session_key');   // the next sign-in is issued a new one
       await signOut(auth);
