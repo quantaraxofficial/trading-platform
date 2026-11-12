@@ -7,7 +7,7 @@ from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
 from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
-from .models import LockedFeature, PlanSettings, Subscription
+from .models import LockedFeature, PlanSettings, Subscription, Earning
 from .models import BacktestRun, TradeJournal, ReplaySession, SavedReplay
 from . import access
 
@@ -372,3 +372,28 @@ class ReplaySessionAdmin(admin.ModelAdmin):
 class SavedReplayAdmin(admin.ModelAdmin):
     list_display = ("owner", "symbol", "interval", "time", "saved_at")
     search_fields = ("owner__name", "symbol")
+
+
+@admin.register(Earning)
+class EarningAdmin(admin.ModelAdmin):
+    """What we've earned: today, this month, last month, this year, all time, and a year month by
+    month (core/earnings.py), from the subscriptions' amounts. Read only: payments are entered on
+    the trader's profile (Subscriptions) or with Create account."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        from . import earnings
+        try:
+            year = int(request.GET.get("year") or 0) or None
+        except ValueError:
+            year = None
+        ctx = {**self.admin_site.each_context(request), "title": "Earnings", "opts": self.model._meta, **earnings.report(year)}
+        return TemplateResponse(request, "admin/core/earnings.html", ctx)

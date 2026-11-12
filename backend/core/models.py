@@ -516,3 +516,12 @@ class MobileDeal(models.Model):
 
     class Meta:
         ordering = ['-time']
+
+
+class Earning(Subscription):
+    """The subscriptions seen as money (Django Admin → Earnings: this month, this year, month by month;
+    core/earnings.py reads the amount out of each one's text)"""
+    class Meta:
+        proxy = True
+        verbose_name = "Earnings"
+        verbose_name_plural = "Earnings"
