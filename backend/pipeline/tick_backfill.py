@@ -8,8 +8,8 @@ Runs on the Windows machine with the terminal logged into the Vantage account. R
 terminal. The ingest token comes from the environment (LIVE_INGEST_TOKEN) and is never printed.
 
   set LIVE_INGEST_TOKEN=…
-  python -m pipeline.tick_backfill --login 26344911 --url https://34-93-138-162.sslip.io --from "2026-11-10 13:15"
-  python -m pipeline.tick_backfill --login 26344911 --url … --symbol XAUUSD --from "2026-11-03" --to "2026-11-10"
+  python -m pipeline.tick_backfill --login 26417543 --url https://34-93-138-162.sslip.io --from "2026-11-10 13:15"
+  python -m pipeline.tick_backfill --login 26417543 --url … --symbol XAUUSD --from "2026-11-03" --to "2026-11-10"
 """
 import argparse
 import os

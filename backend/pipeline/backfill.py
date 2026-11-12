@@ -13,7 +13,7 @@ server time minus that offset is UTC.
 Resumable: it starts from the oldest day already in ClickHouse for the symbol (or today), and
 re-running only adds what's missing (the table keeps one row per symbol and bar time).
 
-  python -m pipeline.backfill --symbol XAUUSD --terminal G:\\MT5\\terminal64.exe --login 26344911
+  python -m pipeline.backfill --symbol XAUUSD --terminal G:\\MT5\\terminal64.exe --login 26417543
 """
 import argparse
 import logging

@@ -15,8 +15,8 @@ loop. Gold (--fast) posts on every read; the others at most once a second, which
 their charts and keeps the requests to the server down.
 
   set LIVE_INGEST_TOKEN=…
-  python -m pipeline.live_collector --login 26344911 --url https://34-93-138-162.sslip.io
-  python -m pipeline.live_collector --login 26344911 --url … --symbols XAUUSD,EURUSD,GBPUSD
+  python -m pipeline.live_collector --login 26417543 --url https://34-93-138-162.sslip.io
+  python -m pipeline.live_collector --login 26417543 --url … --symbols XAUUSD,EURUSD,GBPUSD
 """
 import argparse
 import logging

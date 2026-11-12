@@ -14,7 +14,7 @@ param(
                          "EURJPY", "GBPJPY", "EURGBP", "AUDJPY", "USDINR", "USDMXN", "EURAUD"),
   [string]$Server = "deploy@34.93.138.162",
   [string]$Key = "$HOME\.ssh\tradepilot_gcp",
-  [int]$Login = 26344911,
+  [int]$Login = 26417543,
   [int]$LocalPort = 18123,
   # (set in deploy/prod/docker-compose.yml, not in .env)
   [string]$ClickHouseUser = "tradepilot"
