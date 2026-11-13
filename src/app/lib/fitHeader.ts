@@ -2,7 +2,8 @@
 
 // The chart header fits whatever width it has: it steps down only as far as it must, measured
 // (not guessed from the window's width, since what's in it varies: the layout's name, Trade,
-// the voice button…). 1: Indicators / Alert / Replay lose their labels; 2: only the current
+// the voice button…). 1: the buttons' labels go one at a time, Alert's, then Indicators', then
+// Replay's (the one most looked for); 2: only the current
 // interval stays (the rest are in its dropdown); 3: the layout's name gives way to its icon;
 // 4: Compare, Undo / Redo and Quick search go (they have keys: Ctrl+Z, Ctrl+Y, Ctrl+K); 5: it
 // scrolls sideways. Nothing ever squeezes on top of anything else.
@@ -11,13 +12,15 @@ import { useCallback, useRef } from "react";
 
 const STEPS = [
   [],
+  ["tv-hdr-noalert"],
+  ["tv-hdr-noalert", "tv-hdr-noind"],
   ["tv-lw-1150"],
   ["tv-lw-1150", "tv-lw-1000"],
   ["tv-lw-1150", "tv-lw-1000", "tv-hdr-tight"],
   ["tv-lw-1150", "tv-lw-1000", "tv-hdr-tight", "tv-hdr-fewer"],
   ["tv-lw-1150", "tv-lw-1000", "tv-hdr-tight", "tv-hdr-fewer", "tv-hdr-scroll"],
 ];
-const ALL = STEPS[STEPS.length - 1];
+const ALL = [...new Set(STEPS.flat())];
 
 function watch(h: HTMLElement): () => void {
   let frame = 0, fitting = false;

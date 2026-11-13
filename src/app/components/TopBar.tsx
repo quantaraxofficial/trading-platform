@@ -257,7 +257,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
 
         {/* Indicators */}
         <button
-          className="tv-hdr-btn tv-topbar-labeled"
+          className="tv-hdr-btn tv-topbar-labeled tv-btn-indicators"
           style={{ padding: "0 8px 0 2px" }}
           onClick={() => setShowIndicatorsModal(true)}
         >
@@ -331,7 +331,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
 
         {/* Alert */}
         <Tip text={<span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>Create alert <TipKey>Alt</TipKey>+<TipKey>A</TipKey></span>} placement="bottom">
-          <button className="tv-hdr-btn tv-topbar-labeled" onClick={onAlertClick} style={{ padding: "0 8px 0 2px" }}>
+          <button className="tv-hdr-btn tv-topbar-labeled tv-btn-alert" onClick={onAlertClick} style={{ padding: "0 8px 0 2px" }}>
             <TVAlertIcon size={28} />
             <span className="tv-topbar-label">Alert</span>
           </button>
@@ -340,7 +340,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
         {/* Replay */}
         <Tip text="Bar replay" placement="bottom">
           <button
-            className={`tv-hdr-btn tv-topbar-labeled ${isReplayActive ? "active" : ""}`}
+            className={`tv-hdr-btn tv-topbar-labeled tv-btn-replay ${isReplayActive ? "active" : ""}`}
             onClick={onReplayClick}
             style={{ padding: "0 8px 0 2px", color: isReplayActive ? "var(--tv-color-accent)" : undefined }}
           >
