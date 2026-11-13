@@ -165,10 +165,14 @@ def _extend_action(months):
     return action
 
 
+from .categories_admin import TraderCategoriesMixin  # noqa: E402  (student categories)
+
+
 @admin.register(TraderProfile)
-class TraderProfileAdmin(admin.ModelAdmin):
-    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'created_at', 'last_login', 'presence_dot')
-    list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'created_at')
+class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
+    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'categories_col', 'created_at', 'last_login', 'presence_dot')
+    list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'categories', 'created_at')
+    filter_horizontal = ('categories',)
 
     @admin.display(description='')
     def presence_dot(self, obj):
