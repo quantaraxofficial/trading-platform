@@ -27,6 +27,11 @@ export default function RootLayout({
       <head>
         {/* The saved theme, before the first paint (no light flash on a dark reload) */}
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('tv:theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}` }} />
+        {/* The live site writes nothing to the browser console: the libraries' messages (charts, sign-in…)
+            silenced too, before any of them loads (the site's own are left out of the build: next.config.js) */}
+        {process.env.NODE_ENV === "production" && (
+          <script dangerouslySetInnerHTML={{ __html: `(function(){var n=function(){};['log','info','warn','error','debug','trace','table','dir','dirxml','group','groupCollapsed','groupEnd','time','timeEnd','timeLog','count','countReset','assert','profile','profileEnd'].forEach(function(k){try{console[k]=n}catch(e){}})})()` }} />
+        )}
       </head>
       <body>
         <AuthProvider>

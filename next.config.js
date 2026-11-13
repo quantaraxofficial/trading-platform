@@ -18,6 +18,11 @@ const nextConfig = {
     unoptimized: true,
   },
   poweredByHeader: false,
+  // The live site's browser console stays empty: every console.* call in the site's own code is
+  // left out of the production build (the libraries' are silenced in layout.tsx); `next dev` keeps them
+  compiler: {
+    removeConsole: process.env.NODE_ENV === 'production',
+  },
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
