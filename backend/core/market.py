@@ -7,6 +7,11 @@ is 00:00 on Vantage's server clock (New York + 7 h), so intraday bars count from
 bars are labelled with the server date, weeks start on Monday (the Sunday-evening open) and
 months are calendar months.
 
+Intraday bars shorter than 4 hours that don't fit evenly into 4 hours (45m, 50m, 70m…) restart at
+each 4-hour bar's start: the 4-hour window holds whole bars and then a short one up to its end
+(45m: five, then 15 minutes), so they never cross a 4-hour candle's edge and a 4-hour candle's high
+and low are always theirs (unlike TradingView, whose 45-minute bars run across it).
+
 The bar being built right now (inside the current 30 seconds) lives in memory only: closed
 30-second bars go to ClickHouse, and each candles reply adds the open one on top.
 
@@ -97,9 +102,21 @@ def parse_interval(interval: str):
     return (unit, n)
 
 
+BLOCK = 4 * 3600
+
+
+def in_blocks(n: int) -> bool:
+    """An intraday length that restarts at each 4-hour boundary: up to 2 hours, not fitting evenly into 4
+    (45m, 50m, 90m…); 3h and longer keep counting from the day's start"""
+    return n <= 7200 and BLOCK % n != 0
+
+
 def _bucket_sql(kind: str, n: int) -> str:
     """ClickHouse expression for the bar label (unix seconds) of a 30-second row, given u (UTC
-    seconds) and s (server-clock seconds). Intraday bars restart at each server midnight."""
+    seconds) and s (server-clock seconds). Intraday bars restart at each server midnight (and those
+    that don't fit evenly into 4 hours, at each 4-hour boundary)."""
+    if kind == "intraday" and in_blocks(n):
+        return f"(intDiv(s, {BLOCK}) * {BLOCK} + intDiv(s % {BLOCK}, {n}) * {n}) - (s - u)"
     if kind == "intraday":
         return f"(intDiv(s, 86400) * 86400 + intDiv(s % 86400, {n}) * {n}) - (s - u)"
     day = "toDate(toDateTime(intDiv(s, 86400) * 86400, 'UTC'))"
@@ -118,6 +135,8 @@ def bucket_of(kind: str, n: int, t_ms: int) -> int:
     """The same label in Python, for the live bar"""
     u = t_ms // 1000
     s = _server_secs(u)
+    if kind == "intraday" and in_blocks(n):
+        return (s // BLOCK * BLOCK + (s % BLOCK) // n * n) - (s - u)
     if kind == "intraday":
         return (s // 86400 * 86400 + (s % 86400) // n * n) - (s - u)
     d = s // 86400

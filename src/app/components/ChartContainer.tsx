@@ -342,7 +342,7 @@ import type { DateRangeSpan } from "./BottomPanel";
 import { detectPrecision, simulatedQuote } from "@/app/utils/pricePrecision";
 import { feedTimeToUnix } from "../utils/feedTime";
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
-import { fetchVantageCandles, isVantageSymbol, vantageBarTime, vantageInterval } from "../lib/vantageFeed";
+import { fetchVantageCandles, isVantageSymbol, vantageBarEnd, vantageBarTime, vantageInterval } from "../lib/vantageFeed";
 import { featureLocked, requireFeature } from "@/lib/access";
 import { CollabIcon } from "./collab/icons";
 import { useCollabAlerts } from "../lib/collab/session";
@@ -872,7 +872,9 @@ export default function ChartContainer({
       const shown = replayLive ? (series.data() as any[]) : null;
       const last = replayLive ? shown![shown!.length - 1] : data[data.length - 1];
       if (!last) { if (countdownRef.current) setCountdown(null); return; }
-      const barEnd = last.time + Math.floor(getIntervalMs(intervalRef.current) / 1000);
+      // (the short bar before a 4-hour boundary — 45m's last of each four hours — ends there)
+      const barEnd = (isVantageSymbol(symbolRef.current) ? vantageBarEnd(intervalRef.current, last.time) : null)
+        ?? last.time + Math.floor(getIntervalMs(intervalRef.current) / 1000);
       const remain = Math.floor(barEnd - (replayLive ? (window as any).__replayNow : toChartTime(symbolRef.current, Date.now())));
       const y = series.priceToCoordinate(last.close);
       const width = mainPriceScale(chart).width();

@@ -59,6 +59,24 @@ function nyOffset(utcS: number): number {
   return off;
 }
 
+// Intraday bars shorter than 4 hours that don't fit evenly into 4 hours (45m, 50m, 70m…) restart at each
+// 4-hour bar's start, as the backend builds them (core/market.py): five 45-minute bars, then a
+// 15-minute one, so none crosses a 4-hour candle's edge
+const BLOCK = 4 * 3600;
+// (up to 2 hours: 3h and longer keep counting from the day's start)
+const inBlocks = (n: number) => n <= 7200 && BLOCK % n !== 0;
+
+// When the bar starting at `barTime` (unix s) ends: its length, or sooner for the short last bar
+// before a 4-hour boundary
+export function vantageBarEnd(interval: string, barTime: number): number | null {
+  const spec = vantageInterval(interval);
+  if (!spec || spec.kind !== "intraday") return null;
+  const { n } = spec;
+  if (!inBlocks(n)) return barTime + n;
+  const s = barTime + 7 * 3600 + nyOffset(barTime);
+  return Math.min(barTime + n, barTime + (BLOCK - (s % BLOCK)));
+}
+
 // The time (unix s) of the bar a moment belongs to: the same rule the backend uses
 export function vantageBarTime(interval: string, tMs: number): number | null {
   const spec = vantageInterval(interval);
@@ -66,6 +84,8 @@ export function vantageBarTime(interval: string, tMs: number): number | null {
   const u = Math.floor(tMs / 1000);
   const s = u + 7 * 3600 + nyOffset(u);
   const { kind, n } = spec;
+  // (a length that doesn't fit evenly into 4 hours, 45m say, restarts at each 4-hour boundary)
+  if (kind === "intraday" && inBlocks(n)) return Math.floor(s / BLOCK) * BLOCK + Math.floor((s % BLOCK) / n) * n - (s - u);
   if (kind === "intraday") return Math.floor(s / 86400) * 86400 + Math.floor((s % 86400) / n) * n - (s - u);
   const d = Math.floor(s / 86400);
   if (kind === "day") return Math.floor(d / n) * n * 86400;
