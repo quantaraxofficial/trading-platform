@@ -355,11 +355,18 @@ function AppLayout() {
   const themeLoaded = useRef(false);
   useEffect(() => {
     try { const t = localStorage.getItem("tv:theme"); if (t === "dark" || t === "light") setTheme(t); } catch { /* ignore */ }
-    themeLoaded.current = true;
   }, []);
   useEffect(() => {
+    // (the first render's default isn't a choice: nothing is saved until the remembered theme is on,
+    // or a development double-run of the effects would save the default over it)
+    if (!themeLoaded.current) {
+      let stored: string | null = null;
+      try { stored = localStorage.getItem("tv:theme"); } catch { /* ignore */ }
+      if ((stored === "dark" || stored === "light") && stored !== theme) return;
+      themeLoaded.current = true;
+    }
     document.documentElement.setAttribute("data-theme", theme);
-    if (themeLoaded.current) { try { localStorage.setItem("tv:theme", theme); } catch { /* ignore */ } }
+    try { localStorage.setItem("tv:theme", theme); } catch { /* ignore */ }
   }, [theme]);
 
   const toggleTheme = () => {
