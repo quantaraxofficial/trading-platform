@@ -70,6 +70,17 @@ function cache(sym: string, q: Quote) { try { localStorage.setItem(ROW_KEY + sym
 // After the data plan's per-minute limit is hit, row fetches wait a minute
 let limitedUntil = 0;
 export async function fetchQuote(sym: string): Promise<Quote | null> {
+  // Our own gold (Vantage's, the chart's prices): its price, change and day from our own candles; the
+  // other feed's quote only for its name and exchange (when it answers)
+  if (isVantageSymbol(sym)) {
+    let meta: any = null;
+    if (Date.now() >= limitedUntil) {
+      try { const d = await (await fetch(`/api/quote?symbol=${encodeURIComponent(sym)}`)).json(); if (!d.error) meta = d; } catch { /* name only */ }
+    }
+    const q = await vantageQuote(sym, meta);
+    if (q) { cache(sym, q); if (meta) rememberFromQuote(sym, meta, q.isMarketOpen); }
+    return q;
+  }
   try {
     const d = await (await fetch(`/api/quote?symbol=${encodeURIComponent(sym)}`)).json();
     if (d.error) { if (/limit|credits/i.test(String(d.error))) limitedUntil = Date.now() + 60000; return null; }
@@ -77,6 +88,32 @@ export async function fetchQuote(sym: string): Promise<Quote | null> {
     if (q) { cache(sym, q); rememberFromQuote(sym, d, q.isMarketOpen); }
     return q;
   } catch { return null; }
+}
+
+// A quote from our own candles: the last price, the change from the previous day's close, the day's
+// open / high / low and its tick volume, the 52-week range, and when the last price came (the end of
+// the last minute with prices)
+async function vantageQuote(sym: string, meta: any): Promise<Quote | null> {
+  const days = await fetchVantageCandles(sym, "1day");
+  if (!days || !days.length) return meta ? parseQuote(sym, meta) : null;
+  const day = days[days.length - 1], prev = days.length > 1 ? days[days.length - 2] : null;
+  // (the last day's minutes only: a daily bar is labelled with its date at 00:00 UTC)
+  const mins = await fetchVantageCandles(sym, "1min", undefined, new Date(day.time * 1000).toISOString().slice(0, 10));
+  const lastMin = mins && mins.length ? mins[mins.length - 1] : null;
+  const close = lastMin ? lastMin.close : day.close;
+  const year = days.slice(-260);
+  const base = meta ? parseQuote(sym, meta) : null;
+  return {
+    symbol: base?.symbol || sym, name: base?.name || sym, exchange: base?.exchange || "", currency: base?.currency || "USD",
+    close,
+    change: prev ? close - prev.close : 0,
+    percentChange: prev && prev.close ? ((close - prev.close) / prev.close) * 100 : 0,
+    open: day.open, high: Math.max(day.high, close), low: Math.min(day.low, close), previousClose: prev?.close,
+    volume: day.volume, averageVolume: base?.averageVolume,
+    week52: { low: Math.min(...year.map(b => b.low)), high: Math.max(...year.map(b => b.high)) },
+    lastUpdate: lastMin ? lastMin.time + 60 : base?.lastUpdate,
+    isMarketOpen: vantageMarketOpen(Date.now()),
+  };
 }
 
 // Row quotes, one request at a time (at most 3 a minute), refreshed after 15 minutes. The chart's
