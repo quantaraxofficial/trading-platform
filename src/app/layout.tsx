@@ -15,6 +15,7 @@ import DeviceLimitDialog from "./components/DeviceLimitDialog";
 import { AlertsProvider } from "@/context/AlertsContext";
 import { PaperTradingProvider } from "@/context/PaperTradingContext";
 import CloudSync from "./components/CloudSync";
+import VisitPing from "./components/VisitPing";
 import PresencePing from "./components/PresencePing";
 
 export default function RootLayout({
@@ -37,6 +38,7 @@ export default function RootLayout({
         <AuthProvider>
           <CloudSync />
           <PresencePing />
+          <VisitPing />
           <LockedFeatureDialog />
           <DeviceLimitDialog />
           <PaperTradingProvider>

@@ -5,6 +5,7 @@ urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
     path('sign-out/<str:uid>/', views.sign_out, name='sign_out'),
     path('presence/<str:uid>/', presence.ping, name='presence'),
+    path('visit/', presence.visit, name='visit'),   # signed-out visitors (Site analytics)
     path('calendar/economic/', econ_calendar.economic, name='economic_calendar'),
     path('news/', news.symbol_news, name='symbol_news'),
     # Voice assistant (premium accounts): what's said, answered by an AI (core/voice.py)
