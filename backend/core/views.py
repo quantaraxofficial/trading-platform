@@ -64,7 +64,9 @@ def sync_user(request):
                            "or contact us to sign it out.",
             })
         new_key = new_session_key()
-        UserSession.objects.create(user=profile, session_key=new_key, device_info=str(data.get('device_info') or '')[:255])
+        # (the browser it's on, for Django Admin → Site analytics: devices)
+        device = data.get('device_info') or request.headers.get('User-Agent') or ''
+        UserSession.objects.create(user=profile, session_key=new_key, device_info=str(device)[:255])
 
     return Response({
         "success": True,
