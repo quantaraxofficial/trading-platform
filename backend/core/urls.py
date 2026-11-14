@@ -50,6 +50,8 @@ urlpatterns = [
     path('analytics/<str:uid>/sessions/<int:sid>/', analytics.session, name='analytics_session'),
     path('analytics/<str:uid>/sessions/<int:sid>/drawings/', analytics.session_drawings, name='analytics_session_drawings'),
     # Collab charts (the live part is the WebSocket in consumers.py)
+    # (before the collab/<uid>/… paths: "preview" would be taken for a uid)
+    path('collab/preview/<str:token>/', collab.collab_preview, name='collab_preview'),
     path('collab/<str:uid>/rooms/', collab.collab_rooms, name='collab_rooms'),
     path('collab/<str:uid>/ice/', turn.ice_servers, name='collab_ice'),
     path('collab/<str:uid>/people/', collab.collab_people, name='collab_people'),
