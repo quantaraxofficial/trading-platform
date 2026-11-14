@@ -77,6 +77,17 @@ export function vantageBarEnd(interval: string, barTime: number): number | null 
   return Math.min(barTime + n, barTime + (BLOCK - (s % BLOCK)));
 }
 
+// Whether Vantage's gold is trading at a moment: on its server clock (New York + 7 h) Monday 01:00 to
+// Friday 23:57, closed each day 23:57 → 01:00 (its daily break) and from Friday 23:57 to Monday 01:00
+export function vantageMarketOpen(tMs: number): boolean {
+  const u = Math.floor(tMs / 1000);
+  const s = u + 7 * 3600 + nyOffset(u);
+  const day = new Date(s * 1000).getUTCDay();        // the server clock's weekday (0 = Sunday)
+  const mins = Math.floor((s % 86400) / 60);
+  if (day === 0 || day === 6) return false;
+  return mins >= 60 && mins < 23 * 60 + 57;
+}
+
 // The time (unix s) of the bar a moment belongs to: the same rule the backend uses
 export function vantageBarTime(interval: string, tMs: number): number | null {
   const spec = vantageInterval(interval);

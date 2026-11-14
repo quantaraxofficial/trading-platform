@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { rememberFromQuote } from "../../utils/symbolInfo";
 import { performance, seasonals, technicalRating, type DailyBar, type SeasonalYear, type TechnicalRating } from "./analytics";
 import { feedTimeToUnix } from "../../utils/feedTime";
-import { fetchVantageCandles, isVantageSymbol } from "../../lib/vantageFeed";
+import { fetchVantageCandles, isVantageSymbol, vantageMarketOpen } from "../../lib/vantageFeed";
 
 export interface Quote {
   symbol: string;
@@ -30,6 +30,7 @@ export interface Quote {
 }
 
 // Forex and metals trade Sunday 22:00 to Friday 22:00 UTC, whatever the upstream flag says
+
 function forexOpenNow(): boolean {
   const now = new Date(), day = now.getUTCDay(), hour = now.getUTCHours();
   if (day === 6) return false;
@@ -54,7 +55,8 @@ export function parseQuote(sym: string, d: any): Quote | null {
     volume: num(d.volume), averageVolume: num(d.average_volume),
     week52: d.fifty_two_week && num(d.fifty_two_week.low) !== undefined ? { low: num(d.fifty_two_week.low)!, high: num(d.fifty_two_week.high)! } : undefined,
     lastUpdate: num(d.last_quote_at) ?? num(d.timestamp),
-    isMarketOpen: d.exchange === "Forex" ? forexOpenNow() : !!d.is_market_open,
+    // (our own gold, Vantage's: open by Vantage's hours, not the general forex ones)
+    isMarketOpen: isVantageSymbol(sym) ? vantageMarketOpen(Date.now()) : d.exchange === "Forex" ? forexOpenNow() : !!d.is_market_open,
   };
 }
 
@@ -176,7 +178,7 @@ export function useDetailsQuote(symbol: string, rows: Record<string, Quote>): Qu
 }
 
 // Daily bars → performance, seasonals and technical rating (computed once, cached 30 minutes)
-export type DetailsAnalytics = { perf: { period: string; pct: number }[] | null; seasonals: SeasonalYear[]; rating: TechnicalRating | null; avgVolume30?: number };
+export type DetailsAnalytics = { perf: { period: string; pct: number }[] | null; seasonals: SeasonalYear[]; rating: TechnicalRating | null; avgVolume30?: number; dayVolume?: number };
 const AN_KEY = "tv:wlAnalytics:";
 export function useDetailsAnalytics(symbol: string): DetailsAnalytics | null {
   const [a, setA] = useState<DetailsAnalytics | null>(null);
@@ -208,6 +210,8 @@ export function useDetailsAnalytics(symbol: string): DetailsAnalytics | null {
         const v: DetailsAnalytics = {
           perf: performance(bars), seasonals: seasonals(bars), rating: technicalRating(bars),
           avgVolume30: vols.length === Math.min(30, bars.length) && vols.length ? vols.reduce((a, b) => a + b, 0) / vols.length : undefined,
+          // the latest session's volume (our gold's: its ticks, as OANDA's on TradingView), for quotes without one
+          dayVolume: bars.length && bars[bars.length - 1].volume ? bars[bars.length - 1].volume : undefined,
         };
         // Seasonals are thinned for the cache (one point in three is plenty for the small chart)
         const slim = { ...v, seasonals: v.seasonals.map(y => ({ ...y, points: y.points.filter((_, i, arr) => i % 3 === 0 || i === arr.length - 1) })) };

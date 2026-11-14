@@ -1,11 +1,12 @@
 from django.urls import path
-from . import presence, mobile, voice, views, analytics, collab, collab_files, market, turn, econ_calendar
+from . import presence, mobile, voice, views, analytics, collab, collab_files, market, turn, econ_calendar, news
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
     path('sign-out/<str:uid>/', views.sign_out, name='sign_out'),
     path('presence/<str:uid>/', presence.ping, name='presence'),
     path('calendar/economic/', econ_calendar.economic, name='economic_calendar'),
+    path('news/', news.symbol_news, name='symbol_news'),
     # Voice assistant (premium accounts): what's said, answered by an AI (core/voice.py)
     path('voice/ask/<str:uid>/', voice.ask, name='voice_ask'),
     path('user/<str:uid>/', views.get_user_data, name='get_user_data'),
