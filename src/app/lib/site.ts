@@ -8,7 +8,6 @@ export const PUBLIC_PAGES: { path: string; priority: number; changeFrequency: "d
   { path: "/", priority: 1, changeFrequency: "weekly" },
   { path: "/chart", priority: 0.9, changeFrequency: "daily" },
   { path: "/faq", priority: 0.8, changeFrequency: "weekly" },
-  { path: "/about", priority: 0.7, changeFrequency: "monthly" },
   { path: "/contact", priority: 0.6, changeFrequency: "yearly" },
   { path: "/login", priority: 0.4, changeFrequency: "yearly" },
   { path: "/terms", priority: 0.3, changeFrequency: "yearly" },
