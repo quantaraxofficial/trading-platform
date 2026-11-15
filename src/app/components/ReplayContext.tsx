@@ -1,5 +1,6 @@
 "use client";
 
+import { trackFeature } from "@/app/lib/featureUse";
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from "react";
 import { requireFeature, useExtra } from "@/lib/access";
 import { LiveReplayFeed, liveReplaySupported, ticksFrom, type ReplayStep } from "../lib/replayLive";
@@ -288,6 +289,7 @@ export function ReplayProvider({ children }: { children: React.ReactNode }) {
 
   const startReplayAt = useCallback((index: number, data: CandleData[], series: any, chart: any, opts?: { continuing?: boolean }) => {
     if (!requireFeature('replay')) return;   // (a saved replay or a collab's replay starts here directly)
+    trackFeature("replay");
     stopInterval();
     seriesRef.current = series;
     chartRef.current = chart;

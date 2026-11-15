@@ -9,6 +9,7 @@
 // release notes, help). The editor is Monaco, as TradingView's, and runs on this app's Pine
 // engine against the chart's own bars; a console under it logs compiles and errors.
 
+import { trackFeature } from "@/app/lib/featureUse";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -241,6 +242,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   // users keep them in this browser
   async function syncScriptToServer(partial: { id?: string; name?: string; script_type?: string; code?: string; versions?: { code: string; savedAt: number }[]; order?: number }) {
     if (!uid) return null;
+    trackFeature("pine");
     try {
       const res = await backendFetch(`${BACKEND_URL}/api/users/pinescripts/${uid}/`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(partial) });
       return res.ok ? await res.json() : null;

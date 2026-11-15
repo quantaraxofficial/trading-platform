@@ -18,6 +18,7 @@ import CloudSync from "./components/CloudSync";
 import VisitPing from "./components/VisitPing";
 import LagReporter from "./components/LagReporter";
 import PresencePing from "./components/PresencePing";
+import FeatureTour from "./components/FeatureTour";
 
 export default function RootLayout({
   children,
@@ -42,6 +43,8 @@ export default function RootLayout({
           <VisitPing />
           <LagReporter />
           <LockedFeatureDialog />
+          {/* the guided tours of the site's features, each shown once (lib/tours) */}
+          <FeatureTour />
           <DeviceLimitDialog />
           <PaperTradingProvider>
             <AlertsProvider>

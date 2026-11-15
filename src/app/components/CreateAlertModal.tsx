@@ -5,6 +5,7 @@
 // (desktop notification, toast, webhook, sound with repeat). In Bar Replay it shows
 // "Oops. This is replay mode" instead.
 
+import { trackFeature } from "@/app/lib/featureUse";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, ChevronRight, ChevronLeft, ChevronUp, X } from 'lucide-react';
@@ -97,6 +98,7 @@ function AlertDialog({ onClose, theme, symbol: chartSymbol = 'XAUUSD', initialPr
 
   const submit = () => {
     if (!valid) return;
+    trackFeature("alert");
     // More than 3 active alerts is premium: the popup, and this dialog stays open with what they entered
     const othersActive = alerts.filter(a => a.status === 'active' && a.id !== editing?.id).length;
     if (!(canShare && shared) && !requireRoom('alerts', othersActive + 1)) return;
