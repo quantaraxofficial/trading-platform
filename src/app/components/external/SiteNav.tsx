@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Menu, X, Zap } from "lucide-react";
 import SiteUserMenu from "./SiteUserMenu";
 
-const LINKS: [string, string][] = [["/", "Home"], ["/chart", "Chart"], ["/about", "About Us"], ["/faq", "Q&A"], ["/contact", "Contact"]];
+const LINKS: [string, string][] = [["/", "Home"], ["/chart", "Chart"], ["/about", "About Us"], ["/contact", "Contact"]];
 
 export default function SiteNav({ active }: { active: "/about" | "/contact" | "/terms" | "/privacy" | "/faq" }) {
   const [open, setOpen] = useState(false);
