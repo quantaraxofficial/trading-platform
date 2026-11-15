@@ -106,6 +106,7 @@ export default function LandingPage() {
               <button onClick={() => scrollToSection('features')} className="text-purple-400 hover:text-white transition-colors">Features</button>
               <button onClick={() => scrollToSection('coming-soon')} className="text-purple-400 hover:text-white transition-colors">Coming soon</button>
               <a href="/about" className="text-purple-400 hover:text-white transition-colors">About Us</a>
+              <a href="/faq" data-name="home-nav-faq" className="text-purple-400 hover:text-white transition-colors">Q&amp;A</a>
               <a href="/contact" className="text-purple-400 hover:text-white transition-colors">Contact</a>
               {!loading && !user && <a href="/login" className="text-purple-400 hover:text-white transition-colors">Log in</a>}
               <a href="/chart" className="bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 px-6 py-2 rounded-lg font-semibold transition-all transform hover:scale-105">
@@ -126,6 +127,7 @@ export default function LandingPage() {
               <button onClick={() => scrollToSection('features')} className="block text-purple-400 hover:text-white transition-colors">Features</button>
               <button onClick={() => scrollToSection('coming-soon')} className="block text-purple-400 hover:text-white transition-colors">Coming soon</button>
               <a href="/about" className="block text-purple-400 hover:text-white transition-colors">About Us</a>
+              <a href="/faq" className="block text-purple-400 hover:text-white transition-colors">Q&amp;A</a>
               <a href="/contact" className="block text-purple-400 hover:text-white transition-colors">Contact</a>
               <SiteUserMenu mobile signedOut={<a href="/login" className="block text-purple-400 hover:text-white transition-colors">Log in</a>} />
               <a href="/chart" className="block text-center w-full bg-gradient-to-r from-purple-700 to-indigo-700 px-6 py-2 rounded-lg font-semibold transition-all">

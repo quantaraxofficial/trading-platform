@@ -1,11 +1,12 @@
 from django.urls import path
-from . import contact, presence, mobile, voice, views, analytics, collab, collab_files, market, turn, econ_calendar, news
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, turn, econ_calendar, news
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
     path('sign-out/<str:uid>/', views.sign_out, name='sign_out'),
     path('presence/<str:uid>/', presence.ping, name='presence'),
     path('contact/', contact.send, name='contact'),   # the Contact page's form
+    path('faq/vote/', faq.vote, name='faq_vote'),   # the Q&A page's "Was this helpful?"
     path('visit/', presence.visit, name='visit'),   # signed-out visitors (Site analytics)
     path('lag/', presence.lag, name='lag'),   # pages that froze in a browser (Site analytics)
     path('calendar/economic/', econ_calendar.economic, name='economic_calendar'),
