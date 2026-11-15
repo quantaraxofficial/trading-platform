@@ -60,7 +60,7 @@ export default function SiteNav({ active }: { active?: Active }) {
             </a>
 
             {/* wide: the links in a row */}
-            <div className="hidden md:flex items-center space-x-8">
+            <div className="hidden lg:flex items-center space-x-7 whitespace-nowrap">
               <a href="/#features" onClick={toSection("features")} className={link("")}>Features</a>
               <a href="/#coming-soon" onClick={toSection("coming-soon")} className={link("")}>Coming soon</a>
               <a href="/about" className={link("/about")}>About Us</a>
@@ -72,14 +72,14 @@ export default function SiteNav({ active }: { active?: Active }) {
               <SiteUserMenu signedOut={null} />
             </div>
 
-            <button type="button" className="md:hidden text-white" onClick={() => setOpen(o => !o)} aria-label={open ? "Close the menu" : "Open the menu"} aria-expanded={open}>
+            <button type="button" className="lg:hidden text-white" onClick={() => setOpen(o => !o)} aria-label={open ? "Close the menu" : "Open the menu"} aria-expanded={open}>
               {open ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
           </div>
 
           {/* phones: the menu */}
           {open && (
-            <div className="md:hidden mt-4 pb-4 space-y-4">
+            <div className="lg:hidden mt-4 pb-4 space-y-4">
               <a href="/#features" onClick={toSection("features")} className={`block ${link("")}`}>Features</a>
               <a href="/#coming-soon" onClick={toSection("coming-soon")} className={`block ${link("")}`}>Coming soon</a>
               <a href="/about" className={`block ${link("/about")}`}>About Us</a>
