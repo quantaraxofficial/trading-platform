@@ -33,7 +33,9 @@ function onPath(path: string): boolean {
   const u = new URL(path, location.origin);
   if (u.pathname !== location.pathname) return false;
   const here = new URLSearchParams(location.search);
-  return [...u.searchParams].every(([k, v]) => here.get(k) === v);
+  let all = true;
+  u.searchParams.forEach((v, k) => { if (here.get(k) !== v) all = false; });
+  return all;
 }
 
 const pageOf = (pathname: string | null): TourPage | null =>
