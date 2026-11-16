@@ -390,6 +390,8 @@ class ReplaySession(models.Model):
     notes = models.TextField(blank=True)
     status = models.CharField(max_length=10, choices=STATUSES, default='active')
     time_spent = models.IntegerField(default=0)           # seconds spent replaying it
+    # Long / Short Position drawings place orders in its account (the site's lib/positionOrders)
+    positions_as_orders = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
