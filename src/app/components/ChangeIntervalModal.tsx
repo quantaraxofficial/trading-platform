@@ -304,7 +304,7 @@ export default function ChangeIntervalModal({ initialDigit, currentInterval, sta
               style={{
                 padding: "9px 0", fontSize: "13px", fontWeight: 600,
                 borderRadius: "4px", cursor: customValid ? "pointer" : "default",
-                backgroundColor: customValid ? "#2962ff" : (isDark ? "#363a45" : "#e0e3eb"),
+                backgroundColor: customValid ? "#7c3aed" : (isDark ? "#363a45" : "#e0e3eb"),
                 color: customValid ? "#ffffff" : muted, border: "none",
               }}
             >
