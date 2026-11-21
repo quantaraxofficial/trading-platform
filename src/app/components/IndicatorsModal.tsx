@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { DEFAULT_FAVORITE_INDICATORS, loadFavoriteIndicators, saveFavoriteIndicators } from "@/app/utils/favoriteIndicators";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import { PINE_INDICATOR_NAMES } from "./pine/usePineIndicators";
+import { COMMUNITY_SCRIPTS, COMMUNITY_LICENSE } from "../lib/communityScripts";
 
 interface IndicatorsModalProps {
   onClose: () => void;
@@ -16,6 +17,8 @@ interface IndicatorsModalProps {
 export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalProps) {
   useEscapeClose(onClose);
   const [search, setSearch] = useState("");
+  // Technicals: the chart's built-ins; Editors' picks: open-source community scripts
+  const [tab, setTab] = useState<"technicals" | "editors">("technicals");
   const [favorites, setFavorites] = useState<string[]>(DEFAULT_FAVORITE_INDICATORS);
   const inputRef = useRef<HTMLInputElement>(null);
   const { user } = useAuth();
@@ -45,6 +48,9 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
     "Volume",
     ...PINE_INDICATOR_NAMES,
   ]));
+  const q = search.trim().toLowerCase();
+  const shown = indicators.filter(ind => !q || ind.toLowerCase().includes(q));
+  const picks = COMMUNITY_SCRIPTS.filter(s => !q || s.name.toLowerCase().includes(q) || s.author.toLowerCase().includes(q));
 
   return (
     <div style={{
@@ -105,11 +111,11 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
             <SidebarItem icon={<CreditCard size={18} strokeWidth={1.5} />} label="Purchased" />
 
             <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--tv-color-text-muted)", textTransform: "uppercase", padding: "16px 12px 8px", letterSpacing: "0.5px" }}>Built-in</div>
-            <SidebarItem icon={<Activity size={18} strokeWidth={1.5} />} label="Technicals" active={true} />
+            <SidebarItem icon={<Activity size={18} strokeWidth={1.5} />} label="Technicals" active={tab === "technicals"} onClick={() => setTab("technicals")} />
             <SidebarItem icon={<BarChart2 size={18} strokeWidth={1.5} />} label="Fundamentals" />
 
             <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--tv-color-text-muted)", textTransform: "uppercase", padding: "16px 12px 8px", letterSpacing: "0.5px" }}>Community</div>
-            <SidebarItem icon={<Bookmark size={18} strokeWidth={1.5} />} label="Editors' picks" />
+            <SidebarItem icon={<Bookmark size={18} strokeWidth={1.5} />} label="Editors' picks" active={tab === "editors"} onClick={() => setTab("editors")} dataName="indicators-editors-picks" />
             <SidebarItem icon={<TrendingUp size={18} strokeWidth={1.5} />} label="Top" />
             <SidebarItem icon={<Flame size={18} strokeWidth={1.5} />} label="Trending" />
             <SidebarItem icon={<ShoppingBag size={18} strokeWidth={1.5} />} label="Store" />
@@ -127,10 +133,13 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
               <Pill label="Patterns" />
             </div>
 
-            <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--tv-color-text-muted)", textTransform: "uppercase", marginBottom: "12px", letterSpacing: "0.5px" }}>Script name</div>
+            <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--tv-color-text-muted)", textTransform: "uppercase", marginBottom: "12px", letterSpacing: "0.5px", display: "flex", justifyContent: "space-between" }}>
+              <span>Script name</span>
+              {tab === "editors" && <span style={{ textTransform: "none", fontWeight: 400 }}>Open source · {COMMUNITY_LICENSE}</span>}
+            </div>
 
             <div style={{ flex: 1, overflowY: "auto" }}>
-              {indicators.map((ind, i) => (
+              {tab === "technicals" && shown.map((ind, i) => (
                 <IndicatorRowItem
                   key={ind + i}
                   ind={ind}
@@ -139,6 +148,20 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
                   onToggleFavorite={() => toggleFavorite(ind)}
                 />
               ))}
+              {tab === "editors" && picks.map((s) => (
+                <IndicatorRowItem
+                  key={s.file}
+                  ind={s.name}
+                  author={s.author}
+                  sourceUrl={s.url}
+                  onSelect={() => onSelect?.(s.name)}
+                  isFav={favorites.includes(s.name)}
+                  onToggleFavorite={() => toggleFavorite(s.name)}
+                />
+              ))}
+              {((tab === "technicals" && !shown.length) || (tab === "editors" && !picks.length)) && (
+                <div style={{ padding: "24px 8px", color: "var(--tv-color-text-muted)", fontSize: "14px" }}>No scripts match “{search}”</div>
+              )}
             </div>
 
           </div>
@@ -148,9 +171,9 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
   );
 }
 
-function SidebarItem({ icon, label, active = false }: { icon: React.ReactNode, label: string, active?: boolean }) {
+function SidebarItem({ icon, label, active = false, onClick, dataName }: { icon: React.ReactNode, label: string, active?: boolean, onClick?: () => void, dataName?: string }) {
   return (
-    <div style={{
+    <div onClick={onClick} data-name={dataName} style={{
       display: "flex", alignItems: "center", gap: "12px",
       padding: "8px 12px", borderRadius: "6px",
       backgroundColor: active ? "var(--tv-color-item-hover)" : "transparent",
@@ -188,7 +211,7 @@ function Pill({ label, active = false }: { label: string, active?: boolean }) {
   );
 }
 
-function IndicatorRowItem({ ind, onSelect, isFav, onToggleFavorite }: { ind: string, onSelect: () => void, isFav: boolean, onToggleFavorite: () => void }) {
+function IndicatorRowItem({ ind, author, sourceUrl, onSelect, isFav, onToggleFavorite }: { ind: string, author?: string, sourceUrl?: string, onSelect: () => void, isFav: boolean, onToggleFavorite: () => void }) {
   const [hover, setHover] = useState(false);
 
   return (
@@ -209,7 +232,14 @@ function IndicatorRowItem({ ind, onSelect, isFav, onToggleFavorite }: { ind: str
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >
-      <span>{ind}</span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {ind}
+        {author && (
+          <span style={{ color: "var(--tv-color-text-muted)", fontSize: "13px", marginLeft: 8 }}>
+            by {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title={`${author}'s original script on TradingView (${COMMUNITY_LICENSE})`} style={{ color: "inherit" }}>{author}</a> : author}
+          </span>
+        )}
+      </span>
       <div
         onClick={(e) => {
           e.stopPropagation();
