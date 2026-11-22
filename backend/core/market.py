@@ -50,9 +50,11 @@ _lock = threading.Lock()
 _cache: dict[tuple, tuple[float, list]] = {}
 
 # Raw ticks (bid / ask, to the millisecond), kept for the replay "like the live market": every tick
-# the collector sends is stored, in batches (ClickHouse wants few large inserts, not four small ones
-# a second), for TICKS_TTL_DAYS
-TICKS_TTL_DAYS = int(os.environ.get("TICKS_TTL_DAYS", "180"))
+# the collector sends for TICKS_SYMBOLS (gold) is stored, in batches (ClickHouse wants few large
+# inserts, not four small ones a second). Kept for ever (TICKS_TTL_DAYS 0); a number of days drops
+# older ones. Other symbols are kept as bars only.
+TICKS_TTL_DAYS = int(os.environ.get("TICKS_TTL_DAYS", "0"))
+TICKS_SYMBOLS = {s.strip().upper() for s in os.environ.get("TICKS_SYMBOLS", "XAUUSD").split(",") if s.strip()}
 TICK_FLUSH_S = 5.0
 TICK_FLUSH_ROWS = 20000
 MAX_TICKS_SERVED = 60000          # one /live/ticks/ answer
@@ -183,15 +185,18 @@ def _ensure_ticks(ch) -> None:
            " symbol LowCardinality(String), ts DateTime64(3, 'UTC') CODEC(Delta, ZSTD(3)),"
            " bid Float64 CODEC(Gorilla, ZSTD(1)), ask Float64 CODEC(Gorilla, ZSTD(1)))"
            " ENGINE = ReplacingMergeTree() ORDER BY (symbol, ts, bid, ask)"
-           f" TTL toDateTime(ts) + toIntervalDay({TICKS_TTL_DAYS}) SETTINGS index_granularity = 8192")
+           + (f" TTL toDateTime(ts) + toIntervalDay({TICKS_TTL_DAYS})" if TICKS_TTL_DAYS > 0 else "")
+           + " SETTINGS index_granularity = 8192")
     r = ch._session.post(f"{ch._base}/", params={"database": _db()}, data=sql.encode(), timeout=30)
     r.raise_for_status()
     _ticks_ready = True
 
 
 def _store_ticks(sym: str, ticks: list, force: bool = False) -> None:
-    """Adds ticks to the batch; writes the batch when it's big or old enough"""
+    """Adds ticks to the batch (TICKS_SYMBOLS only); writes the batch when it's big or old enough"""
     global _tick_flushed
+    if sym.upper() not in TICKS_SYMBOLS:
+        ticks = []
     with _tick_lock:
         _tick_buf.extend(f"{sym}\t{t / 1000:.3f}\t{b}\t{a}" for t, b, a in ticks if b and b > 0)
         now = time.time()

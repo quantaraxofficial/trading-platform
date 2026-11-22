@@ -1,0 +1,29 @@
+# HTTPS (Let's Encrypt, automatic) for SITE_HOST. The backend here gets its API, admin, WebSockets and
+# files; every page (and the Next.js app's own /api/* data routes) goes to the frontend on Cloud Run.
+{$SITE_HOST} {
+	encode zstd gzip
+
+	handle /static/* {
+		root * /srv
+		file_server
+	}
+	handle /media/* {
+		root * /srv
+		file_server
+	}
+	@backend path /api/users/* /ws/* /admin /admin/*
+	handle @backend {
+		reverse_proxy backend:8000
+	}
+	handle {
+		# Cloud Run answers for its own host name only, over HTTPS; the visitor's address goes along
+		reverse_proxy {$FRONTEND_URL} {
+			header_up Host {upstream_hostport}
+			header_up X-Forwarded-Host {host}
+		}
+	}
+
+	header {
+		-Server
+	}
+}

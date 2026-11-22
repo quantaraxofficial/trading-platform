@@ -1,0 +1,166 @@
+# TradePilot's server (VM tradepilot-data, asia-south1-a): the site's front door and backend, and its
+# data. Caddy (HTTPS) sends /api/users, /ws and /admin to the Django backend here and every page to the
+# Next.js frontend on Cloud Run (serverless, scales with visitors), so the site keeps one address.
+# Postgres + ClickHouse listen only on the VM's internal address and loopback. Safety copies go to
+# gs://tradepilot-backups-8dcc304c: Postgres continuously (WAL-G), ClickHouse hourly, files nightly.
+#
+# The backend is built from the repository checked out at /opt/tradepilot (same Dockerfile as before).
+#
+#   cd /opt/tradepilot-data && sudo docker compose up -d --build
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: ${SITE_HOST}
+      FRONTEND_URL: ${FRONTEND_URL}          # the Cloud Run frontend, e.g. https://tradepilot-frontend-xxxx.a.run.app
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/caddy/data:/data
+      - /srv/caddy/config:/config
+      - /srv/static:/srv/static:ro
+      - /srv/media:/srv/media:ro
+    depends_on: [backend]
+
+  backend:
+    build:
+      context: /opt/tradepilot
+      dockerfile: deploy/prod/Dockerfile.backend
+    image: tradepilot/backend:latest
+    restart: unless-stopped
+    environment:
+      DEBUG: "False"
+      SECRET_KEY: ${DJANGO_SECRET_KEY}
+      ALLOWED_HOSTS: ${SITE_HOST},backend,localhost
+      FRONTEND_ORIGINS: https://${SITE_HOST}
+      TRUSTED_PROXY_COUNT: "1"
+      DATABASE_URL: postgres://tradepilot:${POSTGRES_PASSWORD}@postgres:5432/tradepilot
+      STATIC_ROOT: /data/static
+      MEDIA_ROOT: /data/media
+      COLLAB_FILES_ROOT: /data/private/collab
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-quantarax}
+      FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY}
+      ADMIN_URL: ${ADMIN_URL:-admin/}
+      CLICKHOUSE_HOST: clickhouse
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_DATABASE: ticks
+      CLICKHOUSE_USER: tradepilot
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      PIPELINE_SYMBOLS: XAUUSD
+      LIVE_INGEST_TOKEN: ${LIVE_INGEST_TOKEN}
+      TURN_SECRET: ${TURN_SECRET}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      TURN_HOST: ${TURN_EXTERNAL_IP}
+      TICKS_TTL_DAYS: "0"                      # gold ticks are kept for ever
+    volumes:
+      - /srv/static:/data/static
+      - /srv/media:/data/media
+      - /srv/private:/data/private
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    mem_limit: 1500m
+
+  # The collab voice call's relay (TURN), as before: UDP 3478 and relay ports 49160-49200
+  coturn:
+    image: coturn/coturn:4.6.3
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --listening-port=3478
+      - --external-ip=${TURN_EXTERNAL_IP}/${TURN_INTERNAL_IP}
+      - --min-port=49160
+      - --max-port=49200
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET}
+      - --realm=${SITE_HOST}
+      - --fingerprint
+      - --no-cli
+      - --no-tls
+      - --no-dtls
+      - --no-multicast-peers
+      - --denied-peer-ip=0.0.0.0-0.255.255.255
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=100.64.0.0-100.127.255.255
+      - --denied-peer-ip=127.0.0.0-127.255.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --user-quota=12
+      - --total-quota=100
+      - --log-file=stdout
+    mem_limit: 128m
+
+  postgres:
+    build: ./postgres
+    image: tradepilot/postgres-walg:16
+    restart: unless-stopped
+    shm_size: 256m
+    environment:
+      POSTGRES_DB: tradepilot
+      POSTGRES_USER: tradepilot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      # WAL-G: where and how it stores (Google credentials come from the VM's own service account)
+      WALG_GS_PREFIX: gs://tradepilot-backups-8dcc304c/postgres
+      WALG_COMPRESSION_METHOD: brotli
+      PGHOST: /var/run/postgresql
+      PGUSER: tradepilot
+      PGDATABASE: tradepilot
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      # every change leaves for the bucket within a minute (a quiet database still ships one a minute)
+      - -c
+      - archive_command=wal-g wal-push %p
+      - -c
+      - archive_timeout=60
+      - -c
+      - max_connections=100
+      - -c
+      - shared_buffers=192MB
+    volumes:
+      - /srv/pgdata:/var/lib/postgresql/data
+    ports:
+      - "10.160.0.3:5432:5432"
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tradepilot -d tradepilot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 900m
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: ticks
+      CLICKHOUSE_USER: tradepilot
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "0"
+    ports:
+      - "10.160.0.3:8123:8123"
+      - "127.0.0.1:8123:8123"
+    volumes:
+      - /srv/clickhouse:/var/lib/clickhouse
+      - /srv/ch-backups:/backups
+      - ./clickhouse/lowmem.xml:/etc/clickhouse-server/config.d/lowmem.xml:ro
+      - ./clickhouse/backups.xml:/etc/clickhouse-server/config.d/backups.xml:ro
+    ulimits:
+      nofile: { soft: 262144, hard: 262144 }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8123/ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    mem_limit: 2200m

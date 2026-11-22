@@ -1,0 +1,31 @@
+# systemd units for the data VM's backups (install.sh writes each section to /etc/systemd/system/)
+### tp-backup-postgres.service
+[Unit]
+Description=TradePilot: nightly Postgres backup to Cloud Storage
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/tradepilot-data/backup-postgres.sh
+### tp-backup-postgres.timer
+[Unit]
+Description=TradePilot: Postgres backup at 20:00 UTC (01:30 India)
+[Timer]
+OnCalendar=*-*-* 20:00:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
+### tp-backup-clickhouse.service
+[Unit]
+Description=TradePilot: hourly ClickHouse backup to Cloud Storage
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/opt/tradepilot-data/backup-clickhouse.sh
+### tp-backup-clickhouse.timer
+[Unit]
+Description=TradePilot: ClickHouse backup every hour at :15
+[Timer]
+OnCalendar=*-*-* *:15:00
+Persistent=true
+[Install]
+WantedBy=timers.target

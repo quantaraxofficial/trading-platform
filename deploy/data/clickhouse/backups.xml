@@ -1,0 +1,16 @@
+<!-- A "backups" disk (/backups, the host's /srv/ch-backups): BACKUP … TO Disk('backups', …) writes
+     there, and backup-clickhouse.sh copies it to Cloud Storage. -->
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <backups>
+                <type>local</type>
+                <path>/backups/</path>
+            </backups>
+        </disks>
+    </storage_configuration>
+    <backups>
+        <allowed_disk>backups</allowed_disk>
+        <allowed_path>/backups/</allowed_path>
+    </backups>
+</clickhouse>
