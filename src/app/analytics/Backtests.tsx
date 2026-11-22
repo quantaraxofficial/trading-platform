@@ -25,7 +25,7 @@ import TvSelect from "@/app/components/ui/TvSelect";
 const SESSION_SYMBOLS: [string, string[]][] = [
   ["Metals", ["XAU/USD"]],
   ["Forex", ["EUR/USD", "GBP/USD", "USD/JPY"]],
-  ["Crypto", ["BTC/USD", "ETH/USD"]],
+  ["Crypto", ["BTCUSDT", "ETHUSDT"]],
   ["Stocks", ["AAPL", "TSLA", "NFLX", "NVDA", "MSFT", "AMZN", "GOOGL"]],
   ["Funds", ["SPY"]],
 ];

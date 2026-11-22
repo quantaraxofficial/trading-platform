@@ -24,6 +24,14 @@ export const CRYPTO_PAIRS: { symbol: string; name: string }[] = [
 ];
 export const CRYPTO_SYMBOLS = new Set(CRYPTO_PAIRS.map(p => p.symbol));
 
-// "BTCUSDT", "btcusdt", "BINANCE:BTCUSDT", "BTC/USDT" → "BTCUSDT"
-export const cryptoNorm = (symbol: string) => (symbol.split(":").pop() || "").toUpperCase().replace(/\//g, "");
-export const isCryptoSymbol = (symbol: string) => !!symbol && CRYPTO_SYMBOLS.has(cryptoNorm(symbol));
+// Our pair for any spelling of it: "BTCUSDT", "btcusdt", "BINANCE:BTCUSDT", "BTC/USDT", and the dollar
+// names other feeds use ("BTC/USD", "BTCUSD") → "BTCUSDT"; null for anything else. Crypto comes only from
+// our own Binance data: the other feed's crypto (TwelveData's BTC/USD) isn't used any more.
+export function ourCrypto(symbol: string): string | null {
+  const s = (String(symbol || "").split(":").pop() || "").toUpperCase().replace(/[\/\s-]/g, "");
+  if (CRYPTO_SYMBOLS.has(s)) return s;
+  if (s.endsWith("USD") && CRYPTO_SYMBOLS.has(`${s}T`)) return `${s}T`;
+  return null;
+}
+export const cryptoNorm = (symbol: string) => ourCrypto(symbol) ?? (symbol.split(":").pop() || "").toUpperCase().replace(/\//g, "");
+export const isCryptoSymbol = (symbol: string) => !!symbol && ourCrypto(symbol) !== null;

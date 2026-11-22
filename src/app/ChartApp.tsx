@@ -52,6 +52,7 @@ import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
 import { chartSettings } from "./lib/chartSettings";
 import { usePremiumExtras } from "@/lib/access";
 import { setIntervalSymbol } from "./lib/intervals";
+import { ourCrypto } from "./lib/cryptoSymbols";
 import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVENT } from "./lib/floatingPanels";
 import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
@@ -683,6 +684,8 @@ function AppLayout() {
   }, [isStateLoaded, accessPlan, selectedInterval, activeIndicators.length, workingLayout?.cells.length, inCollabChart]);
   // "Save this replay" is kept in the account: load this user's (and send any saved here before)
   useEffect(() => { setSavedReplayUser(user?.uid ?? null); }, [user?.uid]);
+  // (a saved or linked chart on another feed's crypto name, BTC/USD…: our own pair instead)
+  useEffect(() => { const c = ourCrypto(symbol); if (c && c !== symbol) setSymbol(c); }, [symbol]);
   // (which second timeframes build: every one for crypto, lib/intervals)
   setIntervalSymbol(symbol);
   // The merge branch's features (chats, community, layout redesign…): premium with the extras

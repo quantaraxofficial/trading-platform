@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Search, X } from "lucide-react";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import { displaySymbol } from "@/app/lib/symbolDisplay";
-import { CRYPTO_PAIRS } from "@/app/lib/cryptoSymbols";
+import { CRYPTO_PAIRS, isCryptoSymbol } from "@/app/lib/cryptoSymbols";
 
 interface SymbolItem {
   symbol: string;
@@ -21,7 +21,6 @@ const SYMBOLS: SymbolItem[] = [
   { symbol: "ES", name: "E-mini S&P 500 Futures", type: "futures", exchange: "CME", color: "#e31d1a" },
   { symbol: "AAPL", name: "Apple Inc.", type: "stock", exchange: "NASDAQ", color: "#000000" },
   { symbol: "TSLA", name: "Tesla, Inc.", type: "stock", exchange: "NASDAQ", color: "#e31d1a" },
-  { symbol: "BTC/USD", name: "Bitcoin / U.S. dollar", type: "spot crypto", exchange: "Bitstamp", color: "#f7931a" },
   { symbol: "SPY", name: "SPDR S&P 500 ETF TRUST", type: "fund etf", exchange: "NYSE Arca", color: "#000000" },
   { symbol: "NVDA", name: "NVIDIA Corporation", type: "stock", exchange: "NASDAQ", color: "#76b900" },
   { symbol: "MSFT", name: "Microsoft Corporation", type: "stock", exchange: "NASDAQ", color: "#00a4ef" },
@@ -81,7 +80,9 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
   const searchRemote = useCallback(async (query: string): Promise<SymbolItem[]> => {
     try {
       const d = await (await fetch(`/api/symbol-search?q=${encodeURIComponent(query)}`)).json();
-      const items: SymbolItem[] = (d.data || []).map((h: any) => ({ symbol: h.symbol, name: h.name, type: String(h.type || "").toLowerCase(), exchange: h.exchange }));
+      // (crypto only from our own Binance data: the provider's crypto results are left out)
+      const items: SymbolItem[] = (d.data || []).map((h: any) => ({ symbol: h.symbol, name: h.name, type: String(h.type || "").toLowerCase(), exchange: h.exchange }))
+        .filter((h: SymbolItem) => categoryOf(h.type) !== "Crypto" && !isCryptoSymbol(h.symbol));
       setRemote({ q: query, items });
       return items;
     } catch { return []; }

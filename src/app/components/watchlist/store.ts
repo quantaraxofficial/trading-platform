@@ -5,6 +5,7 @@
 // details panel shows; per-symbol notes; the watchlist/details split. Kept in localStorage.
 
 import { trackFeature } from "@/app/lib/featureUse";
+import { ourCrypto } from "../../lib/cryptoSymbols";
 import { makeStore } from "../../trading/settings";
 
 export type FlagColor = "red" | "blue" | "green" | "orange" | "purple" | "cyan" | "pink";
@@ -36,7 +37,7 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 // A new user's list: TradingView's default mix of sections, limited to symbols this app's data
 // source (TwelveData, free plan) can quote and chart
-const DEFAULT_SYMBOLS = ["AAPL", "TSLA", "NFLX", "XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "BTC/USD", "ETH/USD"];
+const DEFAULT_SYMBOLS = ["AAPL", "TSLA", "NFLX", "XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "BTCUSDT", "ETHUSDT"];
 const CRYPTO_BASES = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "DOT", "AVAX"];
 export function assetKind(sym: string): "stock" | "commodity" | "forex" | "crypto" {
   if (!sym.includes("/")) return "stock";
@@ -83,6 +84,27 @@ export const watchlists = makeStore<WatchlistState>("tv:watchlists", DEFAULTS, a
     }
   } catch { /* ignore */ }
 });
+
+// Crypto is our own Binance data: a saved list's other-feed names (BTC/USD, ETHUSD…) become our pairs
+// (BTCUSDT…), once, as it loads (a pair already in the list isn't added twice)
+try {
+  const s = watchlists.get();
+  let changed = false;
+  const lists = s.lists.map(l => {
+    const seen = new Set<string>();
+    const items = l.items.flatMap((i): WlItem[] => {
+      if (i.kind !== "symbol") return [i];
+      const c = ourCrypto(i.symbol);
+      const sym = c ?? i.symbol;
+      if (sym !== i.symbol) changed = true;
+      if (seen.has(sym)) { changed = true; return []; }
+      seen.add(sym);
+      return [{ kind: "symbol", symbol: sym }];
+    });
+    return { ...l, items };
+  });
+  if (changed) watchlists.set({ lists });
+} catch { /* (no storage) */ }
 
 // --- Helpers over the state ---
 export const activeList = (s: WatchlistState): WlList => s.lists.find(l => l.id === s.activeId) ?? s.lists[0];
