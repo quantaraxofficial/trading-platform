@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -32,6 +32,9 @@ urlpatterns = [
     # Live data read endpoints (ClickHouse -> the site)
     path('live/last-prices/', views.get_last_prices, name='live_last_prices'),
     path('crypto/candles/', crypto.candles, name='crypto_candles'),
+    # Shared settings files (premium with the extras: core/shared_settings.py)
+    path('shared-settings/<str:uid>/', shared_settings.shared_list, name='shared_settings'),
+    path('shared-settings/<str:uid>/<int:sid>/', shared_settings.shared_item, name='shared_settings_item'),
     path('live/candles/', market.candles, name='live_candles'),
     path('live/ingest/', market.ingest, name='live_ingest'),
     path('live/ticks/', market.ticks, name='live_ticks'),
@@ -142,7 +145,7 @@ urlpatterns = [
 # The merge branch's features: premium accounts with the extras only (core/access.py extras_only)
 def _guard_extras():
     from .access import extras_only
-    modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github}
+    modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github, shared_settings}
     names = {m.__name__ for m in modules}
     for p in urlpatterns:
         if getattr(p.callback, "__module__", "") in names and "<str:uid>" in str(p.pattern):

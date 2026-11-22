@@ -116,7 +116,13 @@ export function SubBar() {
       )}
     </div>
   );
-const onStrokeWidthChange = (id: string, width: number) => updateDrawing(id, { strokeWidth: width });
+// (Fib-type drawings draw their levels with levelsLineWidth — Settings → Style's "Levels line" — so the
+// toolbar's width sets that too; otherwise the toolbar showed 2px while the levels stayed 1px)
+const usesLevelsWidth = (d: any) => !!d && (d.levelsLineWidth !== undefined || /fib|gann|pitchfan/i.test(String(d.type || '')));
+const onStrokeWidthChange = (id: string, width: number) => {
+    const d = drawings.find(x => x.id === id) as any;
+    updateDrawing(id, usesLevelsWidth(d) ? { strokeWidth: width, levelsLineWidth: width } as any : { strokeWidth: width });
+  };
   const onColorChange = (id: string, color: string) => updateDrawing(id, { stroke: color });
   const onLockChange = (id: string, locked: boolean) => updateDrawing(id, { locked });
   
@@ -148,7 +154,7 @@ const onStrokeWidthChange = (id: string, width: number) => updateDrawing(id, { s
     if (selectedShapeId) updateDrawing(selectedShapeId, { fontSize: size });
   };
 
-  const [currentWidth, setCurrentWidth] = useState(selectedShape?.strokeWidth || 2);
+  const [currentWidth, setCurrentWidth] = useState((usesLevelsWidth(selectedShape) ? (selectedShape as any)?.levelsLineWidth : undefined) || selectedShape?.strokeWidth || 2);
   const [currentColor, setCurrentColor] = useState(selectedShape?.stroke || '#9b59b6');
   const [currentFillColor, setCurrentFillColor] = useState(selectedShape?.fill || '#ffffff');
   const [targetFillColor, setTargetFillColor] = useState(selectedShape?.targetFillColor || POSITION_TARGET_FILL);
@@ -472,7 +478,7 @@ const onStrokeWidthChange = (id: string, width: number) => updateDrawing(id, { s
   // Update currentWidth, currentColor, currentFillColor, and isLocked when selectedShape changes
   // Only trigger on shape ID change (not on every property update) to prevent re-render cascades
   useEffect(() => {
-    setCurrentWidth(selectedShape?.strokeWidth || 2);
+    setCurrentWidth((usesLevelsWidth(selectedShape) ? (selectedShape as any)?.levelsLineWidth : undefined) || selectedShape?.strokeWidth || 2);
     // Set blue as default color for trendlines, otherwise use shape color or default purple
     if (['trendline', 'ray', 'info_line', 'extended_line', 'trend_angle', 'horizontal_line', 'vertical_line', 'cross_line'].includes(selectedShapeType as string)) {
       setCurrentColor(selectedShape?.stroke || '#2962ff');

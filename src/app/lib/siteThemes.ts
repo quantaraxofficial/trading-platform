@@ -98,6 +98,20 @@ export const SITE_THEMES: SiteTheme[] = [
     canvas: { grid: "rgba(31, 45, 61, 0.07)", crosshair: "#8a9bb0", scaleText: "#1f2d3d", scaleLines: "#d8e1ec", watermark: "rgba(31, 45, 61, 0.15)" },
     candle: { up: "#0d9488", down: "#e11d48" },
   },
+  // Pink, red and purple: a soft light one and a deep dark one (rising candles purple, falling red, so
+  // the two stay easy to tell apart)
+  {
+    id: "blossom", name: "Blossom", base: "light",
+    palette: { bg: "#fff5f8", panel: "#fffafc", border: "#f5d0e0", gap: "#fbe4ee", text: "#4a1d3b", muted: "#a0708c", hover: "#fde7f0", active: "#f9d2e3", accent: "#c2185b", accentHover: "#ad1457", up: "#8e24aa", down: "#e53935" },
+    canvas: { grid: "rgba(245, 208, 224, 0.8)", crosshair: "#c48aa6", scaleText: "#4a1d3b", scaleLines: "#f5d0e0", watermark: "rgba(160, 112, 140, 0.2)" },
+    candle: { up: "#8e24aa", down: "#e53935" },
+  },
+  {
+    id: "orchid", name: "Orchid", base: "dark",
+    palette: { bg: "#1c0f1e", panel: "#251429", border: "#43243f", gap: "#311a33", text: "#f6dcef", muted: "#b28aa9", hover: "#341c37", active: "#4a2546", accent: "#ec4899", accentHover: "#db2777", up: "#c084fc", down: "#ff4d6d" },
+    canvas: { grid: "rgba(67, 36, 63, 0.75)", crosshair: "#a3769a", scaleText: "#f6dcef", scaleLines: "#43243f", watermark: "rgba(178, 138, 169, 0.2)" },
+    candle: { up: "#c084fc", down: "#ff4d6d" },
+  },
 ];
 
 export const siteThemeById = (id: string | undefined) => SITE_THEMES.find(t => t.id === id) ?? null;

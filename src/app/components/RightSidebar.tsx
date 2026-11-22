@@ -1,6 +1,7 @@
 "use client";
 
 import { TOURS, startTour } from "../lib/tours";
+import { FLOAT_EVENT } from "../lib/floatingPanels";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Wallet, Keyboard, Mail, Info, Tag, MessageCircle, BarChart3, Users, Compass } from "lucide-react";
@@ -134,7 +135,8 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
       <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
         {panels.map(p => (
           <div key={p.id} className="tv-tooltip-container">
-            <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => onPanelChange(p.id)} aria-label={p.tooltip} aria-pressed={isActive(p.id)} data-name={`right-toolbar-${p.id}`} style={{ position: "relative" }}>
+            <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => onPanelChange(p.id)}
+              onDoubleClick={extras ? () => window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: p.id } })) : undefined} aria-label={p.tooltip} aria-pressed={isActive(p.id)} data-name={`right-toolbar-${p.id}`} style={{ position: "relative" }}>
               {p.icon}
               {p.id === "alerts" && unread > 0 && (
                 <span data-testid="alerts-badge" style={{ position: "absolute", top: 3, right: 3, minWidth: 16, height: 16, padding: "0 4px", boxSizing: "border-box", borderRadius: 8, background: "#f23645", color: "#fff", fontSize: 11, lineHeight: "16px", fontWeight: 600, pointerEvents: "none" }}>{unread > 99 ? "99+" : unread}</span>

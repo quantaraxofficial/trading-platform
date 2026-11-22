@@ -10,6 +10,7 @@
 
 import { trackFeature } from "@/app/lib/featureUse";
 import { usePremiumExtras } from '@/lib/access';
+import SharedSettingsDialog from './SharedSettingsDialog';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -781,7 +782,10 @@ function SettingsFileButtons({ c, account, uid, onDialog }: { c: Colors; account
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  useEffect(() => { onDialog(!!pending || !!error); }, [pending, error]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Shared settings: premium with the extras (components/SharedSettingsDialog)
+  const extras = usePremiumExtras();
+  const [sharing, setSharing] = useState(false);
+  useEffect(() => { onDialog(!!pending || !!error || sharing); }, [pending, error, sharing]); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { if (!busy) { setPending(null); setError(null); } };
   const btn: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 6, height: 34, padding: '0 10px', borderRadius: 6, border: `1px solid ${c.border}`, background: 'transparent', color: c.text, fontSize: 14, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
   const download = async () => {
@@ -820,6 +824,15 @@ function SettingsFileButtons({ c, account, uid, onDialog }: { c: Colors; account
           Import
         </button>
       </Tip>
+      {extras && signedIn && (
+        <Tip text="Share your settings on your account, or use another trader's" placement="top" maxWidth={260}>
+          <button type="button" style={btn} onClick={() => setSharing(true)} aria-label="Shared settings" data-name="settings-shared">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden><circle cx="13" cy="4" r="2" /><circle cx="5" cy="9" r="2" /><circle cx="13" cy="14" r="2" /><path d="M6.8 8 11.2 5M6.8 10l4.4 3" /></svg>
+            Shared
+          </button>
+        </Tip>
+      )}
+      {sharing && uid && <SharedSettingsDialog c={c} uid={uid} accountName={account?.name} onClose={() => setSharing(false)} />}
       <input ref={input} type="file" accept=".json,application/json" style={{ display: 'none' }} aria-label="Settings file" onChange={e => onFile(e.target.files?.[0])} />
       {(pending || error) && <ImportDialog c={c} onClose={close}>
         {error ? <>

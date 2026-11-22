@@ -80,7 +80,8 @@ CHART_TYPES = {"candle": "candles", "hollowCandle": "hollow candles", "volCandle
 THEMES = {"classic-light": ("classic", "light", "Classic light"), "classic-dark": ("classic", "dark", "Classic dark"),
           "midnight": ("midnight", "dark", "Midnight"), "ocean": ("ocean", "dark", "Ocean"), "forest": ("forest", "dark", "Forest"),
           "sunset": ("sunset", "dark", "Sunset"), "graphite": ("graphite", "dark", "Graphite"), "contrast": ("contrast", "dark", "High contrast"),
-          "sepia": ("sepia", "light", "Sepia"), "arctic": ("arctic", "light", "Arctic")}
+          "sepia": ("sepia", "light", "Sepia"), "arctic": ("arctic", "light", "Arctic"),
+          "blossom": ("blossom", "light", "Blossom"), "orchid": ("orchid", "dark", "Orchid")}
 LENGTH_UNITS = {"hours", "days", "weeks", "months", "years"}
 
 # (kept short: the free tier counts tokens per minute and per day, and this goes with every request)

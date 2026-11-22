@@ -15,6 +15,8 @@
 
 import { trackFeature } from "@/app/lib/featureUse";
 import { usePremiumExtras } from "@/lib/access";
+import { useFloating, dockPanel, FLOAT_EVENT } from "../lib/floatingPanels";
+import FloatHandles, { floatBox } from "./FloatHandles";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
@@ -251,6 +253,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   const uid = user?.uid;
   // The merge branch's editor features (publishing, the optimizer, GitHub, Python / MQL5): premium with the extras
   const extras = usePremiumExtras();
+  const floatingNow = useFloating();
   const author = user ? (user.displayName || user.email?.split("@")[0] || "").replace(/\s+/g, "_") || null : null;
   const dock = pineDock.useValue();
   const settings = pineEditorSettings.useValue();
@@ -998,9 +1001,19 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   // --- Overlay / split view ---
   const split = mode === "split";
   const full = split && dock.maximized;
+  // Popped out (premium with the extras, lib/floatingPanels): a window anywhere on the screen
+  const fl = extras ? floatingNow.pine : undefined;
   return (
-    <div ref={panelRef} data-testid="pine-panel" data-dock={mode}
-      style={{
+    <div ref={panelRef} data-testid="pine-panel" data-dock={mode} data-float-src="pine"
+      onDoubleClick={e => {
+        // (a double-click on an empty part of its header pops it out, or puts it back)
+        const t = e.target as HTMLElement;
+        if (!extras || t.closest("button, input, textarea, select, a, .monaco-editor, [contenteditable]")) return;
+        if (e.clientY - e.currentTarget.getBoundingClientRect().top > 64) return;
+        if (fl) dockPanel("pine"); else window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: "pine" } }));
+      }}
+      style={fl ? { ...floatBox(fl), display: visible ? "flex" : "none", flexDirection: "column", background: p.bg, color: p.text,
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif" } : {
         position: "fixed", top: 0, bottom: 0, right: 0, width: full ? "100vw" : width, maxWidth: "100vw",
         display: visible ? "flex" : "none", flexDirection: "column", background: p.bg, color: p.text, zIndex: 2100,
         boxShadow: split ? "none" : isDark ? "-1px 0 0 #2a2e39" : "-1px 0 0 #ebebeb",
@@ -1008,8 +1021,9 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
         fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif",
       }}>
       {styles}
+      {fl && <FloatHandles id="pine" rect={fl} label="Pine Editor" />}
       {/* Resize from the left edge (the grip TradingView shows mid-height) */}
-      {!full && (
+      {!full && !fl && (
         <div data-name="pine-resize" onMouseDown={startResize} style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 16, cursor: "ew-resize", zIndex: 2 }}>
           <div style={{ position: "absolute", left: 12, top: "50%", width: 4, height: 76, marginTop: -38, borderRadius: 2, background: isDark ? "#4a4a4a" : "#9c9c9c" }} />
         </div>

@@ -1301,3 +1301,23 @@ class FaqVote(models.Model):
 
     def __str__(self):
         return f"{self.question}: {'helpful' if self.helpful else 'not helpful'}"
+
+
+class SharedSettings(models.Model):
+    """A settings file someone published on their account (core/shared_settings.py): their chart look,
+    site theme, layout, floating panels, templates… (lib/settingsTransfer's file, without private parts),
+    for other premium accounts to find and apply"""
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='shared_settings')
+    name = models.CharField(max_length=80)
+    description = models.CharField(max_length=300, blank=True)
+    data = models.JSONField()
+    size = models.IntegerField(default=0)
+    uses = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def __str__(self):
+        return f"{self.owner.name}: {self.name}"

@@ -51,6 +51,10 @@ import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
 import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
 import { chartSettings } from "./lib/chartSettings";
 import { usePremiumExtras } from "@/lib/access";
+import { setIntervalSymbol } from "./lib/intervals";
+import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVENT } from "./lib/floatingPanels";
+import FloatingPanel from "./components/FloatingPanel";
+import FloatHandles, { floatBox } from "./components/FloatHandles";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
 import VoicePanel from "./components/VoicePanel";
 import VoiceBridge from "./components/VoiceBridge";
@@ -256,7 +260,11 @@ function AppLayout() {
     prevPineVisible.current = pineVisible; prevCalVisible.current = calVisible;
   }, [pineVisible, calVisible, pine.mode]);
   const calSplitW = calVisible && cal.mode === "split" && !cal.maximized ? (cal.width || defaultCalendarWidth()) : 0;
-  const splitW = Math.max(calSplitW, pineVisible && pine.mode === "split" && !pine.maximized ? (pine.width || defaultPineWidth()) : 0);
+  // The merge branch's features (chats, community, layout redesign, floating…): premium with the extras
+  const extras = usePremiumExtras();
+  // Floating panels, chart, Pine Editor, bottom panel (lib/floatingPanels)
+  const floating = useFloating();
+  const splitW = Math.max(calSplitW, pineVisible && pine.mode === "split" && !pine.maximized && !(extras && floating.pine) ? (pine.width || defaultPineWidth()) : 0);
   const layoutW = winW - splitW;
   const headerRef = useFitHeader();
   const layoutWidthClass = splitW ? `${layoutW <= 1150 ? "tv-lw-1150" : ""} ${layoutW <= 1000 ? "tv-lw-1000" : ""}` : "";
@@ -675,8 +683,27 @@ function AppLayout() {
   }, [isStateLoaded, accessPlan, selectedInterval, activeIndicators.length, workingLayout?.cells.length, inCollabChart]);
   // "Save this replay" is kept in the account: load this user's (and send any saved here before)
   useEffect(() => { setSavedReplayUser(user?.uid ?? null); }, [user?.uid]);
+  // (which second timeframes build: every one for crypto, lib/intervals)
+  setIntervalSymbol(symbol);
   // The merge branch's features (chats, community, layout redesign…): premium with the extras
-  const extras = usePremiumExtras();
+  // Floating panels (premium with the extras): which float, and the dock they pop out of
+  const dockRef = useRef<HTMLElement | null>(null);
+  const activePanelRef = useRef<string>("");
+  activePanelRef.current = activeSidebarPanel;
+  useEffect(() => {
+    const on = (e: Event) => {
+      const id = (e as CustomEvent).detail?.id;
+      if (!extras || typeof id !== "string" || !id) return;
+      if (isFloating(id)) { dockPanel(id); setActiveSidebarPanel(id); setRightPanel(true); return; }
+      const src = PANEL_TITLES[id] ? dockRef.current : document.querySelector<HTMLElement>(`[data-float-src="${id}"]`);
+      floatPanel(id, src?.getBoundingClientRect());
+      // (the dock closes when the panel it showed pops out)
+      if (PANEL_TITLES[id] && (activePanelRef.current === id || (!activePanelRef.current && id === "watchlist"))) setRightPanel(false);
+    };
+    window.addEventListener(FLOAT_EVENT, on);
+    return () => window.removeEventListener(FLOAT_EVENT, on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extras]);
   // Links from the Community pages: /?chat=<token> opens that one-to-one chat; /?addScript=<id>
   // adds a published script to the chart once its bars are in
   useEffect(() => {
@@ -1244,6 +1271,17 @@ function AppLayout() {
     widgetLayoutTemplates.set(t => ({ items: [...t.items, { id: `lt${Date.now()}`, name, layout, createdAt: Date.now() }] }));
   };
 
+  // A right-hand panel's contents, docked or floating (null: not available to this account)
+  const renderPanel = (id: string): React.ReactNode =>
+    id === "alerts" ? <AlertsSidebar />
+      : id === "object_tree" ? <ObjectTreePanel />
+      : id === "collab" ? <CollabPanel onShare={() => setShowCollabDialog(true)} />
+      : id === "chats" ? (extras ? <ChatsPanel open={openChat} onOpen={setOpenChat} /> : null)
+      : id === "notifications" ? (extras ? <NotificationsPanel /> : null)
+      : id === "backtest_sessions" ? <BacktestSessionsPanel />
+      : id === "voice" ? (voiceAllowed ? <VoicePanel /> : null)
+      : <RightToolbar symbol={symbol} onSymbolChange={setSymbol} />;
+
   return (
     <div
       className={`${styles.layout} ${layoutWidthClass}`}
@@ -1263,7 +1301,8 @@ function AppLayout() {
       }}
     >
       {!panelsHidden && (
-        <header className={`${styles.topbar} tv-chart-header`} ref={headerRef} data-widget="topbar" style={app ? { ...widgetStyle("topbar"), height: 0, minHeight: 0, padding: 0, overflow: "hidden", border: 0 } : widgetStyle("topbar")}>
+        <header className={`${styles.topbar} tv-chart-header`} ref={headerRef}
+          onDoubleClick={e => { if (extras && blankTarget(e)) window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: "chart" } })); }} data-widget="topbar" style={app ? { ...widgetStyle("topbar"), height: 0, minHeight: 0, padding: 0, overflow: "hidden", border: 0 } : widgetStyle("topbar")}>
           <TopBar
             theme={theme}
             toggleTheme={toggleTheme}
@@ -1300,7 +1339,10 @@ function AppLayout() {
         </aside>
       )}
 
-      <main className={styles.mainChart} style={area ? { position: "fixed", left: area.x, top: area.y, width: area.w, height: area.h, gridColumn: "auto", gridRow: "auto" } : undefined}>
+      <main className={styles.mainChart} data-float-src="chart"
+        style={extras && floating.chart ? floatBox(floating.chart, { background: "var(--tv-color-pane-bg)" })
+          : area ? { position: "fixed", left: area.x, top: area.y, width: area.w, height: area.h, gridColumn: "auto", gridRow: "auto" } : undefined}>
+        {extras && floating.chart && <FloatHandles id="chart" rect={floating.chart} label="Chart" />}
         {(() => {
           // Layout setup: each chart's cell; the full chart sits in the active one (moved, not
           // remounted, when another chart is clicked), the others are SecondaryCharts
@@ -1392,28 +1434,23 @@ function AppLayout() {
       </main>
 
       {!panelsHidden && !app && showRightPanel && (
-        <aside className={styles.rightToolbar} data-widget="panel" style={widgetStyle("panel")}>
-          {dockedTicketOpen ? (
-            <DockedTradingPanel />
-          ) : activeSidebarPanel === "alerts" ? (
-            <AlertsSidebar />
-          ) : activeSidebarPanel === "object_tree" ? (
-            <ObjectTreePanel />
-          ) : activeSidebarPanel === "collab" ? (
-            <CollabPanel onShare={() => setShowCollabDialog(true)} />
-          ) : activeSidebarPanel === "chats" && extras ? (
-            <ChatsPanel open={openChat} onOpen={setOpenChat} />
-          ) : activeSidebarPanel === "notifications" && extras ? (
-            <NotificationsPanel />
-          ) : activeSidebarPanel === "backtest_sessions" ? (
-            <BacktestSessionsPanel />
-          ) : activeSidebarPanel === "voice" && voiceAllowed ? (
-            <VoicePanel />
-          ) : (
-            <RightToolbar symbol={symbol} onSymbolChange={setSymbol} />
-          )}
+        <aside ref={dockRef} className={styles.rightToolbar} data-widget="panel" style={widgetStyle("panel")}
+          onDoubleClick={e => {
+            // (premium with the extras: double-clicking the panel's top pops it out — not on its buttons or fields)
+            const t = e.target as HTMLElement;
+            if (!extras || dockedTicketOpen || t.closest("input, textarea, button, a, select, [contenteditable]")) return;
+            if (e.clientY - e.currentTarget.getBoundingClientRect().top > 44) return;
+            window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: activeSidebarPanel || "watchlist" } }));
+          }}>
+          {dockedTicketOpen ? <DockedTradingPanel /> : renderPanel(activeSidebarPanel)}
         </aside>
       )}
+
+      {/* Panels popped out of the dock (premium with the extras: lib/floatingPanels) */}
+      {extras && !app && Object.entries(floating).map(([id, r]) => {
+        const body = renderPanel(id);
+        return body && <FloatingPanel key={id} id={id} title={PANEL_TITLES[id] || "Panel"} rect={r}>{body}</FloatingPanel>;
+      })}
 
       {!panelsHidden && !app && (
         <aside className={styles.rightSidebar} data-widget="sidebar" style={widgetStyle("sidebar")}>
@@ -1421,6 +1458,8 @@ function AppLayout() {
           <RightSidebar
             activePanel={showRightPanel ? activeSidebarPanel : null}
             onPanelChange={(id) => {
+              // (a floating panel: its window comes to the front)
+              if (extras && floating[id]) { bringToFront(id); return; }
               if (id === activeSidebarPanel && showRightPanel && !dockedTicketOpen) { setRightPanel(false); return; }
               setActiveSidebarPanel(id);
               setRightPanel(true);
@@ -1434,7 +1473,11 @@ function AppLayout() {
         </aside>
       )}
 
-      <footer className={styles.bottomPanel} data-widget="bottom" ref={footerRef} style={app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : widgetStyle("bottom")}>
+      <footer className={styles.bottomPanel} data-widget="bottom" data-float-src="bottom" ref={footerRef}
+        onDoubleClick={e => { if (extras && !app && !floating.bottom && !blankTarget(e)) return; if (extras && !app && !floating.bottom) window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: "bottom" } })); }}
+        style={extras && !app && floating.bottom ? floatBox(floating.bottom, { background: "var(--tv-color-pane-bg)", display: "flex", flexDirection: "column" })
+          : app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : widgetStyle("bottom")}>
+        {extras && !app && floating.bottom && <FloatHandles id="bottom" rect={floating.bottom} label="Bottom panel" />}
         <BottomPanel theme={theme} interval={selectedInterval} />
       </footer>
 
@@ -1620,6 +1663,15 @@ function AppLayout() {
     </div>
   );
 }
+
+// A double-click on an empty part of a bar (not on a button, field, link or menu): pops it out
+const blankTarget = (e: React.MouseEvent) => !(e.target as HTMLElement).closest("button, input, textarea, select, a, [role=menu], [role=menuitem], [contenteditable], canvas");
+
+// The right-hand panels' names, for their floating windows' title bars
+const PANEL_TITLES: Record<string, string> = {
+  watchlist: "Watchlist", alerts: "Alerts", object_tree: "Object tree", collab: "Collab", chats: "Chats",
+  notifications: "Notifications", backtest_sessions: "Backtest sessions", voice: "Voice assistant",
+};
 
 export default function Home() {
   return (

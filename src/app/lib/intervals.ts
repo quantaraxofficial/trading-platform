@@ -1,3 +1,4 @@
+import { isCryptoSymbol } from "./cryptoSymbols";
 // Chart intervals as the app writes them ("30s", "15min", "4h", "1day", "2week", "3month", "10r",
 // "100t"), with TradingView's names for them ("15 minutes", "15m"), their length, the interval
 // menu's standard sections and the user's custom intervals (TradingView's "Add custom interval").
@@ -94,11 +95,16 @@ export function sectionOf(v: string): SectionId | null {
 // hours, days, weeks or months, resampled on the server from its native bars) and the MT5 feed
 // (30- and 15-second bars: 15s, 30s, 45s); there is no tick-by-tick feed, so tick and range bars
 // and the other second intervals can't be built.
+// The chart's symbol (ChartApp sets it): our crypto pairs have every second stored, so any number of
+// seconds (1s, 5s, 10s…) builds for them; the rest have 15- and 30-second bars only
+let chartSymbol = "";
+export function setIntervalSymbol(symbol: string) { chartSymbol = symbol || ""; }
+
 export function isIntervalAvailable(v: string): boolean {
   const p = parseInterval(v);
   if (!p) return false;
   if (p.unit === "t" || p.unit === "r") return false;
-  if (p.unit === "s") return p.n === 15 || p.n === 30 || p.n === 45;
+  if (p.unit === "s") return isCryptoSymbol(chartSymbol) ? p.n >= 1 && p.n <= 3600 : p.n === 15 || p.n === 30 || p.n === 45;
   return true;
 }
 
