@@ -57,6 +57,28 @@ export const COMMUNITY_SCRIPTS: CommunityScript[] = [
   {"name": "VWAP Price Channel", "author": "SamRecio", "file": "61fc0dbb24854b5788c601d0f3a6818d.pine", "url": "https://www.tradingview.com/script/Psnjpa2Y/", "kind": "indicator"},
   {"name": "Whale Liquidity and Absorption Profile [AlgoAlpha]", "author": "AlgoAlpha", "file": "f799214ad7f14c1ba35f5ce04ab7c640.pine", "url": "https://www.tradingview.com/script/cWm8UcfQ/", "kind": "indicator"},
   {"name": "Wyckoff Schematic by Kingshuk Ghosh", "author": "kingshukghosh71", "file": "2294300b883341df98a4a7d7213579b3.pine", "url": "https://www.tradingview.com/script/gQynUonZ/", "kind": "indicator"},
+  // Community strategies (open source, MPL 2.0; checked to run and trade in our engine, 2026-11-22)
+  {"name":"Сalculation a position size based on risk","author":"adolgov","file":"c1ac630e060402bc0a2316341fbad766.pine","url":"https://www.tradingview.com/script/hoCPm5UY-%D0%A1alculation-a-position-size-based-on-risk/","kind":"strategy"},
+  {"name":"How To Set Time Ranges","author":"allanster","file":"da51197bf1f6bf884c5ec3b9bd007448.pine","url":"https://www.tradingview.com/script/xAEG4ZJG-How-To-Set-Backtest-Time-Ranges/","kind":"strategy"},
+  {"name":"Gaussian Trend Targets Strategy","author":"blitz_algo","file":"93811329726c6908b7d529489c9e870c.pine","url":"https://www.tradingview.com/script/YdPN7mVe-Gaussian-Trend-Targets-Supertrend-Strategy-w-3R-Exits/","kind":"strategy"},
+  {"name":"Checklist Edge 2.0","author":"ChecklistTrader3951","file":"cc6368cd6fa367f8365ef810b69f71d3.pine","url":"https://www.tradingview.com/script/hyPUZuiH-Checklist-Edge-2-0/","kind":"strategy"},
+  {"name":"Simple MA Cross Strategy","author":"cryptosquanch","file":"5def5da6ac8eefd0fa556bf445c68859.pine","url":"https://www.tradingview.com/script/A0pTDb3g-Simple-MA-Cross-Strategy/","kind":"strategy"},
+  {"name":"ICT HTF Liquidity Reversal Strategy","author":"brutaltraderyt","file":"caf0f803f22ddd36cbf93985f8e5f1e8.pine","url":"https://www.tradingview.com/script/8PUtKf8P-ICT-HTF-Liquidity-Reversal-Strategy/","kind":"strategy"},
+  {"name":"3 EMA + RSI Filtered","author":"TomQuixote","file":"4609875c17f3de6720379d1a0003caca.pine","url":"https://www.tradingview.com/script/xiBalmL5-3-EMA-RSI-Filtered/","kind":"strategy"},
+  {"name":"UT Bot Strategy with Risk Management [TradeIQ]","author":"Tradeiqofficial","file":"75b0b690c305ad78aedb74e41286905a.pine","url":"https://www.tradingview.com/script/pWT8wmAC-UT-Bot-Strategy-with-Risk-Management-TradeIQ/","kind":"strategy"},
+  {"name":"Displaced Donchian Decycler Strategy","author":"blitz_algo","file":"553bd147c5310beaa73b27773bf643d0.pine","url":"https://www.tradingview.com/script/LkgKT3TG-Displaced-Donchian-Decycler-Trend-Breakout-Strategy-with-MFI/","kind":"strategy"},
+  {"name":"Opening Candle Breakout [OCB] Strategy","author":"elpips","file":"8e7690a5b6723abd9cf9b65d311884be.pine","url":"https://www.tradingview.com/script/kp2hYvG9/","kind":"strategy"},
+  // (older Pine, v4: read with today's names, lib/pineLegacy)
+  {"name":"How to use Leverage and Margin in PineScript","author":"Peter_O","file":"324b2bfa12536bb62e77a307e365ad77.pine","url":"https://www.tradingview.com/script/9Iwinz7I-How-to-use-Leverage-and-Margin-in-PineScript/","kind":"strategy"},
+  {"name":"Stop loss and Take Profit in $$ example","author":"adolgov","file":"5532956fec8c3c698027e6cf5febf3bd.pine","url":"https://www.tradingview.com/script/IHVPG6TS-Stop-loss-and-Take-Profit-in-example/","kind":"strategy"},
+  {"name":"PMax Explorer","author":"KivancOzbilgic","file":"d279fdb9c6abf2593fed66c794d1ac73.pine","url":"https://www.tradingview.com/script/nHGK4Qtp/","kind":"strategy"},
+  {"name":"Gap Filling Strategy","author":"alexgrover","file":"63473d3e3f56248a4d0ed602ad910e2b.pine","url":"https://www.tradingview.com/script/ghocsiv7-Gap-Filling-Strategy/","kind":"strategy"},
+  // (need the trade-history functions, Pine's line wrapping and two libraries in /pine-libs/)
+  {"name":"Bjorgum Double Tap","author":"Bjorgum","file":"78a5b1503133e9838ab55e4624f9033f.pine","url":"https://www.tradingview.com/script/rLkjr2sQ-Bjorgum-Double-Tap/","kind":"strategy"},
+  {"name":"Traling.SL.Target","author":"Sharad_Gaikwad","file":"d978dd6b638f9e667885d9b9ffa3a144.pine","url":"https://www.tradingview.com/script/4jxYYaGU-Traling-SL-Target/","kind":"strategy"},
+  {"name":"Yearly Performance Table - Demo","author":"Ku_Hero","file":"5833c53b7bc568558d3f356d1fab7586.pine","url":"https://www.tradingview.com/script/q0YAyVvv-Yearly-Performance-Table-Demo/","kind":"strategy"},
+  {"name":"Strategy Trade Excursion Report - Demo","author":"Ku_Hero","file":"3cc3e887bd411787d05ba0a0231495ec.pine","url":"https://www.tradingview.com/script/8bOkq89X/","kind":"strategy"},
+  {"name":"Cost Reality Check: EMA Cross Before and After Fees","author":"harrell.jordon","file":"d45fa89935b50b2eb689feb1535092a4.pine","url":"https://www.tradingview.com/script/psPN4gHb-Cost-Reality-Check-EMA-Cross-Before-and-After-Fees/","kind":"strategy"},
 ];
 
 export const communityScriptByName = (name: string) => COMMUNITY_SCRIPTS.find((s) => s.name === name);

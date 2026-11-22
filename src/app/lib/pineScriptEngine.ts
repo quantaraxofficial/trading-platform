@@ -1,5 +1,6 @@
 import { PINE_CATALOG } from "./pineCatalog";
 import * as B from "./pineBuiltins";
+import { modernizePine } from "./pineLegacy";
 // A small, self-contained Pine Script (v5/v6-ish) interpreter.
 // It supports the subset of the language that shows up in typical simple
 // indicators/strategies: variable assignment (`=`, `:=`, `var`, typed
@@ -1020,6 +1021,13 @@ function mergeIndentContinuations(lines: Line[]): Line[] {
       }
     }
     if (!startsBlock(cur.text)) {
+      // Pine's own wrapping: a line ending in an operator goes on to the next line when that one's
+      // indent isn't a multiple of 4 (a continuation), however deep (`m > 0 ?` / 3 spaces in, or a
+      // `+`-joined string run at the same 9 spaces)
+      while (j < lines.length && /(\band|\bor|\bnot|[-+*\/%?:,=<>(])\s*$/.test(text) && lines[j].indent % 4 !== 0 && lines[j].indent > 0) {
+        text += " " + lines[j].text;
+        j++;
+      }
       while (j < lines.length && lines[j].indent > cur.indent) {
         text += " " + lines[j].text;
         j++;
@@ -1399,7 +1407,23 @@ function truthy(v: any): boolean {
 const CORE_IDENTS = new Set(["close", "open", "high", "low", "volume", "hl2", "hlc3", "ohlc4", "hlcc4", "bar_index", "na", "time", "time_close",
   "true", "false", "last_bar_index", "timenow", "year", "month", "dayofmonth", "dayofweek", "hour", "minute", "second", "time_tradingday"]);
 
+// Pine's `break` / `continue` in a loop's body: read as a statement, they end the loop or skip to its
+// next round (the loops below catch them; outside a loop they do nothing)
+const LOOP_BREAK = { loop: "break" }, LOOP_CONTINUE = { loop: "continue" };
+let loopDepth = 0;
+function loopSignal(name: string): void {
+  if (loopDepth > 0) throw name === "break" ? LOOP_BREAK : LOOP_CONTINUE;
+}
+// One round of a loop's body: false when a `break` ended the loop
+function loopRound(run: () => void): boolean {
+  loopDepth++;
+  try { run(); return true; }
+  catch (e) { if (e === LOOP_BREAK) return false; if (e === LOOP_CONTINUE) return true; throw e; }
+  finally { loopDepth--; }
+}
+
 function resolveIdent(name: string, ctx: Ctx): any {
+  if (name === "break" || name === "continue") { loopSignal(name); return NaN; }
   // Fast path: an ordinary variable of the script (most reads)
   if (!CORE_IDENTS.has(name) && name.indexOf(".") < 0) {
     if (own(ctx.vars, name)) return ctx.vars[name];
@@ -1652,13 +1676,13 @@ function execForStmt(s: Extract<Stmt, { type: "for" }>, ctx: Ctx, exec: (stmts: 
   if (stepV > 0) {
     for (let i = fromV; i <= toV; i += stepV) {
       ctx.vars[s.varName] = i;
-      exec(s.body, ctx);
+      if (!loopRound(() => exec(s.body, ctx))) break;
       if (++iter > LOOP_LIMIT) throw new PineError("Loop iteration limit exceeded (possible infinite loop)", "CE90003");
     }
   } else {
     for (let i = fromV; i >= toV; i += stepV) {
       ctx.vars[s.varName] = i;
-      exec(s.body, ctx);
+      if (!loopRound(() => exec(s.body, ctx))) break;
       if (++iter > LOOP_LIMIT) throw new PineError("Loop iteration limit exceeded (possible infinite loop)", "CE90003");
     }
   }
@@ -1667,7 +1691,7 @@ function execForStmt(s: Extract<Stmt, { type: "for" }>, ctx: Ctx, exec: (stmts: 
 function execWhileStmt(s: Extract<Stmt, { type: "while" }>, ctx: Ctx, exec: (stmts: Stmt[], ctx: Ctx) => any): void {
   let iter = 0;
   while (truthy(evalNode(s.cond, ctx))) {
-    exec(s.body, ctx);
+    if (!loopRound(() => exec(s.body, ctx))) break;
     if (++iter > LOOP_LIMIT) throw new PineError("Loop iteration limit exceeded (possible infinite loop)", "CE90003");
   }
 }
@@ -1704,11 +1728,11 @@ function execForIn(s: Extract<Stmt, { type: "forin" }>, ctx: Ctx, exec: (stmts: 
   const entries: [any, any][] | null = isMap ? Array.from(coll.m.entries()) : null;
   const items: any[] = entries ? entries.map(e => e[1]) : Array.isArray(coll) ? coll.slice() : isMatrix(coll) ? coll.data.map((r) => r.slice()) : [];
   if (items.length > LOOP_LIMIT) throw new PineError("Loop iteration limit exceeded (possible infinite loop)", "CE90003");
-  items.forEach((item, i) => {
+  for (let i = 0; i < items.length; i++) {
     if (s.idxVar) ctx.vars[s.idxVar] = entries ? entries[i][0] : i;
-    ctx.vars[s.valVar] = item;
-    exec(s.body, ctx);
-  });
+    ctx.vars[s.valVar] = items[i];
+    if (!loopRound(() => exec(s.body, ctx))) break;
+  }
 }
 
 // A variable's value per bar is kept only when the program reads it back with `name[n]`
@@ -1758,6 +1782,7 @@ function execFunctionBody(stmts: Stmt[], ctx: Ctx): any {
           break;
       }
     } catch (err) {
+      if (err === LOOP_BREAK || err === LOOP_CONTINUE) throw err;   // (a loop's break / continue, on its way to the loop)
       if (err instanceof PineError) { if (err.line === undefined) err.line = s.line; throw err; }
       const wrapped = new PineError(err instanceof Error ? err.message : String(err), "CE90001");
       wrapped.line = s.line;
@@ -3207,6 +3232,56 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
     case "strategy.closedtrades.entry_price": { const t = ctx.strategyState.closedTrades[Math.round(argAt(0))]; return t ? t.entryPrice : NaN; }
     case "strategy.closedtrades.exit_price": { const t = ctx.strategyState.closedTrades[Math.round(argAt(0))]; return t ? t.exitPrice : NaN; }
     case "strategy.closedtrades.size": { const t = ctx.strategyState.closedTrades[Math.round(argAt(0))]; return t ? (t.type === "Long" ? t.qty : -t.qty) : NaN; }
+    // The rest of a closed trade's record (times in ms, as Pine's)
+    case "strategy.closedtrades.entry_time": case "strategy.closedtrades.exit_time": case "strategy.closedtrades.entry_bar_index":
+    case "strategy.closedtrades.exit_bar_index": case "strategy.closedtrades.entry_id": case "strategy.closedtrades.exit_id":
+    case "strategy.closedtrades.entry_comment": case "strategy.closedtrades.exit_comment": case "strategy.closedtrades.commission":
+    case "strategy.closedtrades.profit_percent": case "strategy.closedtrades.max_runup": case "strategy.closedtrades.max_drawdown":
+    case "strategy.closedtrades.max_runup_percent": case "strategy.closedtrades.max_drawdown_percent": {
+      const t = ctx.strategyState.closedTrades[Math.round(argAt(0))];
+      if (!t) return name.endsWith("_id") || name.endsWith("_comment") ? "" : NaN;
+      const cost = t.entryPrice * t.qty || 1;
+      switch (name.slice("strategy.closedtrades.".length)) {
+        case "entry_time": return t.entryTime * 1000;
+        case "exit_time": return t.exitTime * 1000;
+        case "entry_bar_index": return t.entryBar;
+        case "exit_bar_index": return t.exitBar;
+        case "entry_id": return t.entrySignal;
+        case "exit_id": return t.exitSignal;
+        case "entry_comment": case "exit_comment": return "";
+        case "commission": return t.commission;
+        case "profit_percent": return t.returnPct;
+        case "max_runup": return t.favorableExcursion;
+        case "max_drawdown": return t.adverseExcursion;
+        case "max_runup_percent": return (t.favorableExcursion / cost) * 100;
+        default: return (t.adverseExcursion / cost) * 100;
+      }
+    }
+    // The open trade (one at a time here: index 0)
+    case "strategy.opentrades.entry_time": case "strategy.opentrades.entry_price": case "strategy.opentrades.entry_bar_index":
+    case "strategy.opentrades.entry_id": case "strategy.opentrades.entry_comment": case "strategy.opentrades.size":
+    case "strategy.opentrades.profit": case "strategy.opentrades.profit_percent": case "strategy.opentrades.commission":
+    case "strategy.opentrades.max_runup": case "strategy.opentrades.max_drawdown": {
+      const p = Math.round(argAt(0)) === 0 ? ctx.strategyState.position : null;
+      if (!p) return name.endsWith("_id") || name.endsWith("_comment") ? "" : NaN;
+      const sign = p.direction === "long" ? 1 : -1, pnl = (ctx.bar.close - p.entryPrice) * p.qty * sign;
+      switch (name.slice("strategy.opentrades.".length)) {
+        case "entry_time": return p.entryTime * 1000;
+        case "entry_price": return p.entryPrice;
+        case "entry_bar_index": return p.entryBar;
+        case "entry_id": return p.id;
+        case "entry_comment": return "";
+        case "size": return p.qty * sign;
+        case "profit": return pnl;
+        case "profit_percent": return (pnl / (p.entryPrice * p.qty || 1)) * 100;
+        case "commission": return 0;
+        case "max_runup": return p.maxFavorable;
+        default: return p.maxAdverse;
+      }
+    }
+    // Amounts between the account's currency and the symbol's: both are USD here (gold, forex vs USD,
+    // US stocks, crypto in USDT), so the amount itself
+    case "strategy.convert_to_symbol": case "strategy.convert_to_account": return argAt(0);
 
     default: {
       const g = ctx.globalCtx || ctx;
@@ -3275,6 +3350,7 @@ function buildCompiled(node: Expr): Compiled {
     case "ident": {
       const n = node.name;
       switch (n) {
+        case "break": case "continue": return () => { loopSignal(n); return NaN; };
         case "close": return (ctx) => ctx.bar.close;
         case "open": return (ctx) => ctx.bar.open;
         case "high": return (ctx) => ctx.bar.high;
@@ -3430,9 +3506,14 @@ const KNOWN_IGNORED_CALLS = new Set(["bgcolor", "alertcondition", "alert", "barc
 function execExprStatement(node: Expr, ctx: Ctx) {
   if (node.type === "switch") { evalSwitch(node, ctx); return; }
   if (node.type === "mcall") { evalNode(node, ctx); return; }
+  // `break` / `continue` (a statement of their own)
+  if (node.type === "ident" && (node.name === "break" || node.name === "continue")) { loopSignal(node.name); return; }
   if (node.type !== "call") return;
   const name = node.name;
   const argAt = (i: number) => (node.args[i] !== undefined ? evalNode(node.args[i], ctx) : undefined);
+  // The older `when = cond` of strategy.entry / exit / close / close_all / order / cancel: the order is
+  // only placed on a bar where it's true (ignoring it placed one on every bar)
+  if (node.namedArgs.when !== undefined && name.startsWith("strategy.") && !truthy(evalNode(node.namedArgs.when, ctx))) return;
 
   // An argument by position or Pine parameter name (plot(series, title, color, linewidth, style, …))
   const arg = (i: number, key: string): any => {
@@ -3685,6 +3766,7 @@ function execStmts(stmts: Stmt[], ctx: Ctx) {
           break;
       }
     } catch (err) {
+      if (err === LOOP_BREAK || err === LOOP_CONTINUE) throw err;   // (a loop's break / continue, on its way to the loop)
       if (err instanceof PineError) { if (err.line === undefined) err.line = s.line; throw err; }
       const wrapped = new PineError(err instanceof Error ? err.message : String(err), "CE90001");
       wrapped.line = s.line;
@@ -3849,6 +3931,8 @@ function qualifyNames(stmts: Stmt[], own: { prefix: string; funcs: Set<string>; 
 function parseProgram(code: string, libs: Record<string, string> = PINE_LIBRARIES, depth = 0, cache: Map<string, ParsedLib> = new Map()): { stmts: Stmt[]; meta: PineRunResult["meta"]; libs: ParsedLib[]; imports?: Map<string, ParsedLib> } {
   const meta: PineRunResult["meta"] = { title: "Untitled script", isStrategy: false, overlay: true, initialCapital: 100000 };
   if (depth === 0) nodeIdSeq = 0;
+  // Old Pine (v4 and before) read with today's names (lib/pineLegacy)
+  if (depth === 0) code = modernizePine(code);
   // Windows line endings (code pasted from a Windows editor) read as plain newlines
   const rawLines = code.replace(/\r\n?/g, "\n").split("\n");
   // `import User/Name/version [as alias]`: the library, parsed first (blank lines keep the numbering)

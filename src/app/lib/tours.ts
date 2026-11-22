@@ -11,6 +11,8 @@
 // aria-label); a step whose target isn't on the page is skipped. A feature TradingView doesn't have
 // also gets a step in "site-guide".
 
+import { hasExtras } from "@/lib/access";
+
 export interface TourStep {
   target: string;                   // a CSS selector
   title: string;
@@ -28,6 +30,7 @@ export interface Tour {
   page: TourPage;                   // where it's shown by itself
   auto?: boolean;                   // false: only on request
   signedIn?: boolean;               // only for signed-in people (e.g. their account menu)
+  premium?: boolean;                // only for premium accounts with the extras (lib/access hasExtras)
   steps: TourStep[];
   after?: () => void;               // put the page back (close what the steps opened)
 }
@@ -199,6 +202,68 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // Floating panels and Redesign (premium with the extras)
+  {
+    id: "premium-floating-redesign",
+    title: "Float any panel, redesign the layout",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="right-toolbar-watchlist"], [data-name^="right-toolbar-"]', title: "Pop a panel out",
+        body: "Double-click any of these icons (or the top of an open panel) and it floats: drag it anywhere, resize it from any edge or corner, double-click its title to put it back." },
+      { target: ".tv-chart-header", title: "The chart and Pine float too",
+        body: "Double-click an empty part of this bar to float the chart itself; the Pine Editor's header and the bottom panel's toolbar do the same." },
+      { target: '[data-name="redesign-layout"]', title: "Redesign",
+        body: "Move the toolbars and panels anywhere and keep the layout; save it as a template in Settings → Layout." },
+    ],
+  },
+  // Chats and notifications (premium with the extras)
+  {
+    id: "premium-chats-notifications",
+    title: "Chats and notifications",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="right-toolbar-chats"]', title: "Chats",
+        body: "Private messages with people from your collabs, and group chats you make, with pictures and files." },
+      { target: '[data-name="right-toolbar-notifications"]', title: "Notifications",
+        body: "New scripts from people you follow, new followers, shared scripts and collab invites." },
+    ],
+  },
+  // Shared settings and the site themes (premium with the extras)
+  {
+    id: "premium-shared-settings-themes",
+    title: "Share your settings, pick a theme",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="settings-shared"]', title: "Shared settings",
+        body: "Share your chart look, theme, layout and floating panels on your account, or apply another trader's. Your watchlists and alerts are never shared, and you can restore your own.",
+        before: openSettings("symbol") },
+      { target: '[role="radiogroup"][aria-label="Site theme"]', title: "Site themes",
+        body: "Colours for the whole site, including Blossom and Orchid.",
+        before: openSettings("canvas") },
+    ],
+    after: closeSettings,
+  },
+  // Community strategies and crypto (everyone)
+  {
+    id: "community-strategies-crypto",
+    title: "Community strategies and crypto",
+    page: "chart",
+    steps: [
+      { target: '[data-source="editors"]', title: "Community strategies",
+        body: "Editors' picks now has open-source strategies too: pick Strategies at the top and run one in the Strategy Tester. Each shows its author and links to the original.",
+        before: () => window.dispatchEvent(new CustomEvent("tv:open-indicators")) },
+    ],
+    after: () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
+  },
 ];
 
 export const SEEN_KEY = "tv:toursSeen";
@@ -218,7 +283,7 @@ export function markTourSeen(id: string) {
 
 export const nextTour = (page: TourPage, signedIn: boolean): Tour | null => {
   const seen = new Set(seenTours());
-  return TOURS.find(t => t.page === page && t.auto !== false && (signedIn || !t.signedIn) && !seen.has(t.id)) || null;
+  return TOURS.find(t => t.page === page && t.auto !== false && (signedIn || !t.signedIn) && (!t.premium || hasExtras()) && !seen.has(t.id)) || null;
 };
 
 // The Help menu's tours, the voice assistant's "guide me through the site": start one
