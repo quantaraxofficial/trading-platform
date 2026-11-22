@@ -17,6 +17,7 @@ rerun carries on where it stopped. --follow keeps going: every 15 minutes it fet
 have been published since (Dukascopy publishes an hour shortly after it ends).
 
   python -m pipeline.marketdata.dukascopy_history --from 2025-01-01
+  python -m pipeline.marketdata.dukascopy_history --from 2025-01-01 --back-to 2015-01-01 --follow
   python -m pipeline.marketdata.dukascopy_history --symbols XAUUSD,USA500IDXUSD --from 2025-06-02 --to 2025-06-02 --dry-run
   python -m pipeline.marketdata.dukascopy_history --check            # each default instrument's price level
 """
@@ -158,6 +159,9 @@ def main(argv=None) -> int:
     ap.add_argument("--scale", type=float, default=None, help="price scale for an instrument not in symbols.py")
     ap.add_argument("--pace", type=float, default=1.5, help="seconds between requests (default 1.5)")
     ap.add_argument("--follow", action="store_true", help="keep going: new hours every 15 minutes")
+    ap.add_argument("--back-to", dest="back_to", default=None,
+                    help="also fetch the days before --from back to this date, newest first, one day per instrument "
+                         "between rounds (so --follow keeps the current hours up to date meanwhile)")
     ap.add_argument("--check", action="store_true", help="print each instrument's price to check its scale")
     ap.add_argument("--dry-run", action="store_true", help="no database: write samples to ./md_dryrun")
     a = ap.parse_args(argv)
@@ -194,6 +198,26 @@ def main(argv=None) -> int:
                         partial[(code, day)] = nxt
                     log.info("%s %s: %d seconds%s in %.0fs", code, day, n, "" if nxt == 24 else f" (hours to {nxt:02d}:00 so far)", time.time() - t0)
                 day += timedelta(days=1)
+        # older days, newest first: one per instrument per round
+        older = 0
+        if a.back_to:
+            floor = date.fromisoformat(a.back_to)
+            for code in codes:
+                scale = DUKASCOPY[code][0] if code in DUKASCOPY else a.scale
+                done = store.done_periods(SOURCE, DATASET, code)
+                day = start - timedelta(days=1)
+                while day >= floor and day.isoformat() in done:
+                    day -= timedelta(days=1)
+                if day < floor:
+                    continue
+                t0 = time.time()
+                n, nxt = import_day(store, pacer, code, scale, day, 0)
+                if nxt == 24:
+                    store.mark_done(SOURCE, DATASET, code, day.isoformat(), n)
+                log.info("%s %s (older): %d seconds in %.0fs", code, day, n, time.time() - t0)
+                older += 1
+        if older:
+            continue          # more older days to do: straight on (the current hours are kept up first)
         if not a.follow:
             break
         time.sleep(900)

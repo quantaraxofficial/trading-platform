@@ -1088,61 +1088,7 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
           setSelectedShapeId(newId);
           finishActiveTool();
         } else {
-          let finalPoints = shapePoints(activeTool, newPoints);
-
-          let additionalProps = {};
-
-
-          if (activeTool === 'long_position' || activeTool === 'short_position') {
-            const isLong = activeTool === 'long_position';
-            const entryLogical = finalPoints[0].logical;
-            const entryPrice = finalPoints[0].price;
-            
-            // Calculate pixel distances for 1-click instantiation
-            const entryY = priceToPixel(series, entryPrice) || 0;
-            
-            let targetPrice, stopPrice;
-            if (isLong) {
-              targetPrice = pixelToPrice(series, entryY - 100) || entryPrice * 1.05;
-              stopPrice = pixelToPrice(series, entryY + 50) || entryPrice * 0.95;
-            } else {
-              targetPrice = pixelToPrice(series, entryY + 100) || entryPrice * 0.95;
-              stopPrice = pixelToPrice(series, entryY - 50) || entryPrice * 1.05;
-            }
-            
-            // 15 logical points (bars) width roughly
-            const rightLogical = entryLogical + 15;
-            
-            // Map to 4 explicit points: [0] = Entry Point, [1] = Right Logical Point, [2] = Target Point, [3] = Stop Point
-            finalPoints = [
-              { logical: entryLogical, price: entryPrice }, // Entry
-              { logical: rightLogical, price: entryPrice }, // Right boundary
-              { logical: entryLogical, price: targetPrice }, // Target
-              { logical: entryLogical, price: stopPrice }    // Stop
-            ];
-            
-            // TradingView's defaults; quantity and P&L are worked out from these as bars print
-            additionalProps = {
-              textColor: '#ffffff',
-              targetFillColor: POSITION_TARGET_FILL,
-              stopFillColor: POSITION_STOP_FILL,
-              accountSize: 1000,
-              lotSize: 1,
-              risk: 25,
-              riskType: '%',
-            };
-          }
-
-
-
-
-          // Tools that capture something when drawn (Bars pattern's bars, Anchored VWAP's anchor…)
-          const created = ADVANCED_TOOLS[activeTool]?.onCreate?.(finalPoints);
-          if (created) {
-            const { points: adjusted, ...rest } = created;
-            if (adjusted) finalPoints = adjusted;
-            additionalProps = { ...additionalProps, ...rest };
-          }
+          const { finalPoints, additionalProps } = shapeFor(activeTool, newPoints);
 
           if (activeTool === 'zoom_in') {
             const logical1 = finalPoints[0].logical;
@@ -1577,6 +1523,66 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
   };
 
   // The points a drawing is stored with, from the points the user placed
+  // A shape's stored points and extras from the points placed (by clicks, or the voice assistant)
+  const shapeFor = (tool: string, newPoints: any[]): { finalPoints: any[]; additionalProps: any } => {
+    let finalPoints = shapePoints(tool, newPoints);
+
+    let additionalProps: any = {};
+
+
+    if (tool === 'long_position' || tool === 'short_position') {
+      const isLong = tool === 'long_position';
+      const entryLogical = finalPoints[0].logical;
+      const entryPrice = finalPoints[0].price;
+      
+      // Calculate pixel distances for 1-click instantiation
+      const entryY = priceToPixel(series, entryPrice) || 0;
+      
+      let targetPrice, stopPrice;
+      if (isLong) {
+        targetPrice = pixelToPrice(series, entryY - 100) || entryPrice * 1.05;
+        stopPrice = pixelToPrice(series, entryY + 50) || entryPrice * 0.95;
+      } else {
+        targetPrice = pixelToPrice(series, entryY + 100) || entryPrice * 0.95;
+        stopPrice = pixelToPrice(series, entryY - 50) || entryPrice * 1.05;
+      }
+      
+      // 15 logical points (bars) width roughly
+      const rightLogical = entryLogical + 15;
+      
+      // Map to 4 explicit points: [0] = Entry Point, [1] = Right Logical Point, [2] = Target Point, [3] = Stop Point
+      finalPoints = [
+        { logical: entryLogical, price: entryPrice }, // Entry
+        { logical: rightLogical, price: entryPrice }, // Right boundary
+        { logical: entryLogical, price: targetPrice }, // Target
+        { logical: entryLogical, price: stopPrice }    // Stop
+      ];
+      
+      // TradingView's defaults; quantity and P&L are worked out from these as bars print
+      additionalProps = {
+        textColor: '#ffffff',
+        targetFillColor: POSITION_TARGET_FILL,
+        stopFillColor: POSITION_STOP_FILL,
+        accountSize: 1000,
+        lotSize: 1,
+        risk: 25,
+        riskType: '%',
+      };
+    }
+
+
+
+
+    // Tools that capture something when drawn (Bars pattern's bars, Anchored VWAP's anchor…)
+    const created = ADVANCED_TOOLS[tool]?.onCreate?.(finalPoints);
+    if (created) {
+      const { points: adjusted, ...rest } = created;
+      if (adjusted) finalPoints = adjusted;
+      additionalProps = { ...additionalProps, ...rest };
+    }
+    return { finalPoints, additionalProps };
+  };
+
   // ---- the voice assistant: any drawing tool's shape put on the chart (lib/voice/registry) -------
   // Where: a spot on the screen (centre, an edge or corner, the latest bar), a price / date, or
   // around the latest zone still in play (an order block, FVG, IFVG, support, resistance: found as

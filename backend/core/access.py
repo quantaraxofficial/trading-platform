@@ -161,3 +161,37 @@ def create_login(email, password, name):
 def send_password_reset(email):
     """Firebase emails them a link to set a new password"""
     _post("accounts:sendOobCode", {"requestType": "PASSWORD_RESET", "email": email})
+
+
+# ---------------------------------------------------------------- the premium extras' features
+# The features that came from the merge branch (social profiles and posts, group chats, private
+# messages in collabs, the strategy optimizer, GitHub) are for premium accounts with the extras
+# (voice and live replay): extras_only() guards their views (core/urls.py).
+
+def has_extras(profile) -> bool:
+    return bool(profile and access_of(profile)["extras"].get("live_replay"))
+
+
+def extras_only(view):
+    """A view for accounts with the premium extras: others get 403 {"error": "premium_only"}. Who's
+    asking is the account named in the URL (its own session check stays in the view)."""
+    import functools
+    from rest_framework import status
+    from rest_framework.response import Response
+
+    @functools.wraps(view)
+    def wrapped(request, *args, **kwargs):
+        uid = kwargs.get("uid")
+        if uid is not None:
+            from .models import TraderProfile
+            profile = TraderProfile.objects.filter(uid=uid).first()
+            if profile is not None and not has_extras(profile):
+                r = Response({"error": "premium_only", "message": "This is part of the premium plan with live replay."},
+                             status=status.HTTP_403_FORBIDDEN)
+                # (a plain Django view needs the response rendered)
+                from rest_framework.renderers import JSONRenderer
+                r.accepted_renderer, r.accepted_media_type, r.renderer_context = JSONRenderer(), "application/json", {}
+                return r
+        return view(request, *args, **kwargs)
+    wrapped.extras_only = True
+    return wrapped

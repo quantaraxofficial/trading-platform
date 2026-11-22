@@ -1,9 +1,14 @@
 from django.contrib import admin
+from django.conf import settings
+from django.conf.urls.static import static
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
 from core import admin_notices, tick_health
+
+
+from core import admin_notices
 
 urlpatterns = [
     # Tick-feed health dashboard (MT5 -> ClickHouse), admin-login-protected.

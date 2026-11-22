@@ -15,6 +15,8 @@ const sections: LegalSection[] = [
     body: <>
       <p><b>Your account.</b> Your name, your email address or user ID, and your phone number if you give it. Sign-in is handled by Google Firebase Authentication; we don&apos;t see or store your Google password.</p>
       <p><b>What you save.</b> Chart layouts, drawings, watchlists, alerts, indicator and chart settings, templates, Pine scripts, backtest sessions and saved replays, trade journal entries, paper trading accounts, and anything you upload (for example a chart background image).</p>
+      <p><b>Community.</b> Your public profile, posts, photos and videos, likes and comments. These are visible to other users, as are your leaderboard stats if you take part.</p>
+      <p><b>Where you came from.</b> When you first visit and sign up: the link, campaign, referral code or ad that brought you, and the website you came from.</p>
       <p><b>Collab.</b> The rooms you create or join, who you invite, chat messages, voice notes and files you share there. The people in a room see what is shared in it.</p>
       <p><b>The voice assistant.</b> What you say or type to it, and the replies. Requests it couldn&apos;t carry out are kept so we can teach it. Screenshots you give it (to copy a theme or drawings) are read in your browser and not uploaded.</p>
       <p><b>How you use the site.</b> While the site is open in a visible tab, it tells our server once a minute: which page you are on, whether you used it in that minute (a click, a key, a scroll), and which features you used (counts such as &quot;drawing tools used 3 times&quot;). From this we know who is online, time spent on the site and which features are used.</p>

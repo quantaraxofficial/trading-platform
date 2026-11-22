@@ -9,7 +9,7 @@
 // A script is identified by where it lives on the site, so its templates find it again:
 //   builtin:<name>    a built-in indicator / strategy
 //   script:<id>       a script saved from the Pine Editor (privately)
-//   published:<id>    a published script (public or private)
+//   published:<id>    a script published from the Pine Editor, public or private
 // A script that was never saved has no key, and so no templates: it has to be saved first.
 
 import { makeStore } from "../trading/settings";
@@ -65,8 +65,9 @@ export function scriptDefault(key: string | null | undefined): ScriptTemplateVal
 // For indicator templates that hold a script: its code, from where it's saved on the site
 import { BUILTIN_SCRIPTS } from "../components/pine/builtinScripts";
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
+import { getScript } from "../community/social";
 
-export async function resolveScriptCode(key: string, uid: string | null): Promise<{ code: string; name: string } | null> {
+export async function resolveScriptCode(key: string, uid: string | null): Promise<{ code: string; name: string; language?: string; compiled?: unknown } | null> {
   if (key.startsWith("builtin:")) {
     const b = BUILTIN_SCRIPTS.find(s => s.name === key.slice(8));
     return b ? { code: b.code, name: b.name } : null;
@@ -90,7 +91,13 @@ export async function resolveScriptCode(key: string, uid: string | null): Promis
   return resolveOtherScriptCode(key, uid);
 }
 
-// Branch-specific sources (published scripts on the merge branch); none here
-async function resolveOtherScriptCode(_key: string, _uid: string | null): Promise<{ code: string; name: string } | null> {
-  return null;
+// A published script (public, or private and shared with this user): its code, or the compiled
+// form when its author hides the code
+async function resolveOtherScriptCode(key: string, uid: string | null): Promise<{ code: string; name: string; language?: string; compiled?: unknown } | null> {
+  if (!key.startsWith("published:") || !uid) return null;
+  try {
+    const full = await getScript(uid, Number(key.slice(10)), true);
+    if (!full || (!full.code && !full.compiled)) return null;
+    return { code: full.code || "", name: full.name, language: full.language, compiled: full.compiled || undefined };
+  } catch { return null; }
 }

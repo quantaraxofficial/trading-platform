@@ -222,7 +222,7 @@ function SaveIndicatorTemplateDialog({ activeIndicators, symbol, interval, inter
           </div>
           {script && !scriptSaved && (
             <div style={{ fontSize: "12px", color: "#f7a600", marginTop: "6px", lineHeight: 1.5 }}>
-              “{script.scriptName}” isn&apos;t saved on the site, so it&apos;s left out. Save it in the Pine Editor (Save script) to include it.
+              “{script.scriptName}” isn&apos;t saved on the site, so it&apos;s left out. Save it in the Pine Editor (Save script) or publish it, publicly or privately, to include it.
             </div>
           )}
           {replaces && (

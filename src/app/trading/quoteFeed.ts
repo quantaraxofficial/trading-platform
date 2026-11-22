@@ -13,6 +13,7 @@
 import { engine, tradingUi } from "./store";
 import { rememberFromQuote } from "../utils/symbolInfo";
 import { isVantageSymbol, watchVantageSymbols } from "../lib/vantageFeed";
+import { isCryptoSymbol, watchCryptoSymbols } from "../lib/cryptoFeed";
 
 const POLL_MS = 60000;
 const SPACING_MS = 7000;
@@ -76,14 +77,16 @@ export function startQuoteFeed(): () => void {
   };
 
   // The streamed symbols follow the watch list (chart symbol, positions, orders, alerts)
-  const streams = setInterval(() => watchVantageSymbols(symbolsToWatch()), 2000);
-  watchVantageSymbols(symbolsToWatch());
+  // (our Binance pairs stream from Binance: lib/cryptoFeed)
+  const watchStreams = () => { const s = symbolsToWatch(); watchVantageSymbols(s); watchCryptoSymbols(s); };
+  const streams = setInterval(watchStreams, 2000);
+  watchStreams();
 
   const loop = async () => {
     await sleep(FIRST_POLL_MS);
     while (!stopped) {
       if (document.visibilityState === "visible" && Date.now() >= backoffUntil) {
-        for (const sym of symbolsToWatch().filter(s => !isVantageSymbol(s))) {
+        for (const sym of symbolsToWatch().filter(s => !isVantageSymbol(s) && !isCryptoSymbol(s))) {
           if (stopped || Date.now() < backoffUntil) break;
           await fetchOne(sym);
           await sleep(SPACING_MS);
@@ -94,5 +97,5 @@ export function startQuoteFeed(): () => void {
   };
   loop();
 
-  return () => { stopped = true; if (timer) clearTimeout(timer); clearInterval(streams); watchVantageSymbols([]); };
+  return () => { stopped = true; if (timer) clearTimeout(timer); clearInterval(streams); watchVantageSymbols([]); watchCryptoSymbols([]); };
 }

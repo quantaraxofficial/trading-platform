@@ -9,22 +9,24 @@ from datetime import timedelta
 from .auth import verified_claims, require_session, session_owner, session_key_of, live_session, new_session_key, MAX_DEVICES, SESSION_IDLE_DAYS
 from .throttles import FeedbackThrottle, ReportThrottle, SignInThrottle
 from .middleware import get_client_ip
+from django.core.cache import cache
 from django.core.files.storage import default_storage
+import secrets
 import os
 import re
-import secrets
 import time
 
 
 @api_view(['POST'])
 @throttle_classes([SignInThrottle])
 def sync_user(request):
-    """Signing in on this browser: {uid, id_token, session_key?, name?, phone?, device_info?, force?}.
-    The Firebase ID token must be that user's; the email is taken from it (never from the request).
-    An existing session key of theirs is refreshed; otherwise the server issues a new one (two
-    devices at most; force replaces the oldest) and sends it back as `session_key`."""
+    """Signing in on this browser: {uid, id_token, session_key?, name?, phone?, device_info?, force?,
+    arrival?}. The Firebase ID token must be that user's; the email is taken from it (never from the
+    request). An existing session key of theirs is refreshed; otherwise the server issues a new one
+    (two devices at most; force replaces the oldest) and sends it back as `session_key`."""
     data = request.data if isinstance(request.data, dict) else {}
     uid = str(data.get('uid') or '')[:128]
+    force = data.get('force') is True
 
     if not uid:
         return Response({"error": "UID is required"}, status=status.HTTP_400_BAD_REQUEST)
@@ -44,6 +46,10 @@ def sync_user(request):
     if data.get('phone'):
         defaults['phone'] = str(data.get('phone'))[:20]
     profile, created = TraderProfile.objects.update_or_create(uid=uid, defaults=defaults)
+    # a new trader: where they came from (an ad, a referral, a link…), noted by their browser
+    if created:
+        from .arrival import record
+        record(profile, data.get('arrival'))
 
     # Session management: a key of theirs is refreshed, anything else gets a fresh server-made key
     key = session_key_of(request)
@@ -99,6 +105,7 @@ def plan(request):
 
 @api_view(['GET'])
 def get_user_data(request, uid):
+    from .posts import avatar_url
     profile, denied = require_session(request, uid)
     if denied:
         return denied
@@ -111,7 +118,9 @@ def get_user_data(request, uid):
             # the subscription: active, until when, and what's locked without it (core/access.py)
             "access": access_of(profile),
             "created_at": profile.created_at.isoformat() if profile.created_at else None,
-            "last_login": profile.last_login.isoformat() if profile.last_login else None
+            "last_login": profile.last_login.isoformat() if profile.last_login else None,
+            # the photo they uploaded on their profile (core/posts.py), else ""
+            "avatar": avatar_url(profile),
         })
     except TraderProfile.DoesNotExist:
         return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
@@ -159,6 +168,9 @@ def delete_template(request, template_id):
     return Response({"success": True})
 
 
+SCRIPT_LANGUAGES = ('pine', 'python', 'mql5')
+
+
 @api_view(['GET', 'POST'])
 def manage_pinescripts(request, uid):
     profile, denied = require_session(request, uid)
@@ -171,28 +183,53 @@ def manage_pinescripts(request, uid):
             "id": s.id,
             "name": s.name,
             "script_type": s.script_type,
+            "language": s.language,
             "code": s.code,
             "versions": s.versions,
             "order": s.order,
             "created_at": s.created_at.isoformat(),
+            "github": s.github or None,
             "updated_at": s.updated_at.isoformat(),
         } for s in scripts])
 
     elif request.method == 'POST':
         data = request.data
-        name = data.get('name')
-        if not name:
-            return Response({"error": "name is required"}, status=status.HTTP_400_BAD_REQUEST)
-        script, created = PineScript.objects.update_or_create(
-            owner=profile,
-            name=name,
-            defaults={
-                'script_type': data.get('script_type', 'indicator'),
-                'code': data.get('code', ''),
-                'versions': data.get('versions', []),
-            }
-        )
-        return Response({"success": True, "id": script.id})
+        script_id = data.get('id')
+        language = data.get('language') if data.get('language') in SCRIPT_LANGUAGES else None
+        if script_id:
+            try:
+                script = PineScript.objects.get(id=script_id, owner=profile)
+            except PineScript.DoesNotExist:
+                return Response({"error": "Script not found"}, status=status.HTTP_404_NOT_FOUND)
+            script.name = data.get('name', script.name)
+            script.script_type = data.get('script_type', script.script_type)
+            script.language = language or script.language
+            script.code = data.get('code', script.code)
+            script.versions = data.get('versions', script.versions)
+            script.order = data.get('order', script.order)
+            if 'github' in data:
+                script.github = clean_github_link(data.get('github'))
+            script.save()
+        else:
+            script, created = PineScript.objects.update_or_create(
+                owner=profile,
+                name=data.get('name'),
+                defaults={
+                    'script_type': data.get('script_type', 'indicator'),
+                    'language': language or 'pine',
+                    'code': data.get('code', ''),
+                    'versions': data.get('versions', []),
+                    'order': data.get('order', 0),
+                    'github': clean_github_link(data.get('github')),
+                }
+            )
+        return Response({"success": True, "id": script.id, "updated_at": script.updated_at.isoformat()})
+
+def clean_github_link(g):
+    """A script's GitHub link as stored: {repo, branch, path, sha}, or {} for none"""
+    if not isinstance(g, dict) or not all(isinstance(g.get(k), str) and g.get(k) for k in ('repo', 'branch', 'path')):
+        return {}
+    return {k: str(g.get(k) or '')[:400] for k in ('repo', 'branch', 'path', 'sha')}
 
 
 @api_view(['DELETE'])

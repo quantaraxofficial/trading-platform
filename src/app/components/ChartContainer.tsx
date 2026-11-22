@@ -1,5 +1,6 @@
 "use client";
 
+import { barEnd as blockBarEnd } from "../lib/barBlocks";
 import { useEffect, useRef, useState, useCallback, useMemo, forwardRef, useSyncExternalStore, startTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { createChart, ColorType, ISeriesApi, IChartApi, CandlestickSeries, HistogramSeries, LineSeries, BarSeries, AreaSeries, BaselineSeries, LineType, PriceScaleMode, TickMarkType, LineStyle, createTextWatermark } from "lightweight-charts";
@@ -33,7 +34,8 @@ import CreateAlertModal from "./CreateAlertModal";
 import StrategyReportPanel from "./StrategyReportPanel";
 import { strategyDock } from "./strategy/strategyStore";
 import { fetchPineTimeframeData } from "../lib/pineDataFetch";
-import { runPineScriptAsync, appIntervalToPineTf, getPineInputsMeta, type PineInputMeta } from "../lib/pineScriptEngine";
+import { appIntervalToPineTf, runCompiledPineAsync, getCompiledPineInputsMeta, type CompiledPine, type PineInputMeta } from "../lib/pineScriptEngine";
+import { runScriptAsync, getScriptInputsMeta, asLanguage, type ScriptLanguage } from "../lib/scripting";
 import PineSettingsModal from "./PineSettingsModal";
 import { scriptDefault } from "../lib/scriptTemplates";
 import { useAuth } from "@/context/AuthContext";
@@ -328,13 +330,13 @@ import { useChartTick } from "./drawing/core/useChartTick";
 import { chartObjects, sameObjects, type ChartObject, type DataWindowData, type DataWindowSection, type DataWindowRow } from "../lib/chartObjects";
 import { sideOfPlacement, applyScaleSide, mainPriceScale, paneGeometry, onPriceAxis, mainScaleSide } from "../lib/priceScaleSide";
 import { applyChartWheel, stopChartGlide } from "../lib/chartWheel";
+import { registerChartBars, registerChartInfo } from "../lib/chartBars";
+import { registerVoiceFunctions, VoiceQuestion, type VoiceArgs } from "../lib/voice/registry";
+const ask = (q: string): never => { throw new VoiceQuestion(q); };
 import { easedAutoscale } from "../lib/easedAutoscale";
 import { computeEma, normalizeEma, savedEmaDefaults, emaVisibleOnInterval, emaInputsText, type EmaConfig } from "../lib/emaCalc";
 import { BandFill } from "./chartPrimitives/BandFill";
 import { SessionBreaks } from "./chartPrimitives/SessionBreaks";
-import { registerChartBars, registerChartInfo } from "../lib/chartBars";
-import { registerVoiceFunctions, VoiceQuestion, type VoiceArgs } from "../lib/voice/registry";
-const ask = (q: string): never => { throw new VoiceQuestion(q); };
 import { EconomicEvents, type EventMark } from "./chartPrimitives/EconomicEvents";
 import { fetchEconomicEvents, symbolCurrencies, fmtTime as fmtEventTime, IMPACT_COLOR, IMPACT_LABEL } from "../lib/economicCalendar";
 import { chartSettings, themeCanvas, precisionFormat, wheelSpeed, type ChartSettings } from "../lib/chartSettings";
@@ -344,9 +346,11 @@ import { detectPrecision, simulatedQuote } from "@/app/utils/pricePrecision";
 import { feedTimeToUnix } from "../utils/feedTime";
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
 import { fetchVantageCandles, isVantageSymbol, vantageBarEnd, vantageBarTime, vantageInterval } from "../lib/vantageFeed";
+import { cryptoBarTime, cryptoInterval, fetchCryptoCandles, isCryptoSymbol } from "../lib/cryptoFeed";
 import { barEnd, barStart, momentAfter } from "../lib/barSpan";
 import { isSketch, sketchCandles, sketchRev, subscribeSketch } from "../lib/sketch";
 import { featureLocked, requireFeature } from "@/lib/access";
+import { DEFAULT_FONT_STACK, FONTS, applySiteFont, type FontKey } from "../lib/fonts";
 import { CollabIcon } from "./collab/icons";
 import { useCollabAlerts } from "../lib/collab/session";
 export { getCacheKey, getCachedData, setCachedData } from "../lib/stockDataCache";
@@ -384,6 +388,16 @@ async function fetchStockDataUncached(symbol: string = 'AAPL', interval: string 
       if (bars) return bars;
     }
     console.warn(`[Vantage] no candles for ${symbol} ${interval} after 3 tries`);
+    return [];
+  }
+  // Our Binance pairs (BTCUSDT…): our server's candles from the stored 1-second bars, the same way
+  if (isCryptoSymbol(symbol) && cryptoInterval(interval)) {
+    for (const wait of [0, 700, 2000]) {
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      const bars = await fetchCryptoCandles(symbol, interval, endDate, startDate);
+      if (bars) return bars;
+    }
+    console.warn(`[Crypto] no candles for ${symbol} ${interval} after 3 tries`);
     return [];
   }
   const cacheKey = getCacheKey(symbol, interval, endDate, startDate);
@@ -443,7 +457,8 @@ async function fetchStockDataUncached(symbol: string = 'AAPL', interval: string 
 
 // Weekend bars are feed artefacts, dropped; Vantage's Sunday-evening bars are the real week open
 function weekendBar(symbol: string, time: number): boolean {
-  if (isVantageSymbol(symbol) || isSketch(symbol)) return false;
+  // (crypto trades at the weekend too)
+  if (isVantageSymbol(symbol) || isSketch(symbol) || isCryptoSymbol(symbol)) return false;
   const day = new Date(time * 1000).getUTCDay();
   return day === 0 || day === 6;
 }
@@ -784,6 +799,8 @@ export default function ChartContainer({
   // background colour over the photo instead
   const bgImageData = chartBgImage.useValue().data;
   const bgImageOn = cs.bgImage && !!bgImageData;
+  // Settings → Canvas → Site font: every text on the site
+  useEffect(() => { applySiteFont(cs.siteFont); }, [cs.siteFont]);
   const canvasBgStyle = useMemo(() => (bgImageOn
     ? canvasBackgroundCss({ data: bgImageData, opacity: cs.bgImageOpacity, fit: cs.bgImageFit, type: cs.backgroundType, top: cs.background, bottom: cs.backgroundType === 'Gradient' ? cs.background2 : cs.background })
     : undefined), [bgImageOn, bgImageData, cs.bgImageOpacity, cs.bgImageFit, cs.backgroundType, cs.background, cs.background2]);
@@ -888,9 +905,9 @@ export default function ChartContainer({
       const shown = replayLive ? (series.data() as any[]) : null;
       const last = replayLive ? shown![shown!.length - 1] : data[data.length - 1];
       if (!last) { if (countdownRef.current) setCountdown(null); return; }
-      // (the short bar before a 4-hour boundary — 45m's last of each four hours — ends there)
+      // (the short bar before a 4-hour boundary — 45m's last of each four hours — ends there: lib/barBlocks)
       const barEnd = (isVantageSymbol(symbolRef.current) ? vantageBarEnd(intervalRef.current, last.time) : null)
-        ?? last.time + Math.floor(getIntervalMs(intervalRef.current) / 1000);
+        ?? blockBarEnd(intervalRef.current, last.time) ?? last.time + Math.floor(getIntervalMs(intervalRef.current) / 1000);
       const remain = Math.floor(barEnd - (replayLive ? (window as any).__replayNow : toChartTime(symbolRef.current, Date.now())));
       const y = series.priceToCoordinate(last.close);
       const width = mainPriceScale(chart).width();
@@ -974,7 +991,14 @@ export default function ChartContainer({
   // reloading in the same theme keeps any custom colours
   useEffect(() => {
     const want = theme === "dark" ? "dark" : "light";
-    if (csRef.current.colorsTheme === want) return;
+    // (read from the store, not csRef: a site theme sets colorsTheme the moment the page's theme
+    // changes for it, before this component has re-rendered with it — its colours stay)
+    const now = chartSettings.get();
+    if (now.colorsTheme === want) return;
+    // A site theme's colours are changed only by picking another theme or by the light / dark
+    // toggle (which goes back to the classic look first): not by the page's theme settling on
+    // load (it starts out light for a moment)
+    if (now.siteTheme && now.siteTheme !== 'classic') return;
     const t = themeCanvas(want === "dark");
     chartSettings.set({ colorsTheme: want, background: t.background, background2: t.background2, gridVert: t.gridVert, gridHorz: t.gridHorz, crosshair: { ...csRef.current.crosshair, color: t.crosshair.color }, text: t.text, lines: t.lines, watermarkColor: t.watermarkColor });
   }, [theme]);
@@ -1056,6 +1080,8 @@ export default function ChartContainer({
         background: bgImageOn ? { type: ColorType.Solid, color: 'transparent' }
           : cs.backgroundType === 'Gradient' ? { type: ColorType.VerticalGradient, topColor: cs.background, bottomColor: cs.background2 } : { type: ColorType.Solid, color: cs.background },
         textColor: cs.text, fontSize: cs.fontSize,
+        // Settings → Canvas → Site font: the scales' labels too (they're drawn, not page text)
+        fontFamily: FONTS[cs.siteFont as FontKey]?.css || DEFAULT_FONT_STACK,
       },
       grid: { vertLines: { visible: cs.vertGrid, color: cs.gridVert }, horzLines: { visible: cs.horzGrid, color: cs.gridHorz } },
       crosshair: { vertLine: hair, horzLine: hair },
@@ -1063,7 +1089,7 @@ export default function ChartContainer({
       rightPriceScale: scale, leftPriceScale: scale,
     });
     notifyPriceScaleChanged();
-  }, [chart, bgImageOn, cs.backgroundType, cs.background, cs.background2, cs.text, cs.fontSize, cs.vertGrid, cs.gridVert, cs.horzGrid, cs.gridHorz, cs.crosshair, cs.lines, cs.noOverlappingLabels, cs.marginTop, cs.marginBottom]);
+  }, [chart, cs.siteFont, bgImageOn, cs.backgroundType, cs.background, cs.background2, cs.text, cs.fontSize, cs.vertGrid, cs.gridVert, cs.horzGrid, cs.gridHorz, cs.crosshair, cs.lines, cs.noOverlappingLabels, cs.marginTop, cs.marginBottom]);
   // Margins → Right: the bars of space after the last one (applied when changed, not on load,
   // so it doesn't scroll a restored view)
   const marginRightSeen = useRef<number | null>(null);
@@ -1706,10 +1732,14 @@ export default function ChartContainer({
   // kept here (not just inside PineEditorPanel, which unmounts when closed)
   // so the strategy report's "Testing period" picker can re-run the exact
   // same script over a different bar range at any time, editor open or not.
-  const lastPineRunRef = useRef<{ code: string; symbol: string; pineTf: string; scriptName: string; templateKey?: string | null } | null>(null);
+  // The script on the chart (Pine Script, Python or MQL5), re-run for backtests, settings and new bars
+  // (compiled: a published script whose author hides its code — it runs from this, and `code` is empty)
+  const lastPineRunRef = useRef<{ code: string; symbol: string; pineTf: string; scriptName: string; language: ScriptLanguage; compiled?: CompiledPine; templateKey?: string | null } | null>(null);
   const [backtestRange, setBacktestRange] = useState<{ kind: "all" | "days" | "custom" | "history"; days?: number; from?: number; to?: number }>({ kind: "all" });
   // A testing period that reaches before the oldest bar that could be loaded (see ensureHistoryForRange)
   const [historyLimit, setHistoryLimit] = useState<{ reason: "source" | "cap"; from: number; to: number; bars: number } | null>(null);
+  const backtestRangeRef = useRef(backtestRange);
+  backtestRangeRef.current = backtestRange;
   const [backtestBusy, setBacktestBusy] = useState(false);
   const [capitalOverride, setCapitalOverride] = useState<number | null>(null);
   const [inputOverrides, setInputOverrides] = useState<Record<string, any>>({});
@@ -1754,7 +1784,7 @@ export default function ChartContainer({
     if (!strategyReport?.trades.length) throw new Error("No closed trades to save yet");
     const name = strategyScriptName || "Strategy";
     const b = await saveBacktest(user.uid, {
-      name: `${name} · ${symbolRef.current} ${intervalLabel}`, script: name, language: "pine",
+      name: `${name} · ${symbolRef.current} ${intervalLabel}`, script: name, language: lastPineRunRef.current?.language || "pine",
       symbol: symbolRef.current, timeframe: intervalLabel || intervalRef.current, report: strategyReport,
     });
     return b.name;
@@ -1869,6 +1899,7 @@ export default function ChartContainer({
       setBacktestBusy(true);
     }
     setBacktestRange(range);
+    backtestRangeRef.current = range;
     setCapitalOverride(capital);
     if (overrides) setInputOverrides(overrides);
     try {
@@ -1891,7 +1922,7 @@ export default function ChartContainer({
         backtestFrom = range.from;
         backtestTo = range.to;
       }
-      const result = await runPineScriptAsync(last.code, all, {
+      const runOpts = {
         symbol: last.symbol,
         pineTf: last.pineTf,
         fetchTimeframe: fetchPineTimeframeData,
@@ -1899,7 +1930,8 @@ export default function ChartContainer({
         inputOverrides: overrides ?? inputOverrides,
         backtestFrom,
         backtestTo,
-      });
+      };
+      const result = last.compiled ? await runCompiledPineAsync(last.compiled, all, runOpts) : await runScriptAsync(last.language, last.code, all, runOpts);
       if (stale()) return;
       if (result.errors.length === 0) {
         applyPineResult(result, last.scriptName);
@@ -2008,32 +2040,31 @@ export default function ChartContainer({
       if (lastPineRunRef.current) window.dispatchEvent(new CustomEvent("tv:clear-pine-script", { detail: { remote: true } }));
       return;
     }
-    lastPineRunRef.current = { code: p.code, symbol: symbolRef.current, pineTf: appIntervalToPineTf(intervalRef.current), scriptName: p.scriptName || "Script" };
-    (window as any).__pineScript = { code: p.code, scriptName: p.scriptName || "Script" };
-    setPineInputsMeta(getPineInputsMeta(p.code));
+    const language = asLanguage(p.language);
+    const compiled: CompiledPine | undefined = !p.code && p.compiled ? p.compiled : undefined;
+    lastPineRunRef.current = { code: p.code || "", symbol: symbolRef.current, pineTf: appIntervalToPineTf(intervalRef.current), scriptName: p.scriptName || "Script", language, compiled, templateKey: p.templateKey ?? null };
+    // A published script just added from Indicators: the user's saved default settings for it
+    const def = p.applyDefault ? scriptDefault(p.templateKey) : undefined;
+    if (def) p = { ...p, overrides: def.inputs || {}, capital: def.capital ?? null, colors: def.plotColors || {} };
+    (window as any).__pineScript = { code: p.code || "", scriptName: p.scriptName || "Script", language, ...(compiled ? { compiled } : {}) };
+    setPineInputsMeta(compiled ? getCompiledPineInputsMeta(compiled) : getScriptInputsMeta(language, p.code));
     plotColorsRef.current = p.colors || {};
     setPlotColorOverrides(p.colors || {});
-    setBacktestRange({ kind: "all" });
-    if (fullDataRef.current.length) runBacktest({ kind: "all" }, p.capital ?? null, p.overrides || {}, true);
+    // (a testing period comes with the strategy optimizer's Apply to chart)
+    const range = p.range && ["all", "days", "custom", "history"].includes(p.range.kind) ? p.range : { kind: "all" as const };
+    setBacktestRange(range);
+    if (fullDataRef.current.length) runBacktest(range, p.capital ?? null, p.overrides || {}, true);
     else { setCapitalOverride(p.capital ?? null); setInputOverrides(p.overrides || {}); }
   };
-  // An indicator template's script (IndicatorTemplatesMenu → applied in ChartApp): put on the chart
-  // with the settings the template saved, keeping its place on the site (templateKey) so its own
-  // settings templates still apply
-  const applyTemplateScriptRef = useRef<(p: any) => void>(() => {});
-  applyTemplateScriptRef.current = (p: any) => {
-    if (!p?.code) return;
-    lastPineRunRef.current = { code: p.code, symbol: symbolRef.current, pineTf: appIntervalToPineTf(intervalRef.current), scriptName: p.scriptName || "Script", templateKey: p.templateKey ?? null };
-    (window as any).__pineScript = { code: p.code, scriptName: p.scriptName || "Script" };
-    setPineInputsMeta(getPineInputsMeta(p.code));
-    plotColorsRef.current = p.plotColors || {};
-    setPlotColorOverrides(p.plotColors || {});
-    setBacktestRange({ kind: "all" });
-    if (fullDataRef.current.length) runBacktest({ kind: "all" }, p.capital ?? null, p.inputs || {});
-    else { setCapitalOverride(p.capital ?? null); setInputOverrides(p.inputs || {}); }
-  };
+  // An indicator template's script (applied in ChartApp): onto the chart with the settings the
+  // template kept, the same way a published script is added
   useEffect(() => {
-    const onTemplateScript = (e: Event) => applyTemplateScriptRef.current((e as CustomEvent).detail);
+    const onTemplateScript = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (!d?.code && !d?.compiled) return;
+      applyCollabPineRef.current({ code: d.code, compiled: d.compiled, language: d.language, scriptName: d.scriptName, templateKey: d.templateKey,
+        overrides: d.inputs || {}, capital: d.capital ?? null, colors: d.plotColors || {} });
+    };
     window.addEventListener("tv:apply-template-script", onTemplateScript);
     return () => window.removeEventListener("tv:apply-template-script", onTemplateScript);
   }, []);
@@ -2048,7 +2079,11 @@ export default function ChartContainer({
   useEffect(() => {
     const onCollabPine = (e: Event) => applyCollabPineRef.current((e as CustomEvent).detail?.pine ?? null);
     window.addEventListener("tv:collab-pine", onCollabPine);
-    return () => window.removeEventListener("tv:collab-pine", onCollabPine);
+    // A published script added from Indicators or the Community pages ({code, language, scriptName}):
+    // runs on the chart the same way
+    const onAddScript = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.code || d?.compiled) applyCollabPineRef.current(d); };
+    window.addEventListener("tv:add-script", onAddScript);
+    return () => { window.removeEventListener("tv:collab-pine", onCollabPine); window.removeEventListener("tv:add-script", onAddScript); };
   }, []);
 
   useEffect(() => {
@@ -2070,15 +2105,17 @@ export default function ChartContainer({
         });
       }
       if (e?.detail?.code) {
+        const language = asLanguage(e.detail.language);
         lastPineRunRef.current = {
           code: e.detail.code,
           symbol,
           pineTf: appIntervalToPineTf(interval),
           scriptName,
+          language,
           templateKey: e.detail.templateKey ?? null,
         };
-        (window as any).__pineScript = { code: e.detail.code, scriptName };
-        setPineInputsMeta(getPineInputsMeta(e.detail.code));
+        (window as any).__pineScript = { code: e.detail.code, scriptName, language };
+        setPineInputsMeta(getScriptInputsMeta(language, e.detail.code));
         // The user's saved default settings for this script (its settings → Defaults → Save as
         // default): applied as it's added, as on TradingView
         const def = scriptDefault(e.detail.templateKey);
@@ -2638,6 +2675,7 @@ export default function ChartContainer({
       });
       // The bottom quarter of the pane, as on TradingView (its tallest visible bar: 214 of 855 px)
       chartRef.current.priceScale('').applyOptions({
+        // The bottom quarter of the pane, as on TradingView (its tallest visible bar: 214 of 855 px)
         scaleMargins: { top: 0.75, bottom: 0 },
       });
       volumeSeriesRef.current = volumeSeries;
@@ -2911,26 +2949,32 @@ export default function ChartContainer({
       const hi = Math.max(d.price, typeof d.high === 'number' ? d.high : d.price);
       const lo = Math.min(d.price, typeof d.low === 'number' ? d.low : d.price);
       const vol = (b: any) => (typeof d.ticks === 'number' && typeof b.volume === 'number' ? b.volume + d.ticks : b.volume);
-      // Vantage bars start on the feed's own boundaries (17:00 New York sessions), so the bar a
-      // tick belongs to is computed, not stepped
-      const start = d.source === 'vantage' ? vantageBarTime(intervalRef.current, d.time) : null;
+      // Our own feed's bars (Vantage) start on its own boundaries (17:00 New York sessions), so the
+      // bar a tick belongs to is computed, not stepped
+      const start = d.source === 'vantage' ? vantageBarTime(intervalRef.current, d.time)
+        : d.source === 'binance' ? cryptoBarTime(intervalRef.current, d.time) : null;
+      // (45m and the like: the bar before a 4-hour boundary is short, the next starts on it: lib/barBlocks)
+      const end = blockBarEnd(intervalRef.current, last.time) ?? last.time + step;
       let bar: any;
-      if (start !== null ? start === last.time : t >= last.time && t < last.time + step) {
+      let opened = false;
+      if (start !== null ? start === last.time : t >= last.time && t < end) {
         bar = { ...last, high: Math.max(last.high, hi), low: Math.min(last.low, lo), close: d.price, volume: vol(last) };
         bars[bars.length - 1] = bar;
       } else if (start !== null && start > last.time) {
         // (bars missing between the last one and this: the feed was away — fetched and put back)
         const expected = futureTimes(d.symbol, intervalRef.current, last.time, step, 1)[0];
-        if (expected !== undefined && start > expected) void backfillGapRef.current('vantage gap');
+        if (expected !== undefined && start > expected) void backfillGapRef.current(`${d.source} gap`);
         const open = typeof d.open === 'number' ? d.open : d.price;
         bar = { time: start, open, high: Math.max(open, hi), low: Math.min(open, lo), close: d.price, volume: d.ticks };
         bars.push(bar);
-      } else if (start === null && step < 86400 && t >= last.time + step && t < last.time + 2 * step) {
-        bar = { time: last.time + step, open: last.close, high: Math.max(last.close, d.price), low: Math.min(last.close, d.price), close: d.price };
+        opened = true;
+      } else if (start === null && step < 86400 && t >= end && t < end + step) {
+        bar = { time: end, open: last.close, high: Math.max(last.close, d.price), low: Math.min(last.close, d.price), close: d.price };
         bars.push(bar);
+        opened = true;
       } else {
         // (more than a bar since the last one: the missing bars from the server, then the ticks go on)
-        if (start === null && step < 86400 && t >= last.time + 2 * step) void backfillGapRef.current('ticks after a gap');
+        if (start === null && step < 86400 && t >= end + step) void backfillGapRef.current('ticks after a gap');
         return;
       }
       if (brickTypeRef.current) {
@@ -2949,10 +2993,12 @@ export default function ChartContainer({
       setLastPriceData({ price: d.price, prevPrice: titleBaseClose(bars, symbolRef.current, intervalRef.current) ?? (bars.length > 1 ? bars[bars.length - 2].close : d.price) });
       // Script execution "On realtime bar tick": the strategy recalculates on each real-time update
       // (at most every 1.5 s, one run at a time)
-      if (strategyDock.get().onRealtimeTick && Date.now() - realtimeRerunRef.current.last > 1500) realtimeRerunRef.current.run();
+      // (and, whatever that setting, on each bar's close: the new bar opening closes the last one)
+      if (opened || (strategyDock.get().onRealtimeTick && Date.now() - realtimeRerunRef.current.last > 1500)) realtimeRerunRef.current.run();
     };
     window.addEventListener('tv:live-price', onLive);
-    return () => window.removeEventListener('tv:live-price', onLive);
+    window.addEventListener('tv:broker-price', onLive);
+    return () => { window.removeEventListener('tv:live-price', onLive); window.removeEventListener('tv:broker-price', onLive); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
@@ -3151,9 +3197,9 @@ export default function ChartContainer({
     };
     newChart.timeScale().subscribeVisibleTimeRangeChange(() => {
       if (updateSessionDOMRef.current) updateSessionDOMRef.current();
-      
+
       if (isNavigatingRef.current) return;
-      
+
       // Notify parent of center timestamp for state persistence
       if (onChartStateChange && fullDataRef.current.length > 0) {
         const ts = newChart.timeScale();
@@ -4549,8 +4595,8 @@ export default function ChartContainer({
             isVisible={pineVisible}
             onToggleVisibility={togglePineVisible}
             onOpenSettings={() => setShowPineSettings(true)}
-            onOpenCode={() => window.dispatchEvent(new CustomEvent("tv:open-pine-editor", {
-              detail: { code: lastPineRunRef.current?.code, scriptName: lastPineRunRef.current?.scriptName },
+            onOpenCode={() => !lastPineRunRef.current?.compiled && window.dispatchEvent(new CustomEvent("tv:open-pine-editor", {
+              detail: { code: lastPineRunRef.current?.code, scriptName: lastPineRunRef.current?.scriptName, language: lastPineRunRef.current?.language },
             }))}
             onRemove={removePineScript}
           />

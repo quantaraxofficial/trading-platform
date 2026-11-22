@@ -9,6 +9,7 @@
 // candles.
 
 import { trackFeature } from "@/app/lib/featureUse";
+import { usePremiumExtras } from '@/lib/access';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -22,11 +23,14 @@ import { useChartType, chartTypeInfo, DRAWN_TYPES } from '../lib/chartType';
 import { PRICE_SOURCES, BOX_METHODS } from '../lib/seriesStyles';
 import { styleOf } from './chartPrimitives/ChartStyles';
 import {
-  chartSettings, takeSnapshot, applySnapshot, defaultSnapshot, chartTemplates, saveTemplate, removeTemplate, renameTemplate, syncTemplatesFromAccount, applyTemplate,
+  chartSettings, themeCanvas, takeSnapshot, applySnapshot, defaultSnapshot, chartTemplates, saveTemplate, removeTemplate, renameTemplate, syncTemplatesFromAccount, applyTemplate,
   VISIBILITY3, DATE_FORMATS, PRECISIONS, FONT_SIZES, WHEEL_SPEED_MIN, WHEEL_SPEED_MAX, type ChartSettings, type ColorLine, type ChartSettingsSnapshot,
 } from '../lib/chartSettings';
 import { chartBgImage, readImageFile, BG_IMAGE_FITS } from '../lib/chartBackgroundImage';
+import { FONTS, FONT_KEYS } from '../lib/fonts';
 import { downloadSettings, readSettingsFile, applySettingsFile, type SettingsFile } from '../lib/settingsTransfer';
+import { SITE_THEMES, CLASSIC_ID, CLASSIC_PREVIEW, themeSettings, type SiteThemeBase } from '../lib/siteThemes';
+import { startRedesign, WIDGETS, widgetLayout, widgetLayoutTemplates, type WidgetLayout } from '../lib/widgetLayout';
 
 export interface CandleColors {
   upColor: string; downColor: string; borderUpColor: string; borderDownColor: string; wickUpColor: string; wickDownColor: string;
@@ -46,7 +50,7 @@ interface Props {
 
 const TABS = [
   { id: 'symbol', label: 'Symbol' }, { id: 'legend', label: 'Status line' }, { id: 'scales', label: 'Scales and lines' },
-  { id: 'canvas', label: 'Canvas' }, { id: 'trading', label: 'Trading' }, { id: 'alerts', label: 'Alerts' }, { id: 'events', label: 'Events' },
+  { id: 'canvas', label: 'Canvas' }, { id: 'layout', label: 'Layout' }, { id: 'trading', label: 'Trading' }, { id: 'alerts', label: 'Alerts' }, { id: 'events', label: 'Events' },
 ] as const;
 const TAB_ALIASES: Record<string, string> = { status: 'legend', appearance: 'canvas' };
 
@@ -57,6 +61,7 @@ function TabIcon({ id }: { id: string }) {
     case 'legend': return <svg {...p}><path d="M7 9.5h14M7 13.5h14M7 17.5h9" /></svg>;
     case 'scales': return <svg {...p}><path d="M8.5 6v15.5H24" /><path d="M6 8.5l2.5-2.5L11 8.5M21.5 19L24 21.5 21.5 24" /><circle cx="8.5" cy="21.5" r="1.5" /></svg>;
     case 'canvas': return <svg {...p}><path d="M18.5 7.5l2 2L11 19l-3 1 1-3 9.5-9.5z" /><path d="M16.5 9.5l2 2" /></svg>;
+    case 'layout': return <svg {...p}><rect x="6.5" y="6.5" width="15" height="15" rx="1.5" /><path d="M6.5 11h15M11 11v10.5" /></svg>;
     case 'trading': return <svg {...p}><path d="M6 19l5-5 4 3 7-7" /><path d="M18 10h4v4" /><path d="M6 22h16" /></svg>;
     case 'alerts': return <svg {...p}><circle cx="14" cy="15" r="7" /><path d="M14 11v4l2.5 2M8 8l2-2M20 8l-2-2" /></svg>;
     default: return <svg {...p}><rect x="7.5" y="8.5" width="13" height="12" rx="1.5" /><path d="M7.5 12.5h13M11 6.5v4M17 6.5v4" /></svg>;
@@ -206,6 +211,32 @@ function NumberInput({ c, value, onChange, label, width = 100, disabled, min }: 
   );
 }
 
+// A site theme's card (Canvas → Site theme): a small chart in its colours, its name under it
+function ThemeCard({ c, name, bg, panel, text, accent, up, down, selected, onPick }: {
+  c: Colors; name: string; bg: string; panel: string; text: string; accent: string; up: string; down: string; selected: boolean; onPick: () => void;
+}) {
+  // (rising and falling candles, as [body top, body height, wick top, wick height] in px)
+  const bars: [number, number, number, number, boolean][] = [[26, 14, 22, 22, false], [20, 12, 16, 20, true], [14, 12, 10, 20, true], [18, 10, 14, 18, false], [10, 14, 6, 22, true], [6, 10, 3, 16, true]];
+  return (
+    <button type="button" role="radio" aria-checked={selected} aria-label={`${name} theme`} data-name="site-theme" data-value={name} onClick={onPick}
+      style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 6, padding: 4, borderRadius: 8, cursor: 'pointer', fontFamily: 'inherit',
+        border: `2px solid ${selected ? '#7c3aed' : 'transparent'}`, background: 'transparent', color: c.text }}>
+      <span aria-hidden style={{ position: 'relative', display: 'block', width: 112, height: 66, borderRadius: 5, overflow: 'hidden', background: bg, border: `1px solid ${c.border}` }}>
+        <span style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 9, background: panel }} />
+        <span style={{ position: 'absolute', left: 6, top: 3, width: 18, height: 3, borderRadius: 2, background: text, opacity: 0.6 }} />
+        <span style={{ position: 'absolute', right: 6, top: 2, width: 14, height: 5, borderRadius: 3, background: accent }} />
+        {bars.map(([top, h, wt, wh, rise], i) => (
+          <React.Fragment key={i}>
+            <span style={{ position: 'absolute', left: 14 + i * 15 + 3, top: 12 + wt, width: 1, height: wh, background: rise ? up : down }} />
+            <span style={{ position: 'absolute', left: 14 + i * 15, top: 12 + top, width: 7, height: h, borderRadius: 1, background: rise ? up : down }} />
+          </React.Fragment>
+        ))}
+      </span>
+      <span style={{ fontSize: 13, textAlign: 'center', fontWeight: selected ? 600 : 400 }}>{name}</span>
+    </button>
+  );
+}
+
 // ---- the dialog ----------------------------------------------------------
 export default function ChartSettingsModal({ theme, onClose, initialTab, timezones, timezone, onTimezone, onCommit }: Props) {
   const isDark = theme === 'dark';
@@ -222,12 +253,15 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
   const setTr = (patch: Partial<TradingSettings>) => tradingSettings.set(patch);
 
   // What Cancel restores
-  const snapRef = useRef<{ snap: ChartSettingsSnapshot; tz: string; bg: { data: string; name: string } } | null>(null);
-  if (!snapRef.current) snapRef.current = { snap: takeSnapshot(), tz: timezone, bg: chartBgImage.get() };
+  // The merge branch's site fonts, themes and layout: premium with the extras
+  const extras = usePremiumExtras();
+  const snapRef = useRef<{ snap: ChartSettingsSnapshot; tz: string; bg: { data: string; name: string }; layout: WidgetLayout } | null>(null);
+  if (!snapRef.current) snapRef.current = { snap: takeSnapshot(), tz: timezone, bg: chartBgImage.get(), layout: widgetLayout.get() };
   const cancel = () => {
     applySnapshot(snapRef.current!.snap);
     onTimezone(snapRef.current!.tz);
     if (chartBgImage.get().data !== snapRef.current!.bg.data) chartBgImage.set(snapRef.current!.bg);
+    if (widgetLayout.get() !== snapRef.current!.layout) widgetLayout.set(snapRef.current!.layout);
     onClose();
   };
   const ok = () => { onCommit?.(); onClose(); };
@@ -524,6 +558,13 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
       display={multiText(wmOpts.filter(o => (wm as any)[o.value]).map(o => o.label)).replace(/^Hidden$/, 'Hidden')}
       multi={{ checked: wm as any, toggle: k => set({ watermark: { ...wm, [k]: !(wm as any)[k] } }) }} />,
       <Swatch key="wmc" c={c} label="Watermark color" color={s.watermarkColor} onChange={col => set({ watermarkColor: col })} />)}
+    {extras && <>
+    {section('Font')}
+    {row(173, 'Site font', <Dropdown key="sf" c={c} label="Site font" value={s.siteFont || 'default'} width={180}
+      options={FONT_KEYS.map(k => ({ value: k, label: FONTS[k].label }))} onChange={v => set({ siteFont: v })} />,
+      <span key="sfp" data-name="site-font-sample" style={{ fontFamily: FONTS[(s.siteFont || 'default') as keyof typeof FONTS]?.css || undefined, fontSize: 14, color: c.muted }}>Aa 123</span>)}
+    {desc('Changes the font of the whole site: the chart and its scales, panels, menus and dialogs (the Pine Editor\'s code keeps its own)')}
+    </>}
     {section('Scales')}
     {row(173, 'Text', <Swatch key="tc" c={c} label="Scales text color" color={s.text} onChange={col => set({ text: col })} />,
       <Dropdown key="fs" c={c} label="Scales font size" value={String(s.fontSize)} width={100} options={FONT_SIZES.map(String)} onChange={v => set({ fontSize: Number(v) })} />)}
@@ -535,6 +576,19 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
     {row(173, 'Top', <NumberInput key="mt" c={c} label="Top margin" value={s.marginTop} min={0} onChange={v => set({ marginTop: Math.min(80, v) })} />, <span key="u1" style={{ fontSize: 14 }}>%</span>)}
     {row(173, 'Bottom', <NumberInput key="mb" c={c} label="Bottom margin" value={s.marginBottom} min={0} onChange={v => set({ marginBottom: Math.min(80, v) })} />, <span key="u2" style={{ fontSize: 14 }}>%</span>)}
     {row(173, 'Right', <NumberInput key="mr" c={c} label="Right margin" value={s.marginRight} min={0} onChange={v => set({ marginRight: Math.round(v) })} />, <span key="u3" style={{ fontSize: 14 }}>bars</span>)}
+    {section('Site theme')}
+    <div style={{ fontSize: 13, color: c.muted, margin: '0 0 8px', lineHeight: '18px', maxWidth: 420 }}>Colours for the whole site: panels, toolbars, the chart canvas and the candles. Any colour can still be changed above after picking one</div>
+    <div role="radiogroup" aria-label="Site theme" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(124px, 1fr))', gap: 4, marginTop: 4 }}>
+      {(['light', 'dark'] as SiteThemeBase[]).map(base => {
+        const v = CLASSIC_PREVIEW[base];
+        const on = (!s.siteTheme || s.siteTheme === CLASSIC_ID) && s.colorsTheme === base;
+        return <ThemeCard key={base} c={c} {...v} selected={on} onPick={() => set(themeSettings(CLASSIC_ID, base, chartSettings.get(), themeCanvas))} />;
+      })}
+      {extras && SITE_THEMES.map(t => (
+        <ThemeCard key={t.id} c={c} name={t.name} bg={t.palette.bg} panel={t.palette.panel} text={t.palette.text} accent={t.palette.accent}
+          up={t.candle.up} down={t.candle.down} selected={s.siteTheme === t.id} onPick={() => set(themeSettings(t.id, t.base, chartSettings.get(), themeCanvas))} />
+      ))}
+    </div>
   </>);
 
   const tradingTab = (<>
@@ -598,7 +652,10 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
     {line(<Check c={c} label="News notification" checked={s.newsNotification} onChange={v => set({ newsNotification: v })} />)}
   </>);
 
-  const content: Record<string, React.ReactNode> = { symbol: symbolTab, legend: legendTab, scales: scalesTab, canvas: canvasTab, trading: tradingTab, alerts: alertsTab, events: eventsTab };
+  // -- Layout: the site's widgets (the default grid, or where Redesign put them), templates, colours --
+  const layoutTab = <LayoutTab c={c} section={section} line={line} desc={desc} onRedesign={() => { ok(); setTimeout(startRedesign, 0); }} />;
+
+  const content: Record<string, React.ReactNode> = { symbol: symbolTab, legend: legendTab, scales: scalesTab, canvas: canvasTab, layout: layoutTab, trading: tradingTab, alerts: alertsTab, events: eventsTab };
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
@@ -614,7 +671,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
         </div>
         <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
           <div role="tablist" aria-orientation="vertical" style={{ width: 206, flexShrink: 0, padding: '8px 0 20px 20px', display: 'flex', flexDirection: 'column', gap: 0 }}>
-            {TABS.map(t => (
+            {TABS.filter(t => extras || t.id !== 'layout').map(t => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} data-value={t.id} onClick={() => setTab(t.id)}
                 onMouseEnter={e => { if (tab !== t.id) e.currentTarget.style.background = c.hover; }} onMouseLeave={e => { if (tab !== t.id) e.currentTarget.style.background = 'transparent'; }}
                 style={{ display: 'flex', alignItems: 'center', gap: 4, height: 40, padding: '0 10px 0 12px', border: 'none', borderRadius: 6, cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit',
@@ -636,6 +693,81 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Settings → Layout: default grid or the redesigned layout, its templates, each widget's colour
+// (applied live; the dialog's Cancel puts the layout back as it was)
+function LayoutTab({ c, section, line, desc, onRedesign }: {
+  c: Colors; section: (t: string, first?: boolean) => React.ReactNode; line: (children: React.ReactNode, indent?: number, h?: number) => React.ReactNode;
+  desc: (t: string, indent?: number) => React.ReactNode; onRedesign: () => void;
+}) {
+  const lay = widgetLayout.useValue();
+  const { items } = widgetLayoutTemplates.useValue();
+  const [name, setName] = useState('');
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const hasCustom = Object.keys(lay.rects).length > 0;
+  const btn: React.CSSProperties = { height: 30, padding: '0 10px', borderRadius: 6, border: `1px solid ${c.border}`, background: 'transparent', color: c.text, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' };
+  const input: React.CSSProperties = { height: 30, boxSizing: 'border-box', borderRadius: 6, border: `1px solid ${c.border}`, padding: '0 8px', fontSize: 14, outline: 'none', background: 'transparent', color: c.text, fontFamily: 'inherit' };
+  const radio = (on: boolean, label: React.ReactNode, onPick: () => void, disabled?: boolean, testId?: string) => (
+    <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14, cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1 }}>
+      <input type="radio" checked={on} disabled={disabled} onChange={onPick} data-testid={testId} style={{ width: 16, height: 16, accentColor: c.text }} />{label}
+    </label>
+  );
+  const themeBg = typeof window !== 'undefined' ? (getComputedStyle(document.documentElement).getPropertyValue('--tv-color-bg').trim() || '#ffffff') : '#ffffff';
+  const save = () => {
+    const n = name.trim();
+    if (!n) return;
+    widgetLayoutTemplates.set(t => ({ items: [...t.items, { id: `lt${Date.now()}`, name: n, layout: { ...lay }, createdAt: Date.now() }] }));
+    setName('');
+  };
+  const rename = (id: string, value: string) => {
+    if (!value.trim()) return;
+    widgetLayoutTemplates.set(x => ({ items: x.items.map(i => (i.id === id ? { ...i, name: value.trim() } : i)) }));
+    setRenaming(null);
+  };
+  return (
+    <div data-testid="layout-tab">
+      {section('Layout', true)}
+      {line(radio(!lay.custom, "Default: TradingView's grid", () => widgetLayout.set({ custom: false }), false, 'layout-default'), 0, 38)}
+      {line(radio(lay.custom, 'Custom: the widgets where you put them', () => widgetLayout.set({ custom: true }), !hasCustom, 'layout-custom'), 0, 38)}
+      {desc(hasCustom ? 'Custom layouts apply on screens at least 900 px wide; smaller ones use the default grid.' : 'Arrange the widgets with Redesign first.')}
+      {line(<button type="button" style={{ ...btn, borderColor: '#7c3aed', color: '#7c3aed' }} onClick={onRedesign} data-testid="layout-redesign">Redesign…</button>, 0, 40)}
+
+      {section('Templates')}
+      {items.length === 0 && <div style={{ fontSize: 13, color: c.muted, margin: '4px 0 8px' }}>No layout templates yet.</div>}
+      {items.map(t => (
+        <div key={t.id} data-testid="layout-template" style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40 }}>
+          {renaming?.id === t.id ? (
+            <input autoFocus value={renaming.name} onChange={e => setRenaming({ id: t.id, name: e.target.value })} style={{ ...input, flex: 1 }}
+              onKeyDown={e => {
+                if (e.key === 'Enter') rename(t.id, renaming.name);
+                if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); }
+              }} />
+          ) : (
+            <span style={{ flex: 1, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}
+              <span style={{ color: c.muted, fontSize: 12, marginLeft: 8 }}>{t.layout.custom ? 'custom' : 'default grid'}{Object.keys(t.layout.colors || {}).length ? ' · colours' : ''}</span></span>
+          )}
+          <button type="button" style={btn} onClick={() => widgetLayout.set({ ...t.layout })} data-testid="layout-template-apply">Apply</button>
+          <button type="button" style={btn} onClick={() => setRenaming({ id: t.id, name: t.name })}>Rename</button>
+          <button type="button" style={btn} aria-label={`Delete ${t.name}`} onClick={() => widgetLayoutTemplates.set(x => ({ items: x.items.filter(i => i.id !== t.id) }))}>Delete</button>
+        </div>
+      ))}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+        <input value={name} onChange={e => setName(e.target.value)} placeholder="Template name" data-testid="layout-template-name" style={{ ...input, flex: 1 }}
+          onKeyDown={e => { if (e.key === 'Enter') save(); }} />
+        <button type="button" style={btn} onClick={save} disabled={!name.trim()} data-testid="layout-template-save">Save current layout</button>
+      </div>
+
+      {section('Widget colours')}
+      {WIDGETS.map(w => (
+        <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 }} data-testid={`layout-color-${w.id}`}>
+          <div style={{ width: 180, fontSize: 14 }}>{w.label}<div style={{ fontSize: 12, color: c.muted }}>{w.hint}</div></div>
+          <Swatch c={c} label={`${w.label} colour`} color={lay.colors[w.id] || themeBg} onChange={col => widgetLayout.set({ colors: { ...lay.colors, [w.id]: col } })} />
+          {lay.colors[w.id] && <button type="button" style={btn} onClick={() => { const next = { ...lay.colors }; delete next[w.id]; widgetLayout.set({ colors: next }); }}>Default</button>}
+        </div>
+      ))}
     </div>
   );
 }

@@ -28,6 +28,7 @@ import CloudSync from "./components/CloudSync";
 import VisitPing from "./components/VisitPing";
 import LagReporter from "./components/LagReporter";
 import PresencePing from "./components/PresencePing";
+import SiteThemeVars from "./components/SiteThemeVars";
 import FeatureTour from "./components/FeatureTour";
 
 export default function RootLayout({
@@ -39,7 +40,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         {/* The saved theme, before the first paint (no light flash on a dark reload) */}
-        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('tv:theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}` }} />
+        <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('tv:theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);var v=JSON.parse(localStorage.getItem('tv:siteThemeVars')||'null');if(v)for(var k in v)document.documentElement.style.setProperty(k,v[k])}catch(e){}` }} />
         {/* The live site writes nothing to the browser console: the libraries' messages (charts, sign-in…)
             silenced too, before any of them loads (the site's own are left out of the build: next.config.js) */}
         {process.env.NODE_ENV === "production" && (
@@ -52,6 +53,7 @@ export default function RootLayout({
           <PresencePing />
           <VisitPing />
           <LagReporter />
+          <SiteThemeVars />
           <LockedFeatureDialog />
           {/* the guided tours of the site's features, each shown once (lib/tours) */}
           <FeatureTour />

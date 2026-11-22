@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Search, X } from "lucide-react";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import { displaySymbol } from "@/app/lib/symbolDisplay";
+import { CRYPTO_PAIRS } from "@/app/lib/cryptoSymbols";
 
 interface SymbolItem {
   symbol: string;
@@ -27,6 +28,9 @@ const SYMBOLS: SymbolItem[] = [
   { symbol: "AMZN", name: "Amazon.com, Inc.", type: "stock", exchange: "NASDAQ", color: "#ff9900" },
   { symbol: "GOOGL", name: "Alphabet Inc.", type: "stock", exchange: "NASDAQ", color: "#4285f4" },
 ];
+// Our Binance pairs (lib/cryptoFeed: our own 1-second data, live from Binance). The first two show in
+// the starting list, all of them under Crypto and when searched for
+const CRYPTO_ITEMS: SymbolItem[] = CRYPTO_PAIRS.map(p => ({ symbol: p.symbol, name: p.name, type: "spot crypto", exchange: "Binance", color: "#f0b90b" }));
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 // The provider's instrument types, as the dialog's categories
@@ -69,7 +73,7 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
   // Matching ignores "/", spaces and case: "xauusd" finds XAU/USD, "eur usd" EUR/USD
   const q = search.trim();
   const nq = norm(q);
-  const local = SYMBOLS
+  const local = [...SYMBOLS, ...(nq || activeCategory === "Crypto" ? CRYPTO_ITEMS : CRYPTO_ITEMS.slice(0, 2))]
     .map(s => ({ s, rank: !nq ? 2 : norm(s.symbol) === nq ? 0 : norm(s.symbol).startsWith(nq) ? 1 : norm(s.symbol).includes(nq) || s.name.toLowerCase().includes(q.toLowerCase()) ? 2 : -1 }))
     .filter(x => x.rank >= 0).sort((a, b) => a.rank - b.rank).map(x => x.s);
   // …plus everything the data provider knows (any symbol), fetched as you type

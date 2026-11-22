@@ -14,6 +14,7 @@ import { auth, googleProvider } from '@/lib/firebase';
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
 import { visitorId } from "@/lib/visitor";
 import { setAccess, setSignedOut, setNotPremium, refreshAccess, accessAge } from "@/lib/access";
+import { noteArrival, arrivalInfo } from "@/app/lib/arrival";
 
 interface AuthContextType {
   user: User | null;
@@ -78,6 +79,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [sessionKey, setSessionKey] = useState<string | null>(null);
 
   useEffect(() => {
+    // where this visitor came from (an ad, a referral, a link…), sent with their sign-up
+    noteArrival();
     try { setSessionKey(localStorage.getItem('tv_session_key') || ''); } catch { setSessionKey(''); }
   }, []);
 
@@ -115,6 +118,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
               phone: '',
               session_key: storedKey(),
               visitor_id: visitorId(),   // (the signed-out visitor this browser was: Site analytics)
+              arrival: arrivalInfo(),
               id_token: fbUser ? await fbUser.getIdToken() : undefined
             })
           });
@@ -200,6 +204,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           phone,
           session_key: storedKey(),
               visitor_id: visitorId(),   // (the signed-out visitor this browser was: Site analytics)
+          arrival: arrivalInfo(),
           id_token: await res.user.getIdToken()
         })
       }).then(r => (r.ok ? r.json() : null)).then(keepKey).catch(() => {});

@@ -26,6 +26,7 @@ import { markOnChart, clearMarks, countMarks, MARK_NAMES, MARK_KINDS, CANDLE_PAT
 import { getChartInfo, getChartBars } from "../chartBars";
 import { setChartType, type ChartType } from "../chartType";
 import { chartSettings, themeCanvas } from "../chartSettings";
+import { themeSettings } from "../siteThemes";
 import { createSession, freshAccount, endOf, OPEN_SESSION_EVENT } from "../../analytics/sessions";
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
 import { tradingUi } from "../../trading/store";
@@ -622,8 +623,8 @@ async function run(intent: Intent, reply?: string, quiet = false, confirmed = fa
       confirm(`Switched to ${intent.label}.`);
       return;
     case "theme":
-      // (this site has the light and dark themes: the page switches, the chart's colours follow)
-      fire("tv:set-theme", { theme: intent.base });
+      // (the page follows the theme's light / dark base)
+      chartSettings.set(themeSettings(intent.id, intent.base, chartSettings.get(), themeCanvas));
       confirm(`Switched to the ${intent.label} theme.`);
       return;
     case "replay":

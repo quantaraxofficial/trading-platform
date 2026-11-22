@@ -129,7 +129,7 @@ AXES_LOCKOUT_PARAMETERS = ["ip_address", "username"]
 AXES_RESET_ON_SUCCESS = True
 AXES_LOCKOUT_TEMPLATE = '403.html' # Custom template or just default 403
 
-# Content Security Policy (django-csp 4): the backend serves JSON and the admin
+# Content Security Policy (django-csp 4): the backend serves JSON, the admin and uploaded media
 CONTENT_SECURITY_POLICY = {
     "DIRECTIVES": {
         "default-src": ["'self'"],
@@ -268,8 +268,22 @@ ALLOW_UNVERIFIED_SIGNIN = env.bool('ALLOW_UNVERIFIED_SIGNIN', default=False)
 if ALLOW_UNVERIFIED_SIGNIN and not DEBUG:
     raise ImproperlyConfigured("ALLOW_UNVERIFIED_SIGNIN is for local development only (DEBUG=True)")
 
-# Voice assistant AI (core/voice.py): Groq first, Gemini when Groq has no key or fails. Keys from
-# the environment only; without either, the assistant says it isn't set up
+# MetaTrader 5 (core/broker_mt5.py): which terminal64.exe to drive (empty: the one running), and a
+# stand-in account instead of a terminal (tests, or trying the site without MT5)
+MT5_TERMINAL_PATH = env('MT5_TERMINAL_PATH', default='')
+MT5_FAKE = env.bool('MT5_FAKE', default=False)
+# cTrader accounts, read only (core/ctrader_api.py): an application registered at openapi.ctrader.com
+# (its client ID and secret) and its redirect URI, the site's /analytics/ctrader page
+CTRADER_CLIENT_ID = env('CTRADER_CLIENT_ID', default='')
+CTRADER_CLIENT_SECRET = env('CTRADER_CLIENT_SECRET', default='')
+CTRADER_REDIRECT_URI = env('CTRADER_REDIRECT_URI', default='')
+CTRADER_FAKE = env.bool('CTRADER_FAKE', default=False)
+# Trade copier (core/copier_service.py, manage.py run_copier): where each subscriber's own MT5 terminal folder goes
+COPIER_TERMINALS_DIR = env('COPIER_TERMINALS_DIR', default=str(BASE_DIR / 'copier_terminals'))
+
+# Voice assistant's AI (core/voice.py): what the plain command rules don't understand goes to
+# Groq (fast; free tier), or to Gemini when Groq has no key or is out of requests. Both keys are
+# optional: without either, only the plain commands work. Requests per user per day are capped.
 GROQ_API_KEY = env('GROQ_API_KEY', default='')
 GROQ_MODEL = env('GROQ_MODEL', default='openai/gpt-oss-120b')
 GEMINI_API_KEY = env('GEMINI_API_KEY', default='')

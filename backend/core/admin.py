@@ -5,11 +5,12 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path
 from django.utils import timezone
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
 from .models import LockedFeature, PlanSettings, Subscription, Earning
 from .models import BacktestRun, TradeJournal, ReplaySession, SavedReplay
 from . import access
+from .models import GitHubLink, Follow, PublishedScript, Notification, TraderSource
 
 @admin.register(FeedbackMessage)
 class FeedbackMessageAdmin(admin.ModelAdmin):
@@ -170,9 +171,28 @@ from .categories_admin import TraderCategoriesMixin  # noqa: E402  (student cate
 
 @admin.register(TraderProfile)
 class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
-    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'categories_col', 'created_at', 'last_login', 'presence_dot')
-    list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'categories', 'created_at')
+    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'came_from', 'categories_col', 'created_at', 'last_login', 'presence_dot')
+    list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'categories', 'created_at')
     filter_horizontal = ('categories',)
+    readonly_fields = ('arrival_details',)
+
+    @admin.display(description='Came from', ordering='source_kind')
+    def came_from(self, obj):
+        # where they came from, kept at sign-up (core/arrival.py)
+        from .arrival import label
+        return label(obj) or '—'
+
+    @admin.display(description='Arrival details')
+    def arrival_details(self, obj):
+        # what their browser noted on the first visit (the link's utm_ fields, a referral code, the site before)
+        names = {'utm_source': 'Source', 'utm_medium': 'Medium', 'utm_campaign': 'Campaign', 'utm_term': 'Term',
+                 'utm_content': 'Content', 'ref': 'Referral code', 'gclid': 'Google ad click', 'fbclid': 'Facebook click',
+                 'referrer': 'From the site', 'landing': 'Landed on', 'at': 'First visit'}
+        a = obj.arrival or {}
+        if not a:
+            return 'Not recorded (signed up before this was kept)' if not obj.source_kind else '—'
+        return format_html_join('', '<div><span class="tp-muted">{}:</span> {}</div>',
+                                ((names.get(k, k), 'yes' if v is True else v) for k, v in a.items()))
 
     @admin.display(description='')
     def presence_dot(self, obj):
@@ -591,6 +611,27 @@ class TimeOnSiteAdmin(admin.ModelAdmin):
         return TemplateResponse(request, "admin/core/time_on_site.html", ctx)
 
 
+@admin.register(TraderSource)
+class TraderSourceAdmin(admin.ModelAdmin):
+    """Where traders came from: sign-ups by kind (ad, referral, social…) and by source and campaign,
+    the last 30 days / this month / this year / all time, and the latest sign-ups (core/arrival.py). Read only."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        from django.template.response import TemplateResponse
+        from . import arrival
+        ctx = {**self.admin_site.each_context(request), "title": "Where traders came from", "opts": self.model._meta, **arrival.report()}
+        return TemplateResponse(request, "admin/core/trader_source.html", ctx)
+
+
 # The admin is TradePilot's (its look: core/admin_theme)
 admin.site.site_title = "TradePilot admin"
 admin.site.site_header = "TradePilot admin"
@@ -757,3 +798,31 @@ class FaqVoteAdmin(admin.ModelAdmin):
             text = "; ".join(f"{q}: {yes} helpful, {no} not" for q, yes, no in rows)
             self.message_user(request, f"Least helpful first — {text}", messages.INFO)
         return super().changelist_view(request, extra_context)
+
+
+# ---------------------------------------------------------------- the merge branch's (premium) parts
+@admin.register(GitHubLink)
+class GitHubLinkAdmin(admin.ModelAdmin):
+    """Connected GitHub accounts (the token is encrypted and not shown)"""
+    list_display = ("owner", "login", "created_at")
+    search_fields = ("owner__name", "owner__email", "login")
+    exclude = ("token",)
+    readonly_fields = ("owner", "login", "avatar_url", "created_at")
+
+
+@admin.register(Follow)
+class FollowAdmin(admin.ModelAdmin):
+    list_display = ("follower", "following", "created_at")
+
+
+@admin.register(PublishedScript)
+class PublishedScriptAdmin(admin.ModelAdmin):
+    list_display = ("name", "owner", "kind", "language", "visibility", "version", "uses", "updated_at")
+    list_filter = ("kind", "visibility", "language")
+    search_fields = ("name", "owner__name", "owner__username")
+
+
+@admin.register(Notification)
+class NotificationAdmin(admin.ModelAdmin):
+    list_display = ("recipient", "kind", "text", "read_at", "created_at")
+    list_filter = ("kind",)

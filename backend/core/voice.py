@@ -37,7 +37,7 @@ MAX_HISTORY = 8
 MAX_ACTIONS = 8          # instructions given in one go, done one after another
 
 INTERVALS = {"1min", "5min", "15min", "30min", "45min", "1h", "2h", "4h", "1day", "1week", "1month"}
-PANELS = {"watchlist", "alerts", "object_tree", "collab", "backtest_sessions"}
+PANELS = {"watchlist", "alerts", "object_tree", "collab", "chats", "notifications", "backtest_sessions"}
 SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9./:-]{0,19}$")
 LANGUAGE = re.compile(r"^[A-Za-z ()]{2,40}$")
 # Forex, metals and crypto are BASE/QUOTE on the site; "EURUSD" from the AI becomes "EUR/USD"
@@ -77,7 +77,10 @@ CHART_TYPES = {"candle": "candles", "hollowCandle": "hollow candles", "volCandle
                "lineWithMarkers": "line with markers", "stepline": "step line", "area": "area", "hlcArea": "HLC area",
                "baseline": "baseline", "column": "columns", "hilo": "high-low", "ha": "Heikin Ashi", "renko": "Renko",
                "pb": "line break", "kagi": "Kagi", "pnf": "point and figure", "range": "range"}
-THEMES = {"classic-light": ("classic", "light", "Light"), "classic-dark": ("classic", "dark", "Dark")}
+THEMES = {"classic-light": ("classic", "light", "Classic light"), "classic-dark": ("classic", "dark", "Classic dark"),
+          "midnight": ("midnight", "dark", "Midnight"), "ocean": ("ocean", "dark", "Ocean"), "forest": ("forest", "dark", "Forest"),
+          "sunset": ("sunset", "dark", "Sunset"), "graphite": ("graphite", "dark", "Graphite"), "contrast": ("contrast", "dark", "High contrast"),
+          "sepia": ("sepia", "light", "Sepia"), "arctic": ("arctic", "light", "Arctic")}
 LENGTH_UNITS = {"hours", "days", "weeks", "months", "years"}
 
 # (kept short: the free tier counts tokens per minute and per day, and this goes with every request)
@@ -96,7 +99,7 @@ interval: 1min 5min 15min 30min 45min 1h 2h 4h 1day 1week 1month
 indicator name, exactly one of: """ + "; ".join(sorted(INDICATORS)) + """; or a community script from the Editors' picks (Chess, Pong, Stop Loss Clustering, CVD Profiles…) by its name as said
 chart_type: """ + " ".join(k if v.lower() == k.lower() else f"{k} ({v})" for k, v in CHART_TYPES.items()) + """
 theme: """ + " ".join(THEMES) + """
-panel: watchlist alerts object_tree collab backtest_sessions
+panel: watchlist alerts object_tree collab chats notifications backtest_sessions
 Before collab_start, ask for its name and who to invite (as editor or viewer), saying they can say \"defaults\" (named after the symbol, nobody invited, people may ask to join, everyone's mic on); don't ask what they already said; if they say defaults, send collab_start at once with nothing else. Everything else: do the obvious thing without asking. Asked to write a script or strategy: pine_write with the whole code (Pine Script v6), not just opening the editor.
 length unit: hours days weeks months years. Dates YYYY-MM-DD, in the past; today is {today}.
 What they say comes through speech recognition, which mishears words: read every word as what they most likely meant on a trading chart (fbg, fvd, ffg, "fair value cap" → FVG; "order lock", "auto block" → order block; "m s n r", "msn r", "m snr", "malaysian s and r", "malaysian snr", "s n r" → MSNR / SNR; "a level", "hey level" → A level; "v level", "we level" → V level; "q m l", "kazi modo", "quasi mode" → QM; "e m a", "ima", "emma" → EMA; "r s i", "our side" → RSI; "mac d", "mac dee" → MACD; "gold" → XAU/USD; numbers said as words → numbers), using the alternatives when given. Act on the obvious meaning without asking about the mishearing.

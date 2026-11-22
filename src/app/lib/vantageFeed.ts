@@ -231,3 +231,7 @@ export function watchVantageSymbols(symbols: string[], owner = "main") {
     connect(s);
   });
 }
+
+// Whether our server serves a symbol's candles: always, for these symbols (the merge branch's code
+// asks, for machines without the store; here the store is always there)
+export const vantageServing = (symbol: string) => isVantageSymbol(symbol);

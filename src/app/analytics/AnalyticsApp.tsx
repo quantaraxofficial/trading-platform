@@ -6,7 +6,7 @@
 
 import { trackFeature } from "@/app/lib/featureUse";
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, BarChart3, FlaskConical, LineChart, LogIn, RefreshCw, TrendingUp, Wallet } from "lucide-react";
+import { ArrowLeft, BarChart3, FlaskConical, LineChart, LogIn, RefreshCw, TrendingUp, Trophy, Wallet } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useEngineState } from "../trading/store";
 // This build has no MetaTrader 5 account linking (the merge branch's trading/broker): no MT5
@@ -15,7 +15,10 @@ const NO_BROKER: { linked: null | { login: number; server: string; mode: string;
 const useBroker = () => NO_BROKER;
 const setBrokerUser = (_uid: string | null) => {};
 import { loadJournal, mt5Trades, paperTrades, type ATrade, type Journal, type Source } from "./data";
-import type { Period } from "./stats";
+import { computeStats, filterTrades, money, profitFactorLabel, PERIODS, type Period, type Stats } from "./stats";
+import { registerVoiceCommands, registerVoiceFunctions, VoiceQuestion } from "../lib/voice/registry";
+import { profileUrl, putMyStats, updateMySettings } from "../community/social";
+import { usePremiumExtras } from "@/lib/access";
 import Performance from "./Performance";
 import TradeAnalysis from "./TradeAnalysis";
 import Backtests from "./Backtests";
@@ -50,7 +53,7 @@ export default function AnalyticsApp() {
   const [mt5, setMt5] = useState<{ days: number; trades: ATrade[]; currency: string } | null>(null);
   const [mt5Error, setMt5Error] = useState<string | null>(null);
   const [mt5Loading, setMt5Loading] = useState(false);
-  const [journals, setJournals] = useState<Record<Source, Record<string, Journal>>>({ paper: {}, mt5: {}, backtest: {}, session: {} });
+  const [journals, setJournals] = useState<Record<Source, Record<string, Journal>>>({ paper: {}, mt5: {}, backtest: {}, session: {}, account: {} });
   const [openSessionId, setOpenSessionId] = useState<number | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
 
@@ -108,6 +111,60 @@ export default function AnalyticsApp() {
   }, [current, engineState, mt5]);
   const currency = current?.id === "mt5" ? mt5?.currency || current.currency : "USD";
   const nav = NAV.find(n => n.id === view)!;
+  // (premium with the extras: the merge branch's community — Show on my profile, the leaderboard)
+  const extras = usePremiumExtras();
+  // The voice assistant (lib/voice/registry): this page's views, period, account and MT5 refresh,
+  // and the results shown, read out so it can talk about them ("how am I doing this month?")
+  useEffect(() => {
+    registerVoiceCommands("analytics", [
+      ...NAV.map(n => ({ id: `analytics-view-${n.id}`, run: () => setView(n.id) })),
+      ...PERIODS.map(p => ({ id: `analytics-period-${p.id}`, run: () => setPeriod(p.id) })),
+      ...(source === "mt5" ? [{ id: "analytics-refresh-mt5", run: () => fetchMt5(days) }] : []),
+    ]);
+    registerVoiceFunctions("analytics", [
+      { name: "analytics_account", signature: `analytics_account(name) shows another account's results; accounts: ${accounts.map(a => a.label).join(", ") || "none"}`,
+        run: a => {
+          const said = String(a.name || "").toLowerCase().trim();
+          const hit = accounts.find(x => x.label.toLowerCase() === said) ?? accounts.find(x => x.label.toLowerCase().includes(said));
+          if (!hit) throw new VoiceQuestion(`Which account: ${accounts.map(x => x.label).join(", ")}?`);
+          setAccount(hit.id);
+          return `Showing ${hit.label}.`;
+        } },
+      { name: "analytics_summary", signature: "analytics_summary() reads the results shown (account and period): trades, win rate, P&L, profit factor, drawdown, best and worst day, streaks, sides, symbols",
+        run: () => {
+          if (!current) return "There's no account to read yet.";
+          const label = PERIODS.find(p => p.id === period)?.label ?? period;
+          const s = computeStats(filterTrades(trades, period, "all"), source === "paper" ? current.balance || 0 : 0);
+          if (!s.count) return `${current.label}, ${label}: no closed trades${s.openCount ? `, ${s.openCount} open` : ""}.`;
+          const m = (v: number, signed = false) => money(v, currency, signed);
+          const sym = [...s.symbols].sort((x, y) => y.pnl - x.pnl);
+          return [
+            `${current.label}, ${label}: ${s.count} closed trades, ${s.wins} won and ${s.losses} lost, a ${s.winRate.toFixed(0)}% win rate.`,
+            `Net ${m(s.totalPnl, true)}, profit factor ${profitFactorLabel(s.profitFactor, s.count)}, average win ${m(s.avgWin)}, average loss ${m(Math.abs(s.avgLoss))}.`,
+            `Largest drawdown ${m(s.maxDrawdown)}${s.maxDrawdownPct !== null ? ` (${s.maxDrawdownPct.toFixed(1)}%)` : ""}; longest losing streak ${s.maxLossStreak}.`,
+            s.bestDay && s.worstDay ? `Best day ${s.bestDay.day} ${m(s.bestDay.pnl, true)}, worst ${s.worstDay.day} ${m(s.worstDay.pnl, true)}.` : "",
+            `Longs ${s.long.count} trades ${m(s.long.pnl, true)}, shorts ${s.short.count} trades ${m(s.short.pnl, true)}.`,
+            sym.length ? `Best symbol ${sym[0].symbol} ${m(sym[0].pnl, true)}${sym.length > 1 ? `, worst ${sym[sym.length - 1].symbol} ${m(sym[sym.length - 1].pnl, true)}` : ""}.` : "",
+            s.openCount ? `${s.openCount} trades still open.` : "",
+          ].filter(Boolean).join(" ");
+        } },
+    ]);
+  });
+  useEffect(() => () => { registerVoiceCommands("analytics", null); registerVoiceFunctions("analytics", null); }, []);
+  // Analytics → "Show on my profile": these stats (headline figures and the equity curve, thinned
+  // to 150 points) become the trading stats your public profile shows, and showing them is on
+  const showOnProfile = async (s: Stats, label: string) => {
+    if (!uid) throw new Error("Sign in first");
+    const step = Math.max(1, Math.ceil(s.equity.length / 150));
+    const equity = s.equity.filter((_, i) => i % step === 0 || i === s.equity.length - 1).map(p => [p.time, p.equity] as [number, number]);
+    const finite = (v: number) => (Number.isFinite(v) ? v : 999);
+    await putMyStats(uid, { label, currency, equity, metrics: {
+      totalPnl: s.totalPnl, winRate: s.winRate, profitFactor: finite(s.profitFactor), expectancy: s.expectancy, trades: s.count,
+      maxDrawdown: s.maxDrawdown, avgWin: s.avgWin, avgLoss: s.avgLoss, best: s.best, worst: s.worst, tradingDays: s.tradingDays,
+    } });
+    const me = await updateMySettings(uid, { show_trading_stats: true });
+    return profileUrl(me.username);
+  };
 
   return (
     <div className="an-scale h-screen bg-gradient-to-br from-black via-purple-950 to-black text-white relative overflow-hidden" data-testid="analytics">
@@ -129,6 +186,8 @@ export default function AnalyticsApp() {
                 {n.icon}{n.label}
               </button>
             ))}
+            {extras && <a href="/leaderboard" className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-purple-300 hover:text-white hover:bg-purple-800/25" data-nav="leaderboard">
+              <Trophy size={18} />Leaderboard</a>}
           </nav>
           {view !== "backtests" && accounts.length > 0 && (
             <div>
@@ -188,6 +247,7 @@ export default function AnalyticsApp() {
                 : view === "performance"
                   ? <Performance trades={trades} currency={currency} initialBalance={source === "paper" ? current?.balance || 0 : 0} period={period} onPeriod={setPeriod}
                       journals={journals[source]} exportName={current?.label || "Trading"} exportSubtitle={current ? `${current.label} · ${current.sub}` : ""}
+                      onShowOnProfile={extras ? (s, periodLabel) => showOnProfile(s, `${current?.label || "Trading"} · ${periodLabel}`) : undefined}
                       onOpenTrade={t => { setSelectedKey(t.key); setView("trades"); }}
                       note={source === "mt5" ? `Closed trades from MetaTrader 5 · last ${days >= 3650 ? "10 years" : `${days} days`}` : undefined} />
                   : <TradeAnalysis uid={uid} source={source} trades={trades} journals={journals[source]} onJournal={onJournal(source)} currency={currency} exportName={current?.label || "Trading"}

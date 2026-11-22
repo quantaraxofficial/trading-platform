@@ -328,7 +328,7 @@ export default function PineSettingsModal({
                 <div style={{ height: 1, background: borderColor, margin: "4px 0" }} />
                 {menuItem("Save as…", () => setSaveAsOpen(true), !templateKey)}
                 {!templateKey && (
-                  <div style={{ padding: "6px 14px 8px", fontSize: 12, lineHeight: 1.45, color: muted }}>Save this script on the site first (Pine Editor → Save script) to keep settings templates for it.</div>
+                  <div style={{ padding: "6px 14px 8px", fontSize: 12, lineHeight: 1.45, color: muted }}>Save this script on the site first (Pine Editor → Save script), or publish it publicly or privately, to keep settings templates for it.</div>
                 )}
                 {templates.length > 0 && <div style={{ height: 1, background: borderColor, margin: "4px 0" }} />}
                 {templates.map((t) => (

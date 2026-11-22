@@ -177,3 +177,12 @@ export function useAccess(): { access: Access | null; active: boolean; plan: Pla
   const s = useSyncExternalStore(subscribe, snapshot, () => serverSnap);
   return { access: s.a, active: s.active, plan: s.plan };
 }
+
+// The merge branch's features (chats, community and posts, the strategy optimizer, GitHub, Python /
+// MQL5 scripts, more themes…) are for premium accounts whose plan includes the extras (the same
+// plan as the replay like the live market). The server refuses their requests for anyone else
+// (backend core/access.py extras_only); here their buttons, panels and pages are left out.
+export function hasExtras(): boolean {
+  return !!access && activeNow(access) && access.extras?.live_replay !== false;
+}
+export const usePremiumExtras = () => useExtra("live_replay");

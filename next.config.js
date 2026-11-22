@@ -1,11 +1,12 @@
 /** @type {import('next').NextConfig} */
 // Security headers on every page: no framing (clickjacking), no MIME sniffing, a strict referrer,
-// only the browser features the site uses (the mic for collab voice), HTTPS pinned in production.
+// only the browser features the site uses (the mic for collab voice; the camera and the screen for
+// live streams), HTTPS pinned in production.
 const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), microphone=(self), display-capture=()' },
+  { key: 'Permissions-Policy', value: 'camera=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), microphone=(self), display-capture=(self)' },
   // (allow-popups: the Google sign-in window must be able to report back)
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
@@ -23,6 +24,9 @@ const nextConfig = {
   compiler: {
     removeConsole: process.env.NODE_ENV === 'production',
   },
+  // The phone apps (mobile/) against the dev server: the Android emulator (10.0.2.2) and phones on
+  // this PC's Wi-Fi (private addresses). Development only; production has no such check
+  allowedDevOrigins: ["10.0.2.2", "192.168.*.*", "10.*.*.*", "172.*.*.*"],
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },

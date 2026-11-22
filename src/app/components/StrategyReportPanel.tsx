@@ -300,6 +300,7 @@ function Toolbar({ p, view, setView }: { p: StrategyReportPanelProps; view: "met
           <Tip text="Metrics"><button type="button" role="tab" aria-selected={view === "metrics"} aria-label="Metrics" className={`st-lighttab${view === "metrics" ? " selected" : ""}`} onClick={() => setView("metrics")}><StMetricsIcon /></button></Tip>
           <Tip text="Trades"><button type="button" role="tab" aria-selected={view === "trades"} aria-label="Trades" className={`st-lighttab${view === "trades" ? " selected" : ""}`} onClick={() => setView("trades")}><StTradesIcon /></button></Tip>
         </div>
+        {/* (outside the scrolling pills, so it's always in view) */}
         <div className="st-scroll" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, overflowX: "auto", overflowY: "hidden" }}>
           <ToolbarPill label={`${fmtDate(winFrom, winTz)} — ${fmtDate(winTo, winTz)}`} btnRef={rangeRef} open={menu === "range"} onClick={() => toggle("range")} tip="Testing period" icon={<StCalendarIcon />} disabled={p.busy}>
             <span style={{ marginLeft: 4 }}>{fmtDate(winFrom, winTz)} {"—"} {fmtDate(winTo, winTz)}</span><Caret open={menu === "range"} />

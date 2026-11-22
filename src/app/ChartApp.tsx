@@ -39,6 +39,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useChartSnapshot } from "./components/SnapshotController";
 import QuickSearchDialog, { QuickAction } from "./components/QuickSearchDialog";
 import FeedbackPanel from "./components/FeedbackPanel";
+import { CLASSIC_ID } from "./lib/siteThemes";
 import { TVAlertIcon, TVReplayIcon, TVGoToDateIcon, TVPineIcon, TVSettingsIcon, TVIndicatorsIcon } from "./components/icons/TVIcons";
 import type { IndicatorTemplate } from "./utils/indicatorTemplates";
 import { resolveScriptCode } from "./lib/scriptTemplates";
@@ -48,27 +49,36 @@ import ReplayLeaveDialog from "./components/ReplayLeaveDialog";
 import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
 import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
-import VoicePanel from "./components/VoicePanel";
 import { chartSettings } from "./lib/chartSettings";
+import { usePremiumExtras } from "@/lib/access";
+import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
+import VoicePanel from "./components/VoicePanel";
 import VoiceBridge from "./components/VoiceBridge";
 import { registerVoiceCommands, registerVoiceFunctions, setVoiceContext, VoiceQuestion } from "./lib/voice/registry";
+import { fetchEconomicEvents, periodRange, PERIODS, calendarTimezone, symbolCurrencies, fmtTime as fmtEventTime, fmtIn, type Period } from "./lib/economicCalendar";
 import { DATE_RANGES } from "./components/BottomPanel";
-import { fetchEconomicEvents, periodRange, PERIODS, calendarTimezone, symbolCurrencies, fmtTime as fmtEventTime, fmtIn, openCalendar, type Period } from "./lib/economicCalendar";
-import { calendarDock, defaultCalendarWidth } from "./lib/economicCalendar";
 import { saveReplay, setSavedReplayUser } from "./lib/savedReplay";
+import { ADD_SCRIPT_EVENT, getScript } from "./community/social";
 import { layoutStore, layouts, ensureLayout, readSharedLayout, newLayout } from "./lib/layoutStore";
 import { LAYOUTS, LAYOUT_ROWS } from "./lib/chartLayouts";
 import { setLayoutSync } from "./lib/layoutSync";
 import SecondaryChart from "./components/SecondaryChart";
+import LayoutEditor from "./components/layout/LayoutEditor";
+import { chartArea, defaultRects, fitRects, MIN_CUSTOM_WIDTH, WIDGETS, widgetLayout, widgetLayoutTemplates, type Rect, type WidgetId } from "./lib/widgetLayout";
 import { watchlists, listSymbols, sameSymbol } from "./components/watchlist/store";
 import { backendFetch, sessionKey, BACKEND_URL } from "@/lib/backend";
 import CollabController from "./components/collab/CollabController";
 import CollabDialog from "./components/collab/CollabDialog";
 import CollabPanel from "./components/collab/CollabPanel";
+import ChatsPanel, { type OpenChat } from "./components/collab/ChatsPanel";
+import NotificationsPanel from "./community/NotificationsPanel";
 import CollabOverlay from "./components/collab/CollabOverlay";
 import { CollabAlertsSync, CollabChartSync, CollabDrawingSync, CollabPineSync, CollabPresenceSync, CollabReplaySync } from "./components/collab/CollabSync";
 import { collab, useCollabActive, useCollabChartActive } from "./lib/collab/session";
+import type { ScriptLanguage } from "./lib/scripting";
 import { displaySymbol } from "@/app/lib/symbolDisplay";
+import AppBridge from "./components/AppBridge";
+import { appPlatform, type AppPlatform } from "./lib/appBridge";
 
 const DRAWINGS_PANEL_KEY = "tv:drawingsPanelVisible";
 const RIGHT_PANEL_KEY = "tv:rightPanelOpen";
@@ -117,6 +127,16 @@ function AppLayout() {
   // drawing toolbar is shown (TradingView's "Drawings panel" switch, remembered)
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel | null>(null);
+  // Inside the TradePilot phone apps (lib/appBridge): the chart only — the app draws the header and
+  // the chart bar; the drawing toolbar and the bottom panel open when it asks
+  const [app, setApp] = useState<AppPlatform | null>(null);
+  const [appDraw, setAppDraw] = useState(false);
+  const [appBottom, setAppBottom] = useState(false);
+  useEffect(() => {
+    const a = appPlatform();
+    setApp(a);
+    if (a) document.documentElement.dataset.app = a;
+  }, []);
   const [drawingsPanelVisible, setDrawingsPanelVisible] = useState(true);
   useEffect(() => {
     try { if (localStorage.getItem(DRAWINGS_PANEL_KEY) === "false") setDrawingsPanelVisible(false); } catch { /* ignore */ }
@@ -177,6 +197,21 @@ function AppLayout() {
     });
   };
   const [activeSidebarPanel, setActiveSidebarPanel] = useState("watchlist");
+  // The Chats panel's open conversation (a name clicked in a collab's group chat opens one)
+  const [openChat, setOpenChat] = useState<OpenChat | null>(null);
+  useEffect(() => {
+    const open = (e: Event) => {
+      const d = (e as CustomEvent).detail;
+      if (!d?.token || (!d?.uid && !d?.group)) return;
+      setOpenChat(d.group ? { token: d.token, group: true } : { token: d.token, uid: d.uid });
+      setPanelsHidden(false);
+      setActiveSidebarPanel("chats");
+      setRightPanel(true);
+    };
+    window.addEventListener("tv:open-dm", open);
+    return () => window.removeEventListener("tv:open-dm", open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // The chart's right-click "Object tree" (and anything else) can open a right-panel page
   useEffect(() => {
     const open = (e: Event) => {
@@ -229,11 +264,11 @@ function AppLayout() {
   // without ChartContainer needing to own the editor's open state. The
   // "{}" icon includes the exact running script's code/name in the event so
   // the editor opens showing THAT script, not whatever it last had.
-  const [pineOpenRequest, setPineOpenRequest] = useState<{ code?: string; scriptName?: string; key: number } | null>(null);
+  const [pineOpenRequest, setPineOpenRequest] = useState<{ code?: string; scriptName?: string; language?: ScriptLanguage; key: number } | null>(null);
   useEffect(() => {
     const openPineEditor = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
-      setPineOpenRequest({ code: detail.code, scriptName: detail.scriptName, key: Date.now() });
+      setPineOpenRequest({ code: detail.code, scriptName: detail.scriptName, language: detail.language, key: Date.now() });
       setShowPineEditor(true);
     };
     window.addEventListener("tv:open-pine-editor", openPineEditor);
@@ -364,26 +399,41 @@ function AppLayout() {
     window.addEventListener("tv:set-symbol", onSet);
     return () => window.removeEventListener("tv:set-symbol", onSet);
   }, []);
-
   // The theme is remembered (the layout's inline script applies it before the first paint)
+  // (nothing is saved until the page holds the saved theme: saving the starting "light" first
+  // overwrote a dark one — in development, where effects run twice, every reload came back light)
   const themeLoaded = useRef(false);
+  const themeToLoad = useRef<string | null>(null);
   useEffect(() => {
-    try { const t = localStorage.getItem("tv:theme"); if (t === "dark" || t === "light") setTheme(t); } catch { /* ignore */ }
+    try { const t = localStorage.getItem("tv:theme"); if (t === "dark" || t === "light") { themeToLoad.current = t; setTheme(t); } } catch { /* ignore */ }
+    themeLoaded.current = true;
   }, []);
   useEffect(() => {
-    // (the first render's default isn't a choice: nothing is saved until the remembered theme is on,
-    // or a development double-run of the effects would save the default over it)
-    if (!themeLoaded.current) {
-      let stored: string | null = null;
-      try { stored = localStorage.getItem("tv:theme"); } catch { /* ignore */ }
-      if ((stored === "dark" || stored === "light") && stored !== theme) return;
-      themeLoaded.current = true;
-    }
+    if (themeToLoad.current && theme !== themeToLoad.current) return;   // still the starting theme
+    themeToLoad.current = null;
     document.documentElement.setAttribute("data-theme", theme);
-    try { localStorage.setItem("tv:theme", theme); } catch { /* ignore */ }
+    if (themeLoaded.current) { try { localStorage.setItem("tv:theme", theme); } catch { /* ignore */ } }
   }, [theme]);
 
+  // The site theme (Settings → Canvas → Site theme) sits on a light or dark base: when the
+  // chart settings move to another base (a theme picked, the dialog's Cancel, a template, the
+  // account's settings arriving), the page follows
+  useEffect(() => {
+    let last = chartSettings.get().colorsTheme;
+    return chartSettings.subscribe(() => {
+      const want = chartSettings.get().colorsTheme;
+      if (want === last) return;
+      last = want;
+      setTheme(prev => (prev === want ? prev : want));
+    });
+  }, []);
+
+  // Plain light / dark: back to the classic look (a theme's candles would suit only its own canvas)
   const toggleTheme = () => {
+    const cs = chartSettings.get();
+    if (cs.siteTheme && cs.siteTheme !== CLASSIC_ID) {
+      chartSettings.set({ siteTheme: CLASSIC_ID, candle: { ...cs.candle, upColor: "#089981", downColor: "#f23645", borderUpColor: "#089981", borderDownColor: "#f23645", wickUpColor: "#089981", wickDownColor: "#f23645" } });
+    }
     setTheme(prev => (prev === "light" ? "dark" : "light"));
   };
   // The voice assistant switches the theme (tv:set-theme { theme: "light" | "dark" })
@@ -625,6 +675,34 @@ function AppLayout() {
   }, [isStateLoaded, accessPlan, selectedInterval, activeIndicators.length, workingLayout?.cells.length, inCollabChart]);
   // "Save this replay" is kept in the account: load this user's (and send any saved here before)
   useEffect(() => { setSavedReplayUser(user?.uid ?? null); }, [user?.uid]);
+  // The merge branch's features (chats, community, layout redesign…): premium with the extras
+  const extras = usePremiumExtras();
+  // Links from the Community pages: /?chat=<token> opens that one-to-one chat; /?addScript=<id>
+  // adds a published script to the chart once its bars are in
+  useEffect(() => {
+    if (!user?.uid || !extras) return;
+    const url = new URL(window.location.href);
+    const chat = url.searchParams.get("chat");
+    const scriptId = Number(url.searchParams.get("addScript"));
+    if (!chat && !(scriptId > 0)) return;
+    url.searchParams.delete("chat");
+    url.searchParams.delete("addScript");
+    window.history.replaceState(null, "", url.toString());
+    if (chat) setTimeout(() => window.dispatchEvent(new CustomEvent("tv:open-dm", { detail: { token: chat, group: true } })), 500);
+    if (scriptId > 0) {
+      let tries = 0;
+      const wait = setInterval(async () => {
+        if (++tries > 120) { clearInterval(wait); return; }
+        if (!((window as any).__chartFullData?.length > 0)) return;
+        clearInterval(wait);
+        try {
+          const s = await getScript(user.uid, scriptId, true);
+          window.dispatchEvent(new CustomEvent(ADD_SCRIPT_EVENT, { detail: s.code ? { code: s.code, language: s.language, scriptName: s.name } : { compiled: s.compiled, language: "pine", scriptName: s.name } }));
+        } catch (e) { console.warn("Couldn't add the script:", e); }
+      }, 500);
+      return () => clearInterval(wait);
+    }
+  }, [user?.uid, extras]);
 
   // Shape settings dialogs shrink to fit a small window (lib/fitDialogs)
   useEffect(() => installDialogFit(), []);
@@ -948,17 +1026,17 @@ function AppLayout() {
       config: item.config,
       ...(item.inputs ? { inputs: item.inputs } : {}),
     }));
-    // The template's custom script / strategy: its code from where it's saved on the site, then on
-    // the chart with the settings the template kept
+    // The template's custom script / strategy: its code from where it's saved on the site (saved
+    // privately, or published), then on the chart with the settings the template kept
     const sc = template.script;
     if (sc) {
       resolveScriptCode(sc.key, user?.uid ?? null).then((found) => {
         if (!found) {
-          console.warn(`[Indicator template] "${sc.name}" (${sc.key}) is no longer saved on the site; left out`);
+          console.warn(`[Indicator template] "${sc.name}" (${sc.key}) is no longer saved or published on the site; left out`);
           return;
         }
         window.dispatchEvent(new CustomEvent("tv:apply-template-script", { detail: {
-          code: found.code, scriptName: sc.name || found.name, templateKey: sc.key,
+          code: found.code, compiled: found.compiled, language: found.language, scriptName: sc.name || found.name, templateKey: sc.key,
           inputs: sc.inputs || {}, capital: sc.capital ?? null, plotColors: sc.plotColors || {},
         } }));
       });
@@ -1076,6 +1154,7 @@ function AppLayout() {
       // layouts
       { id: "layout-new", run: ev("tv:layout-create") },
       { id: "layout-save", run: ev("tv:save-chart") },
+      ...(extras ? [{ id: "layout-redesign", run: ev("tv:redesign") }] : []),
       // settings
       ...["symbol", "legend", "scales", "canvas", "layout", "trading", "alerts", "events"].map(t => ({ id: `settings-${t}`, run: ev("tv:open-chart-settings", { tab: t }) })),
       // trading, data, collabs
@@ -1091,9 +1170,78 @@ function AppLayout() {
       // the site's other pages (in a new tab)
       { id: "page-analytics", run: tab("/analytics") },
       { id: "page-backtest-sessions", run: tab("/analytics?view=backtests") },
+      ...(extras ? [{ id: "page-community", run: tab("/community") }] : []),
     ]);
     setVoiceContext("indicators", () => activeIndicators);
     setVoiceContext("interval-label", () => intervalLabel);
+  };
+
+
+  // ---- The site's layout: the default grid, or the widgets where Redesign put them (lib/widgetLayout)
+  const lay = widgetLayout.useValue();
+  const [winH, setWinH] = useState(0);
+  useEffect(() => {
+    const on = () => setWinH(window.innerHeight);
+    on();
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  // The bottom panel's height follows its content (date ranges, Strategy Tester, trading panel)
+  const footerRef = useRef<HTMLElement | null>(null);
+  const [bottomH, setBottomH] = useState(0);
+  useEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBottomH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const [redesign, setRedesign] = useState<Record<WidgetId, Rect> | null>(null);
+  const viewW = layoutW, viewH = winH;
+  const canCustom = viewW >= MIN_CUSTOM_WIDTH && viewH > 0 && !panelsHidden;
+  const widgetsShown: Record<WidgetId, boolean> = { topbar: true, left: drawingsPanelVisible, panel: showRightPanel, sidebar: true, bottom: true };
+  const placed: Record<WidgetId, Rect> | null = !canCustom || !extras ? null : redesign || (lay.custom ? fitRects(lay, viewW, viewH, bottomH) : null);
+  const area = placed ? chartArea(Object.fromEntries((Object.keys(placed) as WidgetId[]).filter(id => widgetsShown[id])
+    .map(id => [id, id === "bottom" && bottomH ? { ...placed[id], h: bottomH } : placed[id]])), viewW, viewH) : null;
+  const widgetStyle = (id: WidgetId): React.CSSProperties => {
+    const col = lay.colors[id];
+    const colour: React.CSSProperties = col ? { background: col, ["--tv-color-bg" as any]: col } : {};
+    if (!placed) return colour;
+    const r = placed[id];
+    return {
+      ...colour, position: "fixed", left: r.x, top: r.y, width: r.w, height: id === "bottom" ? "var(--tv-bottom-toolbar-height)" : r.h,
+      margin: 0, gridColumn: "auto", gridRow: "auto", justifySelf: "auto", alignSelf: "auto",
+    };
+  };
+  // Redesign: starts from where everything is now (measured), so nothing jumps
+  const beginRedesign = () => {
+    if (!extras) return;
+    if (panelsHidden) setPanelsHidden(false);
+    const W = window.innerWidth - splitW, H = window.innerHeight;
+    if (W < MIN_CUSTOM_WIDTH) return;
+    const start = lay.custom ? fitRects(lay, W, H, bottomH) : defaultRects(W, H);
+    for (const { id } of WIDGETS) {
+      const el = document.querySelector<HTMLElement>(`[data-widget="${id}"]`);
+      if (!el) continue;
+      const b = el.getBoundingClientRect();
+      if (b.width > 0 && b.height > 0) start[id] = { x: b.left, y: b.top, w: b.width, h: b.height };
+    }
+    setRedesign(start);
+  };
+  const beginRedesignRef = useRef(beginRedesign);
+  beginRedesignRef.current = beginRedesign;
+  useEffect(() => {
+    const on = () => beginRedesignRef.current();
+    window.addEventListener("tv:redesign", on);
+    return () => window.removeEventListener("tv:redesign", on);
+  }, []);
+  const finishRedesign = (keep: boolean) => {
+    if (keep && redesign) widgetLayout.set({ custom: true, rects: redesign, viewport: { w: viewW, h: viewH } });
+    setRedesign(null);
+  };
+  const saveLayoutTemplate = (name: string) => {
+    const layout = { ...lay, custom: true, rects: redesign || placed || lay.rects, viewport: { w: viewW, h: viewH } };
+    widgetLayoutTemplates.set(t => ({ items: [...t.items, { id: `lt${Date.now()}`, name, layout, createdAt: Date.now() }] }));
   };
 
   return (
@@ -1105,10 +1253,17 @@ function AppLayout() {
         ...(!showRightPanel ? { ["--tv-right-toolbar-width" as any]: "0px" } : {}),
         // Pine Editor in split view: the whole layout makes room beside it
         ...(splitW ? { width: `calc(100vw - ${splitW}px)` } : {}),
+        // A redesigned layout: what sits around the chart for the overlays that read these
+        ...(area ? { ["--tv-header-height" as any]: `${area.y}px`, ["--tv-left-toolbar-width" as any]: `${area.x}px` } : {}),
+        ...(app ? {
+          gridTemplateColumns: `${appDraw ? "var(--tv-left-toolbar-width)" : "0px"} 1fr 0 0`,
+          gridTemplateRows: `0 minmax(0, 1fr) ${appBottom ? "45%" : "0"}`,
+          ["--tv-header-height" as any]: "0px", ["--tv-right-toolbar-width" as any]: "0px", ["--tv-right-sidebar-width" as any]: "0px",
+        } : {}),
       }}
     >
       {!panelsHidden && (
-        <header className={`${styles.topbar} tv-chart-header`} ref={headerRef}>
+        <header className={`${styles.topbar} tv-chart-header`} ref={headerRef} data-widget="topbar" style={app ? { ...widgetStyle("topbar"), height: 0, minHeight: 0, padding: 0, overflow: "hidden", border: 0 } : widgetStyle("topbar")}>
           <TopBar
             theme={theme}
             toggleTheme={toggleTheme}
@@ -1132,18 +1287,20 @@ function AppLayout() {
             onApplyIndicatorTemplate={applyIndicatorTemplate}
             onQuickSearchClick={() => setShowQuickSearch(true)}
             onMenuClick={() => setShowMobileMenu(true)}
+            onRedesignClick={extras ? beginRedesign : undefined}
+            redesigning={!!redesign}
           />
         </header>
       )}
 
-      {!panelsHidden && drawingsPanelVisible && (
-        <aside className={styles.leftToolbar} data-left-toolbar>
+      {(app ? appDraw : !panelsHidden && drawingsPanelVisible) && (
+        <aside className={styles.leftToolbar} data-widget="left" style={widgetStyle("left")} data-left-toolbar>
           <ScrollArrows />
           <LeftToolbar indicatorCount={activeIndicators.length} onRemoveIndicators={() => setActiveIndicators([])} />
         </aside>
       )}
 
-      <main className={styles.mainChart}>
+      <main className={styles.mainChart} style={area ? { position: "fixed", left: area.x, top: area.y, width: area.w, height: area.h, gridColumn: "auto", gridRow: "auto" } : undefined}>
         {(() => {
           // Layout setup: each chart's cell; the full chart sits in the active one (moved, not
           // remounted, when another chart is clicked), the others are SecondaryCharts
@@ -1234,8 +1391,8 @@ function AppLayout() {
         {voiceAllowed && <VoiceBridge />}
       </main>
 
-      {!panelsHidden && showRightPanel && (
-        <aside className={styles.rightToolbar}>
+      {!panelsHidden && !app && showRightPanel && (
+        <aside className={styles.rightToolbar} data-widget="panel" style={widgetStyle("panel")}>
           {dockedTicketOpen ? (
             <DockedTradingPanel />
           ) : activeSidebarPanel === "alerts" ? (
@@ -1244,18 +1401,22 @@ function AppLayout() {
             <ObjectTreePanel />
           ) : activeSidebarPanel === "collab" ? (
             <CollabPanel onShare={() => setShowCollabDialog(true)} />
-          ) : activeSidebarPanel === "voice" && voiceAllowed ? (
-            <VoicePanel />
+          ) : activeSidebarPanel === "chats" && extras ? (
+            <ChatsPanel open={openChat} onOpen={setOpenChat} />
+          ) : activeSidebarPanel === "notifications" && extras ? (
+            <NotificationsPanel />
           ) : activeSidebarPanel === "backtest_sessions" ? (
             <BacktestSessionsPanel />
+          ) : activeSidebarPanel === "voice" && voiceAllowed ? (
+            <VoicePanel />
           ) : (
             <RightToolbar symbol={symbol} onSymbolChange={setSymbol} />
           )}
         </aside>
       )}
 
-      {!panelsHidden && (
-        <aside className={styles.rightSidebar}>
+      {!panelsHidden && !app && (
+        <aside className={styles.rightSidebar} data-widget="sidebar" style={widgetStyle("sidebar")}>
           <ScrollArrows />
           <RightSidebar
             activePanel={showRightPanel ? activeSidebarPanel : null}
@@ -1273,9 +1434,30 @@ function AppLayout() {
         </aside>
       )}
 
-      <footer className={styles.bottomPanel}>
+      <footer className={styles.bottomPanel} data-widget="bottom" ref={footerRef} style={app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : widgetStyle("bottom")}>
         <BottomPanel theme={theme} interval={selectedInterval} />
       </footer>
+
+      {app && (
+        <AppBridge
+          symbol={symbol} interval={selectedInterval} theme={theme} replayActive={mode !== "idle"}
+          drawOpen={appDraw} bottomOpen={appBottom}
+          setSymbol={setSymbol} setInterval={iv => handleIntervalChange(iv)}
+          setTheme={t => { if (t !== theme) toggleTheme(); }}
+          setDrawOpen={setAppDraw} setBottomOpen={setAppBottom}
+          openSheet={p => setMobilePanel(p)}
+          openReplay={handleReplayClick}
+          openPine={() => setShowPineEditor(true)}
+        />
+      )}
+
+      {redesign && (
+        <LayoutEditor rects={redesign} visible={widgetsShown} W={viewW} H={viewH}
+          onChange={(id, r) => setRedesign(cur => (cur ? { ...cur, [id]: r } : cur))}
+          onDone={() => finishRedesign(true)} onCancel={() => finishRedesign(false)}
+          onReset={() => setRedesign(defaultRects(viewW, viewH))}
+          onSaveTemplate={saveLayoutTemplate} />
+      )}
 
       {cal.open && (
         <EconomicCalendarPanel theme={theme === "dark" ? "dark" : "light"} onClose={() => calendarDock.set({ open: false, collapsed: false, maximized: false })} />
@@ -1287,6 +1469,7 @@ function AppLayout() {
           onClose={closePineEditor}
           initialCode={pineOpenRequest?.code}
           initialScriptName={pineOpenRequest?.scriptName}
+          initialLanguage={pineOpenRequest?.language}
         />
       )}
 
@@ -1316,30 +1499,6 @@ function AppLayout() {
           <Info size={15} />
           {headerToast}
         </div>
-      )}
-
-      {/* The chart's feedback icon: a small bubble anchored above the bottom bar, on the chart's
-          bottom-left corner beside the logo; clicking it opens the bug-report panel. Hidden when
-          panels are hidden or the panel itself is open. (It sat over the drawing toolbar's column:
-          in a short window, e.g. 1326 x 560, it covered the Magnet button and swallowed its clicks.) */}
-      {!panelsHidden && !showFeedback && (
-        <button
-          onClick={() => setShowFeedback(true)}
-          aria-label="Send feedback"
-          title="Send feedback / report a bug"
-          style={{
-            position: "fixed", left: "calc(var(--tv-left-toolbar-width) + 52px)", bottom: "calc(var(--tv-bottom-toolbar-height) + 14px)",
-            width: "36px", height: "36px", borderRadius: "50%",
-            border: "1px solid var(--tv-color-border)",
-            backgroundColor: "var(--tv-color-pane-bg)", color: "var(--tv-color-text)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            // (above the chart, under the toolbars (2001) so their flyout menus open over it)
-            cursor: "pointer", zIndex: 2000,
-            boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
-          }}
-        >
-          <MessageCircle size={17} strokeWidth={1.5} />
-        </button>
       )}
 
       <OrderTicket placement="floating" />
@@ -1374,6 +1533,28 @@ function AppLayout() {
           interval={intervalLabel}
           onClose={() => setShowFeedback(false)}
         />
+      )}
+      {/* The chart's feedback icon: a small bubble above the bottom bar, on the chart's bottom-left
+          corner beside the logo; clicking it opens the bug-report panel. Hidden when panels are
+          hidden or the panel itself is open */}
+      {!panelsHidden && !app && !showFeedback && (
+        <button
+          onClick={() => setShowFeedback(true)}
+          aria-label="Send feedback"
+          title="Send feedback / report a bug"
+          style={{
+            position: "fixed", left: "calc(var(--tv-left-toolbar-width) + 52px)", bottom: "calc(var(--tv-bottom-toolbar-height) + 14px)",
+            width: "36px", height: "36px", borderRadius: "50%",
+            border: "1px solid var(--tv-color-border)",
+            backgroundColor: "var(--tv-color-pane-bg)", color: "var(--tv-color-text)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            // (above the chart, under the toolbars (2001) so their flyout menus open over it)
+            cursor: "pointer", zIndex: 2000,
+            boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
+          }}
+        >
+          <MessageCircle size={17} strokeWidth={1.5} />
+        </button>
       )}
 
       {/* Collab charts: opening links and invites, keeping the shared chart in step, others' cursors and trades */}

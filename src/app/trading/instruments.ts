@@ -1,12 +1,15 @@
 // Instrument facts the paper-trading engine and its UI need: asset class, default leverage,
 // tick size, quantity step and number formatting.
 
+import { isCryptoSymbol } from "../lib/cryptoSymbols";
 export type AssetClass = "stocks" | "forex" | "crypto" | "commodities";
 
 const CRYPTO_BASES = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "DOT", "AVAX"];
 const METAL_BASES = ["XAU", "XAG", "XPT", "XPD"];
 
 export function assetClassOf(symbol: string): AssetClass {
+  // (our Binance pairs, BTCUSDT…: lib/cryptoSymbols)
+  if (isCryptoSymbol(symbol)) return "crypto";
   if (!symbol.includes("/")) return "stocks";
   const base = symbol.split("/")[0];
   if (CRYPTO_BASES.includes(base)) return "crypto";

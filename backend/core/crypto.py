@@ -1,0 +1,126 @@
+"""Crypto candles for the chart: Binance spot pairs, built from the 1-second bars the market-data
+pipeline stores (pipeline/marketdata: market.bars_1s, source = "binance": history files and the live
+1-second stream, written every few seconds). Bars are in UTC like TradingView's Binance charts: days
+start at 00:00 UTC, weeks on Monday, months on the 1st. Crypto trades every day, so no sessions.
+
+GET /api/users/crypto/candles/?symbol=BTCUSDT&interval=15min[&end_date=…][&start_date=…][&limit=5000]
+-> {"bars": [[unix_s, o, h, l, c, volume], …] oldest first, "meta": {…}}
+"""
+import json
+import logging
+import os
+import re
+import time
+
+from rest_framework import status
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+
+from .market import DATE_RE, MAX_BARS, _ch, _parse_dt  # noqa: F401 (DATE_RE: same date rule)
+
+log = logging.getLogger("core.crypto")
+
+# The pairs the pipeline stores (pipeline/marketdata/symbols.py BINANCE_DEFAULT)
+CRYPTO_SYMBOLS = {
+    "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT", "ADAUSDT", "TRXUSDT", "LINKUSDT", "AVAXUSDT",
+    "SUIUSDT", "LTCUSDT", "BCHUSDT", "NEARUSDT", "PEPEUSDT", "UNIUSDT", "ENAUSDT", "WLDUSDT", "HYPEUSDT", "ZECUSDT",
+}
+MD_DB = os.environ.get("MD_CLICKHOUSE_DATABASE", "market")
+INTERVAL_RE = re.compile(r"^(\d{1,4})(s|min|h|day|week|month)$")
+UNITS = {"s": ("SECOND", 1), "min": ("MINUTE", 60), "h": ("HOUR", 3600), "day": ("DAY", 86400),
+         "week": ("WEEK", 7 * 86400), "month": ("MONTH", 31 * 86400)}
+_cache: dict = {}
+
+
+def parse(interval: str):
+    """(ClickHouse unit, n, approximate seconds per bar) or None"""
+    m = INTERVAL_RE.match(interval or "")
+    if not m or int(m.group(1)) <= 0:
+        return None
+    unit, secs = UNITS[m.group(2)]
+    n = int(m.group(1))
+    return unit, n, n * secs
+
+
+def bucket_sql(unit: str, n: int, span: int) -> str:
+    """The bar label (unix s, UTC) of a row; the browser computes the same (lib/cryptoFeed cryptoBarTime):
+    seconds to days count from 1970-01-01 00:00 UTC, weeks from a Monday, months from January"""
+    u = "toUnixTimestamp(toDateTime(ts, 'UTC'))"
+    if unit == "WEEK":
+        # (1970-01-05 was a Monday: day 4)
+        return f"(4 + intDiv(intDiv({u}, 86400) - 4, {7 * n}) * {7 * n}) * 86400"
+    if unit == "MONTH":
+        mon = "(toYear(ts) * 12 + toMonth(ts) - 1)"
+        return (f"toUnixTimestamp(toDateTime(makeDate(intDiv(intDiv({mon}, {n}) * {n}, 12), "
+                f"(intDiv({mon}, {n}) * {n}) % 12 + 1, 1), 'UTC'))")
+    return f"intDiv({u}, {span}) * {span}"
+
+
+def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int | None, limit: int) -> list:
+    upto = end if end is not None else int(time.time())
+    lo = start - span if start is not None else upto - limit * span - span
+    where = [f"source = 'binance'", f"symbol = '{symbol}'",
+             f"ts >= toDateTime64({max(lo, 0)}, 3, 'UTC')", f"ts < toDateTime64({upto + span + 1}, 3, 'UTC')"]
+    having = [f"k <= {end}"] if end is not None else []
+    if start is not None:
+        having.append(f"k >= {start}")
+    # Bars of an hour and longer from the 1-minute bars (pipeline/marketdata/rollup.py, rebuilt every
+    # minute), shorter ones from the seconds. FINAL: a row stored twice (history file and live stream,
+    # or a rebuilt minute) counts once
+    table = "bars_1m" if span >= 3600 else "bars_1s"
+    sql = (
+        f"SELECT {bucket_sql(unit, n, span)} AS k, "
+        "argMin(open, ts), max(high), min(low), argMax(close, ts), sum(volume) "
+        f"FROM {MD_DB}.{table} FINAL WHERE {' AND '.join(where)} GROUP BY k "
+        f"{'HAVING ' + ' AND '.join(having) if having else ''} ORDER BY k DESC LIMIT {limit} FORMAT JSONCompact"
+    )
+    ch = _ch()
+    r = ch._session.post(f"{ch._base}/", data=sql.encode(), timeout=30)
+    r.raise_for_status()
+    rows = json.loads(r.text)["data"]
+    rows.reverse()
+    return [[int(k), float(o), float(h), float(l), float(c), float(v)] for k, o, h, l, c, v in rows]
+
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def candles(request):
+    sym = (request.query_params.get("symbol") or "").strip().upper().replace("/", "").split(":")[-1]
+    if sym not in CRYPTO_SYMBOLS:
+        return Response({"error": "unknown symbol"}, status=status.HTTP_400_BAD_REQUEST)
+    interval = request.query_params.get("interval") or "1min"
+    spec = parse(interval)
+    if not spec:
+        return Response({"error": "unsupported interval"}, status=status.HTTP_400_BAD_REQUEST)
+    unit, n, span = spec
+    try:
+        limit = max(1, min(int(request.query_params.get("limit") or MAX_BARS), MAX_BARS))
+    except ValueError:
+        limit = MAX_BARS
+    end_raw = (request.query_params.get("end_date") or "").strip()
+    start_raw = (request.query_params.get("start_date") or "").strip()
+    end, start = _parse_dt(end_raw, True), _parse_dt(start_raw, False)
+    if (end_raw and end is None) or (start_raw and start is None):
+        return Response({"error": "dates are YYYY-MM-DD[ HH:MM[:SS]] (UTC)"}, status=status.HTTP_400_BAD_REQUEST)
+    if end is not None and end > time.time():
+        end = None
+
+    key = (sym, unit, n, end, start, limit)
+    now = time.time()
+    hit = _cache.get(key)
+    if hit and hit[0] > now:
+        bars = hit[1]
+    else:
+        try:
+            bars = query(sym, unit, n, span, end, start, limit)
+        except Exception as e:  # noqa: BLE001
+            log.warning("crypto candles unavailable for %s: %s", sym, e)
+            return Response({"error": "candles unavailable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if len(_cache) > 300:
+            _cache.clear()
+        # The latest window moves (the browser's live stream keeps its last bar current); older ones don't
+        # (long bars read many seconds, so their latest window is kept a little longer)
+        _cache[key] = (now + ((3 if span < 3600 else 30) if end is None else 600), bars)
+    return Response({"bars": bars, "meta": {"symbol": sym, "interval": interval, "source": "binance"}})

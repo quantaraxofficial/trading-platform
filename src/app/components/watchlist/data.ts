@@ -9,6 +9,8 @@ import { rememberFromQuote } from "../../utils/symbolInfo";
 import { performance, seasonals, technicalRating, type DailyBar, type SeasonalYear, type TechnicalRating } from "./analytics";
 import { feedTimeToUnix } from "../../utils/feedTime";
 import { fetchVantageCandles, isVantageSymbol, vantageMarketOpen } from "../../lib/vantageFeed";
+import { fetchCryptoCandles, isCryptoSymbol } from "../../lib/cryptoFeed";
+import { CRYPTO_PAIRS } from "../../lib/cryptoSymbols";
 
 export interface Quote {
   symbol: string;
@@ -56,7 +58,7 @@ export function parseQuote(sym: string, d: any): Quote | null {
     week52: d.fifty_two_week && num(d.fifty_two_week.low) !== undefined ? { low: num(d.fifty_two_week.low)!, high: num(d.fifty_two_week.high)! } : undefined,
     lastUpdate: num(d.last_quote_at) ?? num(d.timestamp),
     // (our own gold, Vantage's: open by Vantage's hours, not the general forex ones)
-    isMarketOpen: isVantageSymbol(sym) ? vantageMarketOpen(Date.now()) : d.exchange === "Forex" ? forexOpenNow() : !!d.is_market_open,
+    isMarketOpen: isVantageSymbol(sym) ? vantageMarketOpen(Date.now()) : isCryptoSymbol(sym) ? true : d.exchange === "Forex" ? forexOpenNow() : !!d.is_market_open,
   };
 }
 
@@ -81,6 +83,12 @@ export async function fetchQuote(sym: string): Promise<Quote | null> {
     if (q) { cache(sym, q); if (meta) rememberFromQuote(sym, meta, q.isMarketOpen); }
     return q;
   }
+  // Our Binance pairs: everything from our own candles (TwelveData doesn't know them by these names)
+  if (isCryptoSymbol(sym)) {
+    const q = await vantageQuote(sym, null);
+    if (q) cache(sym, q);
+    return q;
+  }
   try {
     const d = await (await fetch(`/api/quote?symbol=${encodeURIComponent(sym)}`)).json();
     if (d.error) { if (/limit|credits/i.test(String(d.error))) limitedUntil = Date.now() + 60000; return null; }
@@ -94,17 +102,20 @@ export async function fetchQuote(sym: string): Promise<Quote | null> {
 // open / high / low and its tick volume, the 52-week range, and when the last price came (the end of
 // the last minute with prices)
 async function vantageQuote(sym: string, meta: any): Promise<Quote | null> {
-  const days = await fetchVantageCandles(sym, "1day");
+  const crypto = isCryptoSymbol(sym);
+  const candles = crypto ? fetchCryptoCandles : fetchVantageCandles;
+  const days = await candles(sym, "1day");
   if (!days || !days.length) return meta ? parseQuote(sym, meta) : null;
   const day = days[days.length - 1], prev = days.length > 1 ? days[days.length - 2] : null;
   // (the last day's minutes only: a daily bar is labelled with its date at 00:00 UTC)
-  const mins = await fetchVantageCandles(sym, "1min", undefined, new Date(day.time * 1000).toISOString().slice(0, 10));
+  const mins = await candles(sym, "1min", undefined, new Date(day.time * 1000).toISOString().slice(0, 10));
   const lastMin = mins && mins.length ? mins[mins.length - 1] : null;
   const close = lastMin ? lastMin.close : day.close;
   const year = days.slice(-260);
   const base = meta ? parseQuote(sym, meta) : null;
   return {
-    symbol: base?.symbol || sym, name: base?.name || sym, exchange: base?.exchange || "", currency: base?.currency || "USD",
+    symbol: base?.symbol || sym, name: base?.name || (crypto ? CRYPTO_PAIRS.find(p => p.symbol === sym.toUpperCase())?.name : undefined) || sym,
+    exchange: base?.exchange || (crypto ? "Binance" : ""), currency: base?.currency || (crypto ? "USDT" : "USD"),
     close,
     change: prev ? close - prev.close : 0,
     percentChange: prev && prev.close ? ((close - prev.close) / prev.close) * 100 : 0,
@@ -112,7 +123,7 @@ async function vantageQuote(sym: string, meta: any): Promise<Quote | null> {
     volume: day.volume, averageVolume: base?.averageVolume,
     week52: { low: Math.min(...year.map(b => b.low)), high: Math.max(...year.map(b => b.high)) },
     lastUpdate: lastMin ? lastMin.time + 60 : base?.lastUpdate,
-    isMarketOpen: vantageMarketOpen(Date.now()),
+    isMarketOpen: crypto || vantageMarketOpen(Date.now()),
   };
 }
 
@@ -230,7 +241,8 @@ export function useDetailsAnalytics(symbol: string): DetailsAnalytics | null {
       try {
         // MT5 symbols (gold, the stored forex pairs): the same daily bars their chart shows, from
         // our own store; the rest from TwelveData
-        const own = isVantageSymbol(symbol) ? await fetchVantageCandles(symbol, "1day") : null;
+        const own = isVantageSymbol(symbol) ? await fetchVantageCandles(symbol, "1day")
+          : isCryptoSymbol(symbol) ? await fetchCryptoCandles(symbol, "1day") : null;
         let bars: DailyBar[];
         if (own && own.length) {
           bars = own.map(b => ({ time: b.time, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume }));

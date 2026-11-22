@@ -16,7 +16,7 @@ from django.utils import timezone
 from . import traffic
 from .models import (BacktestRun, ChartState, CollabMessage, CollabRoom, FailedRequest, FeedbackMessage, PineScript,
                      ReplaySession, SavedReplay, ServerMinute, SiteTime, Subscription, TradeJournal, TraderProfile,
-                     TrafficSlot, UserSession,
+                     TrafficSlot, UserSession, Post, PostComment, ChatGroupMessage, OptimizerRun,
                      Visitor, VisitorSlot, EndpointMinute, ClientLag)
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -259,6 +259,10 @@ def report(days=30, now=None):
         ["Pine scripts saved", PineScript.objects.filter(created_at__gte=since).count()],
         ["Journal entries", TradeJournal.objects.filter(updated_at__gte=since).count()],
         ["Feedback sent", FeedbackMessage.objects.filter(created_at__gte=since).count()],
+        ["Posts", Post.objects.filter(created_at__gte=since).count()],
+        ["Post comments", PostComment.objects.filter(created_at__gte=since).count()],
+        ["Group chat messages", ChatGroupMessage.objects.filter(created_at__gte=since).count()],
+        ["Optimizer runs", OptimizerRun.objects.filter(created_at__gte=since).count()],
     ]
     # how often each feature was used (counted by the site: core/feature_use.py), and by how many people
     from .feature_use import totals as _feature_totals

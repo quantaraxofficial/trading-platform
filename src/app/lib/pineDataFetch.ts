@@ -3,6 +3,7 @@ import { pineTfToAppInterval, type Bar as PineBar } from "./pineScriptEngine";
 import { getCacheKey, getCachedData, setCachedData } from "./stockDataCache";
 import { feedTimeToUnix } from "../utils/feedTime";
 import { fetchVantageCandles, isVantageSymbol, vantageInterval } from "./vantageFeed";
+import { cryptoInterval, fetchCryptoCandles, isCryptoSymbol } from "./cryptoFeed";
 
 // Fetches real historical OHLC data for a timeframe OTHER than the one
 // currently loaded on the chart, via the same /api/stock-data proxy
@@ -20,6 +21,15 @@ export async function fetchPineTimeframeData(pineTf: string, symbol: string): Pr
     for (const wait of [0, 700, 2000]) {
       if (wait) await new Promise(r => setTimeout(r, wait));
       const bars = await fetchVantageCandles(symbol, appInterval);
+      if (bars) return bars as PineBar[];
+    }
+    return [];
+  }
+  // Our Binance pairs: the same server candles as the chart
+  if (isCryptoSymbol(symbol) && cryptoInterval(appInterval)) {
+    for (const wait of [0, 700, 2000]) {
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      const bars = await fetchCryptoCandles(symbol, appInterval);
       if (bars) return bars as PineBar[];
     }
     return [];

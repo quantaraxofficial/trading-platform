@@ -10,7 +10,7 @@ import { Menu, TrendingUp, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import SiteUserMenu from "./SiteUserMenu";
 
-type Active = "/" | "/contact" | "/terms" | "/privacy" | "/faq";
+type Active = "/" | "/contact" | "/terms" | "/privacy" | "/faq" | "/leaderboard";   // (the leaderboard page: no link of its own here)
 
 export default function SiteNav({ active }: { active?: Active }) {
   const { user, loading } = useAuth();

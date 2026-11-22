@@ -1,0 +1,1167 @@
+TRADEPILOT - FEATURES BUILT ON THE MERGE BRANCH
+Branch: merge-main-left-toolbar-tools  (everything here is on top of main)
+Up to: 12 Nov 2026 (admin in TradePilot's look, time on site, online dots; voice: SMC / ICT concepts)
+
+Contents
+  1. Drawing tools (left toolbar)
+  2. Chart, layouts and chart types
+  3. Bar replay
+  4. Trading: paper trading and MetaTrader 5
+  5. Alerts
+  6. Pine Editor and scripting (Pine, Python, MQL5)
+  7. Indicators
+  8. Strategy Tester and Strategy optimizer
+  9. Collab charts
+ 10. Chats
+ 11. Analytics and backtest sessions
+ 12. Copy trading
+ 13. Community
+ 14. Settings, sync and personalisation
+ 15. Security and admin
+ 16. Voice assistant
+ 17. Site pages: home, sign-in, About, Contact, profile
+ 18. Running it (setup notes)
+
+======================================================================
+1. DRAWING TOOLS (LEFT TOOLBAR)
+======================================================================
+Every tool was studied in TradingView Desktop (points, default levels, colours, look) and
+added with TradingView's icons, order and shortcuts.
+  - Measure with Shift: Shift + drag measures until release; Shift + a single click starts a
+    measure that follows the mouse and ends on the next click (Escape cancels)
+
+  - A Long / Short Position's labels (target, stop, PnL) are in its own colours: recoloured blue and
+    grey, its labels are blue and grey
+  - A drawing inside another's filled area (a rectangle inside a Long / Short) can be picked and
+    dragged out: fills give way to other drawings' lines, text and handles, as on TradingView
+
+Lines
+  - Ray, extended line, info line (price change, %, pips/ticks, bars, time span, angle),
+    trend angle (arc with the angle in degrees)
+  - Horizontal / vertical / cross line across the whole chart, labelled on the axes in the
+    line's colour (Alt+H, Alt+V, Alt+C)
+
+Fibonacci and Gann
+  - Trend-based fib extension, fib channel, time zone, speed resistance fan, trend-based fib
+    time, circles, spiral, speed resistance arcs, wedge, pitchfan
+  - Gann box, Gann square fixed, Gann square, Gann fan
+
+Patterns
+  - XABCD, Cypher, Head and shoulders, ABCD, Triangle pattern, Three drives (leg ratios and
+    labels)
+  - Elliott waves: impulse, correction, triangle, double and triple combo
+  - Cycles: cyclic lines, time cycles, sine line
+
+Forecasting and measuring
+  - Position forecast, bars pattern, ghost feed, sector
+  - Anchored VWAP with band; fixed range and anchored volume profile (POC, 70% value area)
+  - Price range, date range, date and price range
+
+Channels and pitchforks
+  - Parallel channel, regression trend (least squares, +/-2 SD, Pearson's R), flat
+    top/bottom, disjoint channel
+  - Pitchfork, Schiff, modified Schiff, inside pitchfork
+
+Text, notes and content
+  - Note, price note, pin, table (editable cells), callout, comment, price label, signpost,
+    flag mark (start typing as soon as they're placed)
+  - Image (file picker), post and idea cards
+
+All tools share one multi-point shell (select, move, snapping handles) and feed the toolbar
+flyouts and quick search.
+  - Shapes can be selected, moved and middle-click deleted in Brave (and other browsers that
+    add noise to canvas pixels): the shape under the pointer is found by its nearest colour
+  - Clicking the middle of a line selects it (a second click on its label adds text)
+  - Each tool's last-used style is saved in full to the account, so a reload keeps it
+  - TradingView's Fib retracement as the new-user default (levels 0 to 4.236 in their
+    colours, shaded); "Apply Default Drawing Template" in the Fib dialog and toolbar
+  - Fixed range / anchored volume profile: TradingView's toolbar and settings (rows, volume
+    up/down / total / delta, value area, width, placement, colours, VAH / VAL / POC,
+    developing POC and VA)
+  - Changing a rectangle's (circle's, ellipse's, arc's) border keeps its background colour
+  - Highlighter: uncrowded toolbar, no dotted ring when selected; brush / highlighter
+    strokes show in the last-used colour while drawn
+  - Favourites bar: drag its tools to reorder them; it never covers the drawing toolbar
+  - Colour palettes close on an outside click and apply shades as they're picked
+  - Shape settings dialogs shrink to fit small windows; toolbar menus open where they fit
+  - Rotated rectangle as on TradingView: clicks 1 and 2 set its centre line, click 3 its width
+    (equal on both sides); six handles (the line's ends keep the width, the corners change
+    only the width); TradingView's green outline and fill; the Background checkbox works
+  - Brush, hovered or selected: hollow rings at its two ends, the stroke unchanged (no glow)
+  - Filled shapes (rectangle, rotated rectangle, circle, ellipse, triangle, polyline, path,
+    arc, curves) take the mouse only on their outline: inside them no hover handles, no
+    "+ Add text", no selection, as on TradingView
+  - Typing text in a shape (text, rectangle, circle, ellipse, lines, note, callout, table…) works
+    as on TradingView: the shape draws the text as it's typed with a blinking caret and
+    selection (an invisible input takes the keys), so it doesn't move when Enter / a click
+    outside ends typing; a click in the text moves the caret; Escape takes the typing back
+  - A trend line's text sits 7px clear above the line (TradingView's gap), more lines going up
+  - A shape's "+ Add text" hint is in its text's own colour and size (a red line's is red), so
+    it looks the same before, while and after typing
+  - Points placed to the right of the latest candle land on the future bars' times
+  - Dragged shapes follow the pointer without ever jumping back to where the drag began
+    (the Long/Short position "dancing"); Long/Short moves are logged in the browser console
+    (entry, target, stop, bars, times)
+  - With many drawings only the drawing that changes is redrawn: the crosshair keeps up with
+    the mouse and drags stay smooth (150 drawings: slowest mouse moves 240 ms -> 44 ms)
+  - Mac: Command+drag box-selects drawings, and Command does the other Ctrl gestures
+    (Ctrl+drag copy, magnet on/off); Windows keeps Ctrl
+  - Chart right-click menu: "Remove N drawings", with the count
+
+======================================================================
+2. CHART, LAYOUTS AND CHART TYPES
+======================================================================
+  - An indicator turned off (its eye, on the chart or in the Object tree) stays off after a reload,
+    for every indicator (EMA, Volume and the session range only hid it until the page reloaded)
+  - The candle's countdown to close stays on top of the price axis's other labels (a selected
+    drawing's or a position's labels no longer cover it)
+Chart interactions
+  - The cursor stays the cross over the whole chart (candles, the price "+" button, execution
+    arrows); clicking a candle selects the price series (dots on the candle bodies)
+  - Changing an EMA's settings redraws just that EMA at once; results are remembered (9 -> 15 -> 9)
+  - Right-click menu on a candle: add alert / order / indicator, symbol info, copy price,
+    paste, table view, add to watchlist, add text note, settings
+  - Double-click a candle: Settings on the Symbol tab
+  - Navigation buttons near the bottom: zoom in/out, scroll left/right, reset chart view
+  - Switching timeframe keeps the candle size (the same number of bars across), at the live
+    edge showing the new timeframe's newest bars, as on TradingView
+  - Smooth zoom and pan, as on openmarket.xyz: wheel zoom / pan glide to where the wheel is
+    taking them (eased ~140 ms, TradingView's anchoring and step), the price axis glides to its
+    new range instead of snapping, and a released drag keeps sliding (momentum)
+  - Wheel zoom after the price axis was dragged (autoscale off) still follows the bars: the
+    axis keeps its stretch and shift against the visible high / low instead of freezing
+    (normal scale; a log scale keeps its range)
+  - Symbol info dialog: exchange, currency, tick size, today's session on a 24-hour bar
+  - Vertical grid lines carry on to the right of the latest candle, at the chart's own spacing
+  - Settings -> Canvas text colour also colours the legend (title, Vol, indicator names; their
+    inputs a faded shade)
+  - Countdown to bar close readable on light labels (black text with white bullish candles)
+  - The crosshair pointer is an image, so viewers see it when the chart tab is shared in
+    Google Meet (Chrome leaves the system crosshair out of a shared tab)
+  - Dialogs opened from the chart (strategy / indicator settings, alerts, volume, session,
+    symbol info, save template) open above the Strategy Tester and other panels instead of
+    being cut off by them
+  - Script settings (a strategy's or a Pine indicator's Inputs / Properties / Style) laid out
+    like the other settings dialogs, as on TradingView: label left, control right, group
+    headings, TradingView checkboxes, colour boxes, a Defaults menu (Reset settings)
+  - Script settings apply as they're changed: the chart and the Strategy Tester report re-run
+    behind the open dialog; Cancel / Esc put the opening settings back, Ok keeps them
+  - Strategy Tester custom date range can start before the chart's first loaded bar (e.g.
+    January 2025 on a 2h chart); the older bars are loaded for the backtest
+  - A custom testing period shows as picked; when it reaches before the data there is, a dialog
+    says how much data there is (from / to, years, bars on the timeframe) or that the backtest's
+    loading limit was reached, and offers to test the covered period
+  - Backtest fills as TradingView's broker emulator: strategy(process_orders_on_close = true)
+    fills market entries at the signal bar's close; when a stop and a limit both lie inside one
+    bar, the one met first on TradingView's assumed path (open -> nearer extreme -> other) fills
+  - Settings templates for indicators and strategies, as TradingView's Defaults menu: "Save as..."
+    a named set of a script's inputs (and a strategy's initial capital, the plots' colours), pick
+    one to apply it (the report re-runs live), delete it, "Save as default" (used whenever the
+    script is added), "Reset settings". Kept in the account (database), so they follow the user;
+    a custom script has to be saved on the site, or published publicly or privately, first
+  - Indicator templates also hold built-in Pine indicators' inputs and the custom script /
+    strategy on the chart with its settings (by where it's saved or published on the site);
+    applying the template puts it back on the chart with those settings
+  - Indicator and strategy settings dialogs (scripts, EMA, Volume) move by their title bar, as on
+    TradingView, and stay reachable on screen
+  - Symbol logos as TradingView's: a forex pair as its two round flags overlapping (USD, EUR,
+    GBP, JPY, CHF, CAD, AUD, NZD, INR, MXN), gold / silver as a gold / silver coin with the
+    quote's flag, BTC / ETH as their coins (watchlist, legend, trading panels)
+  - The tab title's change % is since the previous day's close (it compared with the bar before
+    and showed +0.00% on minute charts)
+
+Layouts
+  - The tab title shows the price to 3 decimals at least (the symbol's own if more), as
+    TradingView's: "XAUUSD 3,945.400 ▼ −1.06%"
+  - Multi-chart layouts (Layout setup grid, Manage layouts, sync in layout); each chart keeps
+    its own chart type
+  - Price scale on the left (Move scale to left)
+  - Object tree and Data window: symbol, indicators and drawings, groups, drag to reorder,
+    right-click menus, Manage layout drawings
+
+Chart types
+  - Every TradingView chart type, with favourites and per-type style settings
+  - Renko, Line break, Kagi, Point & figure and Range built from the time bars
+
+Other
+  - Execution marks: thin arrows, hover pill, fills card
+  - Symbol search: "xauusd" finds XAU/USD; Enter opens the top match
+  - Space / Shift+Space step through the watchlist
+  - Bar times in real UTC, so gold candles line up with TradingView
+  - Symbols shown as TradingView writes them (XAUUSD, EURUSD) everywhere
+
+Redesign (the site's own layout)
+  - Top bar -> Redesign: the top bar, drawing toolbar, right panel, right toolbar and bottom
+    panel (date ranges, Strategy Tester, paper trading) float with a shining blue border; drag
+    any of them anywhere, resize the ones that can be resized by their edge handles
+  - Magnetic: edges snap to the screen's and to the other widgets' (4px apart or lined up),
+    with a guide line where they snapped
+  - The chart takes the space left: a tall widget keeps its side of the screen, a wide one
+    the top or bottom; small ones float over the chart
+  - Done keeps the layout, Cancel / Esc puts it back, Reset returns to the default grid;
+    the layout follows the account and adapts to other screen sizes (docked edges stay docked)
+  - Settings -> Layout (new tab): default grid or custom layout, Redesign..., layout templates
+    (save, apply, rename, delete; also "Save as template" in Redesign), and each widget's
+    colour; applied live, Cancel reverts
+
+Small screens and browsers
+  - Drawing toolbar and right toolbar scroll on their own on short windows (the page
+    doesn't); their flyout menus stay visible and fit the window
+  - TradingView-style dropdowns in place of the browser's native lists, everywhere
+  - Tested in Chrome, Edge, Firefox, Brave and Safari's engine (WebKit)
+
+======================================================================
+3. BAR REPLAY
+======================================================================
+  - Zoom and pan while picking the start bar; the clicked candle is cut too
+  - TP / SL and position lines show in replay
+  - Changing timeframe during replay keeps the replay's date
+  - Fixed React crashes when a drawing leaves the loaded bars and comes back
+  - "Save this replay" is kept in the account (not just the browser)
+  - Switching timeframe in a replay keeps the candle size and the replay bar's place
+  - The time axis goes on past the last candle (in replay too), with its times and dates, on the
+    market's hours: count ahead and mark a range forward; the crosshair shows a time there
+  - Switching timeframe in a replay never shows the future: the replay keeps the exact moment it
+    reached (a bar ends where the next starts: 45-minute bars restart every 4 hours, which showed up
+    to 30 minutes ahead). To a longer timeframe, the bar the replay is part-way through shows as
+    far as it had formed (built from the bars played, as on TradingView); a step fills it whole
+  - ...for every pair of timeframes (1m to 1W, all 90 switches checked against the server's own bars):
+    gold's day / week bars start the evening before their date, a gap with no trading counts as
+    passed, and a forming candle the bars played can't make is built from finer bars from the server
+  - Gold's Sunday-evening bars (the week's real open) are kept on every timeframe (they were dropped
+    as "weekend" bars)
+
+======================================================================
+4. TRADING: PAPER TRADING AND METATRADER 5
+======================================================================
+  - Bars the live feed missed (connection dropped, computer asleep, tab away) are fetched back from
+    the server and put in: no gaps in the chart until a reload, and the candles keep moving
+Paper trading
+  - Buy / Sell project the order on the chart with draggable TP / SL
+  - Trades made right after the page opens are never lost
+
+MetaTrader 5
+  - Link an MT5 account (number, password, server; password stored encrypted)
+  - Live balance, equity, margin, positions, pending orders, last 24 hours' deals in the
+    trading panel
+  - Orders: market, limit and stop with SL / TP, sized by the broker's rules; close all or
+    part, change stops, move and cancel pending orders
+  - Real-money accounts confirm each order
+
+Auto-trading
+  - A Pine, Python or MQL5 strategy on the chart trades the MT5 account: long buys, short
+    sells, flat closes, a reversal closes and opens
+  - Once per signal, only its own tagged positions; Algo tab with the log
+  - Strategies recalculate on each bar close
+
+======================================================================
+5. ALERTS
+======================================================================
+  - Conditions: crossing, crossing up / down, greater / less than; trigger, expiration,
+    editable message
+  - Notifications: desktop notification, toast, webhook, sound with repeat (TradingView's
+    Classic and Soft sound sets)
+  - Toast at the bottom left with Edit alert
+  - Alerts panel: Alerts and Log tabs, unread badges, restart / stop, edit, delete, log by day
+  - Alerts on symbols not on the chart fire from the quote feed
+  - Replay mode blocks alert creation and replayed bars never fire alerts
+
+======================================================================
+6. PINE EDITOR AND SCRIPTING
+======================================================================
+Pine engine
+  - switch statements; about 50 ta.* functions plus math.*, str.*, color.*, matched against
+    17 TradingView indicators (RSI to ~3e-6)
+  - label / line / box drawings, user-defined types, methods, matrices, typed arrays,
+    for...in, request.security of a higher timeframe, runtime.error
+  - Indicators in their own pane (hlines, fills, gradients, shapes, per-bar colours)
+  - Scripts run in a background worker; unknown functions give a clear error
+  - Runs TradingView's open-source community scripts as written (50 of 52 Editors' picks tested):
+    library imports (import User/Name/version as alias, nested libraries, their methods,
+    types, enums and constants; sources served from /pine-libs/, MPL-licensed only), enums
+    and input.enum (a dropdown in Settings), maps, the whole matrix library (inverse,
+    determinant, eigenvalues…), polylines, linefills, plotcandle / plotbar, label.all /
+    line.all / box.all, more array statistics and binary searches, ta.cog / mode / rci /
+    wad / nvi / pvi / iii / wvad, str.format (Java MessageFormat patterns), str.format_time
+    with time zones, str.match, weekofyear, last_bar_time, chart colours, session.* and
+    syminfo.* details, the strategy's statistics (win / loss trades, averages, run-up…)
+  - Pine syntax as TradingView reads it: triple-quoted strings, scientific numbers, "x = if …"
+    with its else under either line, wrapped conditions, several statements on one line or
+    after a switch case's =>, spaced types (label [], map <string, float>), overloaded
+    methods chosen by their arguments, request.security with "" (the chart's timeframe)
+  - Tables from chart indicators show on the chart (cell sizes, text sizes, alignment,
+    tooltips); request.security / security_lower_tf get real data for chart indicators too
+  - Much faster on heavy scripts: each expression is compiled once into a JavaScript function, a
+    variable's per-bar history is kept only when the script reads it back (x[1]), method calls
+    pass their receiver directly; a slow script is never re-run before its last run ends (no
+    piling up on a 4-core PC)
+  - Calculated bars (TradingView's calc_bars_count): a script runs on only its last N bars, set by
+    the script itself or in its Settings → Calculated bars (0: all). The two heaviest Editors'
+    picks (IQ Trend Beams, Simple Decision Matrix) default to 250 / 300 bars: about 3 seconds
+    on a 5,000-bar chart instead of about a minute
+
+Three languages
+  - Choose Pine Script, Python or MQL5 beside the editor title
+  - Python: CPython with NumPy in a sandboxed worker, Pine-like API, print() to Logs
+  - MQL5: indicators with buffers and built-in handles (iMA, iRSI, iATR, iBands...); Expert
+    Advisors trade via CTrade / OrderSend
+  - The legend, settings dialog and Strategy Tester work the same for all three
+
+Editor
+  - Never loses keystrokes when typing fast
+  - Collaborate: share only the script and edit it live together (cursors, chat, voice)
+  - GitHub: connect with a token (stored encrypted), pull a file, push as a commit (branch,
+    path, message), linked file for one-click pull / push, conflict check
+  - Publish script (see Community)
+  - Optimize button for strategies (see section 8)
+
+======================================================================
+7. INDICATORS
+======================================================================
+  - VWAP (anchors, bands), Ichimoku Cloud, Pivot Points Standard (6 types), Volume Profile
+    Visible Range, plus built-in Pine scripts
+  - Several instances each, own pane for oscillators, inputs kept per indicator
+  - Indicators dialog: My scripts, Invite-only, Community (Top / Newest / Following) with
+    each script's author
+  - Editors' picks: 49 open-source community scripts from TradingView (MPL 2.0), each with its
+    author linking to the original; search by name or author; loaded when first added.
+    Guided tour; voice ("add chess", "add the stop loss clustering")
+
+======================================================================
+8. STRATEGY TESTER AND STRATEGY OPTIMIZER
+======================================================================
+Strategy Tester
+  - "Save to Analytics" keeps a backtest in the account
+
+Strategy optimizer (Pine Editor -> Optimize; strategies only, all three languages)
+  - Vary symbols, chart timeframes and the script's inputs: number ranges (from / to / step),
+    on/off switches, option lists, timeframe inputs
+  - Settings: testing period (one chart load, last N days, date range, whole history),
+    initial capital, every combination or a random sample (up to 100,000), and a pace
+    (Gentle / Balanced / Full speed)
+  - Each combination is backtested in a background worker; the page stays responsive
+  - Ranked by any of 18 metrics: net profit, net %, profit factor, return / drawdown,
+    Sharpe, Sortino, win rate, profitable months, worst month, max drawdown, trades, average
+    trade, long / short P&L...
+  - Filters: fewest trades, deepest drawdown, lowest profit factor, profitable only,
+    profitable every year
+  - Pause, close the window or the page, continue later from the next combination
+    (results are saved in the database as they're tested)
+  - One window runs it at a time; another window sees "Running in another window" and can
+    take it over
+  - Settings are locked while running; changing them while paused starts it over (asks
+    first); it keeps the code version it started with and offers to restart with new code
+  - Report in its own bottom-panel tab, like the Strategy Tester:
+      Summary: progress, the best combination with its full metric sheet, runners-up
+      All results: sortable, filterable table
+      Pause / Continue, collapse, maximize, close; stays across reloads
+  - Apply to chart: switches symbol and timeframe and runs the strategy with those settings
+    (the Strategy Tester then shows exactly the optimizer's figures)
+  - Output -> "Download each combination's trades (.csv)": every combination tested saves its
+    list of trades (the Strategy Tester's CSV) to the Downloads folder, one file each, named
+    after the script, symbol, timeframe and settings; can be switched on or off while paused
+    without starting the optimization over
+
+======================================================================
+9. COLLAB CHARTS
+======================================================================
+  - Right-click the chart -> Collaborate: share by link or invite by email / name
+  - Shared live: drawings, symbol / interval, indicators, cursors, paper trades, the Pine
+    script and shared alerts
+  - Group panel: chat with history, voice call (WebRTC), shared alerts, who drives the replay
+  - Replay together: one drives, everyone follows; take control, go solo, rejoin
+  - Live Pine co-editing with everyone's cursors
+  - Reloading a collab comes back where you were in it (its own view per collab, kept apart
+    from your own chart)
+  - Permissions per person (edit chart, control replay, add people, voice, alerts, Pine);
+    hand over ownership; enforced on the server
+  - Join / leave sounds, request to join, kick out, owner mic controls
+  - Share pictures and documents in the chat (20 MB, kept private to the collab)
+  - Your collabs list with roles (Admin, Controller, Editor, Participant, Viewer), filters,
+    settings without opening, leave or delete
+
+======================================================================
+10. CHATS
+======================================================================
+  - Chats button on the right toolbar: private chats and group chats, unread counts, chime
+    and notification
+  - Group chats: admins rename, add / remove people, make admins, set theme, delete
+  - Chat themes: colours, background photo, font and size
+  - Read receipts, "is typing", online / last seen, each with a privacy switch
+  - Voice messages, pictures and documents in every chat
+
+======================================================================
+11. ANALYTICS AND BACKTEST SESSIONS
+======================================================================
+Analytics page (/analytics, Products -> Analytics; TradePilot's look)
+  - Performance: P&L, win rate, profit factor, expectancy, equity and drawdown curve, long vs
+    short, weekdays, sessions, top symbols, daily calendar, full stats
+  - Trade analysis: each trade scored and compared with your average, with a journal
+  - Sources: paper accounts, the linked MT5 history, saved strategy backtests
+  - Export trades (with journal) as CSV, and a PDF performance report
+  - "Show on my profile" puts an account's stats on your public profile
+
+Backtest sessions
+  - Bar replays you come back to, with their own account, trades and drawings
+  - Resume on the exact bar, timeframe and zoom; autosave; time spent; active / paused /
+    completed
+  - Drawings are separate per session; they never load into or save over the wrong symbol
+    or session
+  - Optional length when creating one ("how much to backtest": hours / days / weeks / months /
+    years); the end bar is worked out (calendar months / years) and what's left shows with a
+    progress bar ("2 months 5 days left of 3 months")
+  - Trading in a session needs no broker connection; picking another bar keeps the session
+    (its account and trades carry on); Analytics shows its open positions and working orders and
+    follows it live
+  - Backtest sessions panel in the right toolbar: every session with its status, bar, P&L,
+    trades, time spent and time left; one clicked opens in a new tab and carries on
+  - A reopened backtest session shows its last played candle
+  - New session: the symbol is a dropdown by market (plus your watchlists, or type one)
+
+  - "Long / Short Position drawings place orders" (when creating a session, the session bar's toggle,
+    or by voice): in that session, drawing a Long / Short Position buys / sells in its account at the
+    drawing's entry (market at the price now, else limit / stop) with its take profit and stop loss
+    and the quantity it shows (new drawings start at the session's balance, 1% risk); moving the
+    drawing moves the order (or a filled position's TP / SL); deleting it cancels an unfilled one
+======================================================================
+12. COPY TRADING
+======================================================================
+Copier (Analytics -> Copy trading; Products -> Copy trading)
+  - Run a channel: join code, default risk %, max slippage; send signals from the site or
+    mirror your own MT5 trades (opens, stop changes, partial and full closes)
+  - Follow channels with your own limits: signal's or own risk %, max risk, open copied
+    trades, daily loss limit, symbols, lots for signals without a stop
+  - Copies go straight to each follower's broker: the broker's symbol name, stops at the same
+    distances from the fill, lots = risk % of the follower's own equity at that stop, late
+    copies skipped, only tagged copies touched, every result logged with its latency
+  - manage.py run_copier: one always-logged-in MT5 terminal per follower, each in its own
+    process, so a signal reaches every account at once
+
+Posting signals out
+  - A channel posts every open, stop move and close to:
+      Telegram channel / group (your own bot; moves and closes reply to the trade's post)
+      Discord channel (webhook)
+      WhatsApp numbers (Cloud API; approved template for business-initiated messages)
+      your group chats, personal chats and collabs here
+  - In chats here: a signal card with "Copy this channel", which follows the channel
+  - Each connection is checked when saved, can be tested, paused, set per event (opens /
+    stop moves / closes, join code on or off) and shows its last result
+  - Tokens stored encrypted, never sent back; posting runs in the background
+
+======================================================================
+13. COMMUNITY
+======================================================================
+  - /community: find people by name or @username, and published scripts by name or author
+  - Profiles (/u/<username>): bio, followers, scripts, and only if they turn each on, trading
+    stats, saved backtests, backtest sessions; follow, message, invite to a collab
+  - Edit your own profile and privacy
+  - Publish script: public or private (invited people); code open, hidden, or open to chosen
+    people. Hidden code is shared compiled (no comments, names replaced; Pine only)
+  - Notifications (chart bell): new scripts and every new version from people you follow,
+    new followers, shared scripts, collab invites
+
+======================================================================
+14. SETTINGS, SYNC AND PERSONALISATION
+======================================================================
+  - Cloud sync: layouts, watchlists, chart settings and templates, indicator templates,
+    favourites, theme follow the signed-in account
+  - Settings -> Canvas -> Background image: a photo behind the candles (strength and fit)
+  - Settings -> Canvas -> Site font: one font for the whole site
+  - Settings -> Canvas -> Site theme: 10 colour themes for the whole site (panels, toolbars,
+    chart canvas and candles): Classic light, Classic dark, Midnight, Ocean, Forest, Sunset,
+    Graphite (monochrome candles), High contrast, Sepia, Arctic. Applied live (Cancel puts the
+    old one back), follows the account, kept across reloads with no flash; any colour can
+    still be changed after picking one; the light / dark toggle returns to the classic look
+  - Fixed: a dark theme no longer comes back light after a reload in development
+  - Download all settings as a JSON file, import on another computer; imported parts become
+    renamable "Imported" templates (chart settings, drawing tools, indicators)
+  - TradingView's colour palette replaces the browser's colour pickers; dark mode throughout;
+    theme kept across reloads
+  - Reset chart view as TradingView does
+  - EMA settings are saved with the chart's indicators, so a reload keeps them
+  - Nothing of a user's chart state is saved before it has loaded (a cleared browser
+    can't wipe the account's indicators); drawings and chart state retry a failed load
+
+======================================================================
+15. SECURITY AND ADMIN
+======================================================================
+  - Sign-in opens a session only with a verified Firebase ID token
+  - Every per-user endpoint requires that user's session; deletes only remove your own items
+  - Failed request tracking: every failed /api/users/* call recorded (who, endpoint, reason)
+    and viewable in Django admin with day / week / month and status filters
+  - Secrets (MT5 passwords, GitHub tokens, Telegram / Discord / WhatsApp tokens) stored
+    encrypted and never sent back to the browser
+  - Who's active right now (Django admin, Trader profiles): the count and names above the list,
+    an "Online" column (Active now and which page, or "12 min ago"), and an "Active now /
+    seen in the last 24 hours" filter. The site tells the server once a minute while it's open
+    in a visible tab
+  - Accounting (Django admin): Payments (who paid, amount in ₹ or $, when, how, a note; also on
+    each trader's profile) and an Earnings page: today, this month, last month, this year and
+    all time, a year month by month with bars and its total, and this month's payments.
+    Months and years in Indian time
+  - Time on site (Django admin): how long each trader had the site open, today, this week, this
+    month, this year and all time, sortable, with their daily average and the last 30 days
+  - Trader profiles: a glowing green dot at the end of each row while that trader is on the site,
+    red otherwise
+  - The whole Django admin in TradePilot's own look (the sign-in / profile pages: black to deep
+    purple, purple-bordered cards, purple-to-indigo buttons, the site's font and logo), its pages,
+    menus and lists organised as before
+  - Every date and time in the Django admin is in India time (IST)
+  - Where traders came from (Django admin): each new trader's first visit is noted by their browser
+    (a link's utm_source / utm_medium / utm_campaign, a ?ref= referral code, a Google / Meta ad click,
+    the site that sent them) and kept when they sign up, as Ad / Referral / Social media / Search /
+    Email / Campaign link / Another website / Direct with its source and campaign. A report page
+    (sign-ups by kind and by source and campaign: last 30 days, this month, this year, all time; the
+    latest sign-ups), and a "Came from" column, filter and details on Trader profiles
+  - Student categories (Django admin): groups of traders ("Batch A", "Weekend class"…) made and filled on
+    their own page (students added there), from Trader profiles (select some: "Add to a category…" /
+    "Remove from a category…", a new category named there too) or on a trader's page; Trader profiles
+    shows each one's categories as chips (a click lists that category) and filters by them
+  - A trader's page (Django admin → Trader profiles → a trader): their time on the site (today,
+    yesterday, this week / month / year, all time; active vs only open; the last 30 days as a chart;
+    "See a day" picks any date), their backtest sessions, saved replays and failed requests, and two
+    pies: the features they use (each feature's share; counted by the site, one use a minute at most,
+    sent with the presence ping) and what they've made (drawings, sessions, collabs, scripts…)
+  - Site analytics: "Features used", a pie of each feature's share of all uses in the period, and by
+    how many people
+  - Time on site: a Yesterday column, a date picker (that day as its own column and card, sortable),
+    and active time (they clicked, typed, scrolled, moved the mouse or used a feature in that minute)
+    vs only open, per trader, per period and per day
+  - Guided tours (src/app/lib/tours.ts): a spotlight on a feature with a card (Next / Back / Skip,
+    arrows, Escape closes), each shown once per person (the seen list follows their account), one per
+    visit: the chart's (collab, backtest sessions, background image, settings download / import) and
+    the home page's (the account menu: profile, analytics, backtesting analytics, a new menu entry).
+    The Help menu (right toolbar) starts any again. Every new feature gets a tour there
+  - Admin notifications: a bell in the admin's header with how many new errors (failed requests),
+    Contact page messages and feedback messages this admin hasn't seen, listing the newest of each
+    (click one: it opens, counted seen; "open all": the list of the new ones; "Mark all as seen");
+    toasts in the corner when the admin is opened (once a browser session) and when more arrive
+    (checked every minute while the tab is visible). Each admin's own (what they've seen)
+  - Contact messages (Django admin): the Contact page's form now sends (name, email, message; 5 an
+    hour per address), kept with the sender's profile when signed in, read / unread
+
+======================================================================
+16. VOICE ASSISTANT
+======================================================================
+  - Right toolbar -> microphone icon: talk to the site (signed in). Everything said goes to an
+    AI on the server (Groq, or Gemini as backup), which answers, asks when it needs to know
+    more, and tells the site what to do; no fixed phrases. It knows the chart's symbol,
+    timeframe and price and the conversation so far
+  - It asks instead of guessing: "create a backtesting session" -> "From which date should it
+    start?"; "mark the zones" -> "Which zones?"; the answer carries on the same request
+  - Bigger actions wait for a yes: creating a backtest session ("Create a backtest on XAUUSD
+    15m from 1 March 2024 with 10,000 dollars? Say yes or no") and clearing all the marks; say
+    yes / no or press the Yes / No buttons
+  - What it can do: open charts and timeframes; mark order blocks, fair value gaps, inverse
+    FVGs, support and resistance (worked out from the chart's own bars, what's on screen plus
+    150 bars back, drawn as labelled zones running to the latest bar, only zones still in play;
+    one Object tree group per kind, marking again replaces it, Ctrl+Z undoes a marking) and
+    clear them; add / remove indicators (RSI, MACD, ATR, EMA, SMA, VWAP, Ichimoku, pivots,
+    volume profile...); chart type; site theme; bar replay from a date or a random one; a new
+    alert at a price (opened to confirm); backtest sessions with symbol, timeframe, start
+    date, balance and length, opened on the chart; chart image; reset view; Pine Editor;
+    the right-hand panels; the price; stop listening. Up to three at once
+  - Collabs by voice: "start a collab" asks for its name and who to invite (editor or viewer),
+    or "defaults" (named after the symbol, nobody invited, people may ask to join, everyone's
+    mic on); a name that matches several people is asked about ("Which Rahul?"); then a yes /
+    no, and it's created, opened and the people invited. Also: invite people to the open
+    collab (asked first), copy its link
+  - The whole site by voice: every Quick search (Ctrl+K) function and the site's other controls
+    register with the assistant (lib/voice/registry) and go to the AI with each request: replay
+    play / pause / step / skip / exit / speed, the date ranges (1D ... All), new / save layout,
+    redesign, every settings tab, paper trading, chart data download, the collab dialog, the
+    other pages (Analytics, Backtest sessions, Copy trading, Community, Pricing), undo / redo,
+    lock / unlock / hide / show / remove all drawings (asked first), magnet modes, indicator
+    templates, market buy / sell (opens the order ticket), go to date, time zone, hide panels,
+    keyboard shortcuts... New features register there too
+  - Any drawing tool by name ("pick the fib retracement tool")
+  - Functions with inputs (components/VoiceBridge, lib/voice/registry): message someone from
+    your collabs, a group chat or the open collab's chat (asked first); list alerts, delete one
+    (asked first; "which one?" when unclear); add / remove symbols, create / open watchlists;
+    follow / unfollow people (asked first); 17 chart settings by name (grid, countdown,
+    background and candle colours, scale font size, site font, price / previous close / high-low /
+    bid-ask lines, 12 / 24-hour clock, session breaks, watermark); open a saved layout by name;
+    go to a date and time; a paper order ticket filled in (side, quantity, type, price) for the
+    trader to place; the AI writes a Pine Script v6 script and opens it in the editor
+  - In the Pine Editor: add to chart, save, open, new indicator / strategy, optimize, publish
+  - On every page: Analytics, Copy trading, Community and the rest get a microphone button in
+    the corner opening the same assistant (the chart keeps its toolbar button); "go to the
+    community", "take me back to the chart" move between pages
+  - Analytics by voice: the views, the period (today ... all), the account, MT5 refresh, and
+    "how am I doing" reads the results shown (trades, win rate, P&L, profit factor, drawdown,
+    best / worst day, streaks, longs vs shorts, best / worst symbol)
+  - Put any drawing on the chart by voice ("put a smile emoji in the middle", "a green box on
+    the order block", "highlight the FVG", "circle support with the brush", "write Buy zone at
+    the top left", "a big triangle on the right"): where = centre, an edge or corner, the latest
+    bar, a price or a date, or around the latest order block / FVG / IFVG / support / resistance
+    on screen; emoji by name or the emoji; the AI writes the text; brush loop / underline / line /
+    zigzag; the highlighter as a band as tall as the zone; size and colour. Made exactly as clicks
+    would make them, so they're ordinary drawings
+  - Several instructions in one go (up to 8: "switch to euro dollar hourly, mark the order
+    blocks, add RSI and go ocean"), done one after another; after a symbol, timeframe, date
+    range or layout change the next waits for the new chart's bars (so the marks are the new
+    symbol's); a question ("which one?") stops the rest, a yes / no keeps them for after the
+    yes; requests said or typed one after another are answered in order
+  - Writing with the brush by voice ("write Rahul with the brush", "write Gold 2650 big at the
+    top"): a single-stroke handwriting font (capitals, digits, . , ! ? - ' / : +; lowercase
+    written in capitals) laid out at any spot, size and colour, its letters keeping their shape
+    at any zoom; one brush stroke per pen stroke, the word one Object tree group and one undo
+  - Alerts by voice: create one straight away (price, crossing / up / down / above / below,
+    symbol, once or every time, days; asked first), list, change (asked first), stop, restart,
+    delete (asked first), read and clear the triggered log
+  - Candle bodies, borders and wicks on / off by voice (with the colours and the chart type)
+  - Feedback / bug reports: the chart's Send feedback bubble and panel (brought over from
+    aditya-students: kept in the database, read in the Django admin), and by voice ("report that
+    the replay skips a bar, with a screenshot"): asked first, the chart's picture attached
+  - "Close the site": asked first, saves what's waiting to sync, then every open tab of the
+    site closes (tabs the browser won't let a page close - ones with a longer history - go
+    blank instead, the site no longer running in them)
+  - Community by voice: search people, indicators or strategies; open someone's profile
+    ("which one?" when the name matches several)
+  - Copy trading by voice: your channels and the ones you follow read out; pause / resume a
+    channel, send a trade signal to followers, join with an invite code, leave, auto-copy on /
+    off - each asked first, the signal's question repeating its details and how many followers
+    will copy it
+  - Every action is checked on the server against the site's own lists (symbols, timeframes,
+    indicators, chart types, themes, past dates); it can't place orders
+  - Answers spoken aloud and shown as subtitles in the panel's chat, each word lighting up as
+    it's said; what you're saying shows live while you speak
+  - Keeps listening while another panel is open (a red dot on the icon); pauses while it
+    speaks so it doesn't hear itself; spoken answers can be turned off (subtitles only)
+  - Language: English (US / India / UK); requests can also be typed
+  - Uses the browser's own speech recognition: Chrome, Edge and Safari (not Firefox; Brave
+    blocks it)
+  - Limits: each user gets VOICE_AI_DAILY_LIMIT answers a day; Groq's free tier allows the
+    whole site about 9 a minute and 240 a day ("busy, try again in a minute" past that)
+  - Next: orders, drawing tools by voice
+
+  - Talk over it: it keeps listening while it speaks (its own voice from the speakers is told
+    apart), stops as soon as the trader talks or types, and the chat keeps only the words it said;
+    answers appear word by word as they're spoken
+  - Misheard words understood: speech recognition's alternatives go to the AI, which reads them as
+    the trading terms meant (fbg → FVG, "auto block" → order block, "e m a" → EMA…)
+  - Market structure by voice ("mark BOS and CHoCH"): breaks of structure and changes of character
+    from the confirmed swings, as lines from the swing to the candle that broke it (CHoCH dashed),
+    green bullish / red bearish, in an Object tree group like the other marks
+  - Every SMC / ICT and price-action concept by voice ("mark the POIs", "mark liquidity and
+    sweeps", "mark all SMC concepts"), worked out from the chart's bars and drawn as labelled
+    boxes, lines and labels, each kind its own Object tree group:
+    POIs (points of interest: the best unmitigated OB / FVG / supply-demand zones, ranked by
+    confluence, premium-discount and trend), liquidity (BSL / SSL, equal highs / lows), liquidity
+    sweeps (stop hunts), premium / discount with equilibrium and the OTE 62-79% zone, breaker
+    blocks, balanced price ranges (BPR), displacement candles, ICT kill zones (Asia, London, New
+    York, London close), key levels (PDH / PDL, PWH / PWL, daily open), swing points (HH / HL /
+    LH / LL), trend lines, supply / demand zones, candle patterns (engulfing, hammer / shooting
+    star, doji, inside bar, morning / evening star), chart patterns (double top / bottom, head and
+    shoulders with necklines, "confirmed" once broken) and ranges (consolidation)
+  - Every candlestick pattern by voice, all of them or the ones named ("mark the dojis", "mark
+    harami and tweezers"): doji, dragonfly / gravestone / long-legged doji, hammer, hanging man,
+    inverted hammer, shooting star, spinning top, marubozu, belt hold, engulfing, harami, harami
+    cross, piercing line, dark cloud cover, tweezer top / bottom, kicker, inside / outside bar,
+    morning / evening (doji) star, abandoned baby, three white soldiers, three black crows, three
+    inside / outside up / down, rising / falling three methods; hammer-type patterns read against
+    the trend before them. The assistant also explains any pattern or concept when asked
+  - Asked for something about trading or the site it can't do yet, the assistant says so (and
+    does the parts it can) instead of pretending; the request is kept in Django admin ("Voice
+    requests to train": what was said, the task, who asked), to be taught and marked Trained
+  - Indicator settings by voice: "change the EMA to 15", "make the EMA red", "RSI length 21" (an
+    EMA's length / source / colour / width / offset, or any input of a Pine indicator by its title)
+  - Languages: 27 (English US / India / UK, Hindi, Marathi, Gujarati, Bengali, Tamil, Telugu,
+    Kannada, Malayalam, Punjabi, Urdu, Spanish, Portuguese, French, German, Italian, Russian,
+    Turkish, Arabic, Indonesian, Vietnamese, Thai, Chinese, Japanese, Korean): it hears in the
+    language chosen, the AI answers in it (actions stay the same), a voice of that language reads
+    it out, and yes / no are understood in it
+  - "Guide me through your website" / "show me around" (also an instant command): a guided tour of
+    everything TradePilot adds, page by page: the voice assistant, collab, backtest sessions, the
+    background image, settings download / import, then Analytics (performance, trade analysis and
+    journal, backtesting) and the profile (achievements)
+======================================================================
+17. SITE PAGES: HOME, SIGN-IN, ABOUT, CONTACT, PROFILE
+======================================================================
+  - Every site page fits every screen, from a 320px phone to a 1920px desktop, portrait or
+    landscape: About and Contact have a ☰ menu on phones (their links used to run off the screen),
+    their card grids shrink to the screen, and the profile page's header fits the smallest phones
+  - The home page is at / and the chart at /chart; old chart links (/?symbol=...) open the
+    chart, /landing opens the home page; every "back to the chart" link goes to /chart
+  - Home, About and Contact: a "Coming soon" roadmap (what's being built next), Pricing in the
+    navigation, a profile icon in place of "Log in" once signed in
+  - Sign-in in the home page's look (purple gradient, glowing blobs, a glass card), with
+    Google, "Remember me", "Forgot password?" and a link to sign up
+  - Normal-size text on the site pages (a 16px base, up to 19px on large screens; the chart
+    keeps its 13px), and a single scroll bar on tall pages
+  - Profile (/profile) from the account's real data: Overview (equity curve, metrics, profit
+    factor), Portfolio, Backtesting (bar-replay sessions and strategy backtests), 15
+    achievements earned from real trading, Settings (account and plan, trading toggles,
+    download settings, sign out, Upgrade to Pro through Cashfree); ?tab=settings opens Settings
+  - The chart's account menu: Your profile, Settings and billing, Home (/); the account's
+    plan now reaches the menu and the profile (it was loaded but never passed on)
+
+  - A full footer on the site pages (home, About, Contact, Profile): the brand, every page in
+    columns (product, community, your account, company), copyright, "not financial advice", back to top
+  - Terms of Service (/terms) and Privacy Policy (/privacy): what the site collects and why, who it's
+    shared with, your choices; not financial advice, accounts, subscriptions, simulated vs real trading
+    (connected accounts, copy trading), acceptable use. Linked in the footer. The Contact page no longer
+    shows a placeholder support email
+  - Questions & answers (/faq, in the site's top bar, the home page and the footer): search (matches
+    highlighted, "/" to search), topics with counts, answers that open and close (or all at once), a
+    link per question (/faq#…), "Was this helpful?" (kept in Django admin: FAQ votes, the least
+    helpful first) and "Ask us", which carries the question to the Contact form. A home-page tour
+    points at it. The Contact page no longer shows Live Chat or an office address
+  - SEO: /sitemap.xml lists the public pages for Google (src/app/lib/site.ts PUBLIC_PAGES: add new
+    public pages there), /robots.txt lets search engines read them but not the API, admin or signed-in
+    tools; each page has its title, description and canonical link; shared links get a preview; the
+    Q&A is FAQPage structured data. NEXT_PUBLIC_SITE_URL sets the site's address (a domain later)
+  - One top bar on every site page (home, About, Contact, Q&A, Terms, Privacy, Profile, Pricing,
+    Leaderboard): the home page's (logo, Features, Coming soon, Leaderboard, Pricing, About, Contact, Log
+    in, Open the chart, account menu; a menu on phones). The Q&A is linked from the footer; opening a
+    question closes the one open before
+  - About us is a section of the home page (#about; "About Us" scrolls there, /about opens it). The
+    Contact page in the home page's look (help links beside the form). Hover animations on the
+    feature, Coming soon and roadmap cards. Analytics a size larger on big screens (1600px+), and its
+    logo goes to the home page
+  - TradePilot for Windows (desktop/, Electron 45): an installable app built like TradingView Desktop:
+    a title bar of chart tabs (symbol, price, change), "+", new windows, a main menu (settings, new
+    tab / window, reopen closed tab, open link from clipboard, zoom, System / Dark / Light, exit), the
+    same keys (Ctrl+T / W / Tab / 1-9, Ctrl+N, Ctrl+Shift+T, zoom, F11), tab menus and drag to
+    reorder, tabs and windows restored, start with Windows, hardware acceleration, clear cache,
+    updates from the site's /desktop/ folder; tradepilot:// links. Build: desktop/README.md. The
+    site's favicon is TradePilot's mark
+  - The merge app (desktop/, this branch's src/config.json): "TradePilot" running this branch on this
+    PC. Opening it starts the branch's backend (migrations applied first; port 8000, asks if it's
+    taken) and site (a production build on port 3007, rebuilt when the branch has newer commits), with
+    a splash showing progress; closing it stops both. Its own data folder (TradePilot Local), so it
+    never mixes with the live app. Run desktop\dist\win-unpacked\TradePilot.exe after `npm run dist`.
+    Market data needs the site's .env.local (TWELVEDATA_API_KEY) in the branch folder
+  - Trading reminders (both apps, main menu or Settings): name, symbol, timeframe, days and time.
+    At that time TradePilot opens on that chart (even when closed: a Windows Task Scheduler task
+    per reminder, "TradePilot Local\Reminder <id>" for this app) and rings: an always-on-top window
+    with a chime that repeats until Stop, Open the chart or Snooze 5 min, plus a notification. Only
+    while the market's open: forex, metals, indices and stocks not from Friday 22:00 to Sunday 22:00
+    UTC (weekend days shown dimmed), crypto always. On / off switch, Test, edit, delete
+  - TradePilot phone apps (mobile/, built as TradingView builds its own: native Android in Kotlin +
+    Jetpack Compose, native iOS in Swift + SwiftUI, the chart in a WebView of the site). Tabs
+    Watchlist, Chart, Explore, Community, Menu. Native: the watchlist (lists, sections that fold, live
+    prices, add / remove, new list), symbol search (recent, popular, the site's search), a symbol's
+    page (price, change, 1D-All range chart, Chart / Trade, key stats), the chart bar (symbol,
+    timeframe sheet, drawing tools, indicators, more: alerts, replay, trading panel, Pine, object tree,
+    snapshot, chart settings, theme; undo / redo), Explore's feature cards, Menu (account, theme, the
+    PC's address, guide), a first-run guide, light / dark following the chart. The chart page runs in
+    an app mode (just the chart) and talks to the app through a bridge (lib/appBridge.ts,
+    components/AppBridge.tsx). They connect to the merge app on the PC over Wi-Fi: its Settings →
+    Phone app → "Use TradePilot on your phone" (servers on the network, the PC's address accepted,
+    the address shown). Sign-in by email in the app (Google's refuses apps' web views). Android:
+    `gradlew assembleDebug` in mobile/android; iOS: `xcodegen` on a Mac (mobile/README.md)
+  - TradePilot purple (#7c3aed) instead of blue across the interface: accents, buttons, borders and
+    focus, selections and drawing handles, toggles and tabs, the buy side, Redesign's outlines and
+    Done, the classic themes' accent, the Pine editor's selection (drawing colours, palettes, named
+    colours, chart data series, the other site themes' own accents and Pine's color.blue stay)
+======================================================================
+17b. ECONOMIC CALENDAR
+======================================================================
+  - Calendar window like TradingView's (Calendars button with TradingView's icon, below Pine): over the right of the window
+    or in split view beside the layout (like the Pine Editor), resizable, collapse / close /
+    maximize; Escape closes it. Today, a week picker, previous / next week; cards for the week's
+    days with their event counts (click to jump, the day in view highlighted, today underlined);
+    Economic; a High importance toggle; categories (Bonds, Business, Consumer, GDP, Government,
+    Health, Housing, Labor, Money, Prices, Trade, Taxes); settings for countries and timezone
+  - The week's events as one table under a sticky day header (Actual / Forecast / Prior): time
+    once per time, flag once per country, importance bars, values. The next events get a red
+    time and "Coming in mm:ss" (within the hour) or "Coming soon", a red line marks now, and a
+    "Coming soon" button jumps back to them
+  - Data: Forex Factory's weekly feed through the backend (/api/users/calendar/economic/),
+    refreshed every 30 minutes and kept as a growing history (past weeks stay). The feed has no
+    actual values, so Actual shows "—"; next week appears once Forex Factory publishes it
+  - Settings → Events → Economic events now works: the symbol's high and medium importance events
+    as flags along the bottom of the chart (upcoming ones right of the last bar), ringed in the
+    importance colour; hovering lists them. "Only future events" and "Events breaks" work too
+  - News countdown on the time scale, like the bar countdown on the price scale: the next high /
+    medium event for the chart symbol's currencies ("USD CPI m/m  01:23:45"), in its importance's
+    colour at the event's time, held at the scale's edge with an arrow while that's off screen;
+    ticks every second within a day. Shown with Settings → Events → Economic events
+    In a bar replay it counts from the replay's time (the end of the last bar shown)
+  - Voice: open / close the calendar, show / hide economic events on the chart, and
+    economic_calendar(period, impact, currency) reads the events out ("any high impact USD news
+    today?")
+  - Flags for China and "Global" events; logo ids no longer differ between server and browser
+
+======================================================================
+17b1. SYMBOL DETAILS: VOLUME AND NEWS (as TradingView's)
+======================================================================
+  - Under the market status: Volume against Avg. volume (30D), with a bar split between them
+  - A News card: the latest headline about the symbol and how long ago ("News · 40 minutes ago");
+    "More events ›" opens the News list over the chart (time, related symbols, headline, source);
+    a headline opens the story view (source, title, time, copy link, related symbols, ‹ › / ← → through
+    the stories, "Read on <source>"). Escape closes the top view. Headlines come from Google News'
+    public search feed (backend /api/users/news/, cached 10 minutes): only headlines and links, the
+    stories stay on their publishers' sites
+
+======================================================================
+17b2. CANDLES THAT FIT THE 4-HOUR CANDLES
+======================================================================
+  - 45m, 50m, 90m (any timeframe up to 2 hours that doesn't fit evenly into 4 hours) restart at each
+    4-hour boundary (UTC 00:00, 04:00, …, TwelveData's 4-hour candles): five 45-minute candles, then a
+    15-minute one up to the boundary, so none crosses a 4-hour candle and its high and low are always
+    theirs (built from finer TwelveData bars: 15m for 45m and 90m, 5m for 50m). The live candle and
+    the bar-close countdown follow it (the short candle counts down to the boundary). 15m, 30m, 1h,
+    2h, 3h and longer are unchanged. (Unlike TradingView, whose 45m candles run across them.)
+
+======================================================================
+17b3. OUR OWN GOLD AND FOREX PRICES (VANTAGE, as on the live site)
+======================================================================
+  - Gold (XAUUSD) and EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD come from our own store
+    (Vantage's MT5 prices, the live site's): every timeframe's candles (bars on Vantage's sessions,
+    17:00 New York; 45m and the like restart at each of its 4-hour boundaries), live ticks over the
+    WebSocket ws/ticks/<symbol>/, the bar-close countdown, Pine's other timeframes, paper trading's
+    prices and the symbol details card (price and change from the previous day's close, day range,
+    tick volume against its 30-day average, 52-week range, last update, Performance / Seasonals /
+    Technicals, market open by Vantage's hours)
+  - Backend: /api/users/live/candles/, /live/ingest/ (the MT5 collector's posts, X-Ingest-Token),
+    /live/ticks/ (raw ticks); the collector and backfills are in backend/pipeline/
+  - Where the store isn't set up (no ClickHouse: a development machine) these symbols use TwelveData
+    as before; once the store has answered in a page, a failed request shows nothing rather than
+    TwelveData's other prices
+
+======================================================================
+17b4. REPLAY LIKE THE LIVE MARKET (as on the live site, for everyone)
+======================================================================
+  - A bar replay of gold or the forex pairs on our own feed (17b3) asks "How should the replay run?":
+    like the live market (each candle forms from the real ticks of the time, every price change in
+    its own order, at the market's pace: 1x is real time, up to 300x; closed hours are skipped) or
+    bar by bar. Asked only where ticks are stored from that point; "Live market" on the replay bar
+    switches between the two (with the reason when there are no ticks there)
+  - Paper trading in the replay fills at the tick that reaches an order (a frame's ticks at once);
+    the bar-close countdown counts down the forming candle on the replay's clock; a new timeframe
+    keeps the replay as it was (the forming candle rebuilt from the ticks up to that moment)
+  - The legend shows the replay's last candle, not the latest loaded one (in the replay's future)
+  - Ticks: the backend keeps every tick the MT5 collector sends (180 days, /api/users/live/ticks/);
+    backend/pipeline/tick_backfill.py fills earlier periods from MT5
+
+======================================================================
+17b5. FROM THE LIVE SITE: CHART, COLLAB AND SECURITY
+======================================================================
+  - Chart settings → Scales and lines → Mouse wheel: scroll speed 0.25x-5x (zoom of the chart and
+    the price scale, Shift + wheel scrolling)
+  - The chart's real zoom is saved and restored (also with empty space after the last bar); volume
+    takes the bottom quarter of the pane, as on TradingView
+  - The chart page fits any window: the header measures itself and steps down only as far as it
+    must (Alert's label, Indicators', Replay's, then the interval favourites, the layout's name,
+    Compare / Undo / Redo / Quick search, then it scrolls sideways); the drawing toolbar and the
+    right icon bar show up / down arrows when the window is too short
+  - Collab: a shape being drawn, moved or resized shows live on everyone's chart; voice through a
+    TURN relay (/api/users/collab/<uid>/ice/: TURN_HOST and TURN_SECRET for coturn), connection
+    details that arrive early are kept; no microphone (or a blocked one): join the call to listen
+  - Security: the server issues each browser's session key (cryptographically random, never one
+    the browser made) and a session unused for 30 days ends (also on the collab socket); the email
+    is taken from the verified Firebase token; per-IP limits on sign-in, reports, feedback, uploads
+    and everything else; X-Forwarded-For trusted only behind a declared proxy
+    (TRUSTED_PROXY_COUNT); production settings (HTTPS, HSTS, secure cookies, FRONTEND_ORIGINS,
+    ADMIN_URL; refuses a weak SECRET_KEY, no ALLOWED_HOSTS or ALLOW_UNVERIFIED_SIGNIN outside DEBUG);
+    security headers on every page; Next.js 16.4 and patched dependencies (npm audit: 0 in production)
+  - Someone also signed in to /admin no longer has every save refused (403): the API ignores
+    Django's admin login cookie
+
+======================================================================
+17b6. COLLAB INVITES, ADMIN TIMES
+======================================================================
+  - Collab → "Copy invite": a message to send with the link: who's inviting, the collab's name,
+    what's shared (the XAUUSD 15m chart / a Pine script), how many are in it and a few of their
+    names. "Copy link" still copies the link alone
+  - A collab link pasted in WhatsApp, Telegram and the like shows "<owner> is inviting you to collab
+    on TradePilot", the collab's name, what's shared and how many are in it (public
+    /api/users/collab/preview/<token>/: never the others' names; an ended collab shows the plain page)
+  - Django admin: backtest sessions are listed as "Backtest sessions" (the old unused telemetry table
+    is "Old telemetry sessions (unused)"), time spent as "3 h 50 min", the bars as India dates;
+    saved replays' bar and save times as India dates
+  - No raw unix times anywhere in Django admin: a backtest session's start / current / end bars are
+    edited as India dates and times and its time spent as h:mm:ss (saved back as the same numbers);
+    a saved replay's times the same; machine-written JSON (drawings, alerts, logs, snapshots,
+    notification data, arrival, attachments) shown read-only and laid out, its times as India dates;
+    copy-trade latency as ms / s; pages titled by name ("XAUUSD (Aditya Singh)"), not "object (2)";
+    a session with no rules or tags can be saved
+
+======================================================================
+17b7. DJANGO ADMIN → SITE ANALYTICS (live)
+======================================================================
+  - A live dashboard (refreshes itself: right now every 10 s, the rest every minute, only while the
+    tab is visible; period: today, 7, 30, 90 days, a year)
+  - Right now: people on the site, requests this minute, response time, collab and price
+    connections, the VM's CPU and memory gauges, who's on and which page
+  - Insights written from the data: busiest and quietest hours, whether the VM has room, how many
+    people at once it can take (load per person, fitted), growth, stickiness, devices, errors
+  - Traffic: a weekday × hour heatmap of people on the site at once (India time), the last 48 hours,
+    the busiest hours; server: load and memory, response times, requests per minute, live
+    connections, requests and errors per day, and a capacity scatter (people at once vs CPU load)
+  - People: active per day (new / returning), sign-ups, an activity calendar, peak at once per day,
+    time on the site per visit day, the funnel from sign-up to paying, weekly retention cohorts, the
+    people who spend the most time
+  - Use: pages, features (backtests, collabs, scripts, posts, chats, copy trading, broker accounts,
+    optimizer runs…), symbols, timeframes, failing endpoints; devices, browsers, systems, plans
+  - Recorded from now on: people on the site per 5 minutes (from the presence pings), the server per
+    minute (requests, errors, response times, live connections, load, memory), the browser at sign-in
+  - Visitors not signed in: a random id each browser keeps (no IP), once a minute while a tab is
+    open; how many, new ones, where they come from (with each site's sign-up rate), where they land,
+    their devices, how many sign up and become premium, the typical time from first visit to an account
+  - Signed up but not premium: how many, how many still use the site, the most active of them with
+    their email and phone (merge: premium = paid in the last 31 days or a paid tier)
+  - At risk of leaving: people who came on 4+ days within 30 days and haven't been back for 14,
+    with their email, phone and plan, to reach out to
+  - Slowest endpoints: each API endpoint's requests, average and slowest time, the share over a
+    second, errors and its share of the server's time (the ones to speed up before a bigger VM)
+  - Data store and price collector (every 30 s): ClickHouse up / down and how fast it answers, the
+    disk, each table's rows and size, query times by hour and the heaviest queries; per symbol, when
+    the MT5 collector last posted, its price's age and how far the stored bars are behind
+
+======================================================================
+17b7a. SITE ANALYTICS: SLOW OR DOWN, AND HOW MANY WERE ON
+======================================================================
+  - The server checks the machine every 10 s (the minute's peak CPU and memory, and whether the
+    server itself froze) and writes every minute, requests or not, with how many people were on the
+    site then (signed in and visitors): a minute with no row means the server was down or hung
+  - Browsers report their own freezes (the page not responding for a second or more: a timer that
+    ticks late, no animation loop), with the page, the device, who or which visitor
+  - Site analytics → Slow or down: each minute OK, browsers froze, server errors, slow (responses
+    over 1 s or a server freeze), overloaded (CPU ≥ 85% or memory ≥ 90%) or no answer; the last 48
+    hours as people on the site over a strip of each 5 minutes' state (hover: people, CPU, memory,
+    slowest response, errors, freezes); the problem times with how many were on (signed in +
+    visitors), CPU, memory, slowest response; how many were on when it struggled against normal;
+    the pages and devices that froze and the latest freezes; insights ("overloaded with 32–44 on it,
+    normally 4 with no trouble")
+
+======================================================================
+17b8. VOICE ASSISTANT: SUBTITLES AS IT SPEAKS
+======================================================================
+  - The answer's words show while it's spoken, not after: with voices that say where they are (word
+    events) by those; with Chrome's online voices ("Google US English"…), which send none, by each
+    word's speaking time (syllables; numbers as they're read out: "3881.77" is "three thousand eight
+    hundred eighty-one point seven seven"; pauses at commas and full stops; Chinese, Japanese… a
+    character at a time), measured to keep pace with the voice
+  - A slow voice's line no longer jumps to the end and back; a voice that never starts or goes quiet
+    without an end still shows the whole line
+
+======================================================================
+17b9. VOICE ASSISTANT: MALAYSIAN SNR (MSNR)
+======================================================================
+  - The voice assistant knows MSNR and explains it: levels from candle bodies on the line chart (A
+    levels: resistance, V levels: support), gap levels, fresh / unfresh (a wick touch) / broken (only
+    a body close), SBR / RBS role reversal, QM (Quasimodo / QML), compression (CP), the storyline
+    (higher timeframes first) and how traders use them (entry, stop, target)
+  - "Mark MSNR" / "Mark the Malaysian SNR" (or each one: A and V levels, gap levels, SBR / RBS, QM,
+    compression) marks them from the chart's bars, each kind its own Object tree group: fresh levels
+    solid, unfresh dashed and lighter with their touches, flips with their retests, QML with its head,
+    CP boxes into the level; levels of a kind within 0.2 ATR drawn once ("+2"); it says what it found
+    (how many, resistance above / support below, how many fresh)
+
+======================================================================
+17b10. VOICE ASSISTANT: TRADE SETUPS (SMC, ICT, PRICE ACTION, MSNR)
+======================================================================
+  - It knows how the setups are traded and explains them (conditions, entry, stop, target): ICT Silver
+    Bullet, Unicorn, Judas swing, OTE, Turtle soup, the 2022 model, Power of 3 / AMD, breaker and
+    mitigation entries; SMC CHoCH + OB, BOS + OB pullback, sweep + CHoCH, POI to POI; price action pin
+    bar / engulfing at S/R, break and retest, inside bar, false breakout, double top / bottom, head and
+    shoulders, ranges, trend pullbacks; MSNR fresh-level rejection, compression into a level, SBR / RBS
+    retest, QM, storyline entries
+  - "Find setups" (or a family: ICT, SMC, price action, MSNR, or one setup) finds 19 of them in the
+    chart's bars as complete trades, each drawn as a long / short position (entry, stop, target) with
+    its name and how it went on the bars after it (won +R, lost -1R, in trade, waiting for entry,
+    missed); setups agreeing on the same trade are one ("Turtle soup + Pin bar at S/R"); the live ones
+    and finished ones spread across the chart; it says how many, how they went (net R) and which are
+    live now. The rules are in src/app/lib/analysis/setups.ts
+
+======================================================================
+17b11. VOICE ASSISTANT: LIQUIDITY, AND MORE SETUPS
+======================================================================
+  - It knows liquidity fully (BSL / SSL, EQH / EQL, ERL / IRL and the draw on liquidity, sweeps vs
+    runs, stop hunts, inducement, trend line liquidity, session and previous day / week / month highs
+    and lows, voids, round numbers, SFP) and more setups (liquidity setups, ORB, flags, Wyckoff, MMXM,
+    CBDR, NWOG / NDOG, triangles, wedges, three drives, cup and handle, VWAP, MA crossovers, gap and go)
+  - New marks: session liquidity (Asia / London / NY highs and lows, PMH / PML: resting or taken),
+    inducement (IDM: swept or not), trend line liquidity (3+ touches), liquidity voids (open or filled),
+    round numbers, the draw on liquidity (ERL with the likely draw, IRL open FVGs)
+  - New setups found and followed: EQH / EQL sweep, IDM + POI, London sweep in the NY open, opening range
+    breakout, flag, Wyckoff spring / upthrust (25 in all; families ICT, SMC, price action, MSNR, liquidity)
+  - The AI's long knowledge (MSNR, setups, liquidity) goes with a request only when the conversation is
+    about it: everyday commands stay small for the free AI tier's token limits
+  - Order blocks, FVGs, IFVGs and POIs carry their state in the label: fresh (untouched), tapped ×N
+    (each return into the zone after price left it; "past 50%" when it went beyond the middle) or
+    broken / filled (used: drawn grey, ending at the candle that used it). Tapped zones are a lighter
+    shade. By voice: "only fresh order blocks", "tapped FVGs", "all IFVGs including the broken ones";
+    by default the zones still valid (fresh and tapped)
+  - Mitigation blocks, a mark of their own: an order block that failed after a lower high / higher low
+    (no liquidity taken), now working the other way until a close back through it. Breakers are the
+    ones that failed after taking liquidity (a higher high / lower low)
+  - Bias for the next hour / 4 hours / day by voice ("analyse the last hour and predict the next
+    hour", "bias for the next 4 hours", "today's bias"): the last window is read from candles of a
+    suitable timeframe, whatever the chart shows (5 min for an hour, 15 min for 4 hours, 1 h for a
+    day). It reads the move, where it closed, a sweep or break of the previous window's high / low,
+    the lower and higher timeframe structure, and premium / discount. Each reading is weighted by how
+    it has actually played out on this market lately. The lean is tested walk-forward on that history
+    (each past call made only with what was known then) and said with its hit rate. A record that's
+    no better than a coin flip is said plainly ("no proven edge, don't trade on it alone"), as is
+    "no lean". Also said: the target (the nearest liquidity its way), where it's wrong, and a usual
+    move. Drawn: the window read, the window ahead, and the target and invalidation lines. During a
+    replay it reads only up to the replay bar. "Clear the bias" removes the drawings
+  - Copy a chart's theme from a picture: send a screenshot in the voice panel (the picture button by
+    the text box, a paste or a drop) and say or type "make my chart look like this". The site reads
+    the colours from the picture's pixels, not a guess by the AI: the background (solid or a
+    gradient), grid lines, scale text and separator lines, the candles' body / border / wick colours,
+    and the light / dark page around the chart. It tells up candles from down ones by how the candles
+    join (each opens where the one before closed), so white / black or blue / orange work too. Volume
+    bars, legends and panels' text are ignored. Compressed (JPEG) screenshots work; their thin
+    text's colour is left as it was. Applied at once and said ("Copied from your picture: background
+    #dbdbdb, …"), then "Keep it?": no puts the colours and page theme back, yes keeps them (they're
+    in Settings like any colours). "Only the candle colours" / "only the background" copy just that part
+  - The picture's drawings are copied too: Fib retracements (each level's ratio and colour, the
+    shaded bands and their see-through, the trend line), trend lines, horizontal lines and rays,
+    vertical lines and rectangles (border, see-through fill), with their widths and solid / dashed /
+    dotted lines. They're placed at the same bars and prices: the picture's candles are lined up
+    with this chart's bars (the same run of up / down candles, the bodies fitted to the opens and
+    closes), so no axis numbers are read. If they match another timeframe of the symbol, the chart
+    switches to it ("your picture is the 2 hour chart"). The drawings' looks become the tools'
+    defaults, so new Fibs and lines come out the same. They're one group, "From your picture". No
+    removes them, puts the defaults and timeframe back. Ignored: the page's own panels over the chart
+    (toolbars, tables, banners, ads), the legend and its buy / sell buttons, the last price line and
+    the crosshair. "Copy my drawings" copies only them
+  - More tools are copied from a picture:
+    - long / short positions (the profit and stop boxes: entry, target, stop);
+    - parallel channels (both lines, the fill, the dashed middle);
+    - arrows (the head found at the tip), paths (with their arrowhead), polylines, brush strokes;
+    - triangles, circles and ellipses (outline and see-through fill);
+    - cross lines, price / date ranges, up / down arrow marks.
+    Shapes cut by candles, the legend, labels or panels drawn over them are put back together:
+    lines are joined across what hides them, and corners hidden under the legend are worked out
+    from the sides. Text drawings are left out (words can't be read from a picture). Tested on
+    TradingView Desktop's own drawings: placed within a few points of TradingView's own values.
+  - VOICE_COMMANDS.txt lists everything that can be said to the voice assistant, kept up to date
+  - What a market did, by voice, any symbol, worked out from its own candles:
+    - "What was gold at 10:30 on 5 March": the price then (that candle's OHLC) and the day's range;
+      if the market was closed, the last price before.
+    - "How did EUR/USD move last week", "what did Apple do in October": the change; the high and low
+      with their times; the path in legs ("a brief rise, then a much bigger fall"); the biggest
+      candles; volatility against the period before.
+    - Participation (the crowd behind it): volume against the usual, growing or fading, the share on
+      rising vs falling candles (buyers or sellers in control), the heaviest bursts.
+    - Times are the trader's own: the browser's time zone and clock are sent to the AI.
+  - Instant voice commands (backend/core/voice_fast.py): everyday commands said plainly in English
+    are understood on the server at once, before any AI call: marks (with "fresh" / "tapped"),
+    setups, clearing marks, timeframes, opening a symbol (with its timeframe), adding / removing
+    indicators, chart types, dark / light mode, panels, the Pine Editor, undo / redo, the drawings'
+    lock / hide / magnet, snapshot, reset view, price, stop, back from the sketch board.
+    - Faster for users, no rate limits, works when the AI is down; not counted against the day's
+      AI answers.
+    - Only a whole-sentence match counts. Anything more goes to the AI as before: a second
+      instruction, a question, a date, other wording, another language, or an answer to the
+      assistant's own question.
+    - The same safety check as the AI's actions (clean_action).
+  - Sketch board, to explain with: made-up candles on a blank chart (symbol SKETCH), by voice.
+    - Candles as said: green / red, tiny … huge, wicks.
+    - A trend with one colour bigger ("20 candles in an uptrend, the green ones bigger").
+    - Any of 34 teaching patterns, drawn with their parts labelled: candlestick patterns, double
+      tops, head and shoulders, triangles, flags, liquidity sweeps, FVGs, order blocks, BOS / CHoCH,
+      ranges, support / resistance.
+    - Real candles (each opening where the last closed), so every drawing tool and every "mark …"
+      works on it. "Back to the chart" returns to the market.
+  - The voice panel redesigned:
+    - A 3D orb in the site's purples hangs just above the input, floating, with a soft shadow beneath.
+      Tap it to start / stop listening (no mic button any more).
+    - It grows and ripples with your voice (the microphone's level), pulses with each word the
+      assistant says, and spins faster while it thinks.
+    - It's big while the chat is empty, smaller once you're talking. A live caption of what's heard
+      shows under it.
+    - Softer rounded bubbles, each answer with a small orb mark.
+    - One rounded input with the picture and round send buttons; the language as a small pill in
+      the header.
+    - Light on the PC: drawn on a 2D canvas at 30 frames a second at rest. It stops when the panel
+      closes or the tab is hidden, and the microphone is released as soon as listening stops.
+
+======================================================================
+17c. CONNECTED ACCOUNTS, PROP-FIRM RULES, LEADERBOARD
+======================================================================
+  - Analytics → "Connect an account": any broker or prop-firm account (FTMO, FundedNext, The5ers,
+    FundingPips…), read only, several per trader, apart from the trading link:
+    - MetaTrader 5: account number, investor (read-only) password, server; read through the MT5
+      terminal (as the trading link); the password kept encrypted, never sent back
+    - cTrader: "Connect with cTrader" (cTrader's official Open API): the trader signs in with their
+      cTrader ID and allows view-only access; every account allowed is connected; the tokens kept
+      encrypted and renewed by themselves; the return page refuses a sign-in it didn't start
+  - Every closed trade on the account counts, wherever it was placed (TradePilot, the broker's
+    platform, a phone, an EA): the whole history read on "Refresh history" and kept; Performance,
+    Trade Analysis (with the journal), exports and "Show on my profile" work on it as on any account
+  - Live account (if the trader shows it: Settings → Show the live account): balance, equity,
+    floating P&L and open positions with their P&L, read from the broker every 15 s while looked at
+  - Prop-firm rules: presets (FTMO 2-Step / 1-Step, FundedNext Stellar 2-Step, FundingPips 2-Step,
+    The5ers High Stakes; each phase) fill in the profit target, daily loss limit, maximum loss
+    (static or trailing) and minimum trading days, all editable; "Other firm" for any other. The
+    card shows progress to the target, room left before the daily and maximum loss (against the
+    equity now when live), trading days, and In progress / Target reached / Breached (with when)
+  - Leaderboard (/leaderboard, in the site's top bar and Analytics), ranked by return, profit
+    factor, win rate or net profit; each entry links to its trader's profile:
+    - Manual backtests: bar replay sessions traded by hand, shared from Analytics → Backtests
+      ("Show on the leaderboard"), on their closed trades (at least 10)
+    - Algo backtests: Strategy Tester backtests saved to Analytics, of strategies their authors
+      published, privately or publicly (a private one: its name and results, not its code);
+      sharing one asks to publish the strategy first; at least 10 trades
+    - Live accounts: connected accounts put on it (Settings → Show on the leaderboard), by period
+      (7 days … all time), real or demo; verified results read from the broker, never the account
+      number or balance; at least 5 closed trades in the period
+  - Every board on one market: a group (Forex, Metals, Crypto, Indices, Energies, Stocks & others)
+    or a symbol traded on the boards; only that market's trades count (live accounts and manual
+    backtests recomputed on them). A broker's spelling is the same symbol (XAUUSD+, XAU/USD,
+    OANDA:XAUUSD, XAUUSD.r, XAUUSDm, GOLD → XAUUSD). Live accounts show their main symbols
+  - Live algos: every algo trading a connected account on the board, each ranked on its own trades:
+    TradePilot's algo strategies (by name), Expert Advisors (by magic number, named from their trades'
+    comment) and cBots (by label); trades placed by hand, from the site's order ticket or copied from
+    a channel are left out; several algos on one account count apart; period, market, real / demo
+  - Most followed: traders by followers, or by followers gained in the last 7 / 30 / 90 days / year,
+    with their public posts and scripts
+
+======================================================================
+17d. PROFILES, POSTS, LIKES, COMMENTS, SHARING
+======================================================================
+  - Profile photo: upload or remove (Edit profile); re-encoded on the server (at most 512 px, the
+    camera's location / device data dropped); shown on the profile, in search, beside comments,
+    posts, chat cards and in the site's account menu (instead of the Google photo)
+  - Bio over several lines (300 characters), and links to other social media: Instagram, X,
+    YouTube, TikTok, Telegram, Facebook, LinkedIn, Discord, Threads, a website; typed as an
+    @handle or a link (checked: a network's link must be on its site); shown as badges
+  - Posts: up to 10 photos and videos (photos 15 MB, re-encoded without location data; videos
+    MP4 / MOV / WebM up to 100 MB) with a caption (#hashtags and @mentions become links); Public
+    (everyone, found in search) or Followers only. Each post's settings: who may comment
+    (everyone who sees it, followers, nobody) and whether it may be shared; editable later. The
+    files are served only to people who may see the post (videos can be skipped through)
+  - On profiles: the posts the viewer may see (with a count), New post on your own; a post opens
+    in a viewer (arrows / keys through its photos and videos, double-click to like) and on its own
+    page /p/<id>
+  - Like (its author told once per person), comment (as the post's settings allow; the writer or
+    the post's author can delete a comment; the author is told), share
+  - Share (posts, and anyone's profile): copy the link, or send it with a note into your chats on
+    the site (personal chats, group chats, collab chats; several at once) as a card that opens it;
+    a followers-only post's card shows its picture only to followers
+  - Community → Posts: global search by words, #hashtags or @author among the posts you may see
+    (everyone's public posts, followers-only ones of people you follow), New post there too
+  - Notifications for likes, comments and shares lead to the post
+  - Reels (/reels; Community's sidebar and Posts tab): every public post that starts with a video,
+    full screen, newest first, scrolled / swiped (or ↑ ↓) one at a time, each snapping into place.
+    The one in view plays and loops, the others pause; one sound switch (M); a tap pauses, a double
+    tap likes; the author (Follow), caption, like, comments (the post opens), share (link or chats),
+    views (counted once per person). More load near the end; /reels?post=<id> starts at that one
+
+======================================================================
+18. RUNNING IT (SETUP NOTES)
+======================================================================
+  - Database: run "python manage.py migrate" (migrations up to 0056)
+  - Live collab / chats: the backend runs under daphne (Django Channels)
+  - Copy trading: run "python manage.py run_copier" on the copier server (MT5 installed)
+  - Market data: TWELVEDATA_API_KEY (8 requests a minute on the free plan; the optimizer
+    waits these out automatically)
+  - Our own gold / forex prices (17b3): ClickHouse (CLICKHOUSE_HOST, CLICKHOUSE_PORT,
+    CLICKHOUSE_DATABASE, CLICKHOUSE_USER, CLICKHOUSE_PASSWORD) and LIVE_INGEST_TOKEN (32+ characters) for
+    the MT5 collector (backend/pipeline/start_live_collector.ps1); without them TwelveData
+  - Voice assistant AI: set GROQ_API_KEY (free at console.groq.com) and / or GEMINI_API_KEY (free
+    at aistudio.google.com) in backend/quantarax_backend/.env; optional GROQ_MODEL,
+    GEMINI_MODEL, VOICE_AI_DAILY_LIMIT (default 100 per user per day). Without a key the
+    voice assistant can't answer
+  - cTrader accounts: register an application at openapi.ctrader.com (with a cTrader ID) and set
+    CTRADER_CLIENT_ID, CTRADER_CLIENT_SECRET and CTRADER_REDIRECT_URI (the site's
+    https://<site>/analytics/ctrader, also entered as the application's redirect URI) in
+    backend/quantarax_backend/.env. Without them "Connect with cTrader" says it isn't set up
+  - Feature ideas for later are listed in FEATURE_IDEAS.txt

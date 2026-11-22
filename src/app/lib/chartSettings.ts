@@ -52,6 +52,8 @@ export interface ChartSettings {
   // A photo behind the candles (the picture is in lib/chartBackgroundImage): shown or not, how
   // strongly (100: as is; lower lets the background colour through) and how it's fitted
   bgImage: boolean; bgImageOpacity: number; bgImageFit: "Fill" | "Fit" | "Stretch" | "Center" | "Tile";
+  // The font of the whole site (lib/fonts): the chart's scales and every panel, menu and dialog
+  siteFont: string;
   vertGrid: boolean; gridVert: string;
   horzGrid: boolean; gridHorz: string;
   crosshair: ColorLine;
@@ -71,6 +73,8 @@ export interface ChartSettings {
   economicEvents: boolean; onlyFutureEvents: boolean; eventsBreaks: boolean; eventsBreaksStyle: ColorLine;
   latestNews: boolean; newsNotification: boolean;
   colorsTheme: "light" | "dark";      // the theme the canvas colours were last set for
+  // Canvas → Site theme (lib/siteThemes): "classic" (plain light / dark) or a theme's id
+  siteTheme: string;
 }
 
 export const DATE_FORMATS = ["Mon Q3 '97", "Mon Q3 1997", "Mon 29 Sep '97", "Mon Sep '97", "Mon Sep 29, 1997", "Mon Sep 1997", "Mon Sep 29", "Mon 29 Sep",
@@ -107,6 +111,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   dayOfWeek: true, dateFormat: "Mon 29 Sep '97", timeFormat: "24-hours", saveLeftEdge: false,
   backgroundType: "Solid", ...(() => { const c = themeCanvas(false); return { background: c.background, background2: c.background2, gridVert: c.gridVert, gridHorz: c.gridHorz, crosshair: c.crosshair, text: c.text, lines: c.lines, watermarkColor: c.watermarkColor }; })(),
   bgImage: false, bgImageOpacity: 70, bgImageFit: "Fill",
+  siteFont: "default",
   vertGrid: true, horzGrid: true,
   watermark: { ticker: false, interval: false, description: false, replay: true },
   fontSize: 12,
@@ -119,6 +124,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   economicEvents: true, onlyFutureEvents: true, eventsBreaks: false, eventsBreaksStyle: { color: "#555555", width: 1, style: "Dashed" },
   latestNews: true, newsNotification: false,
   colorsTheme: "light",
+  siteTheme: "classic",
 };
 
 export const WHEEL_SPEED_MIN = 0.25, WHEEL_SPEED_MAX = 5;

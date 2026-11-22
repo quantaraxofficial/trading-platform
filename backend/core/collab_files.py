@@ -109,7 +109,8 @@ def _member(request, uid, token):
 @parser_classes([MultiPartParser, FormParser])
 @throttle_classes([UploadThrottle])
 def collab_upload(request, uid, token):
-    """multipart {file, text?}: shares an image or document in the group chat"""
+    """multipart {file, text?, to?}: shares an image or document in the group chat, or privately
+    with one person in the collab (to: their uid)"""
     room, member, denied = _member(request, uid, token)
     if denied:
         return denied
@@ -130,14 +131,22 @@ def collab_upload(request, uid, token):
     is_audio = ext in AUDIO_TYPES
     if is_audio and not audio_ok(f):
         return Response({"error": "That recording couldn't be read"}, status=status.HTTP_400_BAD_REQUEST)
+    recipient = None
+    to = str(request.data.get('to') or '').strip()
+    if to:
+        target = CollabMember.objects.filter(room=room, profile__uid=to).select_related('profile').first()
+        if not target or target.profile_id == member.profile_id:
+            return Response({"error": "You can share privately only with people in this collab"}, status=status.HTTP_400_BAD_REQUEST)
+        recipient = target.profile
     path = storage().save(f"{room.id}/{secrets.token_hex(8)}_{name}", f)
     caption = str(request.data.get('text') or '').strip()[:MAX_CAPTION]
-    msg = CollabMessage.objects.create(room=room, author=member.profile, kind='file', text=caption, attachment={
+    msg = CollabMessage.objects.create(room=room, author=member.profile, recipient=recipient, kind='file', text=caption, attachment={
         "path": path, "name": name, "size": f.size, "type": ALLOWED[ext], "image": is_image,
         "width": size[0] if size else None, "height": size[1] if size else None, **audio_fields(request, is_audio),
     })
     CollabRoom.objects.filter(id=room.id).update(updated_at=timezone.now())
-    notify_room(room, {"type": "chat.saved", "message": message_json(msg), "exclude": None})
+    notify_room(room, {"type": "chat.saved", "message": message_json(msg), "exclude": None,
+                       "only": [member.profile.uid, recipient.uid] if recipient else None})
     return Response(message_json(msg), status=status.HTTP_201_CREATED)
 
 
@@ -148,6 +157,9 @@ def collab_file(request, uid, token, message_id):
     if denied:
         return denied
     msg = CollabMessage.objects.filter(id=message_id, room=room, kind='file').first()
+    # A privately shared file: only its two people
+    if msg and msg.recipient_id and member.profile_id not in (msg.author_id, msg.recipient_id):
+        msg = None
     a = msg and msg.attachment
     store = storage()
     if not a or not a.get('path') or not store.exists(a['path']):

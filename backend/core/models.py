@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 class TraderProfile(models.Model):
     uid = models.CharField(max_length=128, unique=True)
@@ -15,6 +16,31 @@ class TraderProfile(models.Model):
     last_where = models.CharField(max_length=40, blank=True, default='')
     # Student categories they're in ("Batch A"…), set in Django admin (core/categories_admin.py)
     categories = models.ManyToManyField('TraderCategory', blank=True, related_name='traders')
+    # The public profile (core/social.py): how people find you (@username), a bio, what it shows
+    # (each off until you turn it on) and who may message you or invite you to a collab
+    username = models.CharField(max_length=30, unique=True, null=True, blank=True)
+    bio = models.CharField(max_length=300, blank=True)
+    show_trading_stats = models.BooleanField(default=False)
+    show_backtests = models.BooleanField(default=False)
+    show_sessions = models.BooleanField(default=False)
+    allow_messages = models.CharField(max_length=10, default='everyone')   # everyone / following / nobody
+    allow_invites = models.CharField(max_length=10, default='everyone')
+    stats_snapshot = models.JSONField(null=True, blank=True)   # the trading stats you chose to show
+    stats_updated_at = models.DateTimeField(null=True, blank=True)
+    # Their photo (core/posts.py: re-encoded, kept outside the public media folder, served to everyone)
+    # and links to their other social media ([{kind, url}]: instagram, x, youtube…)
+    avatar = models.CharField(max_length=200, blank=True)
+    avatar_version = models.IntegerField(default=0)
+    links = models.JSONField(default=list, blank=True)
+    # Where they came from, kept at sign-up (core/arrival.py): the kind (ad, referral, social, search,
+    # email, campaign link, another website, direct; empty: signed up before this was kept), the source
+    # (instagram, google, a referral code…), the campaign, and what the browser noted
+    source_kind = models.CharField('came from', max_length=12, blank=True, default='', db_index=True, choices=[
+        ('ad', 'Ad'), ('referral', 'Referral'), ('social', 'Social media'), ('search', 'Search'), ('email', 'Email'),
+        ('link', 'Campaign link'), ('website', 'Another website'), ('direct', 'Direct')])
+    source = models.CharField(max_length=80, blank=True, default='')
+    campaign = models.CharField(max_length=120, blank=True, default='')
+    arrival = models.JSONField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.name} ({self.email})"
@@ -44,13 +70,30 @@ class UserDrawing(models.Model):
     def __str__(self):
         return f"{self.symbol} - {self.owner.name}"
 
+class GitHubLink(models.Model):
+    """A user's connected GitHub account, for pushing and pulling scripts. The token (a personal
+    access token the user created) is encrypted (core/github.py) and never sent to the browser."""
+    owner = models.OneToOneField(TraderProfile, on_delete=models.CASCADE, related_name='github')
+    login = models.CharField(max_length=100)
+    avatar_url = models.CharField(max_length=300, blank=True)
+    token = models.TextField()
+    created_at = models.DateTimeField()
+
+    def __str__(self):
+        return f"{self.owner.name} as {self.login}"
+
+
 class PineScript(models.Model):
     owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='pine_scripts')
     name = models.CharField(max_length=100)
     script_type = models.CharField(max_length=20, default='indicator')
+    # The language the script is written in: Pine Script, Python or MQL5
+    language = models.CharField(max_length=10, default='pine', choices=[('pine', 'Pine Script'), ('python', 'Python'), ('mql5', 'MQL5')])
     code = models.TextField(blank=True)
     versions = models.JSONField(default=list, blank=True) # [{code, savedAt}]
     order = models.IntegerField(default=0)
+    # The GitHub file it's linked to, for one-click push / pull: {repo, branch, path, sha}
+    github = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -224,6 +267,9 @@ class CollabRoom(models.Model):
     allow_requests = models.BooleanField(default=True)
     # Off: nobody but the owner can use their mic (each member's can_voice applies when on)
     allow_voice = models.BooleanField(default=True)
+    # The group chat's look, set by the admin or a controller (core/collab.py clean_chat_theme):
+    # colours, and a background photo (a data URL, served on its own)
+    chat_theme = models.JSONField(null=True, blank=True)
     # Kicked out: can't come back through the link or ask to, until added again
     kicked = models.ManyToManyField(TraderProfile, blank=True, related_name='+')
     active = models.BooleanField(default=True)
@@ -250,6 +296,8 @@ class CollabMember(models.Model):
     invited_by = models.ForeignKey(TraderProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     invited_at = models.DateTimeField(auto_now_add=True)
     last_seen = models.DateTimeField(null=True, blank=True)
+    # How far they've read the collab's group chat (for "Seen by")
+    chat_read_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ('room', 'profile')
@@ -280,10 +328,15 @@ class CollabMessage(models.Model):
     caption), or a notice such as "Asha joined"."""
     room = models.ForeignKey(CollabRoom, on_delete=models.CASCADE, related_name='messages')
     author = models.ForeignKey(TraderProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
-    kind = models.CharField(max_length=10, choices=[('text', 'Text'), ('system', 'System'), ('file', 'File')], default='text')
+    # ('signal': a copy channel's signal posted here, its card in `attachment`, see copy_share.py;
+    #  'share': a post or profile shared here, its card in `attachment`, see posts.py)
+    kind = models.CharField(max_length=10, choices=[('text', 'Text'), ('system', 'System'), ('file', 'File'), ('signal', 'Signal'), ('share', 'Share')], default='text')
     text = models.TextField(blank=True)
     # A shared file: {path (in the private collab-files folder), name, size, type, image, width, height}
     attachment = models.JSONField(null=True, blank=True)
+    # A private message to one person in the collab (only they and the author see it); empty: the group
+    recipient = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    read_at = models.DateTimeField(null=True, blank=True)   # when the recipient of a private one read it
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -336,6 +389,113 @@ class PlanSettings(models.Model):
 
     def __str__(self):
         return "Plan settings"
+class ChatGroup(models.Model):
+    """A group chat made in the Chats panel: people from your collabs (or groups) talking together,
+    apart from any collab. Its admins name it, choose who's in it and set its theme."""
+    token = models.CharField(max_length=32, unique=True)
+    name = models.CharField(max_length=80)
+    created_by = models.ForeignKey(TraderProfile, on_delete=models.SET_NULL, null=True, related_name='+')
+    # Its look (same shape as a collab's chat_theme: colours, font, a background photo)
+    theme = models.JSONField(null=True, blank=True)
+    # A one-to-one chat started from someone's profile: the two uids, sorted ("a|b")
+    direct_key = models.CharField(max_length=260, unique=True, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.name
+
+
+class ChatGroupMember(models.Model):
+    ROLES = [('admin', 'Admin'), ('member', 'Member')]
+    group = models.ForeignKey(ChatGroup, on_delete=models.CASCADE, related_name='members')
+    profile = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='chat_groups')
+    role = models.CharField(max_length=10, choices=ROLES, default='member')
+    joined_at = models.DateTimeField(auto_now_add=True)
+    last_read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('group', 'profile')
+        ordering = ['joined_at']
+
+
+class ChatGroupMessage(models.Model):
+    """A message in a group chat: text, a shared picture / document (attachment, as in collab
+    chats), or a notice such as "Asha added Ravi"."""
+    group = models.ForeignKey(ChatGroup, on_delete=models.CASCADE, related_name='messages')
+    author = models.ForeignKey(TraderProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    kind = models.CharField(max_length=10, choices=[('text', 'Text'), ('system', 'System'), ('file', 'File'), ('signal', 'Signal'), ('share', 'Share')], default='text')
+    text = models.TextField(blank=True)
+    attachment = models.JSONField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+
+class ChatPresence(models.Model):
+    """Someone's presence in chats: when they were last on the site, what they're typing in (a
+    conversation's key, for a few seconds), and their privacy choices: whether others see their
+    read receipts, that they're typing, and their last seen / online. Read receipts and last seen
+    work both ways: turned off, you don't see other people's either."""
+    profile = models.OneToOneField(TraderProfile, on_delete=models.CASCADE, related_name='presence')
+    last_seen = models.DateTimeField(null=True, blank=True)
+    typing_key = models.CharField(max_length=120, blank=True, default='')
+    typing_at = models.DateTimeField(null=True, blank=True)
+    read_receipts = models.BooleanField(default=True)
+    show_typing = models.BooleanField(default=True)
+    show_last_seen = models.BooleanField(default=True)
+
+
+class BrokerAccount(models.Model):
+    """A broker account linked to the site to trade on (core/broker_mt5.py): for MetaTrader 5 the
+    account number, its server and its password (encrypted; never sent to the browser), and
+    what the broker said about it when it was last reached."""
+    PLATFORMS = [('mt5', 'MetaTrader 5')]
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='broker_accounts')
+    platform = models.CharField(max_length=10, choices=PLATFORMS, default='mt5')
+    login = models.BigIntegerField()
+    server = models.CharField(max_length=100)
+    password = models.TextField()
+    name = models.CharField(max_length=100, blank=True)
+    company = models.CharField(max_length=100, blank=True)
+    currency = models.CharField(max_length=10, blank=True)
+    leverage = models.IntegerField(default=0)
+    mode = models.CharField(max_length=10, default='real')   # demo / contest / real
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_connected_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('owner', 'platform')
+
+    def __str__(self):
+        return f"{self.owner.name}: {self.get_platform_display()} {self.login} @ {self.server}"
+
+
+class AlgoStrategy(models.Model):
+    """A chart strategy (Pine / Python / MQL5) that trades your linked MT5 account
+    (core/broker_algo.py): its identity on the chart (script, symbol, timeframe), the lots it
+    trades, whether it's on, and the strategy position it last acted on — so the same signal is
+    never traded twice, however many times the chart reports it."""
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='algo_strategies')
+    key = models.CharField(max_length=200)   # "<script>|<symbol>|<timeframe>"
+    name = models.CharField(max_length=100)
+    symbol = models.CharField(max_length=40)
+    timeframe = models.CharField(max_length=20)
+    lots = models.FloatField(default=0.01)
+    enabled = models.BooleanField(default=False)
+    real_confirmed = models.BooleanField(default=False)   # "I understand this trades real money"
+    last_key = models.CharField(max_length=80, blank=True)   # "long@<entry time>", "short@…" or "flat"
+    failed_key = models.CharField(max_length=80, blank=True)
+    failed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('owner', 'key')
+
+    def __str__(self):
+        return f"{self.owner.name}: {self.name} on {self.symbol} {self.timeframe}"
 
 
 class BacktestRun(models.Model):
@@ -354,6 +514,8 @@ class BacktestRun(models.Model):
     period_to = models.BigIntegerField(null=True, blank=True)
     trades = models.JSONField(default=list)
     notes = models.TextField(blank=True)
+    # shown on the leaderboard's Backtests tab (core/stats_accounts.backtest_leaderboard)
+    on_leaderboard = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -390,6 +552,8 @@ class ReplaySession(models.Model):
     notes = models.TextField(blank=True)
     status = models.CharField(max_length=10, choices=STATUSES, default='active')
     time_spent = models.IntegerField(default=0)           # seconds spent replaying it
+    # shown on the leaderboard's Manual backtests tab (core/stats_accounts.manual_leaderboard)
+    on_leaderboard = models.BooleanField(default=False)
     # Long / Short Position drawings place orders in its account (the site's lib/positionOrders)
     positions_as_orders = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -545,6 +709,239 @@ class Earning(Subscription):
         verbose_name_plural = "Earnings"
 
 
+class Follow(models.Model):
+    """Following someone: you're told when they publish a new indicator or strategy"""
+    follower = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='following_set')
+    following = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='followers_set')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('follower', 'following')
+
+
+class PublishedScript(models.Model):
+    """An indicator or strategy published from the Pine editor (core/social.py): public — anyone
+    finds it in Indicators and on its author's profile — or private — only its author and the
+    people they invite. Republishing the same editor script makes a new version."""
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='published_scripts')
+    source_key = models.CharField(max_length=120)          # the editor script it comes from
+    name = models.CharField(max_length=100)
+    kind = models.CharField(max_length=10, default='indicator')   # indicator / strategy
+    language = models.CharField(max_length=10, default='pine')
+    description = models.TextField(blank=True)
+    code = models.TextField()
+    visibility = models.CharField(max_length=10, default='public')   # public / private
+    invited = models.ManyToManyField(TraderProfile, blank=True, related_name='shared_scripts')
+    # Who may read its code: everyone who can use it ('open'), only its author ('hidden'), or the
+    # author and code_viewers ('allowed'). Everyone else gets `compiled` instead — the parsed program
+    # with comments and the author's names gone (lib/pineScriptEngine compilePineForSharing) — and
+    # their chart runs that. Pine Script only (MQL5 compiles to JavaScript, Python runs as itself).
+    code_access = models.CharField(max_length=10, default='open')
+    code_viewers = models.ManyToManyField(TraderProfile, blank=True, related_name='code_shared_scripts')
+    compiled = models.JSONField(null=True, blank=True)
+    version = models.IntegerField(default=1)
+    uses = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('owner', 'source_key')
+
+
+class Notification(models.Model):
+    """Something to tell someone: a person they follow published a script, someone followed them,
+    shared a private script with them, or invited them to a collab"""
+    recipient = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='notifications')
+    actor = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, null=True, blank=True, related_name='+')
+    kind = models.CharField(max_length=20)
+    text = models.CharField(max_length=300)
+    data = models.JSONField(default=dict)
+    read_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-id']
+
+
+class CopyChannel(models.Model):
+    """A trade-copying channel (core/copier.py): a provider's signals — from their own MT5 account
+    (mirrored) or sent from the site — are placed straight on every subscriber's broker account,
+    sized by risk % of the subscriber's own equity."""
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='copy_channels')
+    name = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
+    code = models.CharField(max_length=12, unique=True)        # what subscribers join with
+    default_risk = models.FloatField(default=1.0)               # % of equity per trade, when a signal doesn't say
+    max_slippage = models.FloatField(default=25.0)              # % of the stop distance a copy may be late by
+    mirror_mt5 = models.BooleanField(default=False)             # copy the owner's own MT5 trades
+    mirror_since = models.DateTimeField(null=True, blank=True)  # positions opened before this aren't copied
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class CopySubscription(models.Model):
+    """Someone following a channel: whether their broker account copies it automatically, and their
+    own limits — risk per trade, open trades, a daily loss limit, the symbols they take"""
+    channel = models.ForeignKey(CopyChannel, on_delete=models.CASCADE, related_name='subscriptions')
+    subscriber = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='copy_subscriptions')
+    auto_copy = models.BooleanField(default=False)
+    risk_mode = models.CharField(max_length=10, default='signal')   # 'signal': the signal's risk %; 'fixed': risk_percent
+    risk_percent = models.FloatField(default=1.0)
+    max_risk = models.FloatField(default=2.0)                   # never more than this % per trade
+    no_sl_lots = models.FloatField(default=0)                   # lots for a signal without a stop loss (0: skip it)
+    max_open = models.IntegerField(default=5)
+    daily_loss_limit = models.FloatField(default=5.0)           # % of balance; 0: none
+    symbols = models.JSONField(default=list)                    # [] = all
+    real_confirmed = models.BooleanField(default=False)
+    terminal_status = models.CharField(max_length=20, default='off')   # off / starting / connected / error
+    terminal_error = models.CharField(max_length=300, blank=True)
+    terminal_seen = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('channel', 'subscriber')
+
+
+class CopySignal(models.Model):
+    """One instruction from the provider: open (symbol, side, entry, SL, TP, risk %), modify (new
+    SL / TP) or close (all or a fraction) of the position the provider calls `ref`"""
+    KINDS = [('open', 'Open'), ('modify', 'Modify'), ('close', 'Close')]
+    channel = models.ForeignKey(CopyChannel, on_delete=models.CASCADE, related_name='signals')
+    kind = models.CharField(max_length=10, choices=KINDS)
+    ref = models.CharField(max_length=40)                       # the provider's position (MT5 ticket, or a site id)
+    source = models.CharField(max_length=10, default='site')    # site / mt5
+    symbol = models.CharField(max_length=40, blank=True)
+    side = models.CharField(max_length=4, blank=True)           # buy / sell
+    entry = models.FloatField(null=True, blank=True)
+    sl = models.FloatField(null=True, blank=True)
+    tp = models.FloatField(null=True, blank=True)
+    risk_percent = models.FloatField(null=True, blank=True)
+    fraction = models.FloatField(default=1.0)                   # close: how much of the position
+    volume = models.FloatField(null=True, blank=True)           # the provider's lots (MT5 mirror), for partial closes
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+
+
+class CopyExecution(models.Model):
+    """What a signal did on one subscriber's broker account"""
+    signal = models.ForeignKey(CopySignal, on_delete=models.CASCADE, related_name='executions')
+    subscription = models.ForeignKey(CopySubscription, on_delete=models.CASCADE, related_name='executions')
+    status = models.CharField(max_length=10)                    # filled / modified / closed / skipped / failed
+    ticket = models.BigIntegerField(null=True, blank=True)      # the subscriber's position
+    symbol = models.CharField(max_length=40, blank=True)
+    volume = models.FloatField(null=True, blank=True)
+    price = models.FloatField(null=True, blank=True)
+    sl = models.FloatField(null=True, blank=True)
+    tp = models.FloatField(null=True, blank=True)
+    message = models.CharField(max_length=300, blank=True)
+    latency_ms = models.IntegerField(null=True, blank=True)     # from the signal to the broker's answer
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-id']
+        unique_together = ('signal', 'subscription')
+
+
+class CopyConnection(models.Model):
+    """Where a copy channel's signals are posted as well (core/copy_share.py): a Telegram channel or
+    group (through the owner's bot), a Discord channel (its webhook), WhatsApp numbers (the owner's
+    WhatsApp Cloud API number), or one of the owner's chats here: a group, a personal chat or a
+    collab. The tokens are kept encrypted and never sent back to the browser."""
+    KINDS = [('telegram', 'Telegram'), ('discord', 'Discord'), ('whatsapp', 'WhatsApp'), ('group', 'Group chat'), ('collab', 'Collab chat')]
+    channel = models.ForeignKey(CopyChannel, on_delete=models.CASCADE, related_name='connections')
+    kind = models.CharField(max_length=10, choices=KINDS)
+    label = models.CharField(max_length=200, blank=True)        # what it is, as the platform names it
+    target = models.CharField(max_length=260, blank=True)       # Telegram chat id / WhatsApp number id / a chat's token
+    secret = models.TextField(blank=True)                       # encrypted: bot token / webhook URL / access token
+    options = models.JSONField(default=dict, blank=True)        # WhatsApp: recipients, template, language
+    post_open = models.BooleanField(default=True)
+    post_modify = models.BooleanField(default=True)
+    post_close = models.BooleanField(default=True)
+    enabled = models.BooleanField(default=True)
+    last_at = models.DateTimeField(null=True, blank=True)
+    last_ok = models.BooleanField(null=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+
+
+class CopyPost(models.Model):
+    """One signal posted to one connection: its id there (to reply to the trade's first post on
+    Telegram), or why it failed"""
+    connection = models.ForeignKey(CopyConnection, on_delete=models.CASCADE, related_name='posts')
+    signal = models.ForeignKey(CopySignal, on_delete=models.CASCADE, related_name='posts')
+    ok = models.BooleanField(default=False)
+    external_id = models.CharField(max_length=100, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('connection', 'signal')
+
+
+class CopierHeartbeat(models.Model):
+    """The copier service (manage.py run_copier) saying it's alive, and how many terminals it runs"""
+    host = models.CharField(max_length=100, unique=True)
+    seen = models.DateTimeField()
+    terminals = models.IntegerField(default=0)
+    connected = models.IntegerField(default=0)
+
+
+class AlgoLog(models.Model):
+    """What an auto-traded strategy did on the broker: switched on/off, opened, closed, skipped, failed"""
+    strategy = models.ForeignKey(AlgoStrategy, on_delete=models.CASCADE, related_name='log')
+    at = models.DateTimeField(auto_now_add=True)
+    action = models.CharField(max_length=20)
+    message = models.CharField(max_length=300)
+    ok = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['-at', '-id']
+
+
+class OptimizerRun(models.Model):
+    """A strategy optimization (core/optimizer_api.py): every combination of the settings chosen to
+    vary (symbols, chart timeframes, input values), each backtested in the owner's browser over the
+    chosen period, with its results kept here. It's paused, closed and continued from `cursor` (the
+    next combination); one window runs it at a time (`runner`, kept alive by `heartbeat_at`)."""
+    STATUSES = [('ready', 'Ready'), ('running', 'Running'), ('paused', 'Paused'), ('done', 'Done')]
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='optimizer_runs')
+    script_key = models.CharField(max_length=120)                # the saved script's id (or its name, unsaved)
+    script_name = models.CharField(max_length=200)
+    language = models.CharField(max_length=10, default='pine')
+    code = models.TextField()                                    # the version being optimized
+    name = models.CharField(max_length=120, blank=True)
+    config = models.JSONField(default=dict)                      # what's varied, the period, capital, search, pace
+    ranking = models.JSONField(default=dict)                     # sort by / filters (only how results are shown)
+    total = models.IntegerField(default=0)                       # combinations to test
+    cursor = models.IntegerField(default=0)                      # how many are done (the next one's position)
+    status = models.CharField(max_length=10, choices=STATUSES, default='ready')
+    runner = models.CharField(max_length=40, blank=True)
+    heartbeat_at = models.DateTimeField(null=True, blank=True)
+    elapsed_ms = models.BigIntegerField(default=0)               # time spent running, all sessions together
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+
+class OptimizerResult(models.Model):
+    """One combination's backtest: its settings and its metrics (or why it couldn't run)"""
+    run = models.ForeignKey(OptimizerRun, on_delete=models.CASCADE, related_name='results')
+    index = models.BigIntegerField()                             # the combination's number in the run's space
+    params = models.JSONField(default=dict)                      # {symbol, interval, inputs: {name: value}}
+    metrics = models.JSONField(null=True, blank=True)
+    error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('run', 'index')
+
 
 class VoiceRequest(models.Model):
     """Something a trader asked the voice assistant that it can't do yet (about trading or the site,
@@ -613,6 +1010,14 @@ class TimeOnSite(SiteTime):
         verbose_name_plural = "Time on site"
 
 
+class TraderSource(TraderProfile):
+    """Where traders came from, seen in Django Admin (core/arrival.py)"""
+    class Meta:
+        proxy = True
+        verbose_name = "Where traders came from"
+        verbose_name_plural = "Where traders came from"
+
+
 class TraderCategory(models.Model):
     """A group of students ("Batch A", "Weekend class"…), made and filled in Django admin"""
     name = models.CharField(max_length=80, unique=True)
@@ -626,6 +1031,120 @@ class TraderCategory(models.Model):
     def __str__(self):
         return self.name
 
+
+class StatsAccount(models.Model):
+    """A trading account connected to read its stats (core/stats_accounts.py), read only: an MT5
+    account (number, server, its investor password, encrypted) or a cTrader one (signed in with
+    cTrader: its account id and tokens, encrypted). Any broker or prop firm; several per trader.
+    Its closed trades are kept (refreshed on demand); its live state is read when shown. Optional
+    prop-firm rules (core/prop_rules.py); shown live or not, and on the leaderboard or not."""
+    PLATFORMS = [('mt5', 'MetaTrader 5'), ('ctrader', 'cTrader')]
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='stats_accounts')
+    platform = models.CharField(max_length=10, choices=PLATFORMS)
+    label = models.CharField(max_length=100, blank=True)
+    login = models.BigIntegerField(default=0)
+    server = models.CharField(max_length=100, blank=True)          # MT5's server
+    password = models.TextField(blank=True)                         # MT5 (encrypted)
+    ctid_account_id = models.BigIntegerField(null=True, blank=True)  # cTrader's account id
+    is_live = models.BooleanField(default=False)                    # cTrader's live servers (else demo)
+    access_token = models.TextField(blank=True)                     # cTrader (encrypted)
+    refresh_token = models.TextField(blank=True)
+    token_expires_at = models.DateTimeField(null=True, blank=True)
+    broker = models.CharField(max_length=100, blank=True)
+    currency = models.CharField(max_length=10, blank=True)
+    mode = models.CharField(max_length=10, blank=True)               # demo / real / contest
+    show_live = models.BooleanField(default=True)
+    on_leaderboard = models.BooleanField(default=False)
+    # prop-firm rules: a preset (core/prop_rules.PRESETS) or "custom"; empty: none
+    firm = models.CharField(max_length=40, blank=True)
+    phase = models.CharField(max_length=20, blank=True)
+    account_size = models.FloatField(null=True, blank=True)
+    profit_target_pct = models.FloatField(null=True, blank=True)
+    daily_loss_pct = models.FloatField(null=True, blank=True)
+    max_loss_pct = models.FloatField(null=True, blank=True)
+    max_loss_trailing = models.BooleanField(default=False)
+    min_trading_days = models.IntegerField(default=0)
+    # the history read last
+    trades = models.JSONField(default=list, blank=True)
+    initial_balance = models.FloatField(null=True, blank=True)
+    balance = models.FloatField(null=True, blank=True)
+    synced_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+    def __str__(self):
+        return f"{self.owner.name}: {self.get_platform_display()} {self.login}"
+
+
+class Post(models.Model):
+    """A post on someone's profile (core/posts.py): photos and / or videos with a caption, public
+    (everyone, and found by everyone's search) or for their followers only"""
+    VISIBILITY = [('public', 'Public'), ('followers', 'Followers only')]
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='posts')
+    caption = models.TextField(blank=True)
+    visibility = models.CharField(max_length=10, choices=VISIBILITY, default='public', db_index=True)
+    tags = models.CharField(max_length=600, blank=True)   # its #hashtags, " gold xauusd " (for search)
+    # Its settings: who may comment (everyone who can see it, the author's followers, nobody) and
+    # whether it may be shared (a link, or into the site's chats)
+    COMMENTS = [('everyone', 'Everyone'), ('followers', 'Followers'), ('off', 'Off')]
+    comments = models.CharField(max_length=10, choices=COMMENTS, default='everyone')
+    allow_sharing = models.BooleanField(default=True)
+    shares = models.IntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.owner.name}: {self.caption[:40]}"
+
+
+class PostMedia(models.Model):
+    """One photo or video of a post, in order (the file in core/posts.storage())"""
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='media')
+    kind = models.CharField(max_length=5)          # image / video
+    path = models.CharField(max_length=300)
+    mime = models.CharField(max_length=40)
+    width = models.IntegerField(null=True, blank=True)
+    height = models.IntegerField(null=True, blank=True)
+    size = models.BigIntegerField(default=0)
+    order = models.IntegerField(default=0)
+
+    class Meta:
+        ordering = ['order']
+
+
+class PostLike(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='likes')
+    profile = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('post', 'profile')
+
+
+class PostComment(models.Model):
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='comments_set')
+    author = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='+')
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['created_at']
+
+
+class PostView(models.Model):
+    """Someone watched a reel (or opened a post): counted once per person"""
+    post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name='views_set')
+    profile = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('post', 'profile')
 
 class TrafficSlot(models.Model):
     """Who had the site open, per 5 minutes (core/traffic.py, from the presence pings): the number of
@@ -663,6 +1182,7 @@ class ServerMinute(models.Model):
     # browsers whose page froze in the minute (their own reports: ClientLag)
     lag_reports = models.PositiveIntegerField(default=0)
     lag_max_ms = models.FloatField(default=0)
+
 
     class Meta:
         ordering = ['-minute']
