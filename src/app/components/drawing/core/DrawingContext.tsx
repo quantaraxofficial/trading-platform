@@ -799,7 +799,7 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
           return;
         }
         // Ctrl+Alt+H = Hide all drawings (toggle visibility)
-        if (e.altKey && (e.key === 'h' || e.key === 'H')) {
+        if (e.altKey && (e.code === 'KeyH' || e.key === 'h' || e.key === 'H')) {
           e.preventDefault();
           toggleHideAllDrawings();
           return;
@@ -825,7 +825,7 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
 
       // --- Alt shortcuts (Drawing tools) ---
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        const key = e.key.toLowerCase();
+        const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();   // (the key itself: on a Mac Option changes e.key, ⌥T = †)
         
         // Alt+T = Trend Line
         if (key === 't' && !e.shiftKey) { e.preventDefault(); setActiveTool('trendline'); return; }

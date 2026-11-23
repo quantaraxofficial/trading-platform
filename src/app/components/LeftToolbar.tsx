@@ -129,6 +129,8 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
   // How many Zoom In steps can be undone; Zoom Out only shows while there are some (as on TradingView)
   const [zoomDepth, setZoomDepth] = useState(0);
   const [telegramOpen, setTelegramOpen] = useState(false);
+  // (Alt / Option + Shift + T opens it too: lib/appShortcuts)
+  useEffect(() => { const on = () => setTelegramOpen(true); window.addEventListener("tv:open-telegram", on); return () => window.removeEventListener("tv:open-telegram", on); }, []);
   const aiRange = useAiRange();
   const { user: authUser } = useAuthForAi();
   useEffect(() => {

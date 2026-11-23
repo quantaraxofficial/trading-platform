@@ -57,6 +57,7 @@ import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVE
 import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
 import ChartEdges from "./components/ChartEdges";
+import { installFeatureShortcuts } from "./lib/appShortcuts";
 import { raisePanel, usePanelZ } from "./lib/panelStack";
 import NewsGuardDialog from "./components/NewsGuardDialog";
 import AiRangeOverlay from "./components/AiRangeOverlay";
@@ -533,7 +534,7 @@ function AppLayout() {
 
       // --- Alt shortcuts (UI actions) ---
       if (e.altKey && !e.ctrlKey && !e.metaKey) {
-        const key = e.key.toLowerCase();
+        const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();   // (the key itself: on a Mac Option changes e.key, ⌥T = †)
         // Alt+A = Add Alert
         if (key === 'a') {
           e.preventDefault();
@@ -588,7 +589,7 @@ function AppLayout() {
 
       // Shift+B / Shift+S = Market buy / Market sell (opens the order panel to that side)
       if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const key = e.key.toLowerCase();
+        const key = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();   // (the key itself: on a Mac Option changes e.key, ⌥T = †)
         if (key === 'b') { e.preventDefault(); requestTrade('buy', symbolRef.current); return; }
         if (key === 's') { e.preventDefault(); requestTrade('sell', symbolRef.current); return; }
         // Shift+F = hide/show all panels (same as the fullscreen-style toggle button)
@@ -660,6 +661,10 @@ function AppLayout() {
   }, []);
 
   const { user } = useAuth();
+  // Alt / Option + Shift shortcuts for TradePilot's own features (lib/appShortcuts)
+  const shortcutCtx = useRef({ uid: null as string | null, extras: false });
+  shortcutCtx.current = { uid: user?.uid || null, extras };
+  useEffect(() => installFeatureShortcuts(() => shortcutCtx.current), []);
 
   // Without premium (an account whose access ended, or signed out), what the chart opened with is
   // brought within the free plan, with the popup saying why: a 30s / custom interval becomes the

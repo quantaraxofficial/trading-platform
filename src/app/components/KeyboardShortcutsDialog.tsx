@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { Search, X } from "lucide-react";
 import { useEscapeClose } from "../lib/useEscapeClose";
+import { FEATURE_SHORTCUTS, keyLabel, isMac } from "../lib/appShortcuts";
+import { usePremiumExtras } from "@/lib/access";
 
 // Every shortcut the app actually handles (page.tsx and the drawing context's key handlers).
 // Keep this list in step with those handlers.
@@ -65,7 +67,10 @@ export default function KeyboardShortcutsDialog({ onClose }: { onClose: () => vo
   useEscapeClose(onClose);
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  const groups = SHORTCUT_GROUPS
+  // (TradePilot's own features, lib/appShortcuts: the premium ones only for premium accounts)
+  const extras = usePremiumExtras();
+  const all = [...SHORTCUT_GROUPS, { title: "TradePilot features", items: FEATURE_SHORTCUTS.filter(f => !f.premium || extras).map(f => [f.label, f.keys] as [string, string[]]) }];
+  const groups = all
     .map(g => ({ ...g, items: g.items.filter(([label, keys]) => !q || label.toLowerCase().includes(q) || keys.join(" ").toLowerCase().includes(q)) }))
     .filter(g => g.items.length > 0);
 
@@ -109,7 +114,7 @@ export default function KeyboardShortcutsDialog({ onClose }: { onClose: () => vo
                     {keys.map((k, i) => (
                       <React.Fragment key={k}>
                         {i > 0 && "+"}
-                        <span style={{ padding: "1px 6px", borderRadius: "4px", border: "1px solid var(--tv-color-border)", color: "var(--tv-color-text)", fontWeight: 600, lineHeight: "18px" }}>{k}</span>
+                        <span style={{ padding: "1px 6px", borderRadius: "4px", border: "1px solid var(--tv-color-border)", color: "var(--tv-color-text)", fontWeight: 600, lineHeight: "18px" }}>{keyLabel(k)}</span>
                       </React.Fragment>
                     ))}
                   </span>
