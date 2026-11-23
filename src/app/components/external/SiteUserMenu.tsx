@@ -6,8 +6,9 @@
 // listed in the page's menu instead of a pop-up.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { BarChart3, FlaskConical, LineChart, LogOut, Trophy, User as UserIcon } from 'lucide-react';
+import { BarChart3, FlaskConical, LineChart, LogOut, Trophy, MessagesSquare, User as UserIcon } from 'lucide-react';
 import { usePremiumExtras } from '@/lib/access';
+import MiniChat from '../../community/MiniChat';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { USER_ID_DOMAIN } from '@/context/AuthContext';
@@ -47,6 +48,7 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
   const extras = usePremiumExtras();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState(false);   // the Message center (premium): chats and groups
   const ref = useRef<HTMLDivElement>(null);
   useEscapeClose(() => setOpen(false), open);
   // (the home page's guided tour opens it to point at its entries: lib/tours)
@@ -84,6 +86,8 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
   if (mobile) return (
     <div className="space-y-4" data-name="site-user-menu-mobile">
       <a href="/profile" className="flex items-center gap-3 text-white"><Avatar size={32} />{name}</a>
+      {extras && <button type="button" onClick={() => setMessages(true)} className="block text-purple-400 hover:text-white transition-colors">Message center</button>}
+      {messages && <MiniChat chat={null} title="Message center" onClose={() => setMessages(false)} />}
       {items.slice(1).map(i => <a key={i.href} href={i.href} className="block text-purple-400 hover:text-white transition-colors">{i.label}</a>)}
       <button type="button" onClick={signOut} className="block text-purple-400 hover:text-white transition-colors">Sign out</button>
     </div>
@@ -105,6 +109,12 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
               <div className="text-xs text-purple-300/80 truncate">{accountLogin(user)}</div>
             </div>
           </div>
+          {extras && (
+            <button type="button" role="menuitem" data-name="account-menu-messages" onClick={() => { setOpen(false); setMessages(true); }}
+              className="w-full flex items-center gap-3 px-4 py-2.5 text-purple-200 hover:text-white hover:bg-purple-800/30 transition-colors">
+              <MessagesSquare className="w-4 h-4" />Message center
+            </button>
+          )}
           {items.map(i => (
             <a key={i.href} href={i.href} role="menuitem" data-name={i.name} className="flex items-center gap-3 px-4 py-2.5 text-purple-200 hover:text-white hover:bg-purple-800/30 transition-colors">
               {i.icon}{i.label}
@@ -116,6 +126,7 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
           </button>
         </div>
       )}
+      {messages && <MiniChat chat={null} title="Message center" onClose={() => setMessages(false)} />}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 // A small chat window over the community pages: "Message" on a profile opens the private chat here,
-// movable by its title bar. The same conversations as the chart's Chats panel (collab/ChatsPanel).
+// movable by its title bar; the account menu's Message center opens it on the list of chats and groups. The same conversations as the chart's Chats panel (collab/ChatsPanel).
 import React, { useRef, useState } from "react";
 import { X } from "lucide-react";
 import ChatsPanel, { type OpenChat } from "../components/collab/ChatsPanel";
@@ -9,7 +9,7 @@ import { useEscapeClose } from "../lib/useEscapeClose";
 
 const W = 380, H = 520;
 
-export default function MiniChat({ chat, title, onClose }: { chat: OpenChat; title: string; onClose: () => void }) {
+export default function MiniChat({ chat, title, onClose }: { chat: OpenChat | null; title: string; onClose: () => void }) {
   const [open, setOpen] = useState<OpenChat | null>(chat);
   const [pos, setPos] = useState(() => ({
     x: Math.max(8, (typeof window !== "undefined" ? window.innerWidth : 1200) - W - 24),
