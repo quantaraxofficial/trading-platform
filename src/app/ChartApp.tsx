@@ -1240,10 +1240,28 @@ function AppLayout() {
   const viewW = layoutW, viewH = winH;
   const canCustom = viewW >= MIN_CUSTOM_WIDTH && viewH > 0 && !panelsHidden;
   const widgetsShown: Record<WidgetId, boolean> = { topbar: true, left: drawingsPanelVisible, panel: showRightPanel, sidebar: true, bottom: true, chart: true };
-  const placed: Record<WidgetId, Rect> | null = !canCustom || !extras ? null : redesign || (lay.custom ? fitRects(lay, viewW, viewH, bottomH) : null);
+  const placedRaw: Record<WidgetId, Rect> | null = !canCustom || !extras ? null : redesign || (lay.custom ? fitRects(lay, viewW, viewH, bottomH) : null);
+  // (outside Redesign: the top bar's dragged height counts, and the side panel stops at the right sidebar)
+  const placed: Record<WidgetId, Rect> | null = !placedRaw || redesign ? placedRaw : (() => {
+    const out = { ...placedRaw };
+    if (panelWidths.top && out.topbar.y <= 2) out.topbar = { ...out.topbar, h: Math.max(out.topbar.h, panelWidths.top) };
+    const sb = out.sidebar, pn = out.panel;
+    if (widgetsShown.sidebar && sb.x > viewW / 2 && pn.x < sb.x && pn.x + pn.w > sb.x) out.panel = { ...pn, w: sb.x - pn.x };
+    return out;
+  })();
   const [chartDrag, setChartDrag] = useState<Rect | null>(null);
-  const areaFit = placed ? chartArea(Object.fromEntries((Object.keys(placed) as WidgetId[]).filter(id => widgetsShown[id] && (id !== "chart" || !!redesign || !!lay.chartPlaced))
-    .map(id => [id, id === "bottom" && bottomH ? { ...placed[id], h: bottomH } : placed[id]])), viewW, viewH) : null;
+  const areaFit = (() => {
+    if (!placed) return null;
+    const others = Object.fromEntries((Object.keys(placed) as WidgetId[]).filter(id => widgetsShown[id] && id !== "chart")
+      .map(id => [id, id === "bottom" && bottomH ? { ...placed[id], h: bottomH } : placed[id]]));
+    const free = chartArea(others, viewW, viewH);
+    if (redesign) return placed.chart || free;
+    if (!lay.chartPlaced || !placed.chart) return free;
+    // a chart placed by hand still gives way to a bar or panel made bigger: it's kept inside the free space
+    const c = placed.chart, x = Math.max(c.x, free.x), y = Math.max(c.y, free.y);
+    const r = Math.min(c.x + c.w, free.x + free.w), b = Math.min(c.y + c.h, free.y + free.h);
+    return r - x >= 120 && b - y >= 80 ? { x, y, w: r - x, h: b - y } : free;
+  })();
   const area = chartDrag || areaFit;
   // the chart's edges dragged (ChartEdges): it's then placed by hand
   const stretchChart = (r: Rect, done: boolean) => {
