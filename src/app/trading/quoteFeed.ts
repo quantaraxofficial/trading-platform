@@ -12,7 +12,7 @@
 
 import { engine, tradingUi } from "./store";
 import { rememberFromQuote } from "../utils/symbolInfo";
-import { isVantageSymbol, watchVantageSymbols } from "../lib/vantageFeed";
+import { isLiveStreamed, watchVantageSymbols } from "../lib/vantageFeed";
 import { isCryptoSymbol, watchCryptoSymbols } from "../lib/cryptoFeed";
 
 const POLL_MS = 60000;
@@ -86,7 +86,7 @@ export function startQuoteFeed(): () => void {
     await sleep(FIRST_POLL_MS);
     while (!stopped) {
       if (document.visibilityState === "visible" && Date.now() >= backoffUntil) {
-        for (const sym of symbolsToWatch().filter(s => !isVantageSymbol(s) && !isCryptoSymbol(s))) {
+        for (const sym of symbolsToWatch().filter(s => !isLiveStreamed(s) && !isCryptoSymbol(s))) {
           if (stopped || Date.now() < backoffUntil) break;
           await fetchOne(sym);
           await sleep(SPACING_MS);

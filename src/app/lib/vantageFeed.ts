@@ -19,7 +19,15 @@ export const VANTAGE_SYMBOLS = new Set(
   (process.env.NEXT_PUBLIC_VANTAGE_SYMBOLS || DEFAULT_VANTAGE_SYMBOLS).split(",").map(s => s.trim().toUpperCase()).filter(Boolean),
 );
 
+// Streamed live by the collector, tick by tick, but without stored history yet (their candles stay
+// TwelveData's until a backfill is done; the ticks themselves are never saved): XAG/USD.
+// NEXT_PUBLIC_LIVE_ONLY_SYMBOLS replaces the list.
+export const LIVE_ONLY_SYMBOLS = new Set(
+  (process.env.NEXT_PUBLIC_LIVE_ONLY_SYMBOLS || "XAGUSD").split(",").map(s => s.trim().toUpperCase()).filter(Boolean),
+);
+
 const norm = (symbol: string) => symbol.toUpperCase().replace(/\//g, "");
+export const isLiveStreamed = (symbol: string) => VANTAGE_SYMBOLS.has(norm(symbol)) || LIVE_ONLY_SYMBOLS.has(norm(symbol));
 export const isVantageSymbol = (symbol: string) => VANTAGE_SYMBOLS.has(norm(symbol));
 
 type Spec = { kind: "intraday" | "day" | "week" | "month"; n: number };
@@ -213,7 +221,7 @@ export function watchVantageSymbols(symbols: string[], owner = "main") {
   const want = new Map<string, Set<string>>();
   for (const name of all) {
     const s = norm(name);
-    if (!VANTAGE_SYMBOLS.has(s)) continue;
+    if (!VANTAGE_SYMBOLS.has(s) && !LIVE_ONLY_SYMBOLS.has(s)) continue;
     if (!want.has(s)) want.set(s, new Set());
     want.get(s)!.add(name);
   }

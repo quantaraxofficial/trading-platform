@@ -164,8 +164,8 @@ export default function PropGuardPanel() {
             </div>
           )}
           <button type="button" data-testid="prop-start" onClick={start}
-            style={{ width: "100%", height: 36, borderRadius: 8, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff", fontWeight: 600, cursor: "pointer" }}>
-            Start on a new {money(sz)} paper account
+            title={`Opens a new ${money(sz)} paper account under these rules`} style={{ width: "100%", height: 36, borderRadius: 8, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "0 10px" }}>
+            Start · {money(sz)} account
           </button>
           <div style={{ fontSize: 11, color: "var(--tv-color-text-muted)", marginTop: 8 }}>In a backtest session, pick the challenge when you create the session.</div>
         </div>
