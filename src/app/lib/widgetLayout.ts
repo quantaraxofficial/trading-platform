@@ -26,6 +26,7 @@ export interface WidgetLayout {
   rects: Partial<Record<WidgetId, Rect>>;       // px, for the screen size below
   viewport: { w: number; h: number };
   colors: Partial<Record<WidgetId, string>>;    // backgrounds ("" / missing: the theme's)
+  chartPlaced?: boolean;                        // the chart was moved by hand in Redesign (else it fills what the others leave)
 }
 export const DEFAULT_WIDGET_LAYOUT: WidgetLayout = { custom: false, rects: {}, viewport: { w: 0, h: 0 }, colors: {} };
 export const widgetLayout = makeStore<WidgetLayout>("tv:widgetLayout", DEFAULT_WIDGET_LAYOUT);
@@ -90,7 +91,7 @@ export function fitRects(l: WidgetLayout, W: number, H: number, measuredBottomH?
   const vw = l.viewport.w || W, vh = l.viewport.h || H;
   const out = {} as Record<WidgetId, Rect>;
   for (const { id } of WIDGETS) {
-    const r = l.rects[id];
+    const r = id === "chart" && !l.chartPlaced ? undefined : l.rects[id];
     if (id === "chart" && !r) continue;   // (worked out below from the others)
     // (the drawing toolbar keeps a width it was dragged to: PanelResizer)
     const fixed = id === "left" && r ? {} : fixedSize(id, measuredBottomH);

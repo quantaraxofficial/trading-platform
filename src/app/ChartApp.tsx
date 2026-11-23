@@ -56,6 +56,7 @@ import { ourCrypto } from "./lib/cryptoSymbols";
 import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVENT } from "./lib/floatingPanels";
 import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
+import ChartEdges from "./components/ChartEdges";
 import PanelResizer, { usePanelWidths } from "./components/PanelResizer";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
 import VoicePanel from "./components/VoicePanel";
@@ -1240,8 +1241,22 @@ function AppLayout() {
   const canCustom = viewW >= MIN_CUSTOM_WIDTH && viewH > 0 && !panelsHidden;
   const widgetsShown: Record<WidgetId, boolean> = { topbar: true, left: drawingsPanelVisible, panel: showRightPanel, sidebar: true, bottom: true, chart: true };
   const placed: Record<WidgetId, Rect> | null = !canCustom || !extras ? null : redesign || (lay.custom ? fitRects(lay, viewW, viewH, bottomH) : null);
-  const area = placed ? chartArea(Object.fromEntries((Object.keys(placed) as WidgetId[]).filter(id => widgetsShown[id])
+  const [chartDrag, setChartDrag] = useState<Rect | null>(null);
+  const areaFit = placed ? chartArea(Object.fromEntries((Object.keys(placed) as WidgetId[]).filter(id => widgetsShown[id] && (id !== "chart" || !!redesign || !!lay.chartPlaced))
     .map(id => [id, id === "bottom" && bottomH ? { ...placed[id], h: bottomH } : placed[id]])), viewW, viewH) : null;
+  const area = chartDrag || areaFit;
+  // the chart's edges dragged (ChartEdges): it's then placed by hand
+  const stretchChart = (r: Rect, done: boolean) => {
+    if (!done) { setChartDrag(r); return; }
+    setChartDrag(null);
+    if (!placed) return;
+    widgetLayout.set({ custom: true, rects: { ...placed, chart: r }, viewport: { w: viewW, h: viewH }, chartPlaced: true });
+  };
+  const unstretchChart = () => {
+    if (!placed) return;
+    const { chart: _c, ...rects } = placed;
+    widgetLayout.set({ custom: true, rects, viewport: { w: viewW, h: viewH }, chartPlaced: false });
+  };
   const widgetStyle = (id: WidgetId): React.CSSProperties => {
     const col = lay.colors[id];
     const colour: React.CSSProperties = col ? { background: col, ["--tv-color-bg" as any]: col } : {};
@@ -1258,7 +1273,10 @@ function AppLayout() {
     if (!placed) return;
     const r = placed[id];
     const next = id === "panel" ? { ...r, x: r.x + r.w - w, w } : { ...r, w };
-    widgetLayout.set({ custom: true, rects: { ...placed, [id]: next }, viewport: { w: viewW, h: viewH } });
+    const rects: Partial<Record<WidgetId, Rect>> = { ...placed, [id]: next };
+    // (the chart gives way to the wider panel, unless it was placed by hand)
+    if (!lay.chartPlaced) delete rects.chart;
+    widgetLayout.set({ custom: true, rects, viewport: { w: viewW, h: viewH } });
   };
   // Redesign: starts from where everything is now (measured), so nothing jumps
   const beginRedesign = () => {
@@ -1283,7 +1301,16 @@ function AppLayout() {
     return () => window.removeEventListener("tv:redesign", on);
   }, []);
   const finishRedesign = (keep: boolean) => {
-    if (keep && redesign) widgetLayout.set({ custom: true, rects: redesign, viewport: { w: viewW, h: viewH } });
+    if (keep && redesign) {
+      // the chart counts as placed only when it no longer just fills what the others leave free
+      const { chart, ...others } = redesign;
+      const free = chartArea(others, viewW, viewH);
+      const moved = !!chart && (["x", "y", "w", "h"] as const).some(k => Math.abs(chart[k] - free[k]) > 6);
+      const chartPlaced = moved || (!!lay.chartPlaced && !!chart);
+      const rects: Partial<Record<WidgetId, Rect>> = { ...redesign };
+      if (!chartPlaced) delete rects.chart;
+      widgetLayout.set({ custom: true, rects, viewport: { w: viewW, h: viewH }, chartPlaced });
+    }
     setRedesign(null);
   };
   const saveLayoutTemplate = (name: string) => {
@@ -1368,6 +1395,7 @@ function AppLayout() {
         style={extras && floating.chart ? floatBox(floating.chart, { background: "var(--tv-color-pane-bg)" })
           : area ? { position: "fixed", left: area.x, top: area.y, width: area.w, height: area.h, gridColumn: "auto", gridRow: "auto" } : undefined}>
         {extras && floating.chart && <FloatHandles id="chart" rect={floating.chart} label="Chart" />}
+        {extras && !floating.chart && area && !redesign && <ChartEdges rect={area} bounds={{ w: viewW, h: viewH }} onChange={stretchChart} onReset={unstretchChart} />}
         {(() => {
           // Layout setup: each chart's cell; the full chart sits in the active one (moved, not
           // remounted, when another chart is clicked), the others are SecondaryCharts

@@ -27,7 +27,14 @@ import {
 } from "../lib/economicCalendar";
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif";
+// (a site theme from Settings → Canvas recolours it: the theme's CSS variables, these as the fallback)
 function palette(dark: boolean) {
+  const b = classicPalette(dark), v = (n: string, f: string) => `var(${n}, ${f})`;
+  return { ...b, bg: v("--tv-color-pane-bg", b.bg), text: v("--tv-color-text", b.text), muted: v("--tv-color-text-muted", b.muted),
+    border: v("--tv-color-border", b.border), line: v("--st-row-border", b.line), card: v("--st-fill", b.card), sep: v("--tv-color-border", b.sep),
+    hover: v("--tv-color-item-hover", b.hover), blue: v("--tv-color-accent", b.blue), menu: v("--st-menu-bg", b.menu) };
+}
+function classicPalette(dark: boolean) {
   return dark ? {
     bg: "#0f0f0f", text: "#dbdbdb", muted: "#8c8c8c", border: "#3d3d3d", line: "#2e2e2e", card: "#2e2e2e", sep: "#1a1a1a",
     hover: "#2e2e2e", pillOn: "#ffffff", pillOnText: "#000000", blue: "#8b5cf6", red: "#f23645", barOff: "#4a4a4a",

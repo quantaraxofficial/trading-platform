@@ -72,6 +72,10 @@ export default function AlertToasts({ theme }: { theme?: string }) {
   const c = dark
     ? { bg: "#1e222d", border: "#2a2e39", text: "#d1d4dc", time: "#868993", link: "#a78bfa", icon: "#4dd0e1", strip: "rgba(77, 208, 225, 0.1)" }
     : { bg: "#ffffff", border: "#e0e3eb", text: "#131722", time: "#8c8c8c", link: "#7c3aed", icon: "#00bcd4", strip: "rgba(0, 188, 212, 0.1)" };
+  // (a site theme from Settings → Canvas: its colours, these as the fallback)
+  const tv = (n: string, f: string) => `var(${n}, ${f})`;
+  c.bg = tv("--st-menu-bg", c.bg); c.border = tv("--tv-color-border", c.border); c.text = tv("--tv-color-text", c.text);
+  c.time = tv("--tv-color-text-muted", c.time); c.link = tv("--tv-color-accent", c.link);
 
   return (
     <div style={{ position: "fixed", left: 64, bottom: 12, zIndex: 10010, display: "flex", flexDirection: "column-reverse", gap: 8, pointerEvents: "none" }}>

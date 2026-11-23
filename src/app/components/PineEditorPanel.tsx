@@ -240,7 +240,7 @@ function MenuRow({ p, item, open, onClose, onHover }: { p: PinePalette; item: Ex
 function Switch({ on, p }: { on: boolean; p: PinePalette }) {
   return (
     <span aria-hidden style={{ width: 38, height: 20, borderRadius: 10, background: on ? p.text : p.faint, position: "relative", flexShrink: 0, transition: "background .15s" }}>
-      <span style={{ position: "absolute", top: 2, left: on ? 20 : 2, width: 16, height: 16, borderRadius: "50%", background: p.bg === "#ffffff" ? "#ffffff" : p.menu, transition: "left .15s" }} />
+      <span style={{ position: "absolute", top: 2, left: on ? 20 : 2, width: 16, height: 16, borderRadius: "50%", background: p.primaryText === "#ffffff" ? "#ffffff" : p.menu, transition: "left .15s" }} />
     </span>
   );
 }
@@ -765,7 +765,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   const runButton = (
     <Tip text={runLabel} keys={["Ctrl", "↵"]}>
       <button type="button" aria-label={runLabel} className="pine-hover-btn" onClick={runScript} disabled={upToDate || isRunning}
-        style={{ ...bordered, padding: wide ? "0 12px 0 4px" : 0, color: upToDate ? p.faint : p.text, cursor: upToDate ? "default" : "pointer" }}>
+        style={{ ...bordered, whiteSpace: "nowrap", flexShrink: 0, padding: wide ? "0 12px 0 4px" : 0, color: upToDate ? p.faint : p.text, cursor: upToDate ? "default" : "pointer" }}>
         {isRunning ? <span className="pine-dots"><i /><i /><i /></span> : isOnChart ? <Ic.UpdateIcon /> : <Ic.AddToChartIcon />}
         {wide && <span>{runLabel}</span>}
       </button>
@@ -1037,7 +1037,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
               <Ic.SplitViewIcon style={split ? { transform: "scaleX(-1)" } : undefined} />
             </button>
           </Tip>
-          <span style={{ fontSize: 14, marginRight: 6 }}>Pine Editor</span>
+          <span style={{ fontSize: 14, marginRight: 6, whiteSpace: "nowrap" }}>{language === "python" ? "Python Editor" : language === "mql5" ? "MQL5 Editor" : "Pine Editor"}</span>
           {extras && languageButton}
           <span style={{ flex: 1 }} />
           {split && (

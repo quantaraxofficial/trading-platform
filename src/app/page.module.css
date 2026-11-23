@@ -1,6 +1,6 @@
 .layout {
   display: grid;
-  grid-template-columns: var(--tv-left-toolbar-width) 1fr var(--tv-right-toolbar-width) var(--tv-right-sidebar-width);
+  grid-template-columns: var(--tv-left-toolbar-width) minmax(0, 1fr) var(--tv-right-toolbar-width) var(--tv-right-sidebar-width);
   /* (minmax(0, …): a toolbar taller than the window scrolls inside itself; with 1fr it made the
      row grow, and the whole page scrolled) */
   grid-template-rows: var(--tv-header-height) minmax(0, 1fr) var(--tv-bottom-toolbar-height);

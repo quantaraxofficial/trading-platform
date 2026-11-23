@@ -52,7 +52,7 @@ export default function NotificationsPanel() {
           const href = noticeHref(n);
           const row = (
             <div style={{ display: "flex", gap: 10, padding: "10px 12px", borderBottom: "1px solid var(--tv-color-border)", background: n.read ? "transparent" : "var(--tv-color-item-hover)" }}>
-              <span style={{ width: 30, height: 30, borderRadius: "50%", background: "linear-gradient(135deg,#8b5cf6,#4f46e5)", color: "#fff", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <span style={{ width: 30, height: 30, borderRadius: "50%", background: "var(--tv-color-accent, #7c3aed)", color: "#fff", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                 {initials(n.actor?.name || "TP")}</span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: "block", lineHeight: "18px" }}>{n.text}</span>

@@ -11,13 +11,22 @@ import { CloseIcon, SearchIcon, SortIcon, TrashIcon, IndicatorIcon, StrategyIcon
 import { DEFAULT_EDITOR_SETTINGS, type PineEditorSettings } from "./pineStore";
 
 export type PinePalette = ReturnType<typeof pinePalette>;
+// (a site theme picked in Settings → Canvas recolours it like the rest: its CSS variables, with the
+// classic colours as the fallback)
 export function pinePalette(isDark: boolean) {
-  return isDark ? {
+  const v = (name: string, fallback: string) => `var(${name}, ${fallback})`;
+  const base = isDark ? {
     bg: "#131722", menu: "#1e222d", text: "#d1d4dc", muted: "#868993", faint: "#787b86", border: "#4a4a4a", hover: "#2a2e39",
     primaryBg: "#ffffff", primaryText: "#000000", blue: "#a78bfa", danger: "#f23645", shadow: "0 2px 4px rgba(0,0,0,.4)", overlay: "rgba(0,0,0,.5)", inputBg: "#131722",
   } : {
     bg: "#ffffff", menu: "#ffffff", text: "#0f0f0f", muted: "#707070", faint: "#9c9c9c", border: "#ebebeb", hover: "#f2f2f2",
     primaryBg: "#0f0f0f", primaryText: "#ffffff", blue: "#7c3aed", danger: "#f23645", shadow: "0 2px 4px rgba(0,0,0,.2)", overlay: "rgba(0,0,0,.4)", inputBg: "#ffffff",
+  };
+  return {
+    ...base,
+    bg: v("--tv-color-pane-bg", base.bg), menu: v("--st-menu-bg", base.menu), text: v("--tv-color-text", base.text),
+    muted: v("--tv-color-text-muted", base.muted), faint: v("--st-text-secondary", base.faint), border: v("--tv-color-border", base.border),
+    hover: v("--tv-color-item-hover", base.hover), blue: v("--tv-color-accent", base.blue), inputBg: v("--tv-color-pane-bg", base.inputBg),
   };
 }
 
