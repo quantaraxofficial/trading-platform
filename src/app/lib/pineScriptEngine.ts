@@ -141,7 +141,7 @@ export interface PineRunResult {
   logs: string[];
   warnings: string[];
   errors: PineScriptError[];
-  meta: { title: string; shortTitle?: string; isStrategy: boolean; overlay: boolean; initialCapital: number; processOrdersOnClose?: boolean; pyramiding?: number; defaultQtyValue?: number; defaultQtyType?: string; precision?: number; maxLabels?: number; maxLines?: number; maxBoxes?: number; maxPolylines?: number; calcBarsCount?: number };
+  meta: { title: string; shortTitle?: string; isStrategy: boolean; overlay: boolean; initialCapital: number; marginLong?: number; marginShort?: number; processOrdersOnClose?: boolean; pyramiding?: number; defaultQtyValue?: number; defaultQtyType?: string; precision?: number; maxLabels?: number; maxLines?: number; maxBoxes?: number; maxPolylines?: number; calcBarsCount?: number };
   execMs: number;
   // Profiler mode: time spent on each script line (inclusive of the lines a block contains) and
   // how many times it ran
@@ -332,6 +332,9 @@ interface StrategyState {
   pendingEntries: Record<string, PendingEntryOrder>;
   pendingExit: { id: string; stop: number | null; limit: number | null } | null;
   closedTrades: ClosedTrade[];
+  // strategy.order's fills, oldest first (the position is their sum); empty for strategy.entry's
+  lots: { direction: "long" | "short"; qty: number; price: number; time: number; bar: number; id: string }[];
+  pendingOrders: { direction: "long" | "short"; qty: number; id: string }[];
   netProfit: number;
   peakEquity: number;
   maxDrawdown: number;
@@ -341,15 +344,93 @@ interface StrategyState {
 
 function makeStrategyState(): StrategyState {
   return {
-    position: null, pendingEntries: {}, pendingExit: null, closedTrades: [],
+    position: null, pendingEntries: {}, pendingExit: null, closedTrades: [], lots: [], pendingOrders: [],
     netProfit: 0, peakEquity: 0, maxDrawdown: 0, maxDrawdownPct: 0, equityCurve: [],
   };
+}
+
+// TradingView's broker emulator only fills an order the account can cover: quantity × price ×
+// margin % (margin_long / margin_short, 100 by default; 0: no check) against the equity then — the
+// open position's profit or loss included, the position an entry reverses closed first
+function marginCovers(ctx: Ctx, direction: "long" | "short", qty: number, price: number): boolean {
+  const m = ctx.strategyMargin ? (direction === "long" ? ctx.strategyMargin.long : ctx.strategyMargin.short) : 0;
+  if (!(m > 0) || !(qty > 0) || !(price > 0)) return true;
+  const st = ctx.strategyState, p = st.position;
+  const open = p ? (p.direction === "long" ? price - p.entryPrice : p.entryPrice - price) * p.qty : 0;
+  const equity = ctx.strategyInitialCapital + st.netProfit + open;
+  // (the same way, the position already held counts towards what's needed)
+  const held = p && p.direction === direction ? p.qty : 0;
+  return (qty + held) * price * m / 100 <= equity * 1.0001;
+}
+
+// One closed trade's record
+function pushClosedTrade(ctx: Ctx, direction: "long" | "short", qty: number, entryPrice: number, entryTime: number, entryBar: number, entryId: string,
+  exitPrice: number, exitTime: number, exitSignal: string, maxFav = 0, maxAdv = 0) {
+  const st = ctx.strategyState;
+  const sign = direction === "long" ? 1 : -1;
+  const netPnl = sign * (exitPrice - entryPrice) * qty;
+  const notional = entryPrice * qty;
+  st.closedTrades.push({
+    num: st.closedTrades.length + 1, type: direction === "long" ? "Long" : "Short",
+    entryTime, entryPrice, exitTime, exitPrice, qty, netPnl, entrySignal: entryId, exitSignal, entryBar, exitBar: ctx.barIndex, commission: 0,
+    returnPct: notional > 0 ? (netPnl / notional) * 100 : 0,
+    favorableExcursion: Math.max(maxFav, netPnl, 0), adverseExcursion: Math.min(maxAdv, netPnl, 0),
+  });
+  st.netProfit += netPnl;
+}
+
+// The position as the sum of strategy.order's lots (average price, from the oldest lot)
+function syncLots(ctx: Ctx) {
+  const st = ctx.strategyState;
+  if (!st.lots.length) { st.position = null; return; }
+  const qty = st.lots.reduce((a, l) => a + l.qty, 0);
+  const avg = st.lots.reduce((a, l) => a + l.price * l.qty, 0) / (qty || 1);
+  const first = st.lots[0], prev = st.position;
+  st.position = { direction: first.direction, qty, entryPrice: avg, entryTime: first.time, id: first.id, entryBar: first.bar,
+    maxFavorable: prev ? prev.maxFavorable : 0, maxAdverse: prev ? prev.maxAdverse : 0 };
+}
+
+// strategy.order's market orders, filled at `price`: the same way adds a lot; the other way closes the
+// oldest lots first (each part a trade of its own, as TradingView's FIFO), the rest opening the other way
+function fillStrategyOrders(ctx: Ctx, price: number) {
+  const st = ctx.strategyState;
+  if (!st.pendingOrders.length) return;
+  for (const o of st.pendingOrders) {
+    if (!(o.qty > 0)) continue;
+    // (a position strategy.entry opened becomes a lot first)
+    if (!st.lots.length && st.position) {
+      const p = st.position;
+      st.lots.push({ direction: p.direction, qty: p.qty, price: p.entryPrice, time: p.entryTime, bar: p.entryBar, id: p.id });
+    }
+    let left = o.qty;
+    while (left > 1e-12 && st.lots.length && st.lots[0].direction !== o.direction) {
+      const lot = st.lots[0], take = Math.min(lot.qty, left);
+      pushClosedTrade(ctx, lot.direction, take, lot.price, lot.time, lot.bar, lot.id, price, ctx.bar.time, o.id);
+      lot.qty -= take; left -= take;
+      if (lot.qty <= 1e-12) st.lots.shift();
+    }
+    syncLots(ctx);
+    if (left > 1e-12 && marginCovers(ctx, o.direction, left, price)) {
+      st.lots.push({ direction: o.direction, qty: left, price, time: ctx.bar.time, bar: ctx.barIndex, id: o.id });
+      syncLots(ctx);
+    }
+  }
+  st.pendingOrders = [];
+  if (!st.position) st.pendingExit = null;
 }
 
 function closeStrategyPosition(ctx: Ctx, exitPrice: number, exitTime: number, exitSignal: string) {
   const st = ctx.strategyState;
   const pos = st.position;
   if (!pos) return;
+  // (strategy.order's lots: each one a trade)
+  if (st.lots.length) {
+    for (const l of st.lots) pushClosedTrade(ctx, l.direction, l.qty, l.price, l.time, l.bar, l.id, exitPrice, exitTime, exitSignal);
+    st.lots = [];
+    st.position = null;
+    st.pendingExit = null;
+    return;
+  }
   const sign = pos.direction === "long" ? 1 : -1;
   const netPnl = sign * (exitPrice - pos.entryPrice) * pos.qty;
   const notional = pos.entryPrice * pos.qty;
@@ -455,6 +536,7 @@ function processStrategyOrders(ctx: Ctx) {
         fillPrice = bar.open; // a plain market order fills at this bar's open
       }
       if (fillPrice !== null) {
+        if (!marginCovers(ctx, order.direction, order.qty, fillPrice)) { delete st.pendingEntries[id]; continue; }
         if (st.position) closeStrategyPosition(ctx, fillPrice, bar.time, id);
         st.position = { direction: order.direction, qty: order.qty, entryPrice: fillPrice, entryTime: bar.time, id, entryBar: ctx.barIndex, maxFavorable: 0, maxAdverse: 0 };
         st.pendingEntries = {}; // pyramiding=0: at most one position at a time
@@ -462,6 +544,9 @@ function processStrategyOrders(ctx: Ctx) {
       }
     }
   }
+
+  // strategy.order's market orders from the bar before: at this bar's open
+  fillStrategyOrders(ctx, bar.open);
 
   const unrealized = st.position
     ? (st.position.direction === "long" ? bar.close - st.position.entryPrice : st.position.entryPrice - bar.close) * st.position.qty
@@ -484,10 +569,12 @@ function processStrategyOrders(ctx: Ctx) {
 function fillMarketOrdersOnClose(ctx: Ctx) {
   const st = ctx.strategyState;
   const bar = ctx.bar;
+  fillStrategyOrders(ctx, bar.close);
   for (const id of Object.keys(st.pendingEntries)) {
     const order = st.pendingEntries[id];
     if (order.limit !== null || order.stop !== null) continue;      // price orders wait for later bars
     if (st.position && st.position.direction === order.direction) { delete st.pendingEntries[id]; continue; }
+    if (!marginCovers(ctx, order.direction, order.qty, bar.close)) { delete st.pendingEntries[id]; continue; }
     if (st.position) closeStrategyPosition(ctx, bar.close, bar.time, id);
     st.position = { direction: order.direction, qty: order.qty, entryPrice: bar.close, entryTime: bar.time, id, entryBar: ctx.barIndex, maxFavorable: 0, maxAdverse: 0 };
     st.pendingEntries = {}; // one position at a time
@@ -763,6 +850,9 @@ function parseMeta(text: string, meta: PineRunResult["meta"]) {
   const capMatch = text.match(/initial_capital\s*=\s*(-?[0-9.]+)/);
   if (capMatch) meta.initialCapital = parseFloat(capMatch[1]);
   meta.processOrdersOnClose = /process_orders_on_close\s*=\s*true/.test(text);
+  const ml = text.match(/margin_long\s*=\s*([0-9.]+)/), ms = text.match(/margin_short\s*=\s*([0-9.]+)/);
+  meta.marginLong = ml ? parseFloat(ml[1]) : 100;
+  meta.marginShort = ms ? parseFloat(ms[1]) : 100;
   const pyramidingMatch = text.match(/pyramiding\s*=\s*([0-9]+)/);
   if (pyramidingMatch) meta.pyramiding = parseInt(pyramidingMatch[1], 10);
   const qtyMatch = text.match(/default_qty_value\s*=\s*(-?[0-9.]+)/);
@@ -1358,6 +1448,7 @@ interface Ctx {
   methods?: Record<string, FunctionDef[]>;
   scopeStmts?: Stmt[];   // the statements of the script / function being run (request.security dependencies)
   strategyInitialCapital: number;
+  strategyMargin?: { long: number; short: number };
   strategyState: StrategyState;
   inputsList: { value: any; isBool: boolean }[];
   inputOverrides?: Record<string, any>;
@@ -1409,6 +1500,8 @@ const CORE_IDENTS = new Set(["close", "open", "high", "low", "volume", "hl2", "h
 
 // Pine's `break` / `continue` in a loop's body: read as a statement, they end the loop or skip to its
 // next round (the loops below catch them; outside a loop they do nothing)
+// Built-in values (no dot) whose past values `name[n]` reads: kept per bar like an expression's
+const BUILTIN_SERIES = new Set(["time", "time_close", "hl2", "hlc3", "ohlc4", "hlcc4", "dayofmonth", "dayofweek", "month", "year", "hour", "minute", "second", "weekofyear", "timenow", "na"]);
 const LOOP_BREAK = { loop: "break" }, LOOP_CONTINUE = { loop: "continue" };
 let loopDepth = 0;
 function loopSignal(name: string): void {
@@ -2055,6 +2148,30 @@ function isoWeek(ms: number): number {
   const d = new Date(ms);
   const th = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 4 - (d.getUTCDay() || 7)));
   return Math.ceil(((th.getTime() - Date.UTC(th.getUTCFullYear(), 0, 1)) / 86400000 + 1) / 7);
+}
+
+// Whether a moment (ms) is inside a Pine session string, in a timezone: "0930-1600", "1800-0200"
+// (overnight), "0930-1600:23456" (Monday–Friday; 1 = Sunday … 7 = Saturday), "0000-0000" / "24x7"
+// (all day), several ranges joined by commas
+function inPineSession(ms: number, session: string, tz: any): boolean {
+  const s = session.trim();
+  if (!s || /^24x7$/i.test(s)) return true;
+  const [ranges, days] = s.split(":");
+  const d = new Date(ms + tzOffsetMs(ms, tz));
+  const mins = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const dow = d.getUTCDay() + 1;
+  const dayOk = (n: number) => !days || days.includes(String(((n - 1 + 7) % 7) + 1));
+  for (const r of ranges.split(",")) {
+    const m = r.trim().match(/^(\d{2})(\d{2})-(\d{2})(\d{2})$/);
+    if (!m) continue;
+    const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+    if (a === b) { if (dayOk(dow)) return true; continue; }
+    if (a < b) { if (mins >= a && mins < b && dayOk(dow)) return true; continue; }
+    // overnight: from a until midnight (that day), and from midnight to b (the session began the day before)
+    if (mins >= a && dayOk(dow)) return true;
+    if (mins < b && dayOk(dow - 1)) return true;
+  }
+  return false;
 }
 
 // A timezone's offset from UTC (ms) at a moment: "UTC+5:30" / "GMT-3" / an IANA name ("Asia/Kolkata")
@@ -3074,11 +3191,18 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
     // ---- symbols, time ----
     case "ticker.modify": case "ticker.new": case "ticker.standard": case "ticker.heikinashi": return node.args[0] !== undefined ? argAt(0) : ctx.symbol;
     case "time": case "time_close": {
-      // time(timeframe, session, bars_back, timeframe_bars_back): a bar's open time (ms)
+      // time(timeframe, session, timezone, bars_back, timeframe_bars_back): a bar's open time (ms), or
+      // na when a session is given and the bar doesn't open inside it (v6's form without the timezone,
+      // time(tf, session, bars_back), still reads: a number third is bars_back)
       const tf = String(A(0, "timeframe", "") || "");
-      const barsBack = Math.round(Number(A(2, "bars_back", 0)) || 0);
-      const tfBack = Math.round(Number(A(3, "timeframe_bars_back", 0)) || 0);
+      const session = node.args[1] !== undefined || node.namedArgs.session !== undefined ? A(1, "session", "") : "";
+      const third = node.args[2] !== undefined ? argAt(2) : undefined;
+      const tz = node.namedArgs.timezone !== undefined ? evalNode(node.namedArgs.timezone, ctx) : typeof third === "string" ? third : undefined;
+      const tzShift = typeof third === "string" ? 1 : 0;
+      const barsBack = Math.round(Number(node.namedArgs.bars_back !== undefined ? evalNode(node.namedArgs.bars_back, ctx) : node.args[2 + tzShift] !== undefined ? argAt(2 + tzShift) : 0) || 0);
+      const tfBack = Math.round(Number(node.namedArgs.timeframe_bars_back !== undefined ? evalNode(node.namedArgs.timeframe_bars_back, ctx) : node.args[3 + tzShift] !== undefined ? argAt(3 + tzShift) : 0) || 0);
       const t = timeOfIndex(ctx, ctx.barIndex - barsBack);
+      if (typeof session === "string" && session.trim() && !inPineSession(t * 1000, session, tz ?? "Etc/UTC")) return NaN;
       if (!tf || tf === ctx.pineTf) return (t + (name === "time_close" ? ctx.barDurationSec : 0)) * 1000;
       const key = periodKey(t, tf) - tfBack;
       return (name === "time_close" ? periodStart(key + 1, tf) : periodStart(key, tf)) * 1000;
@@ -3455,7 +3579,10 @@ function evalNodeSlow(node: Expr, ctx: Ctx): any {
         if (["close", "open", "high", "low", "volume"].includes(bn)) return (ctx.bars[idx] as any)[bn] ?? NaN;
         if (bn === "bar_index") return idx;
         const h = ctx.varHistory[bn];
-        return h && h[idx] !== undefined ? h[idx] : NaN;
+        if (h) return h[idx] !== undefined ? h[idx] : NaN;
+        // a script variable without history: na; a built-in value (strategy.position_size[1],
+        // strategy.equity[1], time[1]…) keeps its own history below, as an expression does
+        if (bn.indexOf(".") < 0 && !BUILTIN_SERIES.has(bn)) return NaN;
       }
       // `ta.sma(close, 5)[1]`, `(a + b)[2]`: this expression's own per-bar history
       const cs = (ctx.callState[`h${node.id}`] = ctx.callState[`h${node.id}`] || { hist: [] as any[], bar: -1 });
@@ -3625,6 +3752,17 @@ function execExprStatement(node: Expr, ctx: Ctx) {
     if (/absolute/i.test(loc) && typeof v === "number") { price = v; position = down ? "atPriceTop" : up ? "atPriceBottom" : "atPriceMiddle"; }
     else position = /below|bottom/i.test(loc) ? "belowBar" : "aboveBar";
     ctx.markers.push({ time, position, color, shape, text, price, textColor: typeof tc === "string" ? tc : undefined });
+    return;
+  }
+  // strategy.order(id, direction, qty): a market order that adds to or reduces the position (no reversal
+  // of its own, no pyramiding limit); limit / stop orders are left to strategy.entry
+  if (name === "strategy.order") {
+    if ((ctx.backtestFrom !== undefined && ctx.bar.time < ctx.backtestFrom) || (ctx.backtestTo !== undefined && ctx.bar.time > ctx.backtestTo)) return;
+    const id = String(argAt(0));
+    const isLong = argAt(1) === "long";
+    const qty = node.namedArgs.qty !== undefined ? evalNode(node.namedArgs.qty, ctx) : (node.args[2] !== undefined ? argAt(2) : 1);
+    ctx.strategyState.pendingOrders.push({ direction: isLong ? "long" : "short", qty: Math.abs(Number(qty) || 0), id });
+    ctx.markers.push({ time: ctx.bar.time, position: isLong ? "belowBar" : "aboveBar", color: isLong ? "#2962ff" : "#f23645", shape: isLong ? "arrowUp" : "arrowDown", text: id });
     return;
   }
   if (name === "strategy.entry") {
@@ -4105,6 +4243,7 @@ function executeParsed(stmts: Stmt[], meta: PineRunResult["meta"], allBars: Bar[
       barIndex: 0, bar: bars[0],
       functions, types, methods,
       strategyInitialCapital: opts.initialCapital ?? meta.initialCapital,
+      strategyMargin: { long: meta.marginLong ?? 100, short: meta.marginShort ?? 100 },
       strategyState: makeStrategyState(),
       inputsList: [],
       inputOverrides: opts.inputOverrides,

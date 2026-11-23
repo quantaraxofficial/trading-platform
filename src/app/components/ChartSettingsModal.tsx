@@ -762,7 +762,7 @@ function LayoutTab({ c, section, line, desc, onRedesign }: {
       </div>
 
       {section('Widget colours')}
-      {WIDGETS.map(w => (
+      {WIDGETS.filter(w => w.id !== "chart").map(w => (
         <div key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 44 }} data-testid={`layout-color-${w.id}`}>
           <div style={{ width: 180, fontSize: 14 }}>{w.label}<div style={{ fontSize: 12, color: c.muted }}>{w.hint}</div></div>
           <Swatch c={c} label={`${w.label} colour`} color={lay.colors[w.id] || themeBg} onChange={col => widgetLayout.set({ colors: { ...lay.colors, [w.id]: col } })} />

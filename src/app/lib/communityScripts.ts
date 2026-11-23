@@ -79,6 +79,10 @@ export const COMMUNITY_SCRIPTS: CommunityScript[] = [
   {"name":"Yearly Performance Table - Demo","author":"Ku_Hero","file":"5833c53b7bc568558d3f356d1fab7586.pine","url":"https://www.tradingview.com/script/q0YAyVvv-Yearly-Performance-Table-Demo/","kind":"strategy"},
   {"name":"Strategy Trade Excursion Report - Demo","author":"Ku_Hero","file":"3cc3e887bd411787d05ba0a0231495ec.pine","url":"https://www.tradingview.com/script/8bOkq89X/","kind":"strategy"},
   {"name":"Cost Reality Check: EMA Cross Before and After Fees","author":"harrell.jordon","file":"d45fa89935b50b2eb689feb1535092a4.pine","url":"https://www.tradingview.com/script/psPN4gHb-Cost-Reality-Check-EMA-Cross-Before-and-After-Fees/","kind":"strategy"},
+  // (checked against TradingView: the same trades)
+  {"name":"Meridian: Bitcoin Cycle Allocator","author":"PseudoNakamoto21","file":"1ef77daac7b55b7f1b7f692a043aec98.pine","url":"https://www.tradingview.com/script/LVhquLrL-Meridian-Bitcoin-Cycle-Allocator/","kind":"strategy"},
+  {"name":"HH-HL / LL-LH Structure + MA Confluence Strategy","author":"cryptosquanch","file":"e042cf1f4fbf6180e3b91879ae651add.pine","url":"https://www.tradingview.com/script/6Gu1nuOn-HH-HL-LL-LH-Structure-MA-Confluence-Strategy/","kind":"strategy"},
+  {"name":"DMI Modified Zero-Cross + MA Confluence Strategy","author":"cryptosquanch","file":"cf76d9f31763a6a0df4fbda3270473fe.pine","url":"https://www.tradingview.com/script/Kzm61gyX-DMI-Modified-Zero-Cross-MA-Confluence-Strategy/","kind":"strategy"},
 ];
 
 export const communityScriptByName = (name: string) => COMMUNITY_SCRIPTS.find((s) => s.name === name);

@@ -27,6 +27,7 @@ import { avatarSrc, initials } from "../community/social";
 import TvSelect from "../components/ui/TvSelect";
 import { PlatformBadge } from "../analytics/AccountPanel";
 import { profileUrl } from "../community/social";
+import PeopleSearch from "./PeopleSearch";
 
 type Tab = "manual" | "algo" | "accounts" | "algos" | "followed";
 const TABS: { id: Tab; label: string; icon: React.ReactNode; intro: string }[] = [
@@ -129,6 +130,8 @@ export default function LeaderboardPage() {
           </h1>
           <p className="text-slate-400 max-w-2xl mx-auto">{intro}</p>
         </div>
+
+        <PeopleSearch />
 
         <div className="flex gap-1 p-1 rounded-xl bg-slate-900/70 border border-slate-700/50 w-fit max-w-full mx-auto mb-6 overflow-x-auto" role="tablist">
           {TABS.map(t => (

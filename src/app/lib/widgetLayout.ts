@@ -7,7 +7,7 @@
 
 import { makeStore } from "../trading/settings";
 
-export type WidgetId = "topbar" | "left" | "panel" | "sidebar" | "bottom";
+export type WidgetId = "topbar" | "left" | "panel" | "sidebar" | "bottom" | "chart";
 export interface Rect { x: number; y: number; w: number; h: number }
 
 export const WIDGETS: { id: WidgetId; label: string; hint: string; resizeW: boolean; resizeH: boolean }[] = [
@@ -16,6 +16,8 @@ export const WIDGETS: { id: WidgetId; label: string; hint: string; resizeW: bool
   { id: "panel", label: "Right panel", hint: "Watchlist, alerts, chats, object tree…", resizeW: true, resizeH: true },
   { id: "sidebar", label: "Right toolbar", hint: "The panels' buttons", resizeW: false, resizeH: true },
   { id: "bottom", label: "Bottom panel", hint: "Date ranges, Strategy Tester, paper trading", resizeW: true, resizeH: false },
+  // (the chart itself: placed anywhere too; a layout saved before it could be moved keeps the free space)
+  { id: "chart", label: "Chart", hint: "The chart canvas", resizeW: true, resizeH: true },
 ];
 export const widgetLabel = (id: WidgetId) => WIDGETS.find(w => w.id === id)!.label;
 
@@ -77,6 +79,7 @@ export function defaultRects(W: number, H: number): Record<WidgetId, Rect> {
     sidebar: { x: W - g.sidebar + GAP, y: top, w: g.sidebar - GAP, h: H - top },
     panel: { x: W - g.sidebar - g.panel + GAP, y: top, w: g.panel - GAP, h: H - top },
     bottom: { x: g.left, y: H - g.bottom, w: Math.max(200, W - g.left - g.panel - g.sidebar), h: g.bottom },
+    chart: { x: g.left, y: top, w: Math.max(200, W - g.left - g.panel - g.sidebar), h: Math.max(120, H - top - g.bottom - GAP) },
   };
 }
 
@@ -88,6 +91,7 @@ export function fitRects(l: WidgetLayout, W: number, H: number, measuredBottomH?
   const out = {} as Record<WidgetId, Rect>;
   for (const { id } of WIDGETS) {
     const r = l.rects[id];
+    if (id === "chart" && !r) continue;   // (worked out below from the others)
     const fixed = fixedSize(id, measuredBottomH);
     if (!r) { out[id] = { ...base[id], ...fixed }; continue; }
     const w = Math.min(W, Math.max(40, fixed.w ?? (vw === W ? r.w : r.w * W / vw)));
@@ -97,6 +101,7 @@ export function fitRects(l: WidgetLayout, W: number, H: number, measuredBottomH?
     const y = r.y <= 2 ? 0 : r.y + rh >= vh - 2 ? H - h : r.y * H / vh;
     out[id] = { x: clamp(x, 0, W - w), y: clamp(y, 0, H - h), w, h };
   }
+  if (!out.chart) { const { chart: _c, ...others } = out; out.chart = chartArea(others, W, H); }
   return out;
 }
 
@@ -107,9 +112,11 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 // inner edge out; a wide one the top or bottom. Small ones float over the chart.
 
 export function chartArea(rects: Partial<Record<WidgetId, Rect>>, W: number, H: number): Rect {
+  // (placed by hand in Redesign: where it was put)
+  if (rects.chart) return rects.chart;
   let L = 0, R = 0, T = 0, B = 0;
-  for (const r of Object.values(rects)) {
-    if (!r) continue;
+  for (const [id, r] of Object.entries(rects)) {
+    if (!r || id === "chart") continue;
     const tallness = r.h / H, wideness = r.w / W;
     const tall = tallness >= 0.4 && tallness >= wideness, wide = !tall && wideness >= 0.3;
     if (tall) {

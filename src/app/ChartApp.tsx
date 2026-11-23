@@ -56,6 +56,7 @@ import { ourCrypto } from "./lib/cryptoSymbols";
 import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVENT } from "./lib/floatingPanels";
 import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
+import PanelResizer, { usePanelWidths } from "./components/PanelResizer";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
 import VoicePanel from "./components/VoicePanel";
 import VoiceBridge from "./components/VoiceBridge";
@@ -265,6 +266,7 @@ function AppLayout() {
   const extras = usePremiumExtras();
   // Floating panels, chart, Pine Editor, bottom panel (lib/floatingPanels)
   const floating = useFloating();
+  const panelWidths = usePanelWidths();
   const splitW = Math.max(calSplitW, pineVisible && pine.mode === "split" && !pine.maximized && !(extras && floating.pine) ? (pine.width || defaultPineWidth()) : 0);
   const layoutW = winW - splitW;
   const headerRef = useFitHeader();
@@ -1229,7 +1231,7 @@ function AppLayout() {
   const [redesign, setRedesign] = useState<Record<WidgetId, Rect> | null>(null);
   const viewW = layoutW, viewH = winH;
   const canCustom = viewW >= MIN_CUSTOM_WIDTH && viewH > 0 && !panelsHidden;
-  const widgetsShown: Record<WidgetId, boolean> = { topbar: true, left: drawingsPanelVisible, panel: showRightPanel, sidebar: true, bottom: true };
+  const widgetsShown: Record<WidgetId, boolean> = { topbar: true, left: drawingsPanelVisible, panel: showRightPanel, sidebar: true, bottom: true, chart: true };
   const placed: Record<WidgetId, Rect> | null = !canCustom || !extras ? null : redesign || (lay.custom ? fitRects(lay, viewW, viewH, bottomH) : null);
   const area = placed ? chartArea(Object.fromEntries((Object.keys(placed) as WidgetId[]).filter(id => widgetsShown[id])
     .map(id => [id, id === "bottom" && bottomH ? { ...placed[id], h: bottomH } : placed[id]])), viewW, viewH) : null;
@@ -1290,6 +1292,9 @@ function AppLayout() {
       className={`${styles.layout} ${layoutWidthClass}`}
       style={{
         ...(panelsHidden ? { gridTemplateColumns: "0 1fr 0 0", gridTemplateRows: "0 1fr var(--tv-bottom-toolbar-height)" } : {}),
+        // (premium with the extras: the side panels at the widths dragged to — PanelResizer)
+        ...(extras && panelWidths.left ? { ["--tv-left-toolbar-width" as any]: `${panelWidths.left}px` } : {}),
+        ...(extras && panelWidths.right ? { ["--tv-right-toolbar-width" as any]: `${panelWidths.right}px` } : {}),
         ...(!drawingsPanelVisible ? { ["--tv-left-toolbar-width" as any]: "0px" } : {}),
         ...(!showRightPanel ? { ["--tv-right-toolbar-width" as any]: "0px" } : {}),
         // Pine Editor in split view: the whole layout makes room beside it
@@ -1336,13 +1341,14 @@ function AppLayout() {
       )}
 
       {(app ? appDraw : !panelsHidden && drawingsPanelVisible) && (
-        <aside className={styles.leftToolbar} data-widget="left" style={widgetStyle("left")} data-left-toolbar>
+        <aside className={styles.leftToolbar} data-widget="left" style={{ position: "relative", ...widgetStyle("left") }} data-left-toolbar>
+          {extras && !placed && !app && <PanelResizer side="left" current={panelWidths.left || 56} />}
           <ScrollArrows />
           <LeftToolbar indicatorCount={activeIndicators.length} onRemoveIndicators={() => setActiveIndicators([])} />
         </aside>
       )}
 
-      <main className={styles.mainChart} data-float-src="chart"
+      <main className={styles.mainChart} data-float-src="chart" data-widget="chart"
         style={extras && floating.chart ? floatBox(floating.chart, { background: "var(--tv-color-pane-bg)" })
           : area ? { position: "fixed", left: area.x, top: area.y, width: area.w, height: area.h, gridColumn: "auto", gridRow: "auto" } : undefined}>
         {extras && floating.chart && <FloatHandles id="chart" rect={floating.chart} label="Chart" />}
@@ -1437,7 +1443,7 @@ function AppLayout() {
       </main>
 
       {!panelsHidden && !app && showRightPanel && (
-        <aside ref={dockRef} className={styles.rightToolbar} data-widget="panel" style={widgetStyle("panel")}
+        <aside ref={dockRef} className={styles.rightToolbar} data-widget="panel" style={{ position: "relative", ...widgetStyle("panel") }}
           onDoubleClick={e => {
             // (premium with the extras: double-clicking the panel's top pops it out — not on its buttons or fields)
             const t = e.target as HTMLElement;
@@ -1445,6 +1451,7 @@ function AppLayout() {
             if (e.clientY - e.currentTarget.getBoundingClientRect().top > 44) return;
             window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: activeSidebarPanel || "watchlist" } }));
           }}>
+          {extras && !placed && <PanelResizer side="right" current={panelWidths.right || 320} />}
           {dockedTicketOpen ? <DockedTradingPanel /> : renderPanel(activeSidebarPanel)}
         </aside>
       )}

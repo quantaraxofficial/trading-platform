@@ -8,8 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { rememberFromQuote } from "../../utils/symbolInfo";
 import { performance, seasonals, technicalRating, type DailyBar, type SeasonalYear, type TechnicalRating } from "./analytics";
 import { feedTimeToUnix } from "../../utils/feedTime";
-import { fetchVantageCandles, isVantageSymbol, vantageMarketOpen } from "../../lib/vantageFeed";
-import { fetchCryptoCandles, isCryptoSymbol } from "../../lib/cryptoFeed";
+import { fetchVantageCandles, isVantageSymbol, vantageMarketOpen, watchVantageSymbols } from "../../lib/vantageFeed";
+import { fetchCryptoCandles, isCryptoSymbol, watchCryptoSymbols } from "../../lib/cryptoFeed";
 import { CRYPTO_PAIRS } from "../../lib/cryptoSymbols";
 
 export interface Quote {
@@ -152,21 +152,33 @@ export function useWatchQuotes(symbols: string[], priority?: string) {
     if (priority) missing.sort((a, b) => (a === priority ? -1 : b === priority ? 1 : 0));
     if (!missing.length) return;
     let cancelled = false;
-    const timers = missing.map((s, i) => {
+    // Our own symbols (gold and forex from our server, crypto from our Binance data) at once, a moment
+    // apart; the rest one by one (the data plan's requests a minute)
+    const own = (s: string) => isVantageSymbol(s) || isCryptoSymbol(s);
+    let other = 0, mine = 0;
+    const timers = missing.map((s) => {
       busy.current.add(s);
+      const delay = own(s) ? 150 * mine++ : START + SPACING * other++;
       return setTimeout(async () => {
-        if (Date.now() < limitedUntil) { busy.current.delete(s); return; }   // retried on the next recheck
+        if (!own(s) && Date.now() < limitedUntil) { busy.current.delete(s); return; }   // retried on the next recheck
         // (the details panel may have fetched it meanwhile)
         const q = cached(s) ?? await fetchQuote(s);
         busy.current.delete(s);
         if (cancelled || !q) return;
         fetchedAt.current[s] = Date.now();
         setQuotes(prev => ({ ...prev, [s]: q }));
-      }, START + i * SPACING);
+      }, delay);
     });
     return () => { cancelled = true; timers.forEach(clearTimeout); missing.forEach(s => busy.current.delete(s)); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [symbols.join("|"), tick]);
+  // Every row of ours moves with the live prices (ticks for gold and forex, trades for crypto), not
+  // only the chart's symbol
+  useEffect(() => {
+    watchVantageSymbols(symbols, "watchlist");
+    watchCryptoSymbols(symbols, "watchlist");
+    return () => { watchVantageSymbols([], "watchlist"); watchCryptoSymbols([], "watchlist"); };
+  }, [symbols.join("|")]);   // eslint-disable-line react-hooks/exhaustive-deps
   // Quotes the paper-trading feed already fetches (the chart's symbol, open positions) keep the
   // rows current too, and count as this hook's own fetch
   const watched = useRef(symbols);
