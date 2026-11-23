@@ -4,6 +4,7 @@
 // for the active tool, a flyout arrow that appears on hover, and separators between the tool
 // groups, the zoom tools, the drawing modes and Remove objects.
 
+import TelegramSettingsDialog, { TelegramIcon } from "./TelegramSettingsDialog";
 import { TvToolIcon } from "./icons/tvToolIcons";
 import { ADVANCED_TOOLS, TOOLBAR_SECTIONS } from "./drawing/tools/advanced/registry";
 import React, { useState, useRef, useEffect } from "react";
@@ -124,6 +125,7 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
   });
   // How many Zoom In steps can be undone; Zoom Out only shows while there are some (as on TradingView)
   const [zoomDepth, setZoomDepth] = useState(0);
+  const [telegramOpen, setTelegramOpen] = useState(false);
   useEffect(() => {
     setZoomDepth(((window as any).__zoomStack || []).length);
     const onDepth = (e: Event) => setZoomDepth((e as CustomEvent<number>).detail || 0);
@@ -518,6 +520,13 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
       ))}
 
       <div style={{ marginTop: 'auto', paddingBottom: '8px' }}>
+        {/* Telegram: alerts to your Telegram (TelegramSettingsDialog) */}
+        <Tip text="Telegram alerts" placement="right" delay={400}>
+          <button className="tv-lt-btn" aria-label="Telegram alerts" data-name="telegram-settings" onClick={() => setTelegramOpen(true)}>
+            <TelegramIcon size={icon} />
+          </button>
+        </Tip>
+        {telegramOpen && <TelegramSettingsDialog onClose={() => setTelegramOpen(false)} />}
         <Tip text={isFavoritesToolbarVisible ? 'Hide Favorite Drawing Tools Toolbar' : 'Show Favorite Drawing Tools Toolbar'} placement="right" delay={400}>
           <button
             className="tv-lt-btn"
