@@ -33,6 +33,33 @@ import { displaySymbol } from "@/app/lib/symbolDisplay";
 import { usePremiumExtras } from "@/lib/access";
 import { useLayoutLocked, setLayoutLocked } from "./PanelResizer";
 import { registerVoiceCommands } from "../lib/voice/registry";
+import { newsGuard, useNewsGuard } from "../lib/newsGuard";
+
+// News guard (lib/newsGuard): on, Buy / Sell during high-impact news first shows a warning
+function NewsGuardButton() {
+  const g = useNewsGuard();
+  useEffect(() => {
+    registerVoiceCommands("news-guard", [
+      { id: "news-guard-on-warn-before-trading-during-high-impact-news", run: () => newsGuard.set({ on: true }) },
+      { id: "news-guard-off-allow-trading-during-news", run: () => newsGuard.set({ on: false }) },
+    ]);
+    return () => registerVoiceCommands("news-guard", null);
+  }, []);
+  const label = g.on ? `News guard on: a warning before trading within ${g.minutes} min of high-impact news (click to turn off)` : "News guard off: click to be warned before trading during high-impact news";
+  return (
+    <Tip text={label} placement="bottom">
+      <button type="button" className="tv-hdr-btn" aria-label={label} aria-pressed={g.on} data-name="news-guard"
+        onClick={() => newsGuard.set({ on: !g.on })} style={g.on ? { color: "#f23645" } : undefined}>
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
+          <path d="M7.5 8.5h10v11a1.5 1.5 0 0 0 1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5v-11Z" />
+          <path d="M17.5 11.5h3v8a1.5 1.5 0 0 1-3 0" />
+          <path d="M10 11.5h5M10 14h5M10 16.5h3" />
+          {g.on ? <path d="m19 6 3 3M22 6l-3 3" stroke="#f23645" /> : null}
+        </svg>
+      </button>
+    </Tip>
+  );
+}
 
 // The padlock: locks the layout's sizes (no panel, bar or chart edge can be dragged) — premium with the extras
 function LayoutLockButton() {
@@ -411,6 +438,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
           <LayoutSetupMenu />
           <LayoutMenu />
           <LayoutLockButton />
+          <NewsGuardButton />
         </span>
 
         <div className="tv-hdr-sep" />

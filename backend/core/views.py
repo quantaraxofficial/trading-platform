@@ -417,7 +417,8 @@ def manage_settings(request, uid):
         return denied
 
     if request.method == 'GET':
-        return Response({s.key: {"value": s.value, "updated_at": s.updated_at} for s in UserSetting.objects.filter(owner=profile)})
+        # ("srv:" keys are the server's own, e.g. a linked Telegram chat: never sent or written by the browser)
+        return Response({s.key: {"value": s.value, "updated_at": s.updated_at} for s in UserSetting.objects.filter(owner=profile).exclude(key__startswith="srv:")})
 
     # POST {"settings": {key: {"value": "...", "updated_at": ms}}}: each key is stored unless the
     # server already holds a newer copy; the reply lists what the server keeps for those keys
@@ -426,7 +427,7 @@ def manage_settings(request, uid):
         return Response({"error": "settings must be an object"}, status=status.HTTP_400_BAD_REQUEST)
     kept = {}
     for key, item in incoming.items():
-        if not isinstance(key, str) or len(key) > 100 or not isinstance(item, dict):
+        if not isinstance(key, str) or len(key) > 100 or key.startswith("srv:") or not isinstance(item, dict):
             continue
         value, updated_at = item.get('value'), item.get('updated_at')
         if not isinstance(value, str) or len(value) > SYNC_MAX_VALUE or not isinstance(updated_at, (int, float)):

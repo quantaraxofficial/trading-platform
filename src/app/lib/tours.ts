@@ -217,6 +217,16 @@ export const TOURS: Tour[] = [
         body: "Move the toolbars and panels anywhere and keep the layout; save it as a template in Settings → Layout." },
     ],
   },
+  // News guard (everyone)
+  {
+    id: "news-guard",
+    title: "No trading on news",
+    page: "chart",
+    steps: [
+      { target: '[data-name="news-guard"]', title: "News guard",
+        body: "Turn it on and Buy / Sell warns you within 15 minutes of high-impact news on that symbol's currencies (you can still trade anyway). Voice: \"don't let me trade during high impact news\"." },
+    ],
+  },
   // Resizing panels, bars and the chart, and the layout lock (premium with the extras)
   {
     id: "premium-resize-lock",

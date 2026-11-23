@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -34,6 +34,8 @@ urlpatterns = [
     path('crypto/candles/', crypto.candles, name='crypto_candles'),
     # Shared settings files (premium with the extras: core/shared_settings.py)
     path('shared-settings/<str:uid>/', shared_settings.shared_list, name='shared_settings'),
+    # Alerts to Telegram (core/telegram_alerts.py)
+    path('alerts/telegram/<str:uid>/', telegram_alerts.telegram, name='alerts_telegram'),
     path('shared-settings/<str:uid>/<int:sid>/', shared_settings.shared_item, name='shared_settings_item'),
     path('live/candles/', market.candles, name='live_candles'),
     path('live/ingest/', market.ingest, name='live_ingest'),

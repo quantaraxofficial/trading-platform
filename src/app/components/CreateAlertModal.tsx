@@ -5,6 +5,8 @@
 // (desktop notification, toast, webhook, sound with repeat). In Bar Replay it shows
 // "Oops. This is replay mode" instead.
 
+import { useAuth } from '@/context/AuthContext';
+import { telegramStatus, telegramLink, telegramCheck, telegramTest, telegramUnlink, type TelegramStatus } from '../lib/telegramAlerts';
 import { trackFeature } from "@/app/lib/featureUse";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -48,7 +50,7 @@ const localInput = (t: number) => { const d = new Date(t); return `${d.getFullYe
 const inAMonth = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); d.setSeconds(0, 0); return d.getTime(); };
 
 export function notifySummary(n: AlertNotify) {
-  const parts = [n.app && 'App', n.toast && 'Toasts', n.webhook && 'Webhook', n.sound && 'Sound'].filter(Boolean);
+  const parts = [n.app && 'App', n.toast && 'Toasts', n.webhook && 'Webhook', n.telegram && 'Telegram', n.sound && 'Sound'].filter(Boolean);
   return parts.length ? parts.join(', ') : 'None';
 }
 
@@ -218,10 +220,10 @@ type Palette = { bg: string; text: string; muted: string; border: string; input:
 
 function NotificationsPage({ notify, setNotify, c, field, dark }: { notify: AlertNotify; setNotify: (n: AlertNotify) => void; c: Palette; field: React.CSSProperties; dark: boolean }) {
   const set = (patch: Partial<AlertNotify>) => setNotify({ ...notify, ...patch });
-  const option = (key: 'app' | 'toast' | 'webhook' | 'sound', title: string, desc: React.ReactNode, extra?: React.ReactNode) => (
+  const option = (key: 'app' | 'toast' | 'webhook' | 'telegram' | 'sound', title: string, desc: React.ReactNode, extra?: React.ReactNode) => (
     <div style={{ marginBottom: 18 }}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
-        <input type="checkbox" checked={notify[key]} onChange={e => set({ [key]: e.target.checked } as Partial<AlertNotify>)} style={{ width: 18, height: 18, accentColor: dark ? '#d1d4dc' : '#131722', margin: 0 }} />
+        <input type="checkbox" checked={!!notify[key]} onChange={e => set({ [key]: e.target.checked } as Partial<AlertNotify>)} style={{ width: 18, height: 18, accentColor: dark ? '#d1d4dc' : '#131722', margin: 0 }} />
         {title}
       </label>
       <div style={{ fontSize: 13, color: c.muted, marginTop: 6, lineHeight: '18px' }}>{desc}</div>
@@ -235,11 +237,42 @@ function NotificationsPage({ notify, setNotify, c, field, dark }: { notify: Aler
       {option('webhook', 'Webhook URL', 'Sends a POST request to your specified URL when your alert triggers.',
         <input aria-label="Webhook URL" placeholder="https://" value={notify.webhookUrl} onChange={e => set({ webhookUrl: e.target.value })}
           style={{ ...field, width: '100%', marginTop: 8, padding: '0 8px' }} />)}
+      {option('telegram', 'Send to Telegram', "Sends the alert's message to your Telegram.", <TelegramLink c={c} />)}
       {option('sound', 'Play sound', 'Plays an audio cue when your alert triggers.',
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <SoundSelect value={notify.soundId} onChange={id => set({ soundId: id })} c={c} field={field} dark={dark} />
           <Select dark={dark} c={c} field={field} ariaLabel="Repeat" width={150} value={String(notify.soundRepeat)} options={SOUND_REPEATS.map(r => ({ value: String(r.seconds), label: r.label }))} onChange={v => set({ soundRepeat: Number(v) })} />
         </div>)}
+    </div>
+  );
+}
+
+// Telegram: link this account's chat to the site's bot (open the link, press Start, then Check)
+function TelegramLink({ c }: { c: Palette }) {
+  const { user } = useAuth();
+  const [st, setSt] = useState<TelegramStatus | null>(null);
+  const [msg, setMsg] = useState('');
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => { if (user?.uid) telegramStatus(user.uid).then(setSt).catch(e => setMsg(e.message)); }, [user?.uid]);
+  const small: React.CSSProperties = { height: 28, padding: '0 10px', borderRadius: 4, fontSize: 13, cursor: 'pointer', border: `1px solid ${c.muted}`, background: 'transparent', color: 'inherit' };
+  if (!user) return <div style={{ fontSize: 13, marginTop: 8, color: c.muted }}>Sign in to send alerts to Telegram.</div>;
+  if (!st) return <div style={{ fontSize: 13, marginTop: 8, color: c.muted }}>{msg || 'Checking Telegram…'}</div>;
+  if (!st.configured) return <div style={{ fontSize: 13, marginTop: 8, color: c.muted }}>Telegram isn&apos;t set up on this server yet.</div>;
+  const run = (f: () => Promise<unknown>) => f().catch(e => setMsg(e.message));
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
+      {st.linked ? <>
+        <span>Linked{st.bot ? ` to @${st.bot}` : ''}.</span>
+        <button type="button" style={small} onClick={() => run(async () => { await telegramTest(user.uid); setMsg('Test sent.'); })}>Send a test</button>
+        <button type="button" style={small} onClick={() => run(async () => { await telegramUnlink(user.uid); setSt({ ...st, linked: false }); setMsg(''); })}>Unlink</button>
+      </> : <>
+        <button type="button" style={small} onClick={() => {
+          const tab = window.open('about:blank', '_blank');
+          run(async () => { const url = await telegramLink(user.uid); if (tab) tab.location.href = url; else window.open(url, '_blank'); setWaiting(true); setMsg('Press Start in Telegram, then Check.'); });
+        }}>Link Telegram</button>
+        {waiting && <button type="button" style={small} onClick={() => run(async () => { const ok = await telegramCheck(user.uid); setSt({ ...st, linked: ok }); setMsg(ok ? 'Linked.' : 'Not yet: press Start in Telegram, then Check again.'); })}>Check</button>}
+      </>}
+      {msg && <span style={{ color: c.muted, width: '100%' }}>{msg}</span>}
     </div>
   );
 }

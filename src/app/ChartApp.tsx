@@ -57,6 +57,7 @@ import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVE
 import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
 import ChartEdges from "./components/ChartEdges";
+import NewsGuardDialog from "./components/NewsGuardDialog";
 import PanelResizer, { usePanelWidths, setPanelWidth, useLayoutLocked } from "./components/PanelResizer";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
 import VoicePanel from "./components/VoicePanel";
@@ -1644,6 +1645,7 @@ function AppLayout() {
       <TradingDialogs />
       <TradingNotifications />
       <AlertToasts theme={theme} />
+      <NewsGuardDialog />
 
       {showAlertModal && (
         <CreateAlertModal

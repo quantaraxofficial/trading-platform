@@ -1,6 +1,7 @@
 // The app-wide paper-trading engine instance and the transient trading UI state shared by the
 // chart overlay, the order ticket, the account manager and the dialogs.
 
+import { guardTrade } from "../lib/newsGuard";
 import { useSyncExternalStore } from "react";
 import { PaperTradingEngine, EngineState, Side, OrderType, TimeInForce, quoteOf, activeBook, createInitialState } from "./engine";
 import { tradingSettings, ticketPrefs } from "./settings";
@@ -167,7 +168,11 @@ export function lastQtyFor(symbol: string): number {
 
 // The chart's Buy/Sell buttons, Shift+B/S: needs a connected broker; with one-click trading a
 // market order goes straight out at the last ticket quantity, otherwise the ticket opens
+// (the news guard first: a warning during high-impact news, lib/newsGuard)
 export function requestTrade(side: Side, symbol: string) {
+  guardTrade(symbol, side, () => requestTradeNow(side, symbol));
+}
+function requestTradeNow(side: Side, symbol: string) {
   const b = getBroker();
   if (b.active && b.linked) {   // MetaTrader 5 is the broker: its order form
     tradingUi.set({ dialog: { kind: "mt5order", side, symbol, type: "market" } });
@@ -188,6 +193,9 @@ export function requestTrade(side: Side, symbol: string) {
 // "Buy 1 AAPL @ 180.00 limit" from the chart menus: a projected order on the chart to send
 // with its Buy/Sell button (placed straight away with one-click trading)
 export function projectChartOrder(symbol: string, side: Side, type: "limit" | "stop", price: number) {
+  guardTrade(symbol, side, () => projectChartOrderNow(symbol, side, type, price));
+}
+function projectChartOrderNow(symbol: string, side: Side, type: "limit" | "stop", price: number) {
   const b = getBroker();
   if (b.active && b.linked) {
     tradingUi.set({ dialog: { kind: "mt5order", side, symbol, type, price } });
