@@ -86,7 +86,7 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
   if (mobile) return (
     <div className="space-y-4" data-name="site-user-menu-mobile">
       <a href="/profile" className="flex items-center gap-3 text-white"><Avatar size={32} />{name}</a>
-      {extras && <button type="button" onClick={() => setMessages(true)} className="block text-purple-400 hover:text-white transition-colors">Message center</button>}
+      {extras && <button type="button" onClick={() => { window.location.href = '/messages'; }} className="block text-purple-400 hover:text-white transition-colors">Message center</button>}
       {messages && <MiniChat chat={null} title="Message center" onClose={() => setMessages(false)} />}
       {items.slice(1).map(i => <a key={i.href} href={i.href} className="block text-purple-400 hover:text-white transition-colors">{i.label}</a>)}
       <button type="button" onClick={signOut} className="block text-purple-400 hover:text-white transition-colors">Sign out</button>
@@ -110,7 +110,7 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
             </div>
           </div>
           {extras && (
-            <button type="button" role="menuitem" data-name="account-menu-messages" onClick={() => { setOpen(false); setMessages(true); }}
+            <button type="button" role="menuitem" data-name="account-menu-messages" onClick={() => { setOpen(false); window.location.href = '/messages'; }}
               className="w-full flex items-center gap-3 px-4 py-2.5 text-purple-200 hover:text-white hover:bg-purple-800/30 transition-colors">
               <MessagesSquare className="w-4 h-4" />Message center
             </button>
