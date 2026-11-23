@@ -219,6 +219,21 @@ export const TOURS: Tour[] = [
         body: "Move the toolbars and panels anywhere and keep the layout; save it as a template in Settings → Layout." },
     ],
   },
+  // Resizing panels, bars and the chart, and the layout lock (premium with the extras)
+  {
+    id: "premium-resize-lock",
+    title: "Resize everything, then lock it",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="panel-resizer-right"]', title: "Stretch the panels",
+        body: "Drag the inner edge of the side panel, the drawing toolbar, the top bar or the bottom panel; the chart makes room. Double-click an edge for the default size." },
+      { target: '[data-name="layout-lock"]', title: "Lock the layout",
+        body: "Click the padlock and nothing can be resized until you click it again. Voice: \"lock the layout\"." },
+    ],
+  },
   // Chats and notifications (premium with the extras)
   {
     id: "premium-chats-notifications",

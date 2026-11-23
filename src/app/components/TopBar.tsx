@@ -30,6 +30,38 @@ import TradeButton from "../trading/TradeButton";
 import { IntervalMenu, DownChevron } from "./IntervalMenu";
 import { intervalName, intervalShort, sortIntervals, removeCustomInterval } from "../lib/intervals";
 import { displaySymbol } from "@/app/lib/symbolDisplay";
+import { usePremiumExtras } from "@/lib/access";
+import { useLayoutLocked, setLayoutLocked } from "./PanelResizer";
+import { registerVoiceCommands } from "../lib/voice/registry";
+
+// The padlock: locks the layout's sizes (no panel, bar or chart edge can be dragged) — premium with the extras
+function LayoutLockButton() {
+  const extras = usePremiumExtras();
+  const locked = useLayoutLocked();
+  // voice: "lock the layout" / "unlock the layout"
+  useEffect(() => {
+    if (!extras) return;
+    registerVoiceCommands("layout-lock", [
+      { id: "layout-lock-sizes", run: () => setLayoutLocked(true) },
+      { id: "layout-unlock-sizes", run: () => setLayoutLocked(false) },
+    ]);
+    return () => registerVoiceCommands("layout-lock", null);
+  }, [extras]);
+  if (!extras) return null;
+  const label = locked ? "Layout locked: click to allow resizing" : "Lock the layout: no resizing";
+  return (
+    <Tip text={label}>
+      <button type="button" className="tv-hdr-btn" aria-label={label} aria-pressed={locked} data-name="layout-lock" onClick={() => setLayoutLocked(!locked)}
+        style={locked ? { color: "var(--tv-color-accent, #7c3aed)" } : undefined}>
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
+          <rect x="8.5" y="13" width="11" height="8.5" rx="1.5" />
+          {locked ? <path d="M10.5 13v-2.5a3.5 3.5 0 0 1 7 0V13" /> : <path d="M10.5 13v-2.5a3.5 3.5 0 0 1 6.8-1.2" />}
+          <circle cx="14" cy="17.2" r="1" fill="currentColor" stroke="none" />
+        </svg>
+      </button>
+    </Tip>
+  );
+}
 
 interface TopBarProps {
   theme: string;
@@ -378,6 +410,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
         <span className="tv-wide-only" style={{ display: "contents" }}>
           <LayoutSetupMenu />
           <LayoutMenu />
+          <LayoutLockButton />
         </span>
 
         <div className="tv-hdr-sep" />

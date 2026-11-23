@@ -22,6 +22,26 @@ function set(next: PanelWidths, save: boolean) {
 }
 if (typeof window !== "undefined") window.addEventListener("storage", e => { if (e.key === KEY) { state = read(); subs.forEach(f => f()); } });
 
+// one side's size set from elsewhere (the chart's edge dragged: the bar next to it gives way)
+export function setPanelWidth(side: keyof PanelWidths, w: number | undefined) {
+  const next = { ...state };
+  if (w === undefined) delete next[side]; else next[side] = Math.round(Math.max(LIMITS[side][0], Math.min(LIMITS[side][1], w)));
+  set(next, true);
+}
+
+// The layout lock (the padlock on the top bar): no panel, bar or chart edge can be resized while it's on.
+// Kept in "tv:layoutLocked", a synced setting.
+const LOCK_KEY = "tv:layoutLocked";
+let locked = (() => { try { return localStorage.getItem(LOCK_KEY) === "1"; } catch { return false; } })();
+const lockSubs = new Set<() => void>();
+export function setLayoutLocked(v: boolean) {
+  locked = v;
+  try { if (v) localStorage.setItem(LOCK_KEY, "1"); else localStorage.removeItem(LOCK_KEY); } catch { /* storage off */ }
+  lockSubs.forEach(f => f());
+}
+if (typeof window !== "undefined") window.addEventListener("storage", e => { if (e.key === LOCK_KEY) { locked = e.newValue === "1"; lockSubs.forEach(f => f()); } });
+export const useLayoutLocked = (): boolean => useSyncExternalStore(f => { lockSubs.add(f); return () => { lockSubs.delete(f); }; }, () => locked, () => false);
+
 const NONE: PanelWidths = {};
 export const usePanelWidths = (): PanelWidths => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => NONE);
 
@@ -29,6 +49,7 @@ export const usePanelWidths = (): PanelWidths => useSyncExternalStore(f => { sub
 // onChange: a layout of its own sizes the panel instead (a Redesign layout: its rectangle), `done` on release
 export default function PanelResizer({ side, current, onChange }: { side: "left" | "right" | "top" | "bottom"; current: number; onChange?: (width: number, done: boolean) => void }) {
   const drag = useRef<{ x: number; w: number } | null>(null);
+  const isLocked = useLayoutLocked();
   const [min, max] = LIMITS[side];
   // (the top bar: its height, dragged at its bottom edge)
   const v = side === "top" || side === "bottom";
@@ -37,6 +58,7 @@ export default function PanelResizer({ side, current, onChange }: { side: "left"
     const w = side === "right" || side === "bottom" ? d.w - (x - d.x) : d.w + (x - d.x);
     return Math.round(Math.max(min, Math.min(max, w)));
   };
+  if (isLocked) return null;
   const apply = (w: number, done: boolean) => (onChange ? onChange(w, done) : set({ ...state, [side]: w }, done));
   return (
     <div role="separator" aria-orientation={v ? "horizontal" : "vertical"} aria-label={side === "right" ? "Resize the side panel" : side === "top" ? "Resize the top bar" : side === "bottom" ? "Resize the bottom panel" : "Resize the drawing toolbar"}

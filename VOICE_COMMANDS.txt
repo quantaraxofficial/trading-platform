@@ -33,6 +33,7 @@ to the AI as before: a second instruction, a question, a date, other wording, or
 - Snapshot: "take a snapshot", "copy the chart image".
 - "Download the chart data".
 - Layouts: "new layout", "save the layout", "open my scalping layout".
+- Layout lock (premium): "lock the layout", "unlock the layout" (stops / allows resizing panels, bars and the chart).
 - Settings: "open chart settings" (each tab).
 
 

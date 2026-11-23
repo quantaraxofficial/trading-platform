@@ -57,7 +57,7 @@ import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVE
 import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
 import ChartEdges from "./components/ChartEdges";
-import PanelResizer, { usePanelWidths } from "./components/PanelResizer";
+import PanelResizer, { usePanelWidths, setPanelWidth, useLayoutLocked } from "./components/PanelResizer";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
 import VoicePanel from "./components/VoicePanel";
 import VoiceBridge from "./components/VoiceBridge";
@@ -1256,6 +1256,7 @@ function AppLayout() {
     return out;
   })();
   const [chartDrag, setChartDrag] = useState<Rect | null>(null);
+  const layoutLocked = useLayoutLocked();
   const areaFit = (() => {
     if (!placed) return null;
     const others = Object.fromEntries((Object.keys(placed) as WidgetId[]).filter(id => widgetsShown[id] && id !== "chart")
@@ -1273,8 +1274,23 @@ function AppLayout() {
   const stretchChart = (r: Rect, done: boolean) => {
     if (!done) { setChartDrag(r); return; }
     setChartDrag(null);
-    if (!placed) return;
-    widgetLayout.set({ custom: true, rects: { ...placed, chart: r }, viewport: { w: viewW, h: viewH }, chartPlaced: true });
+    const area = areaFit;
+    if (!placed || !area) return;
+    // the bar or panel on the side the chart grew into gives way (down to its smallest size)
+    const rects: Partial<Record<WidgetId, Rect>> = { ...placed, chart: r };
+    const pn = placed.panel, lf = placed.left, bt = placed.bottom;
+    if (widgetsShown.panel && r.x + r.w > area.x + area.w + 2 && pn.x < r.x + r.w) {
+      const right = pn.x + pn.w, w = Math.max(240, right - (r.x + r.w));
+      rects.panel = { ...pn, x: right - w, w };
+    }
+    if (widgetsShown.left && r.x < area.x - 2 && lf.x + lf.w > r.x) rects.left = { ...lf, w: Math.max(40, r.x - lf.x) };
+    if (r.y < area.y - 2) { const h = Math.max(42, r.y); setPanelWidth("top", h); if (placed.topbar.y <= 2) rects.topbar = { ...placed.topbar, h }; }
+    if (r.y + r.h > area.y + area.h + 2) setPanelWidth("bottom", Math.max(39, viewH - (r.y + r.h)));
+    if (rects.bottom && bt && rects.panel) {
+      const br = Math.min(bt.x + bt.w, rects.panel.x);
+      if (br - bt.x >= 200) rects.bottom = { ...bt, w: br - bt.x };
+    }
+    widgetLayout.set({ custom: true, rects, viewport: { w: viewW, h: viewH }, chartPlaced: true });
   };
   const unstretchChart = () => {
     if (!placed) return;
@@ -1419,7 +1435,7 @@ function AppLayout() {
         style={extras && floating.chart ? floatBox(floating.chart, { background: "var(--tv-color-pane-bg)" })
           : area ? { position: "fixed", left: area.x, top: area.y, width: area.w, height: area.h, gridColumn: "auto", gridRow: "auto" } : undefined}>
         {extras && floating.chart && <FloatHandles id="chart" rect={floating.chart} label="Chart" />}
-        {extras && !floating.chart && area && !redesign && <ChartEdges rect={area} bounds={{ w: viewW, h: viewH }} onChange={stretchChart} onReset={unstretchChart} />}
+        {extras && !floating.chart && area && !redesign && !layoutLocked && <ChartEdges rect={area} bounds={{ w: viewW, h: viewH }} onChange={stretchChart} onReset={unstretchChart} />}
         {(() => {
           // Layout setup: each chart's cell; the full chart sits in the active one (moved, not
           // remounted, when another chart is clicked), the others are SecondaryCharts
