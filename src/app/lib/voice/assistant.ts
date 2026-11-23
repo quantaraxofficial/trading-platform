@@ -14,6 +14,8 @@
 //               backtest session and clearing all the marks wait for a yes.
 // The state lives here, not in the panel: listening carries on while another panel is open.
 
+import { analyseRange, armAiRange, rangeSpeech } from "../aiRange";
+import { parseLocal } from "./priceHistory";
 import { startTour } from "../tours";
 import { trackFeature } from "@/app/lib/featureUse";
 import { useSyncExternalStore } from "react";
@@ -573,6 +575,25 @@ async function run(intent: Intent, reply?: string, quiet = false, confirmed = fa
       say("Here's a tour of everything TradePilot adds. Press Next to go on, or Escape to stop.");
       startTour("site-guide");
       return;
+    case "ai_range": {
+      // AI range: with times, the range is read at once; without, the tool waits for two clicks on the chart
+      const UNIT = { minute: 60, hour: 3600, day: 86400, week: 604800, month: 2592000, year: 31536000 } as const;
+      const now = Math.floor(Date.now() / 1000);
+      let from = intent.from ? parseLocal(intent.from) : null;
+      let to = intent.to ? parseLocal(intent.to, true) : null;
+      if (intent.span) { to = now; from = now - intent.span.value * UNIT[intent.span.unit]; }
+      if (from != null && to == null) to = now;
+      if (from == null || to == null) {
+        armAiRange(voiceUid);
+        say("Click the start and the end of the range on the chart, then pick a question.");
+        return;
+      }
+      set({ thinking: true });
+      const r = await analyseRange(voiceUid, Math.min(from, to), Math.max(from, to), intent.question || "Explain this price move").catch(() => null);
+      set({ thinking: false });
+      say(r ? rangeSpeech(r, n => String(+n.toPrecision(6))) : "I couldn't read that range just now.");
+      return;
+    }
     case "price_history": {
       // (looked up and worked out here, from the symbol's candles: said even after the AI's own words)
       set({ thinking: true });
@@ -867,6 +888,11 @@ function intentOf(a: any): Intent | null {
     }
     case "sketch_exit": return { kind: "sketch_exit" };
     case "site_tour": return { kind: "site_tour" };
+    case "ai_range": {
+      const date = (v: any) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}( \d{1,2}:\d{2})?$/.test(v.trim()) ? v.trim() : undefined);
+      const span = a.span && Number.isFinite(+a.span.value) && +a.span.value > 0 && ["minute", "hour", "day", "week", "month", "year"].includes(a.span.unit) ? { value: +a.span.value, unit: a.span.unit } : undefined;
+      return { kind: "ai_range", from: date(a.from), to: date(a.to), span };
+    }
     case "price_history": {
       const date = (v: any) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}( \d{1,2}:\d{2})?$/.test(v.trim()) ? v.trim() : undefined);
       const span = a.span && Number.isFinite(+a.span.value) && +a.span.value > 0 && ["minute", "hour", "day", "week", "month", "year"].includes(a.span.unit) ? { value: +a.span.value, unit: a.span.unit } : undefined;

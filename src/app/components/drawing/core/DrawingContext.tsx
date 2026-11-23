@@ -574,6 +574,8 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
     commitDrawings(newDrawings);
     pushToHistory(newDrawings);
     logAction('DRAWING_ADDED', { id: drawing.id, type: drawing.type, points: drawing.points });
+    // (who's waiting for a drawing, e.g. the AI range tool for its date range)
+    window.dispatchEvent(new CustomEvent('tv:drawing-added', { detail: newDrawing }));
   };
 
   // Shapes whose background, until one is picked, is their border colour faded (the tools draw it

@@ -217,6 +217,16 @@ export const TOURS: Tour[] = [
         body: "Move the toolbars and panels anywhere and keep the layout; save it as a template in Settings → Layout." },
     ],
   },
+  // AI range (everyone)
+  {
+    id: "ai-range",
+    title: "Ask the AI about any part of the chart",
+    page: "chart",
+    steps: [
+      { target: '[aria-label="AI range"]', title: "AI range",
+        body: "Click it, then the start and the end of a range on the chart, and pick a question: explain the move, the events behind it, or its technicals, or ask your own. Voice: \"explain the move from Monday 9am to now\"." },
+    ],
+  },
   // News guard (everyone)
   {
     id: "news-guard",

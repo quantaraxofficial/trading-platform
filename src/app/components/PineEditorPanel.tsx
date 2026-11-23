@@ -13,6 +13,7 @@
 // as a commit and pulls script files from one; a script pulled or pushed stays linked to its
 // file, for one-click push / pull.
 
+import { raisePanel, usePanelZ } from "../lib/panelStack";
 import { trackFeature } from "@/app/lib/featureUse";
 import { usePremiumExtras } from "@/lib/access";
 import { useFloating, dockPanel, FLOAT_EVENT } from "../lib/floatingPanels";
@@ -640,6 +641,9 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   const width = dock.width || defaultPineWidth();
   const mode = dock.mode;
   const visible = !dock.collapsed;
+  // (on top of the bottom panel when opened after it, lib/panelStack)
+  const pineZ = usePanelZ("pine");
+  useEffect(() => { if (visible) raisePanel("pine"); }, [visible]);
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault();
     const startX = e.clientX, startW = width;
@@ -1005,6 +1009,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   const fl = extras ? floatingNow.pine : undefined;
   return (
     <div ref={panelRef} data-testid="pine-panel" data-dock={mode} data-float-src="pine"
+      onPointerDownCapture={() => raisePanel("pine")}
       onDoubleClick={e => {
         // (a double-click on an empty part of its header pops it out, or puts it back)
         const t = e.target as HTMLElement;
@@ -1015,7 +1020,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
       style={fl ? { ...floatBox(fl), display: visible ? "flex" : "none", flexDirection: "column", background: p.bg, color: p.text,
           fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif" } : {
         position: "fixed", top: 0, bottom: 0, right: 0, width: full ? "100vw" : width, maxWidth: "100vw",
-        display: visible ? "flex" : "none", flexDirection: "column", background: p.bg, color: p.text, zIndex: 2100,
+        display: visible ? "flex" : "none", flexDirection: "column", background: p.bg, color: p.text, zIndex: pineZ,
         boxShadow: split ? "none" : isDark ? "-1px 0 0 #2a2e39" : "-1px 0 0 #ebebeb",
         borderLeft: split ? `4px solid var(--tv-color-gap)` : "none",
         fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif",

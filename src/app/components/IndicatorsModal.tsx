@@ -12,6 +12,7 @@ import {
   ADD_SCRIPT_EVENT, getScript, listScripts, profileUrl, searchPeople, initials, type PublishedScript, type ScriptScope, type SearchPerson,
 } from "../community/social";
 import { COMMUNITY_SCRIPTS, COMMUNITY_LICENSE } from "../lib/communityScripts";
+import { BUILTIN_STRATEGIES } from "../lib/builtinStrategies";
 
 interface IndicatorsModalProps {
   onClose: () => void;
@@ -223,7 +224,9 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
                     </a>
                   ))
               ) : source === "builtin" ? (
-                kind === "strategy" ? <Note>{empty.builtin}</Note> : builtins.map((ind, i) => (
+                kind === "strategy" ? BUILTIN_STRATEGIES.filter(p => !q || p.name.toLowerCase().includes(q)).map(p => (
+                  <IndicatorRowItem key={p.file} ind={p.name} onSelect={() => onSelect?.(p.name)} isFav={favorites.includes(p.name)} onToggleFavorite={() => toggleFavorite(p.name)} />
+                )) : builtins.map((ind, i) => (
                   <IndicatorRowItem key={ind + i} ind={ind} onSelect={() => onSelect?.(ind)} isFav={favorites.includes(ind)} onToggleFavorite={() => toggleFavorite(ind)} />
                 ))
               ) : source === "editors" ? (

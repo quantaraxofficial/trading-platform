@@ -13,6 +13,7 @@ import { runPineOffThread } from "../../lib/pineRunner";
 import { VolumeProfileVR, DEFAULT_VP, type VolumeProfileSettings } from "../chartPrimitives/VolumeProfileVR";
 import { builtinScriptKey, scriptDefault } from "../../lib/scriptTemplates";
 import { COMMUNITY_SCRIPTS, communityScriptByName } from "../../lib/communityScripts";
+import { BUILTIN_STRATEGIES } from "../../lib/builtinStrategies";
 
 export const VOLUME_PROFILE_VR = "Volume Profile Visible Range";
 // Indicators the chart draws natively (not through Pine)
@@ -25,7 +26,7 @@ BUILTIN_SCRIPTS.filter((s) => s.type === "indicator" && !NATIVE.has(s.name)).for
 // Every indicator this hook can add, for the Indicators dialog
 export const PINE_INDICATOR_NAMES = [...Object.keys(CATALOG), VOLUME_PROFILE_VR].sort((a, b) => a.localeCompare(b));
 // Community scripts (Editors' picks, open source): their code is fetched the first time one is used
-const COMMUNITY = new Set(COMMUNITY_SCRIPTS.map((s) => s.name));
+const COMMUNITY = new Set([...COMMUNITY_SCRIPTS, ...BUILTIN_STRATEGIES].map((s) => s.name));
 export const isPineIndicator = (name: string) => name === VOLUME_PROFILE_VR || !!CATALOG[name] || COMMUNITY.has(name);
 const codeLoads = new Map<string, Promise<string | null>>();
 export function loadIndicatorCode(name: string): Promise<string | null> {

@@ -1,0 +1,9 @@
+//@version=5
+// TradePilot built-in strategy: Volatility expansion-close strategy
+strategy("Volatility expansion-close strategy", overlay=true, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
+length = input.int(5, "Length")
+numATRs = input.float(0.75, "ATR mult")
+atrs = ta.sma(ta.tr, length) * numATRs
+if not na(close[length])
+    strategy.entry("VltClsLE", strategy.long, stop=close + atrs)
+    strategy.entry("VltClsSE", strategy.short, stop=close - atrs)

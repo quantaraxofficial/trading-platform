@@ -1,0 +1,16 @@
+//@version=5
+// TradePilot built-in strategy: MACD strategy
+strategy("MACD strategy", overlay=false, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
+fastLength = input.int(12, "Fast length")
+slowlength = input.int(26, "Slow length")
+MACDLength = input.int(9, "MACD length")
+MACD = ta.ema(close, fastLength) - ta.ema(close, slowlength)
+aMACD = ta.ema(MACD, MACDLength)
+delta = MACD - aMACD
+plot(MACD, "MACD", color=color.blue)
+plot(aMACD, "Signal", color=color.orange)
+plot(delta, "Histogram", style=plot.style_columns, color=delta >= 0 ? color.new(color.teal, 40) : color.new(color.red, 40))
+if ta.crossover(delta, 0)
+    strategy.entry("MacdLE", strategy.long)
+if ta.crossunder(delta, 0)
+    strategy.entry("MacdSE", strategy.short)

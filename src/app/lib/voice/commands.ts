@@ -28,6 +28,7 @@ export type Intent =
   | { kind: "site_tour" }
   // what a symbol did: its price at a moment, or its move over a period (lib/voice/priceHistory)
   | { kind: "price_history"; symbol?: string; at?: string; from?: string; to?: string; span?: { value: number; unit: "minute" | "hour" | "day" | "week" | "month" | "year" } }
+  | { kind: "ai_range"; from?: string; to?: string; span?: { value: number; unit: "minute" | "hour" | "day" | "week" | "month" | "year" }; question?: string }
   | { kind: "indicator"; name: string; remove?: boolean }
   | { kind: "chart_type"; type: string; label: string }
   | { kind: "replay"; date?: string; random?: boolean }

@@ -57,7 +57,9 @@ import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVE
 import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
 import ChartEdges from "./components/ChartEdges";
+import { raisePanel, usePanelZ } from "./lib/panelStack";
 import NewsGuardDialog from "./components/NewsGuardDialog";
+import AiRangeOverlay from "./components/AiRangeOverlay";
 import PropGuardPanel, { PropGuardTracker, PropWarnDialog } from "./components/PropGuardPanel";
 import PanelResizer, { usePanelWidths, setPanelWidth, useLayoutLocked } from "./components/PanelResizer";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
@@ -1230,7 +1232,11 @@ function AppLayout() {
   }, []);
   // The bottom panel's height follows its content (date ranges, Strategy Tester, trading panel)
   const footerRef = useRef<HTMLElement | null>(null);
+  // The bottom panel opened (a tab like the Strategy report: it grows) goes above the Pine Editor (lib/panelStack)
+  const bottomZ = usePanelZ("bottom");
+  const lastBottomH = useRef(0);
   const [bottomH, setBottomH] = useState(0);
+  useEffect(() => { if (bottomH > lastBottomH.current + 40) raisePanel("bottom"); lastBottomH.current = bottomH; }, [bottomH]);
   useEffect(() => {
     const el = footerRef.current;
     if (!el) return;
@@ -1575,8 +1581,9 @@ function AppLayout() {
       )}
 
       <footer className={styles.bottomPanel} data-widget="bottom" data-float-src="bottom" ref={footerRef}
+        onPointerDownCapture={() => raisePanel("bottom")}
         style={extras && !app && floating.bottom ? floatBox(floating.bottom, { background: "var(--tv-color-pane-bg)", display: "flex", flexDirection: "column" })
-          : app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : { position: "relative", ...widgetStyle("bottom") }}>
+          : app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : { position: "relative", zIndex: bottomZ, ...widgetStyle("bottom") }}>
         {extras && !app && floating.bottom && <FloatHandles id="bottom" rect={floating.bottom} label="Bottom panel" />}
         {extras && !app && !floating.bottom && <PanelResizer side="bottom" current={bottomH || 39} />}
         <BottomPanel theme={theme} interval={selectedInterval} />
@@ -1652,6 +1659,7 @@ function AppLayout() {
       <NewsGuardDialog />
       <PropGuardTracker />
       <PropWarnDialog />
+      <AiRangeOverlay />
 
       {showAlertModal && (
         <CreateAlertModal

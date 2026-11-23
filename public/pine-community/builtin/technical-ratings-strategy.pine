@@ -1,0 +1,18 @@
+//@version=5
+// TradePilot built-in strategy: Technical ratings strategy
+strategy("Technical ratings strategy", overlay=false, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
+// A simplified technical rating: moving averages and oscillators voting, -1 (strong sell) to +1 (strong buy)
+threshold = input.float(0.5, "Strong rating at")
+f(src) => src > 0 ? 1 : src < 0 ? -1 : 0
+maVotes = f(close - ta.sma(close, 10)) + f(close - ta.sma(close, 20)) + f(close - ta.sma(close, 50)) + f(close - ta.ema(close, 10)) + f(close - ta.ema(close, 20)) + f(close - ta.ema(close, 50))
+rsi = ta.rsi(close, 14)
+[m, s, h] = ta.macd(close, 12, 26, 9)
+oscVotes = (rsi < 30 and rsi > rsi[1] ? 1 : rsi > 70 and rsi < rsi[1] ? -1 : 0) + f(m - s) + f(ta.mom(close, 10) - ta.mom(close, 10)[1])
+rating = (maVotes / 6 + oscVotes / 3) / 2
+plot(rating, "Rating", style=plot.style_columns, color=rating > 0 ? color.teal : color.red)
+hline(threshold)
+hline(-threshold)
+if rating > threshold
+    strategy.entry("Long", strategy.long)
+if rating < -threshold
+    strategy.entry("Short", strategy.short)

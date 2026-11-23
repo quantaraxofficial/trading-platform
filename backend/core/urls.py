@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -13,6 +13,8 @@ urlpatterns = [
     path('news/', news.symbol_news, name='symbol_news'),
     # Voice assistant (premium accounts): what's said, answered by an AI (core/voice.py)
     path('voice/ask/<str:uid>/', voice.ask, name='voice_ask'),
+    # AI range: a stretch of the chart analysed (core/ai_range.py)
+    path('ai/range/<str:uid>/', ai_range.ai_range, name='ai_range'),
     path('user/<str:uid>/', views.get_user_data, name='get_user_data'),
     path('plan/', views.plan, name='plan'),
     path('templates/<str:uid>/', views.manage_templates, name='manage_templates'),

@@ -3,7 +3,9 @@
 // from /pine-community/<file>; this list names each one's author and where it was published.
 
 // calcBars: a heavy script runs on the last this many bars by default (Settings → Calculated bars)
-export interface CommunityScript { name: string; author: string; file: string; url: string; kind: "indicator" | "strategy"; calcBars?: number }
+import { BUILTIN_STRATEGIES } from "./builtinStrategies";
+
+export interface CommunityScript { name: string; author: string; file: string; url: string; kind: "indicator" | "strategy"; calcBars?: number; builtin?: boolean }
 
 export const COMMUNITY_LICENSE = "Mozilla Public License 2.0";
 
@@ -85,4 +87,5 @@ export const COMMUNITY_SCRIPTS: CommunityScript[] = [
   {"name":"DMI Modified Zero-Cross + MA Confluence Strategy","author":"cryptosquanch","file":"cf76d9f31763a6a0df4fbda3270473fe.pine","url":"https://www.tradingview.com/script/Kzm61gyX-DMI-Modified-Zero-Cross-MA-Confluence-Strategy/","kind":"strategy"},
 ];
 
-export const communityScriptByName = (name: string) => COMMUNITY_SCRIPTS.find((s) => s.name === name);
+// (and the built-in strategies, lib/builtinStrategies: loaded the same way)
+export const communityScriptByName = (name: string) => COMMUNITY_SCRIPTS.find((s) => s.name === name) || BUILTIN_STRATEGIES.find((s) => s.name === name);

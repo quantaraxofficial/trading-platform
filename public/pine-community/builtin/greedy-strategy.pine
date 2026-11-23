@@ -1,0 +1,26 @@
+//@version=5
+// TradePilot built-in strategy: Greedy strategy
+strategy("Greedy strategy", overlay=true, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
+tp = input.int(10, "Take profit (ticks)", minval=1)
+upGap = open > high[1]
+dnGap = open < low[1]
+dn = strategy.position_size < 0 and open > close
+up = strategy.position_size > 0 and open < close
+if upGap
+    strategy.entry("GapUp", strategy.long, stop=high[1])
+else
+    strategy.cancel("GapUp")
+if dn
+    strategy.entry("Dn", strategy.short, stop=close)
+else
+    strategy.cancel("Dn")
+if dnGap
+    strategy.entry("GapDn", strategy.short, stop=low[1])
+else
+    strategy.cancel("GapDn")
+if up
+    strategy.entry("Up", strategy.long, stop=close)
+else
+    strategy.cancel("Up")
+strategy.exit("XL", from_entry="GapUp", profit=tp)
+strategy.exit("XS", from_entry="GapDn", profit=tp)

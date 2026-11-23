@@ -1,0 +1,36 @@
+//@version=5
+// TradePilot built-in strategy: Keltner channels strategy
+strategy("Keltner channels strategy", overlay=true, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
+length = input.int(20, "Length", minval=1)
+mult = input.float(2.0, "Multiplier")
+src = input.source(close, "Source")
+useEma = input.bool(true, "Use exponential MA")
+ma = useEma ? ta.ema(src, length) : ta.sma(src, length)
+rangema = ta.ema(ta.tr, length)
+upper = ma + rangema * mult
+lower = ma - rangema * mult
+plot(upper, "Upper", color=color.blue)
+plot(ma, "Basis", color=color.orange)
+plot(lower, "Lower", color=color.blue)
+crossUpper = ta.crossover(src, upper)
+crossLower = ta.crossunder(src, lower)
+var float bprice = na
+var float sprice = na
+bprice := crossUpper ? high + syminfo.mintick : nz(bprice[1])
+sprice := crossLower ? low - syminfo.mintick : nz(sprice[1])
+var bool crossBcond = false
+var bool crossScond = false
+if crossUpper
+    crossBcond := true
+if crossLower
+    crossScond := true
+cancelBcond = crossBcond and (src < ma or high >= bprice)
+cancelScond = crossScond and (src > ma or low <= sprice)
+if cancelBcond
+    strategy.cancel("KltChLE")
+if crossUpper
+    strategy.entry("KltChLE", strategy.long, stop=bprice)
+if cancelScond
+    strategy.cancel("KltChSE")
+if crossLower
+    strategy.entry("KltChSE", strategy.short, stop=sprice)

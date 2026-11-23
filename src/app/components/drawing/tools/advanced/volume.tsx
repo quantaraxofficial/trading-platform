@@ -1,4 +1,6 @@
 import React from 'react';
+import { chartSettings } from '../../../../lib/chartSettings';
+import { withAlpha } from '../../../../lib/chartBackgroundImage';
 import { Group, Line, Rect, Shape, Text } from 'react-konva';
 import { RenderCtx, Pt, FAR } from './MultiPointTool';
 
@@ -76,7 +78,13 @@ export const VP_DEFAULTS: VpSettings = {
 // The drawing's settings over the defaults (the anchored profile sits on the right by default)
 export function vpOf(d: any, type?: string): VpSettings {
   const v = d?.vp || {};
-  const base: VpSettings = { ...VP_DEFAULTS, ...((type ?? d?.type) === 'anchored_volume_profile' ? { placement: 'right' as const, boxColor: 'rgba(38, 198, 218, 0.05)' } : {}) };
+  // (bar colours not picked follow the candles', so a theme from Settings → Canvas recolours them)
+  const candle = chartSettings.get().candle;
+  const themed = candle?.upColor && candle?.downColor ? {
+    upColor: withAlpha(candle.upColor, 0.25), downColor: withAlpha(candle.downColor, 0.25),
+    vaUpColor: withAlpha(candle.upColor, 0.7), vaDownColor: withAlpha(candle.downColor, 0.7),
+  } : {};
+  const base: VpSettings = { ...VP_DEFAULTS, ...themed, ...((type ?? d?.type) === 'anchored_volume_profile' ? { placement: 'right' as const, boxColor: withAlpha(candle?.upColor || 'rgb(38, 198, 218)', 0.05) } : {}) };
   const line = (k: 'vah' | 'val' | 'poc' | 'devPoc' | 'devVa') => ({ ...base[k], ...(v[k] || {}) });
   return { ...base, ...v, vah: line('vah'), val: line('val'), poc: line('poc'), devPoc: line('devPoc'), devVa: line('devVa') };
 }

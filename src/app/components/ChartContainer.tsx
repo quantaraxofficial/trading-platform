@@ -1,5 +1,7 @@
 "use client";
 
+import { useVolumeColors, volumeColors } from "../lib/volumeColors";
+import { withAlpha } from "../lib/chartBackgroundImage";
 import { barEnd as blockBarEnd } from "../lib/barBlocks";
 import { useEffect, useRef, useState, useCallback, useMemo, forwardRef, useSyncExternalStore, startTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -2169,7 +2171,13 @@ export default function ChartContainer({
     return style;
   }
 
-  const [volumeConfig, setVolumeConfig] = useState({ upColor: 'rgba(38, 166, 154, 0.5)', downColor: 'rgba(239, 83, 80, 0.5)', maColor: '#2962ff' });
+  // (lib/volumeColors: the candles' colours at half opacity, following the theme, unless set by hand)
+  const volStore = useVolumeColors();
+  const volumeConfig = useMemo(() => (volStore.custom
+    ? { upColor: volStore.upColor, downColor: volStore.downColor, maColor: volStore.maColor }
+    : { upColor: withAlpha(candleColors.upColor, 0.5), downColor: withAlpha(candleColors.downColor, 0.5), maColor: volStore.maColor }),
+    [volStore, candleColors.upColor, candleColors.downColor]);
+  const setVolumeConfig = (c: { upColor: string; downColor: string; maColor: string }) => volumeColors.set({ ...c, custom: true });
   const volumeConfigRef = useRef(volumeConfig);
   useEffect(() => { volumeConfigRef.current = volumeConfig; }, [volumeConfig]);
 

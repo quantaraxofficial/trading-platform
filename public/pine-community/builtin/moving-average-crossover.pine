@@ -1,0 +1,18 @@
+//@version=5
+// TradePilot built-in strategy: Moving average crossover
+strategy("Moving average crossover", overlay=true, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
+length = input.int(9, "Length")
+confirmBars = input.int(1, "Confirm bars")
+price = close
+ma = ta.sma(price, length)
+plot(ma, "MA", color=color.orange)
+bcond = price > ma
+var int bcount = 0
+bcount := bcond ? bcount + 1 : 0
+if bcount == confirmBars
+    strategy.entry("MACrossLE", strategy.long)
+scond = price < ma
+var int scount = 0
+scount := scond ? scount + 1 : 0
+if scount == confirmBars
+    strategy.entry("MACrossSE", strategy.short)

@@ -1,0 +1,13 @@
+//@version=5
+// TradePilot built-in strategy: Consecutive up/down strategy
+strategy("Consecutive up/down strategy", overlay=true, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
+consecutiveBarsUp = input.int(3, "Bars up", minval=1)
+consecutiveBarsDown = input.int(3, "Bars down", minval=1)
+var int ups = 0
+var int dns = 0
+ups := close > close[1] ? ups + 1 : 0
+dns := close < close[1] ? dns + 1 : 0
+if ups >= consecutiveBarsUp
+    strategy.entry("ConsUpLE", strategy.long)
+if dns >= consecutiveBarsDown
+    strategy.entry("ConsDnSE", strategy.short)

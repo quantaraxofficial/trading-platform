@@ -18,7 +18,7 @@ const UNIT: Record<SpanUnit, number> = { minute: 60, hour: 3600, day: 86400, wee
 const FRAMES: [string, number][] = [["1min", 60], ["5min", 300], ["15min", 900], ["1h", 3600], ["4h", 14400], ["1day", 86400], ["1week", 604800]];
 
 // "2024-03-05" / "2024-03-05 10:30" in the trader's time zone → unix seconds (a date alone: its start)
-function parseLocal(s: string | undefined, endOfDay = false): number | null {
+export function parseLocal(s: string | undefined, endOfDay = false): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec((s ?? "").trim());
   if (!m) return null;
   const [, y, mo, d, h, mi] = m;

@@ -4,6 +4,9 @@
 // for the active tool, a flyout arrow that appears on hover, and separators between the tool
 // groups, the zoom tools, the drawing modes and Remove objects.
 
+import { AiSparkIcon } from "./AiRangeOverlay";
+import { armAiRange, disarmAiRange, useAiRange } from "../lib/aiRange";
+import { useAuth as useAuthForAi } from "@/context/AuthContext";
 import TelegramSettingsDialog, { TelegramIcon } from "./TelegramSettingsDialog";
 import { TvToolIcon } from "./icons/tvToolIcons";
 import { ADVANCED_TOOLS, TOOLBAR_SECTIONS } from "./drawing/tools/advanced/registry";
@@ -126,6 +129,8 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
   // How many Zoom In steps can be undone; Zoom Out only shows while there are some (as on TradingView)
   const [zoomDepth, setZoomDepth] = useState(0);
   const [telegramOpen, setTelegramOpen] = useState(false);
+  const aiRange = useAiRange();
+  const { user: authUser } = useAuthForAi();
   useEffect(() => {
     setZoomDepth(((window as any).__zoomStack || []).length);
     const onDepth = (e: Event) => setZoomDepth((e as CustomEvent<number>).detail || 0);
@@ -437,6 +442,14 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
 
       <div className="tv-lt-sep" />
 
+      {/* AI range (as on TradingView): click the start and the end of a range, then ask about it (lib/aiRange) */}
+      {button('ai_range', {
+        icon: <AiSparkIcon size={icon} />,
+        tip: 'AI range',
+        active: aiRange.armed,
+        onClick: () => (aiRange.armed ? disarmAiRange() : armAiRange(authUser?.uid || null)),
+        label: 'AI range',
+      })}
       {button('measure', {
         icon: <TVMeasureIcon size={icon} />,
         tip: <Hinted name="Measure" hint={<><TipKey>Shift</TipKey>+ Click on the chart</>} />,

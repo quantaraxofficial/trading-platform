@@ -8,6 +8,8 @@
 // (e.g. on another computer) and reloads with them; the imported settings also become a template. Canvas → Background image puts a photo behind the
 // candles.
 
+import { useVolumeColors, volumeColors } from "../lib/volumeColors";
+import { withAlpha } from "../lib/chartBackgroundImage";
 import { trackFeature } from "@/app/lib/featureUse";
 import { usePremiumExtras } from '@/lib/access';
 import SharedSettingsDialog from './SharedSettingsDialog';
@@ -159,6 +161,21 @@ function Dropdown({ c, label, value, options, onChange, width = 150, disabled, m
 const multiText = (labels: string[]) => (labels.length ? labels.map((l, i) => (i ? l.toLowerCase() : l)).join(', ') : 'Hidden');
 
 // Colour swatches: a plain colour, or a colour with its line (thickness / style)
+// The volume bars' colours (lib/volumeColors): the candles' (following the theme) until picked here
+function VolumeColorControls({ c, up, down }: { c: any; up?: string; down?: string }) {
+  const v = useVolumeColors();
+  const upC = v.custom ? v.upColor : withAlpha(up || "#089981", 0.5), downC = v.custom ? v.downColor : withAlpha(down || "#f23645", 0.5);
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+      <Swatch c={c} label="Volume up color" color={upC} onChange={col => volumeColors.set({ custom: true, upColor: col, downColor: downC })} />
+      <Swatch c={c} label="Volume down color" color={downC} onChange={col => volumeColors.set({ custom: true, upColor: upC, downColor: col })} />
+      {v.custom
+        ? <button type="button" onClick={() => volumeColors.matchCandles()} style={{ background: "none", border: 0, padding: 0, color: c.muted, textDecoration: "underline", cursor: "pointer", fontSize: 13 }}>Match candles</button>
+        : <span style={{ fontSize: 12, color: c.muted }}>Following the candles</span>}
+    </span>
+  );
+}
+
 function Swatch({ c, color, onChange, label, disabled, line, onLine, wide, split }: {
   c: Colors; color: string; onChange: (v: string) => void; label: string; disabled?: boolean; wide?: boolean;
   line?: { width: number; style: string }; onLine?: (l: { width?: number; style?: string }) => void; split?: [string, string];
@@ -559,6 +576,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
       display={multiText(wmOpts.filter(o => (wm as any)[o.value]).map(o => o.label)).replace(/^Hidden$/, 'Hidden')}
       multi={{ checked: wm as any, toggle: k => set({ watermark: { ...wm, [k]: !(wm as any)[k] } }) }} />,
       <Swatch key="wmc" c={c} label="Watermark color" color={s.watermarkColor} onChange={col => set({ watermarkColor: col })} />)}
+    {row(173, 'Volume', <VolumeColorControls key="vol" c={c} up={s.candle?.upColor} down={s.candle?.downColor} />)}
     {extras && <>
     {section('Font')}
     {row(173, 'Site font', <Dropdown key="sf" c={c} label="Site font" value={s.siteFont || 'default'} width={180}

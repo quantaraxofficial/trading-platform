@@ -69,17 +69,12 @@ export default function FavoritesToolbar() {
   // The toolbar floats over the whole page (as on TradingView): window coordinates, kept
   // inside the window. Positions saved before were relative to the chart area.
   const [mounted, setMounted] = useState(false);
-  // (and off the drawing toolbar and the header: over them it took their clicks, e.g. a position
-  // saved at the window's left edge covered the Trend line button)
+  // (anywhere on the screen, over the top bar and the drawing toolbar too: only kept inside the window)
   const clamp = useCallback((p: { x: number; y: number }) => {
     const w = toolbarRef.current?.offsetWidth ?? 120, h = toolbarRef.current?.offsetHeight ?? 36;
-    const lt = document.querySelector('[data-left-toolbar]')?.getBoundingClientRect();
-    const hd = document.querySelector('header')?.getBoundingClientRect();
-    const minX = lt && lt.width > 0 ? lt.right + 4 : 0;
-    const minY = hd && hd.height > 0 ? hd.bottom + 4 : 0;
     return {
-      x: Math.max(minX, Math.min(window.innerWidth - w, p.x)),
-      y: Math.max(minY, Math.min(window.innerHeight - h, p.y)),
+      x: Math.max(0, Math.min(window.innerWidth - w, p.x)),
+      y: Math.max(0, Math.min(window.innerHeight - h, p.y)),
     };
   }, []);
   useEffect(() => {
