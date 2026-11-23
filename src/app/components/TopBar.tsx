@@ -50,7 +50,7 @@ function LayoutLockButton() {
   if (!extras) return null;
   const label = locked ? "Layout locked: click to allow resizing" : "Lock the layout: no resizing";
   return (
-    <Tip text={label}>
+    <Tip text={label} placement="bottom">
       <button type="button" className="tv-hdr-btn" aria-label={label} aria-pressed={locked} data-name="layout-lock" onClick={() => setLayoutLocked(!locked)}
         style={locked ? { color: "var(--tv-color-accent, #7c3aed)" } : undefined}>
         <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
