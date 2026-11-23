@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
 import type * as Monaco from "monaco-editor";
-import { setupPine, attachReferenceClicks, PINE_LANG, PINE_THEME_DARK, PINE_THEME_LIGHT, PINE_FONT } from "./pineLanguage";
+import { setupPine, attachReferenceClicks, PINE_LANG, PINE_THEME_DARK, PINE_THEME_LIGHT, PINE_FONT, siteEditorTheme } from "./pineLanguage";
 import type { PineEditorSettings } from "./pineStore";
 import type { PineScriptError } from "../../lib/pineScriptEngine";
 import { collab, useCollabActive } from "../../lib/collab/session";
@@ -137,6 +137,18 @@ export default function PineMonaco({ value, language = "pine", onChange, onCurso
       showProblems: () => { editor.focus(); editor.trigger("pine", "editor.action.marker.next", null); },
     });
   };
+  // a site theme (Settings → Canvas): the editor follows it, also when it's changed while open
+  const [siteTheme, setSiteTheme] = useState<string | null>(null);
+  useEffect(() => {
+    const monaco = monacoRef.current;
+    if (!mounted || !monaco) return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const apply = () => { const name = siteEditorTheme(monaco, isDark); setSiteTheme(name); if (name) monaco.editor.setTheme(name); };
+    apply();
+    const obs = new MutationObserver(() => { clearTimeout(t); t = setTimeout(apply, 50); });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-site-theme", "style"] });
+    return () => { obs.disconnect(); clearTimeout(t); };
+  }, [mounted, isDark]);
   useEffect(() => () => { disposers.current.forEach(d => d.dispose()); disposers.current = []; }, []);
 
   // Compile errors → markers (squiggles, overview ruler, minimap)
@@ -196,7 +208,7 @@ export default function PineMonaco({ value, language = "pine", onChange, onCurso
       `}</style>
       <Editor
         language={monacoLanguageFor(language, PINE_LANG)}
-        theme={isDark ? PINE_THEME_DARK : PINE_THEME_LIGHT}
+        theme={siteTheme || (isDark ? PINE_THEME_DARK : PINE_THEME_LIGHT)}
         defaultValue={value}
         onChange={handleChange}
         beforeMount={beforeMount}

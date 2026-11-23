@@ -1247,6 +1247,12 @@ function AppLayout() {
     if (panelWidths.top && out.topbar.y <= 2) out.topbar = { ...out.topbar, h: Math.max(out.topbar.h, panelWidths.top) };
     const sb = out.sidebar, pn = out.panel;
     if (widgetsShown.sidebar && sb.x > viewW / 2 && pn.x < sb.x && pn.x + pn.w > sb.x) out.panel = { ...pn, w: sb.x - pn.x };
+    // the bottom bar gives way to a side panel or toolbar made wider, like the chart
+    const bt = out.bottom, p2 = out.panel, lf = out.left;
+    let bx = bt.x, br = bt.x + bt.w;
+    if (widgetsShown.panel && p2.x > viewW / 2 && p2.x < br && p2.x + p2.w > bt.x) br = Math.min(br, p2.x);
+    if (widgetsShown.left && lf.x < viewW / 2 && lf.x + lf.w > bx && lf.x <= bx + 4) bx = Math.max(bx, lf.x + lf.w);
+    if (br - bx >= 200 && (bx !== bt.x || br !== bt.x + bt.w)) out.bottom = { ...bt, x: bx, w: br - bx };
     return out;
   })();
   const [chartDrag, setChartDrag] = useState<Rect | null>(null);

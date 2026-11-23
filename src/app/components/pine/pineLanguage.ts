@@ -367,3 +367,34 @@ export function attachReferenceClicks(editor: Monaco.editor.IStandaloneCodeEdito
     }
   });
 }
+
+// A site theme picked in Settings → Canvas: the editor takes its background, text and highlight colours
+// (read from the page's CSS variables; Monaco needs plain hex). null: no site theme, the classic look.
+export const PINE_THEME_SITE = "pine-site";
+function cssHex(name: string): string | null {
+  const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  if (!raw) return null;
+  const c = document.createElement("canvas").getContext("2d");
+  if (!c) return null;
+  c.fillStyle = "#000"; c.fillStyle = raw;
+  const v = String(c.fillStyle);
+  if (v.startsWith("#")) return v;
+  const m = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([\d.]+))?/.exec(v);
+  if (!m) return null;
+  const h = (n: number) => n.toString(16).padStart(2, "0");
+  return `#${h(+m[1])}${h(+m[2])}${h(+m[3])}${m[4] !== undefined ? h(Math.round(+m[4] * 255)) : ""}`;
+}
+export function siteEditorTheme(monaco: typeof Monaco, isDark: boolean): string | null {
+  if (typeof document === "undefined" || !document.documentElement.hasAttribute("data-site-theme")) return null;
+  const bg = cssHex("--tv-color-pane-bg");
+  if (!bg) return null;
+  const text = cssHex("--tv-color-text"), muted = cssHex("--tv-color-text-muted"), hover = cssHex("--tv-color-item-hover"), accent = cssHex("--tv-color-accent");
+  const colors: Record<string, string> = { ...(isDark ? DARK_COLORS : LIGHT_COLORS), "editor.background": bg, "editorGutter.background": bg, "minimap.background": bg };
+  if (text) colors["editor.foreground"] = text;
+  if (muted) colors["editorLineNumber.foreground"] = muted;
+  if (text) colors["editorLineNumber.activeForeground"] = text;
+  if (hover) { colors["editor.lineHighlightBackground"] = hover; colors["editor.lineHighlightBorder"] = hover; }
+  if (accent && accent.length === 7) colors["editor.selectionBackground"] = accent + "55";
+  monaco.editor.defineTheme(PINE_THEME_SITE, { base: isDark ? "vs-dark" : "vs", inherit: true, rules: isDark ? DARK_TOKENS : LIGHT_TOKENS, colors });
+  return PINE_THEME_SITE;
+}
