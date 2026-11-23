@@ -79,7 +79,7 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
     { href: '/profile', label: 'Your profile', icon: <UserIcon className="w-4 h-4" />, name: 'account-menu-profile' },
     { href: '/analytics', label: 'Analytics', icon: <BarChart3 className="w-4 h-4" />, name: 'account-menu-analytics' },
     { href: '/analytics?view=backtests', label: 'Backtesting analytics', icon: <FlaskConical className="w-4 h-4" />, name: 'account-menu-backtests' },
-    ...(extras ? [{ href: '/leaderboard', label: 'Leaderboard and people search', icon: <Trophy className="w-4 h-4" />, name: 'account-menu-leaderboard' }] : []),
+    ...(extras ? [{ href: '/leaderboard', label: 'Leaderboard', icon: <Trophy className="w-4 h-4 shrink-0" />, name: 'account-menu-leaderboard' }] : []),
     { href: '/chart', label: 'Open the chart', icon: <LineChart className="w-4 h-4" />, name: 'account-menu-chart' },
   ];
 
@@ -116,7 +116,7 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
             </button>
           )}
           {items.map(i => (
-            <a key={i.href} href={i.href} role="menuitem" data-name={i.name} className="flex items-center gap-3 px-4 py-2.5 text-purple-200 hover:text-white hover:bg-purple-800/30 transition-colors">
+            <a key={i.href} href={i.href} role="menuitem" data-name={i.name} className="flex items-center gap-3 px-4 py-2.5 text-purple-200 hover:text-white hover:bg-purple-800/30 transition-colors whitespace-nowrap [&>svg]:shrink-0">
               {i.icon}{i.label}
             </a>
           ))}
