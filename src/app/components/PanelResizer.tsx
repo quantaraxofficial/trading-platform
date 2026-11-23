@@ -46,7 +46,8 @@ export default function PanelResizer({ side, current, onChange }: { side: "left"
       onPointerUp={e => { if (drag.current) { apply(widthAt(v ? e.clientY : e.clientX), true); drag.current = null; } }}
       onPointerCancel={() => { drag.current = null; if (!onChange) set(read(), false); }}
       onDoubleClick={() => { if (onChange) { onChange(side === "right" ? 320 : side === "top" ? 42 : 56, true); return; } const next = { ...state }; delete next[side]; set(next, true); }}
-      style={v ? { position: "absolute", left: 0, right: 0, bottom: -3, height: 6, cursor: "ns-resize", zIndex: 30 }
-        : { position: "absolute", top: 0, bottom: 0, [side === "right" ? "left" : "right"]: -3, width: 6, cursor: "ew-resize", zIndex: 30 }} />
+      // (inside the panel's own edge: a panel clips what sticks out of it)
+      style={v ? { position: "absolute", left: 0, right: 0, bottom: 0, height: 6, cursor: "ns-resize", zIndex: 3000 }
+        : { position: "absolute", top: 0, bottom: 0, [side === "right" ? "left" : "right"]: 0, width: 6, cursor: "ew-resize", zIndex: 3000 }} />
   );
 }
