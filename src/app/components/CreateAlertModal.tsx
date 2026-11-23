@@ -6,7 +6,8 @@
 // "Oops. This is replay mode" instead.
 
 import { useAuth } from '@/context/AuthContext';
-import { telegramStatus, telegramLink, telegramCheck, telegramTest, telegramUnlink, type TelegramStatus } from '../lib/telegramAlerts';
+import { telegramStatus, seenLinked, type TelegramStatus } from '../lib/telegramAlerts';
+import TelegramSettingsDialog from './TelegramSettingsDialog';
 import { trackFeature } from "@/app/lib/featureUse";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -188,6 +189,7 @@ function AlertDialog({ onClose, theme, symbol: chartSymbol = 'XAUUSD', initialPr
               <div style={label}>Notifications</div>
               <button type="button" style={link} onClick={openNotifications}>{notifySummary(notify)} <ChevronRight size={14} /></button>
             </div>
+            <TelegramNudge c={c} />
             {canShare && (
               <label style={{ ...row, marginTop: 6, gap: 8, cursor: 'pointer' }}>
                 <div style={label}>Collab</div>
@@ -247,32 +249,37 @@ function NotificationsPage({ notify, setNotify, c, field, dark }: { notify: Aler
   );
 }
 
-// Telegram: link this account's chat to the site's bot (open the link, press Start, then Check)
+// "Get this on Telegram?": under Notifications until Telegram is linked or the nudge is dismissed
+function TelegramNudge({ c }: { c: Palette }) {
+  const { user } = useAuth();
+  const [hidden, setHidden] = useState(() => { try { return seenLinked() || localStorage.getItem('tv:tgNudge') === 'off'; } catch { return true; } });
+  const [open, setOpen] = useState(false);
+  if (!user || hidden) return null;
+  const off = () => { try { localStorage.setItem('tv:tgNudge', 'off'); } catch { /* storage off */ } setHidden(true); };
+  return (
+    <div data-testid="telegram-nudge" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, fontSize: 13, color: c.muted }}>
+      <span style={{ flex: 1 }}>Get your alerts on Telegram?</span>
+      <button type="button" onClick={() => setOpen(true)} style={{ background: 'none', border: 0, padding: 0, color: '#229ed9', cursor: 'pointer', fontSize: 13 }}>Link Telegram</button>
+      <button type="button" aria-label="Don't ask again" onClick={off} style={{ background: 'none', border: 0, padding: '0 2px', color: c.muted, cursor: 'pointer', fontSize: 15 }}>×</button>
+      {open && <TelegramSettingsDialog onClose={() => { setOpen(false); if (seenLinked()) setHidden(true); }} />}
+    </div>
+  );
+}
+
+// Telegram: whether it's linked, and the Telegram window (TelegramSettingsDialog) to link it
 function TelegramLink({ c }: { c: Palette }) {
   const { user } = useAuth();
   const [st, setSt] = useState<TelegramStatus | null>(null);
-  const [msg, setMsg] = useState('');
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => { if (user?.uid) telegramStatus(user.uid).then(setSt).catch(e => setMsg(e.message)); }, [user?.uid]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (user?.uid && !open) telegramStatus(user.uid).then(setSt).catch(() => setSt(null)); }, [user?.uid, open]);
   const small: React.CSSProperties = { height: 28, padding: '0 10px', borderRadius: 4, fontSize: 13, cursor: 'pointer', border: `1px solid ${c.muted}`, background: 'transparent', color: 'inherit' };
   if (!user) return <div style={{ fontSize: 13, marginTop: 8, color: c.muted }}>Sign in to send alerts to Telegram.</div>;
-  if (!st) return <div style={{ fontSize: 13, marginTop: 8, color: c.muted }}>{msg || 'Checking Telegram…'}</div>;
-  if (!st.configured) return <div style={{ fontSize: 13, marginTop: 8, color: c.muted }}>Telegram isn&apos;t set up on this server yet.</div>;
-  const run = (f: () => Promise<unknown>) => f().catch(e => setMsg(e.message));
+  const ok = st?.linked && !st.blocked;
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
-      {st.linked ? <>
-        <span>Linked{st.bot ? ` to @${st.bot}` : ''}.</span>
-        <button type="button" style={small} onClick={() => run(async () => { await telegramTest(user.uid); setMsg('Test sent.'); })}>Send a test</button>
-        <button type="button" style={small} onClick={() => run(async () => { await telegramUnlink(user.uid); setSt({ ...st, linked: false }); setMsg(''); })}>Unlink</button>
-      </> : <>
-        <button type="button" style={small} onClick={() => {
-          const tab = window.open('about:blank', '_blank');
-          run(async () => { const url = await telegramLink(user.uid); if (tab) tab.location.href = url; else window.open(url, '_blank'); setWaiting(true); setMsg('Press Start in Telegram, then Check.'); });
-        }}>Link Telegram</button>
-        {waiting && <button type="button" style={small} onClick={() => run(async () => { const ok = await telegramCheck(user.uid); setSt({ ...st, linked: ok }); setMsg(ok ? 'Linked.' : 'Not yet: press Start in Telegram, then Check again.'); })}>Check</button>}
-      </>}
-      {msg && <span style={{ color: c.muted, width: '100%' }}>{msg}</span>}
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
+      <span style={{ flex: 1, color: ok ? '#089981' : c.muted }}>{!st ? 'Checking Telegram…' : !st.configured ? "Telegram isn't set up on this server yet." : ok ? '✓ Linked' : st.blocked ? "Telegram can't reach your chat" : 'Not linked yet'}</span>
+      {st?.configured && <button type="button" style={small} onClick={() => setOpen(true)}>{ok ? 'Telegram settings' : 'Link Telegram'}</button>}
+      {open && <TelegramSettingsDialog onClose={() => setOpen(false)} />}
     </div>
   );
 }

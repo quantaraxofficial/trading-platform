@@ -1,6 +1,6 @@
 'use client';
 
-import { telegramSend } from '@/app/lib/telegramAlerts';
+import { telegramSend, telegramSyncAlerts, seenLinked } from '@/app/lib/telegramAlerts';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { db } from '@/lib/firebase';
@@ -120,6 +120,10 @@ export const AlertsProvider = ({ children }: { children: ReactNode }) => {
   // Saving waits until this account's (or this browser's) alerts have loaded, so an empty
   // list never overwrites them
   const loadedFor = useRef<string | null>(null);
+  // Telegram's /alerts: the list, kept up to date on the server once Telegram is linked
+  useEffect(() => {
+    if (user?.uid && loadedFor.current && seenLinked()) telegramSyncAlerts(user.uid, alerts.map(a => ({ symbol: a.symbol, condition: a.condition, value: a.value, status: a.status })));
+  }, [alerts, user?.uid]);
   const alertsRef = useRef(alerts);
   alertsRef.current = alerts;
   const lastPrices = useRef<Record<string, number>>({});
@@ -249,8 +253,7 @@ export const AlertsProvider = ({ children }: { children: ReactNode }) => {
       const message = a.message || `${a.symbol} ${a.condition} ${a.value}`;
       if (notify.app) desktopNotify(`Alert on ${a.symbol}`, message);
       if (notify.webhook && notify.webhookUrl) postWebhook(notify.webhookUrl, message);
-      if (notify.telegram && user?.uid) telegramSend(user.uid, `🔔 Alert on ${a.symbol}
-${message}`);
+      if (notify.telegram && user?.uid) telegramSend(user.uid, { symbol: a.symbol, title: `Alert on ${a.symbol}`, text: message, price });
       // The toast and the sound (AlertToasts)
       window.dispatchEvent(new CustomEvent<AlertFiredDetail>('tv:alert-fired', { detail: { alert: a, logId: entries[entries.length - 1 - i].id, time: now, price } }));
     });

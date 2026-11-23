@@ -7,7 +7,8 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useAlerts, DEFAULT_NOTIFY } from "@/context/AlertsContext";
-import { telegramCheck, telegramLink, telegramStatus, telegramTest, telegramUnlink, type TelegramStatus } from "../lib/telegramAlerts";
+import { telegramLink, telegramStatus, telegramTest, telegramUnlink, type TelegramStatus } from "../lib/telegramAlerts";
+import QRCode from "qrcode";
 import { useEscapeClose } from "../lib/useEscapeClose";
 
 const NOTIFY_KEY = "tv:alert-notify";   // the alert dialog's remembered notifications (CreateAlertModal)
@@ -31,8 +32,31 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
   const [st, setSt] = useState<TelegramStatus | null>(null);
   const [msg, setMsg] = useState("");
   const [waiting, setWaiting] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [qr, setQr] = useState("");
   const [byDefault, setByDefault] = useState(readDefault);
   useEffect(() => { if (user?.uid) telegramStatus(user.uid).then(setSt).catch(e => setMsg(e.message)); }, [user?.uid]);
+  // After Link: Telegram tells the server when Start is pressed; this notices it (every 3 s, up to 10 min)
+  useEffect(() => {
+    if (!waiting || !user?.uid) return;
+    let n = 0;
+    const id = setInterval(() => {
+      if (++n > 200) { clearInterval(id); setWaiting(false); return; }
+      telegramStatus(user.uid).then(x => { if (x.linked) { setSt(x); setWaiting(false); setLinkUrl(""); setMsg("Linked: your alerts will arrive in Telegram."); } }).catch(() => {});
+    }, 3000);
+    return () => clearInterval(id);
+  }, [waiting, user?.uid]);
+  useEffect(() => { if (linkUrl) QRCode.toDataURL(linkUrl, { margin: 1, width: 168 }).then(setQr).catch(() => setQr("")); else setQr(""); }, [linkUrl]);
+  const startLink = (openTab: boolean) => {
+    if (!user) return;
+    const tab = openTab ? window.open("about:blank", "_blank") : null;
+    run(async () => {
+      const url = await telegramLink(user.uid);
+      setLinkUrl(url); setWaiting(true);
+      if (openTab) { if (tab) tab.location.href = url; else window.open(url, "_blank"); }
+    });
+  };
+  const mutedUntil = st?.muted_until ? new Date(st.muted_until * 1000) : null;
   const run = (f: () => Promise<unknown>) => { setMsg(""); f().catch(e => setMsg(e.message)); };
   const withTg = alerts.filter(a => a.notify?.telegram).length;
   const setAll = (on: boolean) => {
@@ -61,22 +85,34 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
           : !st ? <p style={muted}>{msg || "Checking Telegram…"}</p>
           : !st.configured ? <p style={muted}>Telegram isn&apos;t set up on this server yet.</p>
           : <>
+            {st.blocked && (
+              <div role="alert" style={{ padding: "8px 10px", borderRadius: 6, background: "rgba(242,54,69,.12)", color: "#f23645", fontSize: 13, marginBottom: 8 }}>
+                Telegram can&apos;t reach your chat: the bot was blocked or the chat deleted. Link it again below.
+              </div>
+            )}
             <div style={{ ...row, borderTop: 0, flexWrap: "wrap" }}>
               <div style={{ flex: 1, minWidth: 160 }}>
-                <div style={{ fontWeight: 600 }}>{st.linked ? "Linked" : "Not linked"}</div>
-                <div style={muted}>{st.linked ? `Messages come from @${st.bot || "the bot"}.` : "Open the bot in Telegram, press Start, then Check."}</div>
+                <div style={{ fontWeight: 600, color: st.linked && !st.blocked ? "#089981" : "inherit" }}>{st.linked && !st.blocked ? "✓ Linked" : "Not linked"}</div>
+                <div style={muted}>{st.linked && !st.blocked
+                  ? <>Messages come from @{st.bot || "the bot"}{mutedUntil ? ` · muted until ${mutedUntil.toLocaleString([], { dateStyle: "short", timeStyle: "short" })}` : ""}. In Telegram: /alerts, /mute 1h, /stop.</>
+                  : "Press Link Telegram, then Start in the bot. That's all."}</div>
               </div>
-              {st.linked ? <>
+              {st.linked && !st.blocked ? <>
                 <button type="button" style={btn} onClick={() => run(async () => { await telegramTest(user.uid); setMsg("Test sent: look in Telegram."); })}>Send a test</button>
                 <button type="button" style={btn} onClick={() => run(async () => { await telegramUnlink(user.uid); setSt({ ...st, linked: false }); })}>Unlink</button>
-              </> : <>
-                <button type="button" style={primary} data-testid="telegram-link" onClick={() => {
-                  const tab = window.open("about:blank", "_blank");
-                  run(async () => { const url = await telegramLink(user.uid); if (tab) tab.location.href = url; else window.open(url, "_blank"); setWaiting(true); setMsg("Press Start in Telegram, then Check."); });
-                }}>Link Telegram</button>
-                {waiting && <button type="button" style={btn} onClick={() => run(async () => { const ok = await telegramCheck(user.uid); setSt({ ...st, linked: ok }); setMsg(ok ? "Linked." : "Not yet: press Start in Telegram, then Check again."); })}>Check</button>}
-              </>}
+              </> : !waiting && <button type="button" style={primary} data-testid="telegram-link" onClick={() => startLink(true)}>Link Telegram</button>}
             </div>
+            {waiting && (
+              <div data-testid="telegram-waiting" style={{ display: "flex", gap: 14, alignItems: "center", padding: "4px 0 12px" }}>
+                {qr && <img src={qr} alt="QR code: scan with your phone to open the bot" width={120} height={120} style={{ borderRadius: 6, background: "#fff", padding: 4, flex: "none" }} />}
+                <div style={{ fontSize: 13, display: "grid", gap: 6 }}>
+                  <b>Press Start in Telegram</b>
+                  <span style={muted}>Telegram opened in a new tab. No Telegram on this computer? Scan the code with your phone.</span>
+                  <span style={muted}>Waiting for Telegram…</span>
+                  <span><a href={linkUrl} target="_blank" rel="noreferrer" style={{ color: "var(--tv-color-accent, #7c3aed)" }}>Open the bot again</a> · <button type="button" onClick={() => { setWaiting(false); setLinkUrl(""); }} style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", fontSize: 13 }}>Cancel</button></span>
+                </div>
+              </div>
+            )}
             <label style={{ ...row, cursor: "pointer" }}>
               <input type="checkbox" checked={byDefault} onChange={e => { setByDefault(e.target.checked); writeDefault(e.target.checked); }} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
               <span style={{ flex: 1 }}>New alerts send to Telegram<div style={muted}>Ticked in the alert dialog&apos;s notifications from now on.</div></span>

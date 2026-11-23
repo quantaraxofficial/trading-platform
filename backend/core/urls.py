@@ -37,6 +37,7 @@ urlpatterns = [
     # Prop firms' challenge rules (core/prop_firms.py)
     path('prop-firms/', prop_firms.prop_firms, name='prop_firms'),
     # Alerts to Telegram (core/telegram_alerts.py)
+    path('alerts/telegram-hook/', telegram_alerts.telegram_hook, name='alerts_telegram_hook'),
     path('alerts/telegram/<str:uid>/', telegram_alerts.telegram, name='alerts_telegram'),
     path('shared-settings/<str:uid>/<int:sid>/', shared_settings.shared_item, name='shared_settings_item'),
     path('live/candles/', market.candles, name='live_candles'),
