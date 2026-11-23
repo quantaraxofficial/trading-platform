@@ -383,7 +383,7 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
     setBusy(true);
     try {
       const account = freshAccount(`Backtest · ${name.trim() || sym}`, bal);
-      if (prop) startChallenge(account.id, prop.id, propPhase, bal, start, bal, bal);
+      if (prop) startChallenge(account.id, prop.id, propPhase, bal, start, bal);
       const s = await createSession(uid, {
         name: name.trim() || `${sym} ${label} backtest`, symbol: sym, interval, interval_label: label, start_time: start, initial_balance: bal,
         strategy: strategy.trim(), description: description.trim(), rules, tags, account: prop ? { ...account, prop: { programId: prop.id, phase: propPhase, size: bal } } as typeof account : account, book: {} as any,

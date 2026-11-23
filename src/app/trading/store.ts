@@ -4,7 +4,7 @@
 import { guardTrade } from "../lib/newsGuard";
 import { guardProp } from "../lib/propGuard";
 // (the Prop guard: asks first when the account is near a challenge limit or has failed it)
-const propCheck = (go: () => void) => { const s = engine.getState(); guardProp(s.activeAccountId, accountMetrics(s).equity, go); };
+const propCheck = (go: () => void) => { const s = engine.getState(); { const m = accountMetrics(s); guardProp(s.activeAccountId, m.balance, m.equity, go); }; };
 import { useSyncExternalStore } from "react";
 import { PaperTradingEngine, EngineState, Side, OrderType, TimeInForce, quoteOf, activeBook, createInitialState, accountMetrics } from "./engine";
 import { tradingSettings, ticketPrefs } from "./settings";

@@ -1310,7 +1310,9 @@ function AppLayout() {
     const col = lay.colors[id];
     const colour: React.CSSProperties = col ? { background: col, ["--tv-color-bg" as any]: col } : {};
     if (!placed) return colour;
-    const r = placed[id];
+    let r = placed[id];
+    // (the bottom bar under the chart spans the chart's width: from its left edge to its right)
+    if (id === "bottom" && area && !redesign && r.y >= area.y + area.h - 4) r = { ...r, x: area.x, w: area.w };
     return {
       ...colour, position: "fixed", left: r.x, top: r.y, width: r.w, height: id === "bottom" ? "var(--tv-bottom-toolbar-height)" : r.h,
       margin: 0, gridColumn: "auto", gridRow: "auto", justifySelf: "auto", alignSelf: "auto",

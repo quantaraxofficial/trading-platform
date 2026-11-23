@@ -1,16 +1,18 @@
 "use client";
 
-// The right toolbar's Prop guard (lib/propGuard): pick a prop firm, its challenge, the phase and the
-// account size; a paper account of that size is made and traded under those rules, with the daily and
-// maximum loss left, the profit target and the trading days shown as it trades. PropGuardTracker
+// The right toolbar's Prop guard (lib/propGuard): "Add a prop firm guard" picks a firm, its challenge,
+// the phase and the size; the guards added are listed below, each ticked on or off. Every guard that's
+// on follows the account's trades (its profit and loss on the guard's own size) under its rules, with
+// the daily and maximum loss left, the target and the trading days shown. PropGuardTracker
 // follows the active account (live or a backtest session's replay); PropWarnDialog asks before a trade
 // near a limit.
 import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { engine, useEngineState } from "../trading/store";
+import { useEngineState } from "../trading/store";
 import { accountMetrics, activeBook } from "../trading/engine";
 import {
-  answerProp, money, startChallenge, stopChallenge, trackAccount, usePropAsk, usePropPrograms, usePropStore, viewOf,
+  addGuard, answerProp, guardMoney, guardsOf, money, removeGuard, restartGuard, toggleGuard, trackAccount, usePropAsk, usePropPrograms, usePropStore, viewOf,
+  type PropGuard,
 } from "../lib/propGuard";
 import { useEscapeClose } from "../lib/useEscapeClose";
 
@@ -29,7 +31,7 @@ export function PropGuardTracker() {
   usePropPrograms();
   useEffect(() => {
     const id = s.activeAccountId;
-    if (!store[id] || !s.accounts.some(a => a.id === id)) return;
+    if (!store.guards.some(g => g.accountId === id && g.on) || !s.accounts.some(a => a.id === id)) return;
     const m = accountMetrics(s);
     const times = activeBook(s).trades.map(t => (t.entryTime > 1e12 ? Math.floor(t.entryTime / 1000) : t.entryTime));
     trackAccount(id, marketNow(s.quotes), m.balance, m.equity, times);
@@ -78,98 +80,125 @@ function Meter({ label, used, total, danger }: { label: string; used: number; to
   );
 }
 
-export default function PropGuardPanel() {
-  const s = useEngineState();
+function GuardCard({ g, balance, equity, now }: { g: PropGuard; balance: number; equity: number; now: number }) {
+  const [open, setOpen] = useState(false);
+  const mny = guardMoney(g, balance, equity);
+  const v = viewOf(g, mny.equity);
+  if (!v) return null;
+  const st = g.track.status;
+  const small: React.CSSProperties = { height: 26, padding: "0 8px", borderRadius: 6, border: "1px solid var(--tv-color-border)", background: "transparent", color: "var(--tv-color-text)", fontSize: 12, cursor: "pointer" };
+  return (
+    <div data-testid="prop-guard-card" style={{ padding: "10px 12px", borderRadius: 8, border: `1px solid ${g.on ? "var(--tv-color-accent, #7c3aed)" : "var(--tv-color-border)"}`, marginBottom: 8, opacity: g.on ? 1 : 0.7 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+        <input type="checkbox" checked={g.on} onChange={() => toggleGuard(g.id)} aria-label={`Guard on: ${v.program.firm} ${v.program.program}`} style={{ marginTop: 3, width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
+        <button type="button" onClick={() => setOpen(o => !o)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: 0, padding: 0, color: "inherit", cursor: "pointer" }}>
+          <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.program.firm} · {v.program.program}</div>
+          <div style={{ fontSize: 12, color: "var(--tv-color-text-muted)" }}>{v.phase.name} · {money(v.size)}</div>
+          <div data-testid="prop-status" style={{ fontSize: 12, marginTop: 4, fontWeight: 600, color: st === "failed" ? "#f23645" : st === "passed" ? "#089981" : "inherit" }}>
+            {st === "failed" ? `Failed: ${g.track.reason}` : st === "passed" ? `Passed: ${g.track.reason}` : `In progress · equity ${money(mny.equity)}`}
+          </div>
+        </button>
+      </div>
+      {g.on && (
+        <div style={{ marginTop: 10 }}>
+          {v.phase.daily != null && v.dailyFloor != null && <Meter label={`Daily loss (${v.phase.daily}%)`} used={v.size * v.phase.daily / 100 - (v.dailyRoom || 0)} total={v.size * v.phase.daily / 100} />}
+          <Meter label={`Maximum loss (${v.phase.max}%${v.phase.maxType !== "static" ? ", trailing" : ""})`} used={v.size * v.phase.max / 100 - v.maxRoom} total={v.size * v.phase.max / 100} />
+          {v.targetBalance != null && <Meter label={`Profit target (${v.phase.target}%)`} used={mny.balance - v.size} total={v.targetBalance - v.size} danger={false} />}
+          <div style={{ fontSize: 12, color: "var(--tv-color-text-muted)" }}>Trading days {v.days}{v.phase.minDays ? ` of at least ${v.phase.minDays}` : ""}{v.daysLeft != null ? ` · ${v.daysLeft} days left` : ""}</div>
+        </div>
+      )}
+      {open && (
+        <div style={{ marginTop: 8, fontSize: 12, color: "var(--tv-color-text-muted)" }}>
+          {v.program.notes.length > 0 && <ul style={{ paddingLeft: 16, margin: "0 0 6px" }}>{v.program.notes.map(n => <li key={n}>{n}</li>)}</ul>}
+          Rules from <a href={v.program.source} target="_blank" rel="noreferrer" style={{ color: "var(--tv-color-accent)" }}>{v.program.firm}&apos;s site</a>{v.program.checked ? `, read ${v.program.checked}` : ""}.
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+        <button type="button" style={small} onClick={() => restartGuard(g.id, now, balance)}>Start over</button>
+        <button type="button" style={small} onClick={() => removeGuard(g.id)}>Remove</button>
+      </div>
+    </div>
+  );
+}
+
+function AddGuardForm({ onAdd, onCancel }: { onAdd: (programId: string, phase: number, size: number) => void; onCancel: () => void }) {
   const programs = usePropPrograms();
-  const store = usePropStore();
-  const accountId = s.activeAccountId;
-  const cfg = store[accountId] || null;
-  const m = s.accounts.some(a => a.id === accountId) ? accountMetrics(s) : null;
   const firms = useMemo(() => Array.from(new Set((programs || []).map(p => p.firm))), [programs]);
   const [firm, setFirm] = useState("");
   const [programId, setProgramId] = useState("");
   const [phase, setPhase] = useState(0);
   const [size, setSize] = useState(0);
-  const list = (programs || []).filter(p => p.firm === (firm || firms[0]));
+  if (!programs) return <div style={{ color: "var(--tv-color-text-muted)", margin: "10px 0" }}>Loading the prop firms…</div>;
+  const list = programs.filter(p => p.firm === (firm || firms[0]));
   const prog = list.find(p => p.id === programId) || list[0];
   const sz = prog && prog.sizes.includes(size) ? size : prog?.sizes[Math.min(2, prog.sizes.length - 1)] || 0;
   const ph = prog?.phases[Math.min(phase, (prog?.phases.length || 1) - 1)];
-
   const field: React.CSSProperties = { width: "100%", height: 32, padding: "0 8px", borderRadius: 6, border: "1px solid var(--tv-color-border)", background: "var(--tv-color-pane-bg)", color: "var(--tv-color-text)", fontSize: 13 };
   const label: React.CSSProperties = { display: "block", fontSize: 12, color: "var(--tv-color-text-muted)", margin: "10px 0 4px" };
-  const start = () => {
-    if (!prog || !ph) return;
-    const name = `${prog.firm} ${prog.program} · ${ph.name} · ${money(sz)}`;
-    engine.createAccount(name, sz);
-    const st = engine.getState();
-    startChallenge(st.activeAccountId, prog.id, prog.phases.indexOf(ph), sz, marketNow(st.quotes), sz, sz);
-  };
+  const btn: React.CSSProperties = { flex: 1, height: 34, borderRadius: 8, fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", fontSize: 13 };
+  return (
+    <div data-testid="prop-add-form" style={{ padding: "4px 12px 12px", borderRadius: 8, border: "1px solid var(--tv-color-border)", marginBottom: 12 }}>
+      <label style={label}>Prop firm</label>
+      <select aria-label="Prop firm" data-testid="prop-firm" style={field} value={firm || firms[0]} onChange={e => { setFirm(e.target.value); setProgramId(""); setPhase(0); }}>
+        {firms.map(f => <option key={f} value={f}>{f}</option>)}
+      </select>
+      <label style={label}>Challenge</label>
+      <select aria-label="Challenge" style={field} value={prog?.id} onChange={e => { setProgramId(e.target.value); setPhase(0); }}>
+        {list.map(p => <option key={p.id} value={p.id}>{p.program}</option>)}
+      </select>
+      <label style={label}>Phase</label>
+      <select aria-label="Phase" style={field} value={prog && ph ? prog.phases.indexOf(ph) : 0} onChange={e => setPhase(Number(e.target.value))}>
+        {prog?.phases.map((x, i) => <option key={x.name} value={i}>{x.name}</option>)}
+      </select>
+      <label style={label}>Account size</label>
+      <select aria-label="Account size" style={field} value={sz} onChange={e => setSize(Number(e.target.value))}>
+        {prog?.sizes.map(x => <option key={x} value={x}>{money(x)}{prog.fees?.[String(x)] != null ? ` · fee $${prog.fees[String(x)]}` : ""}</option>)}
+      </select>
+      {ph && (
+        <div style={{ fontSize: 13, margin: "12px 0", display: "grid", gap: 4 }}>
+          <span>Profit target <b>{pct(ph.target)}</b></span>
+          <span>Daily loss <b>{pct(ph.daily)}</b>{ph.daily != null ? ` (${BASIS[ph.dailyBasis] || ph.dailyBasis})` : ""}</span>
+          <span>Maximum loss <b>{pct(ph.max)}</b> ({MAXTYPE[ph.maxType] || ph.maxType})</span>
+          <span>Minimum trading days <b>{ph.minDays || "none"}</b>{ph.maxDays ? ` · time limit ${ph.maxDays} days` : ""}</span>
+          {prog.split != null && <span>Profit split <b>{prog.split}%</b></span>}
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" onClick={onCancel} style={{ ...btn, border: "1px solid var(--tv-color-border)", background: "transparent", color: "var(--tv-color-text)" }}>Cancel</button>
+        <button type="button" data-testid="prop-add" onClick={() => prog && ph && onAdd(prog.id, prog.phases.indexOf(ph), sz)}
+          style={{ ...btn, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff" }}>Add guard</button>
+      </div>
+    </div>
+  );
+}
 
-  const v = cfg && m ? viewOf(cfg, m.equity) : null;
+export default function PropGuardPanel() {
+  const s = useEngineState();
+  usePropStore();
+  const accountId = s.activeAccountId;
+  const m = s.accounts.some(a => a.id === accountId) ? accountMetrics(s) : null;
+  const guards = guardsOf(accountId);
+  const [adding, setAdding] = useState(false);
+  const now = marketNow(s.quotes);
+  const accName = s.accounts.find(a => a.id === accountId)?.name || "this account";
   return (
     <div data-name="prop-guard-panel" style={{ height: "100%", overflowY: "auto", padding: "12px 14px", color: "var(--tv-color-text)", fontSize: 14 }}>
       <div style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Prop firm rule guard</div>
-      <div style={{ fontSize: 12, color: "var(--tv-color-text-muted)", marginBottom: 8 }}>Trade a paper account (or a backtest session) under a prop firm&apos;s challenge rules.</div>
-
-      {cfg && v && m ? (
-        <div>
-          <div style={{ padding: "10px 12px", borderRadius: 8, border: "1px solid var(--tv-color-border)", marginBottom: 12 }}>
-            <div style={{ fontWeight: 600 }}>{v.program.firm} · {v.program.program}</div>
-            <div style={{ fontSize: 12, color: "var(--tv-color-text-muted)" }}>{v.phase.name} · {money(v.size)}</div>
-            <div data-testid="prop-status" style={{ marginTop: 8, fontWeight: 600, color: cfg.track.status === "failed" ? "#f23645" : cfg.track.status === "passed" ? "#089981" : "inherit" }}>
-              {cfg.track.status === "failed" ? `Failed: ${cfg.track.reason}` : cfg.track.status === "passed" ? `Passed: ${cfg.track.reason}` : "In progress"}
-            </div>
-          </div>
-          {v.phase.daily != null && v.dailyFloor != null && <Meter label={`Daily loss (${v.phase.daily}%)`} used={v.size * v.phase.daily / 100 - (v.dailyRoom || 0)} total={v.size * v.phase.daily / 100} />}
-          <Meter label={`Maximum loss (${v.phase.max}%${v.phase.maxType !== "static" ? ", trailing" : ""})`} used={v.size * v.phase.max / 100 - v.maxRoom} total={v.size * v.phase.max / 100} />
-          {v.targetBalance != null && <Meter label={`Profit target (${v.phase.target}%)`} used={m.balance - v.size} total={v.targetBalance - v.size} danger={false} />}
-          <div style={{ fontSize: 13, display: "grid", gap: 4, margin: "6px 0 12px" }}>
-            <span>Balance {money(m.balance)} · equity {money(m.equity)}</span>
-            <span>Trading days {v.days}{v.phase.minDays ? ` of at least ${v.phase.minDays}` : ""}{v.daysLeft != null ? ` · ${v.daysLeft} days left` : ""}</span>
-            {v.dailyFloor != null && <span>Today&apos;s floor {money(v.dailyFloor)} · overall floor {money(v.maxFloor)}</span>}
-          </div>
-          {v.program.notes.length > 0 && <ul style={{ fontSize: 12, color: "var(--tv-color-text-muted)", paddingLeft: 16, margin: "0 0 10px" }}>{v.program.notes.map(n => <li key={n}>{n}</li>)}</ul>}
-          <div style={{ fontSize: 11, color: "var(--tv-color-text-muted)", marginBottom: 10 }}>
-            Rules from <a href={v.program.source} target="_blank" rel="noreferrer" style={{ color: "var(--tv-color-accent)" }}>{v.program.firm}&apos;s site</a>{v.program.checked ? `, read ${v.program.checked}` : ""}. Firms change their rules: check theirs before you buy.
-          </div>
-          <button type="button" onClick={() => stopChallenge(accountId)} style={{ ...field, cursor: "pointer", width: "auto", padding: "0 12px" }}>Stop the guard on this account</button>
-        </div>
-      ) : !programs ? (
-        <div style={{ color: "var(--tv-color-text-muted)" }}>Loading the prop firms…</div>
+      <div style={{ fontSize: 12, color: "var(--tv-color-text-muted)", marginBottom: 10 }}>
+        Your trades on {accName}, checked against prop firms&apos; challenge rules. Tick several to test the same trades against each.
+      </div>
+      {adding ? (
+        <AddGuardForm onCancel={() => setAdding(false)} onAdd={(programId, phase, size) => { if (m) addGuard(accountId, programId, phase, size, now, m.balance); setAdding(false); }} />
       ) : (
-        <div>
-          <label style={label}>Prop firm</label>
-          <select aria-label="Prop firm" data-testid="prop-firm" style={field} value={firm || firms[0]} onChange={e => { setFirm(e.target.value); setProgramId(""); setPhase(0); }}>
-            {firms.map(f => <option key={f} value={f}>{f}</option>)}
-          </select>
-          <label style={label}>Challenge</label>
-          <select aria-label="Challenge" style={field} value={prog?.id} onChange={e => { setProgramId(e.target.value); setPhase(0); }}>
-            {list.map(p => <option key={p.id} value={p.id}>{p.program}</option>)}
-          </select>
-          <label style={label}>Phase</label>
-          <select aria-label="Phase" style={field} value={prog ? prog.phases.indexOf(ph!) : 0} onChange={e => setPhase(Number(e.target.value))}>
-            {prog?.phases.map((x, i) => <option key={x.name} value={i}>{x.name}</option>)}
-          </select>
-          <label style={label}>Account size</label>
-          <select aria-label="Account size" style={field} value={sz} onChange={e => setSize(Number(e.target.value))}>
-            {prog?.sizes.map(x => <option key={x} value={x}>{money(x)}{prog.fees?.[String(x)] != null ? ` · fee $${prog.fees[String(x)]}` : ""}</option>)}
-          </select>
-          {ph && (
-            <div style={{ fontSize: 13, margin: "12px 0", padding: "10px 12px", borderRadius: 8, border: "1px solid var(--tv-color-border)", display: "grid", gap: 4 }}>
-              <span>Profit target <b>{pct(ph.target)}</b></span>
-              <span>Daily loss <b>{pct(ph.daily)}</b>{ph.daily != null ? ` (${BASIS[ph.dailyBasis] || ph.dailyBasis})` : ""}</span>
-              <span>Maximum loss <b>{pct(ph.max)}</b> ({MAXTYPE[ph.maxType] || ph.maxType})</span>
-              <span>Minimum trading days <b>{ph.minDays || "none"}</b>{ph.maxDays ? ` · time limit ${ph.maxDays} days` : ""}</span>
-              {prog.split != null && <span>Profit split <b>{prog.split}%</b></span>}
-            </div>
-          )}
-          <button type="button" data-testid="prop-start" onClick={start}
-            title={`Opens a new ${money(sz)} paper account under these rules`} style={{ width: "100%", height: 36, borderRadius: 8, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", padding: "0 10px" }}>
-            Start · {money(sz)} account
-          </button>
-          <div style={{ fontSize: 11, color: "var(--tv-color-text-muted)", marginTop: 8 }}>In a backtest session, pick the challenge when you create the session.</div>
-        </div>
+        <button type="button" data-testid="prop-add-open" onClick={() => setAdding(true)}
+          style={{ width: "100%", height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "transparent", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, cursor: "pointer", marginBottom: 12, whiteSpace: "nowrap" }}>
+          + Add a prop firm guard
+        </button>
       )}
+      {!m ? null : guards.length === 0 ? (
+        !adding && <div style={{ fontSize: 13, color: "var(--tv-color-text-muted)" }}>No guards on this account yet.</div>
+      ) : guards.map(g => <GuardCard key={g.id} g={g} balance={m.balance} equity={m.equity} now={now} />)}
+      <div style={{ fontSize: 11, color: "var(--tv-color-text-muted)", marginTop: 8 }}>Firms change their rules: check theirs before you buy. In a backtest session, a challenge can be picked when the session is created.</div>
     </div>
   );
 }
