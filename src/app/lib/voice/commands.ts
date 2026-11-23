@@ -3,7 +3,7 @@
 // actions, already checked against the same lists on the server. lib/voice/assistant does them.
 
 export type Interval = { value: string; label: string; spoken: string };
-export type PanelId = "watchlist" | "alerts" | "object_tree" | "collab" | "chats" | "notifications" | "backtest_sessions";
+export type PanelId = "watchlist" | "alerts" | "object_tree" | "collab" | "chats" | "notifications" | "backtest_sessions" | "prop_guard";
 // (every SMC / ICT and price-action concept the chart can mark: lib/analysis/concepts)
 export type { MarkKind } from "../analysis/concepts";
 import type { MarkKind } from "../analysis/concepts";

@@ -19,6 +19,7 @@ import { Card, Empty, Kpi, Label, Pills } from "./ui";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import { watchlists, listSymbols, sameSymbol } from "../components/watchlist/store";
 import TvSelect from "@/app/components/ui/TvSelect";
+import { usePropPrograms, startChallenge } from "../lib/propGuard";
 
 // The symbols a session can be made on, by market (gold first: its bars are our own server's);
 // the user's watchlist symbols are added under "Your watchlists", and "Other symbol…" types one in
@@ -344,6 +345,11 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
   const [date, setDate] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10));
   const [time, setTime] = useState("00:00");
   const [balance, setBalance] = useState("10000");
+  // A prop firm's challenge to simulate (optional, lib/propGuard): its account size becomes the balance
+  const propPrograms = usePropPrograms();
+  const [propId, setPropId] = useState("");
+  const [propPhase, setPropPhase] = useState(0);
+  const prop = propPrograms?.find(p => p.id === propId) || null;
   const [positionOrders, setPositionOrders] = useState(false);
   // How much to backtest (optional): e.g. 3 months from the start
   const [lengthValue, setLengthValue] = useState("");
@@ -376,9 +382,11 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
     }
     setBusy(true);
     try {
+      const account = freshAccount(`Backtest · ${name.trim() || sym}`, bal);
+      if (prop) startChallenge(account.id, prop.id, propPhase, bal, start, bal, bal);
       const s = await createSession(uid, {
         name: name.trim() || `${sym} ${label} backtest`, symbol: sym, interval, interval_label: label, start_time: start, initial_balance: bal,
-        strategy: strategy.trim(), description: description.trim(), rules, tags, account: freshAccount(`Backtest · ${name.trim() || sym}`, bal), book: {} as any,
+        strategy: strategy.trim(), description: description.trim(), rules, tags, account: prop ? { ...account, prop: { programId: prop.id, phase: propPhase, size: bal } } as typeof account : account, book: {} as any,
         length, positions_as_orders: positionOrders,
       });
       onCreated(s);
@@ -442,8 +450,40 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
             </div>
             <span className="block text-purple-400/70 text-xs mt-1">{lengthValue ? `The session covers ${lengthText({ value: Number(lengthValue) || 1, unit: lengthUnit })} of market time from the start; the side panel shows what's left.` : "Leave empty to backtest as long as you like."}</span>
           </div>
-          <label className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Starting balance (USD)</span>
-            <input className={field} value={balance} onChange={e => setBalance(e.target.value)} inputMode="decimal" data-testid="ns-balance" /></label>
+          <div className="col-span-2 rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-prop">
+            <span className="block text-purple-300 text-sm font-medium mb-1.5">Prop firm challenge (optional)</span>
+            <div className="grid grid-cols-2 gap-2">
+              <TvSelect className={field} value={propId} aria-label="Prop firm challenge" data-testid="ns-prop-program"
+                onChange={e => { const id = e.target.value; setPropId(id); setPropPhase(0); const p = propPrograms?.find(x => x.id === id); if (p) setBalance(String(p.sizes[Math.min(2, p.sizes.length - 1)])); }}>
+                <option value="" className="bg-gray-900">None: my own rules</option>
+                {Array.from(new Set((propPrograms || []).map(p => p.firm))).map(f => (
+                  <optgroup key={f} label={f} className="bg-gray-900">
+                    {(propPrograms || []).filter(p => p.firm === f).map(p => <option key={p.id} value={p.id} className="bg-gray-900">{p.program}</option>)}
+                  </optgroup>
+                ))}
+              </TvSelect>
+              {prop && (
+                <TvSelect className={field} value={String(propPhase)} aria-label="Phase" onChange={e => setPropPhase(Number(e.target.value))}>
+                  {prop.phases.map((x, i) => <option key={x.name} value={i} className="bg-gray-900">{x.name}</option>)}
+                </TvSelect>
+              )}
+            </div>
+            {prop && (() => {
+              const x = prop.phases[propPhase];
+              return <p className="text-xs text-purple-300/80 mt-2">
+                Target {x.target ?? "none"}{x.target != null ? "%" : ""} · daily loss {x.daily ?? "none"}{x.daily != null ? "%" : ""} · max loss {x.max}%{x.maxType !== "static" ? " trailing" : ""}{x.minDays ? ` · at least ${x.minDays} trading days` : ""}.
+                A breach fails the session&apos;s challenge, as the firm would. (Rules from <a href={prop.source} target="_blank" rel="noreferrer" className="underline">the firm&apos;s site</a>{prop.checked ? `, read ${prop.checked}` : ""}.)
+              </p>;
+            })()}
+          </div>
+          <label className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">{prop ? "Account size (USD)" : "Starting balance (USD)"}</span>
+            {prop ? (
+              <TvSelect className={field} value={balance} onChange={e => setBalance(e.target.value)} data-testid="ns-balance">
+                {prop.sizes.map(x => <option key={x} value={String(x)} className="bg-gray-900">{"$" + x.toLocaleString()}{prop.fees?.[String(x)] != null ? ` · fee ${"$" + prop.fees[String(x)]}` : ""}</option>)}
+              </TvSelect>
+            ) : (
+              <input className={field} value={balance} onChange={e => setBalance(e.target.value)} inputMode="decimal" data-testid="ns-balance" />
+            )}</label>
           <label className="col-span-2 flex items-start gap-3 cursor-pointer rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-position-orders">
             <input type="checkbox" checked={positionOrders} onChange={e => setPositionOrders(e.target.checked)} className="mt-0.5 w-4 h-4 accent-purple-600" />
             <span><span className="block text-purple-100 text-sm font-medium">Long / Short Position drawings place orders</span>

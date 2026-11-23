@@ -58,6 +58,7 @@ import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
 import ChartEdges from "./components/ChartEdges";
 import NewsGuardDialog from "./components/NewsGuardDialog";
+import PropGuardPanel, { PropGuardTracker, PropWarnDialog } from "./components/PropGuardPanel";
 import PanelResizer, { usePanelWidths, setPanelWidth, useLayoutLocked } from "./components/PanelResizer";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
 import VoicePanel from "./components/VoicePanel";
@@ -1373,6 +1374,7 @@ function AppLayout() {
       : id === "collab" ? <CollabPanel onShare={() => setShowCollabDialog(true)} />
       : id === "chats" ? (extras ? <ChatsPanel open={openChat} onOpen={setOpenChat} /> : null)
       : id === "notifications" ? (extras ? <NotificationsPanel /> : null)
+      : id === "prop_guard" ? <PropGuardPanel />
       : id === "backtest_sessions" ? <BacktestSessionsPanel />
       : id === "voice" ? (voiceAllowed ? <VoicePanel /> : null)
       : <RightToolbar symbol={symbol} onSymbolChange={setSymbol} />;
@@ -1646,6 +1648,8 @@ function AppLayout() {
       <TradingNotifications />
       <AlertToasts theme={theme} />
       <NewsGuardDialog />
+      <PropGuardTracker />
+      <PropWarnDialog />
 
       {showAlertModal && (
         <CreateAlertModal
@@ -1768,7 +1772,7 @@ const blankTarget = (e: React.MouseEvent) => !(e.target as HTMLElement).closest(
 // The right-hand panels' names, for their floating windows' title bars
 const PANEL_TITLES: Record<string, string> = {
   watchlist: "Watchlist", alerts: "Alerts", object_tree: "Object tree", collab: "Collab", chats: "Chats",
-  notifications: "Notifications", backtest_sessions: "Backtest sessions", voice: "Voice assistant",
+  notifications: "Notifications", backtest_sessions: "Backtest sessions", prop_guard: "Prop firm rule guard", voice: "Voice assistant",
 };
 
 export default function Home() {

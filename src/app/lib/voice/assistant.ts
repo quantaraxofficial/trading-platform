@@ -825,7 +825,7 @@ let voiceUid: string | null = null;
 // The signed-in user (the AI answers per account: its requests are counted per user)
 export function setVoiceUser(uid: string | null) { voiceUid = uid; }
 
-const PANEL_LABELS: Record<string, string> = { watchlist: "watchlist", alerts: "alerts", object_tree: "object tree", collab: "collabs", chats: "chats", notifications: "notifications", backtest_sessions: "backtest sessions" };
+const PANEL_LABELS: Record<string, string> = { watchlist: "watchlist", alerts: "alerts", object_tree: "object tree", collab: "collabs", chats: "chats", notifications: "notifications", backtest_sessions: "backtest sessions", prop_guard: "prop firm rule guard" };
 
 // An action the AI sent back (already checked on the server) → what run() does
 function intentOf(a: any): Intent | null {

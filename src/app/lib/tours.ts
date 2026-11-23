@@ -227,6 +227,16 @@ export const TOURS: Tour[] = [
         body: "Turn it on and Buy / Sell warns you within 15 minutes of high-impact news on that symbol's currencies (you can still trade anyway). Voice: \"don't let me trade during high impact news\"." },
     ],
   },
+  // Prop firm rule guard (everyone)
+  {
+    id: "prop-guard",
+    title: "Simulate a prop firm challenge",
+    page: "chart",
+    steps: [
+      { target: '[data-name="right-toolbar-prop_guard"]', title: "Prop firm rule guard",
+        body: "Pick a prop firm, its challenge, the phase and the size: you trade a paper account under its daily loss, maximum loss and target, and get asked before a trade near a limit. Backtest sessions can use a challenge too." },
+    ],
+  },
   // Resizing panels, bars and the chart, and the layout lock (premium with the extras)
   {
     id: "premium-resize-lock",

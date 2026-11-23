@@ -29,10 +29,8 @@ export const COMING_SOON: { icon: React.ReactNode; title: string; description: s
 
 // Planned: not built yet
 export const ROADMAP: { icon: React.ReactNode; title: string; description: string }[] = [
-  { icon: <ShieldCheck className="w-6 h-6" />, title: 'Prop firm rule guard', description: "Pick your prop firm and account; get warned before a trade breaks its drawdown or hidden rules." },
   { icon: <ShieldAlert className="w-6 h-6" />, title: 'Risk guard', description: 'Daily loss and position limits on your own account, enforced before an order goes out.' },
   { icon: <Brain className="w-6 h-6" />, title: 'AI trade coach', description: 'Reads your journal and results, and points out the patterns that cost you.' },
-  { icon: <CalendarClock className="w-6 h-6" />, title: 'News trading pause', description: "Pause trading around the economic calendar's high-impact news." },
   { icon: <PlayCircle className="w-6 h-6" />, title: 'Trade replay', description: 'Replay any trade from your journal bar by bar, right in Trade Analysis.' },
   { icon: <NotebookPen className="w-6 h-6" />, title: 'Journal reminders', description: 'A weekly review of your trades, and reminders to journal the ones you missed.' },
   { icon: <BadgeCheck className="w-6 h-6" />, title: 'Verified track records', description: 'A verified badge for results that come straight from your broker history.' },

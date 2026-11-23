@@ -95,6 +95,8 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
       // New scripts from people you follow, followers, shared scripts, collab invites (community/NotificationsPanel)
       { id: "notifications", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" aria-hidden><path d="M14 6.5a5 5 0 0 0-5 5v3.5l-1.5 3h13l-1.5-3v-3.5a5 5 0 0 0-5-5Z" /><path d="M12 20.5a2 2 0 0 0 4 0" /></svg>, tooltip: "Notifications" },
     ] : []),
+    // Prop firm rule guard: trade under a prop firm's challenge rules (components/PropGuardPanel)
+    { id: "prop_guard", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M14 5.5 7.5 8v5.5c0 4 2.8 7.4 6.5 8.5 3.7-1.1 6.5-4.5 6.5-8.5V8L14 5.5Z" /><path d="m11 14 2.2 2.2L17.5 12" /></svg>, tooltip: "Prop firm rule guard" },
     // Your backtest sessions: one clicked opens in a new tab, carrying on where it was left
     { id: "backtest_sessions", icon: <BacktestSessionsIcon size={28} />, tooltip: "Backtest sessions" },
     // Talk to the site (premium accounts): spoken commands, answered aloud with subtitles (lib/voice/assistant)

@@ -1321,3 +1321,27 @@ class SharedSettings(models.Model):
 
     def __str__(self):
         return f"{self.owner.name}: {self.name}"
+
+
+class PropProgram(models.Model):
+    """A prop firm's challenge as published on its own site (backend/core/data/prop_firms.json, read
+    from the firm's pages): sizes, fees and each phase's rules (profit target, daily and maximum loss,
+    how they're measured, minimum / maximum days). Backtest sessions and the Prop guard simulate it.
+    `checked` is the day the firm's page was read; `source` the page."""
+    key = models.CharField(max_length=120, unique=True)
+    firm = models.CharField(max_length=80)
+    program = models.CharField(max_length=120)
+    market = models.CharField(max_length=20, default="cfd")
+    sizes = models.JSONField(default=list)
+    fees = models.JSONField(null=True, blank=True)
+    split = models.FloatField(null=True, blank=True)
+    phases = models.JSONField(default=list)
+    notes = models.JSONField(default=list, blank=True)
+    source = models.URLField(max_length=300, blank=True)
+    checked = models.DateField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["firm", "program"]
+
+    def __str__(self):
+        return f"{self.firm} · {self.program}"

@@ -1,0 +1,1268 @@
+[
+ {
+  "id": "ftmo-challenge-2-step",
+  "firm": "FTMO",
+  "program": "Challenge 2-Step",
+  "market": "cfd",
+  "sizes": [
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": null,
+  "split": null,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 10,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 4,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2 (Verification)",
+    "target": 5,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 4,
+    "maxDays": null
+   },
+   {
+    "name": "FTMO Account",
+    "target": null,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Daily loss: balance at 00:00 CE(S)T minus 5% of initial capital",
+   "Max loss static from initial capital",
+   "Sizes: FTMO's pricing didn't load; common sizes shown"
+  ],
+  "source": "https://ftmo.com/en/trading-objectives/",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "ftmo-challenge-1-step",
+  "firm": "FTMO",
+  "program": "Challenge 1-Step",
+  "market": "cfd",
+  "sizes": [
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": null,
+  "split": null,
+  "phases": [
+   {
+    "name": "Challenge",
+    "target": 10,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "FTMO Account",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Max loss trails the highest 00:00 balance, minus 10%",
+   "Consistency: best day at most 50% of total profit"
+  ],
+  "source": "https://ftmo.com/en/trading-objectives/",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "the5ers-high-stakes-2-step",
+  "firm": "The5%ers",
+  "program": "High Stakes 2-Step",
+  "market": "cfd",
+  "sizes": [
+   2500,
+   5000,
+   10000,
+   25000,
+   50000,
+   100000
+  ],
+  "fees": null,
+  "split": 80,
+  "phases": [
+   {
+    "name": "Step 1",
+    "target": 10,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Step 2",
+    "target": 5,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": 10,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "No trades 2 minutes before/after high-impact news",
+   "Min profitable day: 0.5% of initial balance"
+  ],
+  "source": "https://the5ers.com/high-stakes/",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "the5ers-bootcamp-3-step",
+  "firm": "The5%ers",
+  "program": "Bootcamp 3-Step",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   15000,
+   20000
+  ],
+  "fees": null,
+  "split": null,
+  "phases": [
+   {
+    "name": "Step 1",
+    "target": 6,
+    "daily": null,
+    "dailyBasis": "day_start_balance",
+    "max": 5,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Step 2",
+    "target": 6,
+    "daily": null,
+    "dailyBasis": "day_start_balance",
+    "max": 5,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Step 3",
+    "target": 6,
+    "daily": null,
+    "dailyBasis": "day_start_balance",
+    "max": 5,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": 5,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 4,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Each step's account size grows: $5K, $10K, $15K, then $20K funded"
+  ],
+  "source": "https://the5ers.com/bootcamp/",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "the5ers-hyper-growth-1-step",
+  "firm": "The5%ers",
+  "program": "Hyper Growth 1-Step",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   20000,
+   50000
+  ],
+  "fees": null,
+  "split": 75,
+  "phases": [
+   {
+    "name": "Step 1",
+    "target": 10,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": 10,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "6% is the stop-out level"
+  ],
+  "source": "https://the5ers.com/hyper-growth/",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "fundednext-stellar-1-step",
+  "firm": "FundedNext",
+  "program": "Stellar 1-Step",
+  "market": "cfd",
+  "sizes": [
+   6000,
+   15000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": {
+   "6000": 65.99,
+   "15000": 129.99,
+   "25000": 219.99,
+   "50000": 329.99,
+   "100000": 569.99,
+   "200000": 1099.99
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Challenge",
+    "target": 10,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 2,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Max 3% risk open at any time on funded"
+  ],
+  "source": "https://fundednext.com/cfds/stellar-1-step",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "fundednext-stellar-2-step",
+  "firm": "FundedNext",
+  "program": "Stellar 2-Step",
+  "market": "cfd",
+  "sizes": [
+   6000,
+   15000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": {
+   "6000": 59.99,
+   "15000": 119.99,
+   "25000": 199.99,
+   "50000": 299.99,
+   "100000": 549.99,
+   "200000": 1099.99
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 8,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 5,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 5,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 5,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [],
+  "source": "https://fundednext.com/cfds/stellar-2-step",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "fundednext-stellar-lite",
+  "firm": "FundedNext",
+  "program": "Stellar Lite",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": {
+   "5000": 32.99,
+   "10000": 59.99,
+   "25000": 139.99,
+   "50000": 229.99,
+   "100000": 399.99,
+   "200000": 798.99
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 8,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 2,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 4,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 2,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "The page's FAQ says 5 minimum days per phase; its rules table says 2"
+  ],
+  "source": "https://fundednext.com/cfds/stellar-lite",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "fundednext-stellar-instant",
+  "firm": "FundedNext",
+  "program": "Stellar Instant",
+  "market": "cfd",
+  "sizes": [
+   2000,
+   5000,
+   10000,
+   20000
+  ],
+  "fees": {
+   "2000": 59.99,
+   "5000": 149.99,
+   "10000": 299.99,
+   "20000": 599.99
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": null,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "trailing",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "No daily loss limit; 6% trailing from peak equity"
+  ],
+  "source": "https://fundednext.com/cfds/stellar-instant",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "alpha-capital-group-alpha-pro-6",
+  "firm": "Alpha Capital Group",
+  "program": "Alpha Pro 6%",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": null,
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 6,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 6,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Qualified",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Sizes from $5,000 to $200,000",
+   "Qualified account: no weekend holding, no trades 5 min around listed news"
+  ],
+  "source": "https://alphacapitalgroup.uk/product/alpha-pro",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "alpha-capital-group-alpha-pro-8",
+  "firm": "Alpha Capital Group",
+  "program": "Alpha Pro 8%",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": null,
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 8,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 5,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Qualified",
+    "target": null,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Sizes from $5,000 to $200,000",
+   "Qualified account: no weekend holding, no trades 5 min around listed news"
+  ],
+  "source": "https://alphacapitalgroup.uk/product/alpha-pro",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "alpha-capital-group-alpha-pro-10",
+  "firm": "Alpha Capital Group",
+  "program": "Alpha Pro 10%",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": null,
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 10,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 5,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Qualified",
+    "target": null,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Sizes from $5,000 to $200,000",
+   "Qualified account: no weekend holding, no trades 5 min around listed news"
+  ],
+  "source": "https://alphacapitalgroup.uk/product/alpha-pro",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "funding-traders-1-step-pro",
+  "firm": "Funding Traders",
+  "program": "1-Step Pro",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": {
+   "5000": 30,
+   "10000": 55,
+   "25000": 115,
+   "50000": 165,
+   "100000": 295,
+   "200000": 500
+  },
+  "split": 90,
+  "phases": [
+   {
+    "name": "Challenge",
+    "target": 10,
+    "daily": 3,
+    "dailyBasis": "day_start_equity",
+    "max": 10,
+    "maxType": "trailing",
+    "minDays": 2,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_equity",
+    "max": 10,
+    "maxType": "trailing",
+    "minDays": 2,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Max risk per trade idea 2% of initial balance",
+   "Funded consistency: best day at most 50% of profit"
+  ],
+  "source": "https://fundingtraders.com/help/en/articles/13615032-1-step-pro",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "funding-traders-2-step-pro-6",
+  "firm": "Funding Traders",
+  "program": "2-Step Pro 6",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": {
+   "5000": 25,
+   "10000": 40,
+   "25000": 80,
+   "50000": 130,
+   "100000": 230,
+   "200000": 400
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 6,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 4,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 6,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 4,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 2,
+    "maxDays": null
+   }
+  ],
+  "notes": [],
+  "source": "https://fundingtraders.com/help/en/articles/13399206-2-step-pro",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "funding-traders-2-step-pro-10",
+  "firm": "Funding Traders",
+  "program": "2-Step Pro 10",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": {
+   "5000": 45,
+   "10000": 75,
+   "25000": 145,
+   "50000": 215,
+   "100000": 375,
+   "200000": 625
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 10,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 4,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 5,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 4,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 2,
+    "maxDays": null
+   }
+  ],
+  "notes": [],
+  "source": "https://fundingtraders.com/help/en/articles/13399206-2-step-pro",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "funding-traders-instant",
+  "firm": "Funding Traders",
+  "program": "Instant",
+  "market": "cfd",
+  "sizes": [
+   10000,
+   25000,
+   50000,
+   100000,
+   200000,
+   400000
+  ],
+  "fees": {
+   "10000": 90,
+   "25000": 160,
+   "50000": 240,
+   "100000": 375,
+   "200000": 675,
+   "400000": 1175
+  },
+  "split": 90,
+  "phases": [
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "No news trading",
+   "Consistency score 15%"
+  ],
+  "source": "https://fundingtraders.com/",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "blue-guardian-1-step-standard",
+  "firm": "Blue Guardian",
+  "program": "1 Step Standard",
+  "market": "cfd",
+  "sizes": [
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": null,
+  "split": 85,
+  "phases": [
+   {
+    "name": "Evaluation",
+    "target": 9,
+    "daily": 4,
+    "dailyBasis": "day_start_higher",
+    "max": 6,
+    "maxType": "trailing",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 4,
+    "dailyBasis": "day_start_higher",
+    "max": 6,
+    "maxType": "trailing",
+    "minDays": 3,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Trailing max loss locks at the starting balance once +6% is reached",
+   "Day resets at 5 PM New York",
+   "Sizes not published on the pages read: common sizes shown"
+  ],
+  "source": "https://help.blueguardian.com/en/articles/18426782-1-step-standard-rules",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "blue-guardian-2-step-standard",
+  "firm": "Blue Guardian",
+  "program": "2 Step Standard",
+  "market": "cfd",
+  "sizes": [
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": null,
+  "split": 85,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 8,
+    "daily": 4,
+    "dailyBasis": "day_start_higher",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 4,
+    "daily": 4,
+    "dailyBasis": "day_start_higher",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 4,
+    "dailyBasis": "day_start_higher",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Funded: no trades 5 min around high-impact news",
+   "Sizes not published on the pages read: common sizes shown"
+  ],
+  "source": "https://help.blueguardian.com/en/articles/18426783-2-step-standard-rules",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "blue-guardian-instant",
+  "firm": "Blue Guardian",
+  "program": "Instant",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000,
+   400000
+  ],
+  "fees": {
+   "5000": 72,
+   "10000": 100,
+   "25000": 208,
+   "50000": 324,
+   "100000": 623,
+   "200000": 954,
+   "400000": 2200
+  },
+  "split": 90,
+  "phases": [
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "trailing",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "No news trading"
+  ],
+  "source": "https://www.blueguardian.com/forex",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "maven-trading-standard-1-step",
+  "firm": "Maven Trading",
+  "program": "Standard 1-Step",
+  "market": "cfd",
+  "sizes": [
+   2000,
+   5000,
+   10000,
+   20000,
+   50000,
+   100000
+  ],
+  "fees": {
+   "2000": 15,
+   "5000": 19,
+   "10000": 37,
+   "20000": 68,
+   "50000": 170,
+   "100000": 380
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Challenge",
+    "target": 8,
+    "daily": 3,
+    "dailyBasis": "day_start_higher",
+    "max": 5,
+    "maxType": "trailing",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_higher",
+    "max": 5,
+    "maxType": "trailing",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "No trades 2 min around red-folder news",
+   "Day resets 00:00 UTC"
+  ],
+  "source": "https://maventrading.com/faqs",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "maven-trading-standard-2-step",
+  "firm": "Maven Trading",
+  "program": "Standard 2-Step",
+  "market": "cfd",
+  "sizes": [
+   2000,
+   5000,
+   10000,
+   20000,
+   50000,
+   100000
+  ],
+  "fees": {
+   "2000": 19,
+   "5000": 22,
+   "10000": 44,
+   "20000": 88,
+   "50000": 220,
+   "100000": 440
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 8,
+    "daily": 4,
+    "dailyBasis": "day_start_higher",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 5,
+    "daily": 4,
+    "dailyBasis": "day_start_higher",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 4,
+    "dailyBasis": "day_start_higher",
+    "max": 8,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   }
+  ],
+  "notes": [],
+  "source": "https://maventrading.com/faqs",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "maven-trading-standard-3-step",
+  "firm": "Maven Trading",
+  "program": "Standard 3-Step",
+  "market": "cfd",
+  "sizes": [
+   2000,
+   5000,
+   10000,
+   20000,
+   50000,
+   100000
+  ],
+  "fees": {
+   "2000": 13,
+   "5000": 17,
+   "10000": 38,
+   "20000": 76,
+   "50000": 190,
+   "100000": 299
+  },
+  "split": 80,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 3,
+    "daily": 2,
+    "dailyBasis": "day_start_higher",
+    "max": 3,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 3,
+    "daily": 2,
+    "dailyBasis": "day_start_higher",
+    "max": 3,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 3",
+    "target": 3,
+    "daily": 2,
+    "dailyBasis": "day_start_higher",
+    "max": 3,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 2,
+    "dailyBasis": "day_start_higher",
+    "max": 3,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [],
+  "source": "https://maventrading.com/faqs",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "topstep-trading-combine-50k",
+  "firm": "Topstep",
+  "program": "Trading Combine 50K",
+  "market": "futures",
+  "sizes": [
+   50000
+  ],
+  "fees": {
+   "50000": 49
+  },
+  "split": 90,
+  "phases": [
+   {
+    "name": "Combine",
+    "target": 6,
+    "daily": 2,
+    "dailyBasis": "day_start_balance",
+    "max": 4,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Express Funded",
+    "target": null,
+    "daily": null,
+    "dailyBasis": "day_start_balance",
+    "max": 4,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "$3,000 target, $2,000 max loss; the daily loss limit is an optional add-on",
+   "Consistency: best day at most 55% of profit"
+  ],
+  "source": "https://www.topstep.com/topstep-prop",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "topstep-trading-combine-100k",
+  "firm": "Topstep",
+  "program": "Trading Combine 100K",
+  "market": "futures",
+  "sizes": [
+   100000
+  ],
+  "fees": {
+   "100000": 99
+  },
+  "split": 90,
+  "phases": [
+   {
+    "name": "Combine",
+    "target": 6,
+    "daily": 2,
+    "dailyBasis": "day_start_balance",
+    "max": 3,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Express Funded",
+    "target": null,
+    "daily": null,
+    "dailyBasis": "day_start_balance",
+    "max": 3,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "$6,000 target, $3,000 max loss; the daily loss limit is an optional add-on",
+   "Consistency: best day at most 55% of profit"
+  ],
+  "source": "https://www.topstep.com/topstep-prop",
+  "checked": "2026-11-23"
+ },
+ {
+  "id": "topstep-trading-combine-150k",
+  "firm": "Topstep",
+  "program": "Trading Combine 150K",
+  "market": "futures",
+  "sizes": [
+   150000
+  ],
+  "fees": {
+   "150000": 199
+  },
+  "split": 90,
+  "phases": [
+   {
+    "name": "Combine",
+    "target": 6,
+    "daily": 2,
+    "dailyBasis": "day_start_balance",
+    "max": 3,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Express Funded",
+    "target": null,
+    "daily": null,
+    "dailyBasis": "day_start_balance",
+    "max": 3,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "$9,000 target, $4,500 max loss; the daily loss limit is an optional add-on",
+   "Consistency: best day at most 55% of profit"
+  ],
+  "source": "https://www.topstep.com/topstep-prop",
+  "checked": "2026-11-23"
+ }
+]

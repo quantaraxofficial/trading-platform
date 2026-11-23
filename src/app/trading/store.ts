@@ -2,8 +2,11 @@
 // chart overlay, the order ticket, the account manager and the dialogs.
 
 import { guardTrade } from "../lib/newsGuard";
+import { guardProp } from "../lib/propGuard";
+// (the Prop guard: asks first when the account is near a challenge limit or has failed it)
+const propCheck = (go: () => void) => { const s = engine.getState(); guardProp(s.activeAccountId, accountMetrics(s).equity, go); };
 import { useSyncExternalStore } from "react";
-import { PaperTradingEngine, EngineState, Side, OrderType, TimeInForce, quoteOf, activeBook, createInitialState } from "./engine";
+import { PaperTradingEngine, EngineState, Side, OrderType, TimeInForce, quoteOf, activeBook, createInitialState, accountMetrics } from "./engine";
 import { tradingSettings, ticketPrefs } from "./settings";
 import { defaultQtyOf } from "./instruments";
 import { getBroker } from "./broker";
@@ -170,7 +173,7 @@ export function lastQtyFor(symbol: string): number {
 // market order goes straight out at the last ticket quantity, otherwise the ticket opens
 // (the news guard first: a warning during high-impact news, lib/newsGuard)
 export function requestTrade(side: Side, symbol: string) {
-  guardTrade(symbol, side, () => requestTradeNow(side, symbol));
+  guardTrade(symbol, side, () => propCheck(() => requestTradeNow(side, symbol)));
 }
 function requestTradeNow(side: Side, symbol: string) {
   const b = getBroker();
@@ -193,7 +196,7 @@ function requestTradeNow(side: Side, symbol: string) {
 // "Buy 1 AAPL @ 180.00 limit" from the chart menus: a projected order on the chart to send
 // with its Buy/Sell button (placed straight away with one-click trading)
 export function projectChartOrder(symbol: string, side: Side, type: "limit" | "stop", price: number) {
-  guardTrade(symbol, side, () => projectChartOrderNow(symbol, side, type, price));
+  guardTrade(symbol, side, () => propCheck(() => projectChartOrderNow(symbol, side, type, price)));
 }
 function projectChartOrderNow(symbol: string, side: Side, type: "limit" | "stop", price: number) {
   const b = getBroker();
