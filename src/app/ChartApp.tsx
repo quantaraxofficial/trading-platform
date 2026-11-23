@@ -1502,8 +1502,9 @@ function AppLayout() {
       <footer className={styles.bottomPanel} data-widget="bottom" data-float-src="bottom" ref={footerRef}
         onDoubleClick={e => { if (extras && !app && !floating.bottom && !blankTarget(e)) return; if (extras && !app && !floating.bottom) window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: "bottom" } })); }}
         style={extras && !app && floating.bottom ? floatBox(floating.bottom, { background: "var(--tv-color-pane-bg)", display: "flex", flexDirection: "column" })
-          : app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : widgetStyle("bottom")}>
+          : app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : { position: "relative", ...widgetStyle("bottom") }}>
         {extras && !app && floating.bottom && <FloatHandles id="bottom" rect={floating.bottom} label="Bottom panel" />}
+        {extras && !app && !floating.bottom && <PanelResizer side="bottom" current={bottomH || 39} />}
         <BottomPanel theme={theme} interval={selectedInterval} />
       </footer>
 

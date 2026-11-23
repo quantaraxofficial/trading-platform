@@ -1,5 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { usePremiumExtras } from "@/lib/access";
+import { usePanelWidths } from "./PanelResizer";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import GoToModal from "./GoToModal";
@@ -208,11 +210,15 @@ export default function BottomPanel({ interval }: { theme?: string; interval?: s
 
   // Everything below the chart (for the grid row, and for toasts that sit above it)
   const bottomHeight = RANGE_ROW_HEIGHT + 1 + (pineBottom ? PANEL_GAP + pineHeight : 0) + (strategyOn ? PANEL_GAP + stHeight : 0) + (optOn ? PANEL_GAP + optHeight : 0) + (connected ? PANEL_GAP + (panelOpen ? panel.height : PANEL_ROW_HEIGHT) : 0);
+  // (premium with the extras: at least the height its top edge was dragged to, PanelResizer)
+  const extras = usePremiumExtras();
+  const dragged = usePanelWidths().bottom || 0;
+  const shownHeight = extras && dragged > bottomHeight ? dragged : bottomHeight;
   useEffect(() => {
     const root = document.documentElement.style;
-    root.setProperty("--tv-bottom-toolbar-height", `${bottomHeight}px`);
+    root.setProperty("--tv-bottom-toolbar-height", `${shownHeight}px`);
     return () => { root.removeProperty("--tv-bottom-toolbar-height"); };
-  }, [bottomHeight]);
+  }, [shownHeight]);
 
   // Maximized, the panel covers the whole chart column, header included
   const [columnBox, setColumnBox] = useState<{ left: number; width: number } | null>(null);

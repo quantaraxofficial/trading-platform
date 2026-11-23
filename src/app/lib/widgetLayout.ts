@@ -92,8 +92,9 @@ export function fitRects(l: WidgetLayout, W: number, H: number, measuredBottomH?
   for (const { id } of WIDGETS) {
     const r = l.rects[id];
     if (id === "chart" && !r) continue;   // (worked out below from the others)
-    const fixed = fixedSize(id, measuredBottomH);
-    if (!r) { out[id] = { ...base[id], ...fixed }; continue; }
+    // (the drawing toolbar keeps a width it was dragged to: PanelResizer)
+    const fixed = id === "left" && r ? {} : fixedSize(id, measuredBottomH);
+    if (!r) { out[id] = { ...base[id], ...fixedSize(id, measuredBottomH) }; continue; }
     const w = Math.min(W, Math.max(40, fixed.w ?? (vw === W ? r.w : r.w * W / vw)));
     const h = Math.min(H, Math.max(24, fixed.h ?? (vh === H ? r.h : r.h * H / vh)));
     const rh = id === "bottom" ? (measuredBottomH || r.h) : r.h;
