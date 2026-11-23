@@ -2507,7 +2507,7 @@ export default function ChartContainer({
     Object.keys(emasRef.current).forEach(id => refreshEma(id, effectiveData));
     // Also clip volume in replay mode
     if (modeRef.current !== 'idle' && volumeSeriesRef.current && effectiveData !== data) {
-      const volData = volumeHistogram(effectiveData, 'rgba(38, 166, 154, 0.5)', 'rgba(239, 83, 80, 0.5)');
+      const volData = volumeHistogram(effectiveData, volumeConfigRef.current.upColor, volumeConfigRef.current.downColor);
       volumeSeriesRef.current.setData(volData);
     }
   };
@@ -3306,7 +3306,7 @@ export default function ChartContainer({
       setDrawings(prevDrawings => remapDrawingPoints(prevDrawings, stockData, 'DrawingRemap-InitLoad', oldInitData));
       
       if (volumeSeriesRef.current) {
-        const volData = volumeHistogram(shownOf(stockData), 'rgba(38, 166, 154, 0.5)', 'rgba(239, 83, 80, 0.5)');
+        const volData = volumeHistogram(shownOf(stockData), volumeConfigRef.current.upColor, volumeConfigRef.current.downColor);
         volumeSeriesRef.current.setData(volData);
       }
       
@@ -4002,7 +4002,7 @@ export default function ChartContainer({
           series.setData(stockData);
           applyPricePrecision(stockData);
           if (volumeSeriesRef.current) {
-            const volData = volumeHistogram(shownOf(stockData), 'rgba(38, 166, 154, 0.5)', 'rgba(239, 83, 80, 0.5)');
+            const volData = volumeHistogram(shownOf(stockData), volumeConfigRef.current.upColor, volumeConfigRef.current.downColor);
             volumeSeriesRef.current.setData(volData);
           }
           const oldStockData = fullDataRef.current; // Save before overwriting
