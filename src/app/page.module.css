@@ -12,6 +12,8 @@
 }
 
 .topbar {
+  /* (its height handle sits at its bottom edge: PanelResizer) */
+  position: relative;
   grid-column: 1 / 5;
   grid-row: 1 / 2;
   height: calc(100% - 4px);

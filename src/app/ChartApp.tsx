@@ -267,6 +267,13 @@ function AppLayout() {
   // Floating panels, chart, Pine Editor, bottom panel (lib/floatingPanels)
   const floating = useFloating();
   const panelWidths = usePanelWidths();
+  // The top bar's height (dragged at its bottom edge): the page's own header height, which the grid and
+  // a Redesign layout both read
+  useEffect(() => {
+    const root = document.documentElement;
+    if (extras && panelWidths.top) root.style.setProperty("--tv-header-height", `${panelWidths.top}px`);
+    else root.style.removeProperty("--tv-header-height");
+  }, [extras, panelWidths.top]);
   const splitW = Math.max(calSplitW, pineVisible && pine.mode === "split" && !pine.maximized && !(extras && floating.pine) ? (pine.width || defaultPineWidth()) : 0);
   const layoutW = winW - splitW;
   const headerRef = useFitHeader();
@@ -1245,6 +1252,14 @@ function AppLayout() {
       margin: 0, gridColumn: "auto", gridRow: "auto", justifySelf: "auto", alignSelf: "auto",
     };
   };
+  // A Redesign layout's side panel dragged wider or narrower (PanelResizer): the right panel keeps its
+  // right edge, the left toolbar its left edge
+  const resizePlaced = (id: "panel" | "left", w: number) => {
+    if (!placed) return;
+    const r = placed[id];
+    const next = id === "panel" ? { ...r, x: r.x + r.w - w, w } : { ...r, w };
+    widgetLayout.set({ custom: true, rects: { ...placed, [id]: next }, viewport: { w: viewW, h: viewH } });
+  };
   // Redesign: starts from where everything is now (measured), so nothing jumps
   const beginRedesign = () => {
     if (!extras) return;
@@ -1311,6 +1326,7 @@ function AppLayout() {
       {!panelsHidden && (
         <header className={`${styles.topbar} tv-chart-header`} ref={headerRef}
           onDoubleClick={e => { if (extras && blankTarget(e)) window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: "chart" } })); }} data-widget="topbar" style={app ? { ...widgetStyle("topbar"), height: 0, minHeight: 0, padding: 0, overflow: "hidden", border: 0 } : widgetStyle("topbar")}>
+          {extras && !app && <PanelResizer side="top" current={panelWidths.top || 42} />}
           <TopBar
             theme={theme}
             toggleTheme={toggleTheme}
@@ -1342,7 +1358,7 @@ function AppLayout() {
 
       {(app ? appDraw : !panelsHidden && drawingsPanelVisible) && (
         <aside className={styles.leftToolbar} data-widget="left" style={{ position: "relative", ...widgetStyle("left") }} data-left-toolbar>
-          {extras && !placed && !app && <PanelResizer side="left" current={panelWidths.left || 56} />}
+          {extras && !app && <PanelResizer side="left" current={placed ? placed.left.w : panelWidths.left || 56} onChange={placed ? (w) => resizePlaced("left", w) : undefined} />}
           <ScrollArrows />
           <LeftToolbar indicatorCount={activeIndicators.length} onRemoveIndicators={() => setActiveIndicators([])} />
         </aside>
@@ -1451,7 +1467,7 @@ function AppLayout() {
             if (e.clientY - e.currentTarget.getBoundingClientRect().top > 44) return;
             window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: activeSidebarPanel || "watchlist" } }));
           }}>
-          {extras && !placed && <PanelResizer side="right" current={panelWidths.right || 320} />}
+          {extras && <PanelResizer side="right" current={placed ? placed.panel.w : panelWidths.right || 320} onChange={placed ? (w) => resizePlaced("panel", w) : undefined} />}
           {dockedTicketOpen ? <DockedTradingPanel /> : renderPanel(activeSidebarPanel)}
         </aside>
       )}
