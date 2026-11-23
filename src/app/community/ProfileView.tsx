@@ -7,6 +7,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import MiniChat from "./MiniChat";
 import { Activity, Camera, Code2, FlaskConical, ImagePlus, MessageCircle, Plus, Settings2, Share2, Trash2, UserPlus, Users, X } from "lucide-react";
 import { Card, EquityChart, Empty, Label } from "../analytics/ui";
 import { money, pnlClass } from "../analytics/stats";
@@ -44,6 +45,7 @@ function ProfileBody({ uid, username }: { uid: string; username: string }) {
   const [composing, setComposing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [posted, setPosted] = useState(0);
+  const [miniChat, setMiniChat] = useState<string | null>(null);
   const load = useCallback(() => getProfile(uid, username).then(setP, e => setError(e.message)), [uid, username]);
   useEffect(() => { load(); }, [load]);
   if (error) return <Card><Empty>{error}</Empty></Card>;
@@ -52,14 +54,10 @@ function ProfileBody({ uid, username }: { uid: string; username: string }) {
     const r = await followPerson(uid, p.username, !p.i_follow);
     setP({ ...p, i_follow: r.i_follow, followers: r.followers });
   };
+  // "Message": the private chat opens in a small movable window here (the same chat as the chart's Chats panel)
   const message = async () => {
     setNote(null);
-    // The tab opens on the click itself (browsers block one opened after waiting for the server)
-    const tab = window.open("about:blank", "_blank");
-    try {
-      const url = chartUrlForChat(await messagePerson(uid, p.username));
-      if (tab) tab.location.href = url; else window.location.href = url;
-    } catch (e: any) { tab?.close(); setNote({ ok: false, text: e.message }); }
+    try { setMiniChat(await messagePerson(uid, p.username)); } catch (e: any) { setNote({ ok: false, text: e.message }); }
   };
   return (
     <div className="space-y-5" data-testid="profile">
@@ -89,6 +87,7 @@ function ProfileBody({ uid, username }: { uid: string; username: string }) {
           )}
           </div>
         </div>
+        {miniChat && <MiniChat chat={{ token: miniChat }} title={p.name || `@${p.username}`} onClose={() => setMiniChat(null)} />}
         {note && <div className={`px-6 pb-4 text-sm ${note.ok ? "text-emerald-300" : "text-rose-400"}`} data-testid="profile-note">{note.text}</div>}
       </Card>
 
