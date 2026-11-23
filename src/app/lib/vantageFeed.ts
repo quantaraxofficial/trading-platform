@@ -14,16 +14,16 @@ import { engine } from "../trading/store";
 // backfill is done: before that its charts would show just the collector's last few days.
 // Still to join when their backfill finishes: NZDUSD, EURJPY, GBPJPY, EURGBP, AUDJPY, USDINR,
 // USDMXN, EURAUD. NEXT_PUBLIC_VANTAGE_SYMBOLS, when set at build time, replaces the list.
-const DEFAULT_VANTAGE_SYMBOLS = "XAUUSD,EURUSD,GBPUSD,USDJPY,USDCHF,USDCAD,AUDUSD";
+const DEFAULT_VANTAGE_SYMBOLS = "XAUUSD,XAGUSD,EURUSD,GBPUSD,USDJPY,USDCHF,USDCAD,AUDUSD";
 export const VANTAGE_SYMBOLS = new Set(
   (process.env.NEXT_PUBLIC_VANTAGE_SYMBOLS || DEFAULT_VANTAGE_SYMBOLS).split(",").map(s => s.trim().toUpperCase()).filter(Boolean),
 );
 
 // Streamed live by the collector, tick by tick, but without stored history yet (their candles stay
-// TwelveData's until a backfill is done; the ticks themselves are never saved): XAG/USD.
+// TwelveData's until a backfill is done; the ticks themselves are never saved): none now (XAG/USD has its own history).
 // NEXT_PUBLIC_LIVE_ONLY_SYMBOLS replaces the list.
 export const LIVE_ONLY_SYMBOLS = new Set(
-  (process.env.NEXT_PUBLIC_LIVE_ONLY_SYMBOLS || "XAGUSD").split(",").map(s => s.trim().toUpperCase()).filter(Boolean),
+  (process.env.NEXT_PUBLIC_LIVE_ONLY_SYMBOLS || "").split(",").map(s => s.trim().toUpperCase()).filter(Boolean),
 );
 
 const norm = (symbol: string) => symbol.toUpperCase().replace(/\//g, "");
