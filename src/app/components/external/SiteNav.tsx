@@ -9,13 +9,22 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Menu, TrendingUp, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import SiteUserMenu from "./SiteUserMenu";
-import { usePremiumExtras } from "@/lib/access";
+import { usePremiumExtras, useAccess } from "@/lib/access";
 
 type Active = "/" | "/contact" | "/terms" | "/privacy" | "/faq" | "/leaderboard";   // (the leaderboard: linked for premium accounts with the extras)
 
 export default function SiteNav({ active }: { active?: Active }) {
   const { user, loading } = useAuth();
-  const extras = usePremiumExtras();
+  // (premium links: shown at once from the last visit, while the account is checked)
+  const extrasNow = usePremiumExtras();
+  const { access } = useAccess();
+  const [extrasCached, setExtrasCached] = React.useState(false);
+  React.useLayoutEffect(() => { try { setExtrasCached(localStorage.getItem("tv:navExtras") === "1"); } catch { /* storage off */ } }, []);
+  React.useEffect(() => {
+    if (!access && !loading && user) return;
+    try { if (extrasNow) localStorage.setItem("tv:navExtras", "1"); else if (access || (!loading && !user)) localStorage.removeItem("tv:navExtras"); } catch { /* storage off */ }
+  }, [extrasNow, access, loading, user]);
+  const extras = access || (!loading && !user) ? extrasNow : extrasCached;
   const home = active === "/";
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);

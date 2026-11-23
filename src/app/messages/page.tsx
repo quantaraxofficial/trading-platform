@@ -20,8 +20,7 @@ function MessageCenter() {
     return t ? { token: t } : null;
   });
   return (
-    <div className="min-h-screen bg-gradient-to-br from-black via-purple-950 to-black text-white">
-      <style>{`html { font-size: clamp(16px, 0.95vw, 20px); }`}</style>
+    <div data-site-page className="min-h-screen bg-gradient-to-br from-black via-purple-950 to-black text-white" style={{ fontFamily: "Inter, sans-serif" }}>
       <SiteNav />
       <main className="max-w-7xl mx-auto px-4 pt-28 pb-8">
         <h1 className="text-3xl font-bold mb-6 bg-gradient-to-r from-purple-300 to-indigo-300 bg-clip-text text-transparent">Message center</h1>

@@ -121,7 +121,6 @@ export default function LeaderboardPage() {
     <div data-site-page className="min-h-screen relative text-white" style={{ backgroundColor: "#0f172a", overflow: "clip", fontFamily: "Inter, sans-serif" }}>
       <div className="pointer-events-none absolute -top-[10%] -left-[10%] w-[40%] h-[40%] rounded-full" style={{ backgroundColor: "rgba(139, 92, 246, 0.3)", filter: "blur(120px)" }} />
       <div className="pointer-events-none absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] rounded-full" style={{ backgroundColor: "rgba(99, 102, 241, 0.3)", filter: "blur(120px)" }} />
-      <style>{`html { font-size: clamp(16px, 0.95vw, 20px); }`}</style>
       <SiteNav active="/leaderboard" />
 
       <main className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-8 pb-24">
