@@ -4,7 +4,7 @@ import { TOURS, startTour } from "../lib/tours";
 import { FLOAT_EVENT } from "../lib/floatingPanels";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Wallet, Keyboard, Mail, Info, Tag, MessageCircle, BarChart3, Users, Compass } from "lucide-react";
+import { Wallet, Keyboard, Mail, Info, Tag, MessageCircle, BarChart3, Users, Compass, Trophy } from "lucide-react";
 import {
   TVPineIcon,
   TVWatchlistIcon,
@@ -109,6 +109,7 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
     { icon: <Wallet {...i18} />, label: "Paper trading", onClick: () => window.dispatchEvent(new CustomEvent("tv:open-trading-panel")) },
     { icon: <BarChart3 {...i18} />, label: "Analytics", onClick: () => window.open("/analytics", "_blank") },
     ...(extras ? [{ icon: <Users {...i18} />, label: "Community: people and scripts", onClick: () => window.open("/community", "_blank") }] : []),
+    ...(extras ? [{ icon: <Trophy {...i18} />, label: "Leaderboard and people search", onClick: () => window.open("/leaderboard", "_blank") }] : []),
     "divider",
   ];
   const helpItems: MenuItem[] = [

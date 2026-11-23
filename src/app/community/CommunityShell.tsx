@@ -24,6 +24,8 @@ export default function CommunityShell({ title, hint, active, children }: { titl
   useEffect(() => { if (uid) mySettings(uid).then(m => setMe(m.username), () => {}); }, [uid]);
   return (
     <div className="h-screen bg-gradient-to-br from-black via-purple-950 to-black text-white relative overflow-hidden" data-testid="community">
+      {/* the text grows with the screen (rem-based sizes): 16px up to 20px on wide screens */}
+      <style>{`html { font-size: clamp(16px, 0.95vw, 20px); }`}</style>
       <div className="fixed inset-0 overflow-hidden pointer-events-none">
         <div className="cm-blob cm-blob-1" /><div className="cm-blob cm-blob-2" />
       </div>

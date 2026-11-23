@@ -1399,7 +1399,7 @@ function AppLayout() {
     >
       {!panelsHidden && (
         <header className={`${styles.topbar} tv-chart-header`} ref={headerRef}
-          onDoubleClick={e => { if (extras && blankTarget(e)) window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: "chart" } })); }} data-widget="topbar" style={app ? { ...widgetStyle("topbar"), height: 0, minHeight: 0, padding: 0, overflow: "hidden", border: 0 } : widgetStyle("topbar")}>
+          data-widget="topbar" style={app ? { ...widgetStyle("topbar"), height: 0, minHeight: 0, padding: 0, overflow: "hidden", border: 0 } : widgetStyle("topbar")}>
           {extras && !app && <PanelResizer side="top" current={panelWidths.top || 42} />}
           <TopBar
             theme={theme}
@@ -1535,13 +1535,8 @@ function AppLayout() {
 
       {!panelsHidden && !app && showRightPanel && (
         <aside ref={dockRef} className={styles.rightToolbar} data-widget="panel" style={{ position: "relative", ...widgetStyle("panel") }}
-          onDoubleClick={e => {
-            // (premium with the extras: double-clicking the panel's top pops it out — not on its buttons or fields)
-            const t = e.target as HTMLElement;
-            if (!extras || dockedTicketOpen || t.closest("input, textarea, button, a, select, [contenteditable]")) return;
-            if (e.clientY - e.currentTarget.getBoundingClientRect().top > 44) return;
-            window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: activeSidebarPanel || "watchlist" } }));
-          }}>
+          // (double-clicking a bar or panel doesn't pop it out: the right toolbar's icons do)
+          >
           {extras && <PanelResizer side="right" current={placed ? placed.panel.w : panelWidths.right || 320} onChange={placed ? (w) => resizePlaced("panel", w) : undefined} />}
           {dockedTicketOpen ? <DockedTradingPanel /> : renderPanel(activeSidebarPanel)}
         </aside>
@@ -1575,7 +1570,6 @@ function AppLayout() {
       )}
 
       <footer className={styles.bottomPanel} data-widget="bottom" data-float-src="bottom" ref={footerRef}
-        onDoubleClick={e => { if (extras && !app && !floating.bottom && !blankTarget(e)) return; if (extras && !app && !floating.bottom) window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: "bottom" } })); }}
         style={extras && !app && floating.bottom ? floatBox(floating.bottom, { background: "var(--tv-color-pane-bg)", display: "flex", flexDirection: "column" })
           : app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : { position: "relative", ...widgetStyle("bottom") }}>
         {extras && !app && floating.bottom && <FloatHandles id="bottom" rect={floating.bottom} label="Bottom panel" />}

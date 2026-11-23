@@ -6,7 +6,8 @@
 // listed in the page's menu instead of a pop-up.
 
 import React, { useEffect, useRef, useState } from 'react';
-import { BarChart3, FlaskConical, LineChart, LogOut, User as UserIcon } from 'lucide-react';
+import { BarChart3, FlaskConical, LineChart, LogOut, Trophy, User as UserIcon } from 'lucide-react';
+import { usePremiumExtras } from '@/lib/access';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
 import { USER_ID_DOMAIN } from '@/context/AuthContext';
@@ -43,6 +44,7 @@ export function Avatar({ size = 40, className = '' }: { size?: number; className
 
 export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut: React.ReactNode; mobile?: boolean }) {
   const { user, userData, loading, logout } = useAuth();
+  const extras = usePremiumExtras();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -75,6 +77,7 @@ export default function SiteUserMenu({ signedOut, mobile = false }: { signedOut:
     { href: '/profile', label: 'Your profile', icon: <UserIcon className="w-4 h-4" />, name: 'account-menu-profile' },
     { href: '/analytics', label: 'Analytics', icon: <BarChart3 className="w-4 h-4" />, name: 'account-menu-analytics' },
     { href: '/analytics?view=backtests', label: 'Backtesting analytics', icon: <FlaskConical className="w-4 h-4" />, name: 'account-menu-backtests' },
+    ...(extras ? [{ href: '/leaderboard', label: 'Leaderboard and people search', icon: <Trophy className="w-4 h-4" />, name: 'account-menu-leaderboard' }] : []),
     { href: '/chart', label: 'Open the chart', icon: <LineChart className="w-4 h-4" />, name: 'account-menu-chart' },
   ];
 

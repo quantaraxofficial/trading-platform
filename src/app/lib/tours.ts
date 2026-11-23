@@ -212,9 +212,7 @@ export const TOURS: Tour[] = [
     premium: true,
     steps: [
       { target: '[data-name="right-toolbar-watchlist"], [data-name^="right-toolbar-"]', title: "Pop a panel out",
-        body: "Double-click any of these icons (or the top of an open panel) and it floats: drag it anywhere, resize it from any edge or corner, double-click its title to put it back." },
-      { target: ".tv-chart-header", title: "The chart and Pine float too",
-        body: "Double-click an empty part of this bar to float the chart itself; the Pine Editor's header and the bottom panel's toolbar do the same." },
+        body: "Double-click any of these icons and its panel floats (the Pine Editor's header too): drag it anywhere, resize it from any edge or corner, double-click its title to put it back." },
       { target: '[data-name="redesign-layout"]', title: "Redesign",
         body: "Move the toolbars and panels anywhere and keep the layout; save it as a template in Settings → Layout." },
     ],

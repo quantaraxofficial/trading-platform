@@ -9,11 +9,13 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Menu, TrendingUp, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import SiteUserMenu from "./SiteUserMenu";
+import { usePremiumExtras } from "@/lib/access";
 
-type Active = "/" | "/contact" | "/terms" | "/privacy" | "/faq" | "/leaderboard";   // (the leaderboard page: no link of its own here)
+type Active = "/" | "/contact" | "/terms" | "/privacy" | "/faq" | "/leaderboard";   // (the leaderboard: linked for premium accounts with the extras)
 
 export default function SiteNav({ active }: { active?: Active }) {
   const { user, loading } = useAuth();
+  const extras = usePremiumExtras();
   const home = active === "/";
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -64,6 +66,7 @@ export default function SiteNav({ active }: { active?: Active }) {
               <a href="/#features" onClick={toSection("features")} className={link("")}>Features</a>
               <a href="/#coming-soon" onClick={toSection("coming-soon")} className={link("")}>Coming soon</a>
               <a href="/#about" onClick={toSection("about")} className={link("")}>About Us</a>
+              {extras && <a href="/leaderboard" className={link("/leaderboard")} data-nav="leaderboard">Leaderboard</a>}
               <a href="/contact" className={link("/contact")}>Contact</a>
               {!loading && !user && <a href="/login" className={link("/login")}>Log in</a>}
               <a href="/chart" className="bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 px-6 py-2 rounded-lg font-semibold text-white transition-all transform hover:scale-105">
@@ -83,6 +86,7 @@ export default function SiteNav({ active }: { active?: Active }) {
               <a href="/#features" onClick={toSection("features")} className={`block ${link("")}`}>Features</a>
               <a href="/#coming-soon" onClick={toSection("coming-soon")} className={`block ${link("")}`}>Coming soon</a>
               <a href="/#about" onClick={toSection("about")} className={`block ${link("")}`}>About Us</a>
+              {extras && <a href="/leaderboard" className={`block ${link("/leaderboard")}`}>Leaderboard</a>}
               <a href="/contact" className={`block ${link("/contact")}`}>Contact</a>
               <SiteUserMenu mobile signedOut={<a href="/login" className="block text-purple-400 hover:text-white transition-colors">Log in</a>} />
               <a href="/chart" className="block text-center w-full bg-gradient-to-r from-purple-700 to-indigo-700 px-6 py-2 rounded-lg font-semibold text-white transition-all">
