@@ -1240,6 +1240,9 @@ function AppLayout() {
   const viewW = layoutW, viewH = winH;
   const canCustom = viewW >= MIN_CUSTOM_WIDTH && viewH > 0 && !panelsHidden;
   const widgetsShown: Record<WidgetId, boolean> = { topbar: true, left: drawingsPanelVisible, panel: showRightPanel, sidebar: true, bottom: true, chart: true };
+  // the chart's edge being dragged: the chart and the widgets giving way to it, shown live
+  const [chartDrag, setChartDrag] = useState<Partial<Record<WidgetId, Rect>> | null>(null);
+  const chartDragBase = useRef<{ placed: Record<WidgetId, Rect>; area: Rect } | null>(null);
   const placedRaw: Record<WidgetId, Rect> | null = !canCustom || !extras ? null : redesign || (lay.custom ? fitRects(lay, viewW, viewH, bottomH) : null);
   // (outside Redesign: the top bar's dragged height counts, and the side panel stops at the right sidebar)
   const placed: Record<WidgetId, Rect> | null = !placedRaw || redesign ? placedRaw : (() => {
@@ -1253,9 +1256,8 @@ function AppLayout() {
     if (widgetsShown.panel && p2.x > viewW / 2 && p2.x < br && p2.x + p2.w > bt.x) br = Math.min(br, p2.x);
     if (widgetsShown.left && lf.x < viewW / 2 && lf.x + lf.w > bx && lf.x <= bx + 4) bx = Math.max(bx, lf.x + lf.w);
     if (br - bx >= 200 && (bx !== bt.x || br !== bt.x + bt.w)) out.bottom = { ...bt, x: bx, w: br - bx };
-    return out;
+    return chartDrag ? { ...out, ...chartDrag } : out;
   })();
-  const [chartDrag, setChartDrag] = useState<Rect | null>(null);
   const layoutLocked = useLayoutLocked();
   const areaFit = (() => {
     if (!placed) return null;
@@ -1269,28 +1271,33 @@ function AppLayout() {
     const r = Math.min(c.x + c.w, free.x + free.w), b = Math.min(c.y + c.h, free.y + free.h);
     return r - x >= 120 && b - y >= 80 ? { x, y, w: r - x, h: b - y } : free;
   })();
-  const area = chartDrag || areaFit;
+  const area = chartDrag?.chart || areaFit;
   // the chart's edges dragged (ChartEdges): it's then placed by hand
   const stretchChart = (r: Rect, done: boolean) => {
-    if (!done) { setChartDrag(r); return; }
-    setChartDrag(null);
-    const area = areaFit;
-    if (!placed || !area) return;
+    // (measured once when the drag starts: the layout as it was)
+    if (!chartDragBase.current) { if (!placed || !areaFit) return; chartDragBase.current = { placed, area: areaFit }; }
+    const { placed: base, area: was } = chartDragBase.current;
     // the bar or panel on the side the chart grew into gives way (down to its smallest size)
-    const rects: Partial<Record<WidgetId, Rect>> = { ...placed, chart: r };
-    const pn = placed.panel, lf = placed.left, bt = placed.bottom;
-    if (widgetsShown.panel && r.x + r.w > area.x + area.w + 2 && pn.x < r.x + r.w) {
-      const right = pn.x + pn.w, w = Math.max(240, right - (r.x + r.w));
+    const rects: Partial<Record<WidgetId, Rect>> = { chart: r };
+    const pn = base.panel, lf = base.left, bt = base.bottom;
+    if (widgetsShown.panel && r.x + r.w > was.x + was.w + 2 && pn.x < r.x + r.w) {
+      const right = pn.x + pn.w, w = Math.max(200, right - (r.x + r.w));
       rects.panel = { ...pn, x: right - w, w };
     }
-    if (widgetsShown.left && r.x < area.x - 2 && lf.x + lf.w > r.x) rects.left = { ...lf, w: Math.max(40, r.x - lf.x) };
-    if (r.y < area.y - 2) { const h = Math.max(42, r.y); setPanelWidth("top", h); if (placed.topbar.y <= 2) rects.topbar = { ...placed.topbar, h }; }
-    if (r.y + r.h > area.y + area.h + 2) setPanelWidth("bottom", Math.max(39, viewH - (r.y + r.h)));
-    if (rects.bottom && bt && rects.panel) {
+    if (widgetsShown.left && r.x < was.x - 2 && lf.x + lf.w > r.x) rects.left = { ...lf, w: Math.max(40, r.x - lf.x) };
+    let topH: number | undefined, botH: number | undefined;
+    if (r.y < was.y - 2) { topH = Math.max(42, r.y); if (base.topbar.y <= 2) rects.topbar = { ...base.topbar, h: topH }; }
+    if (r.y + r.h > was.y + was.h + 2) botH = Math.max(39, viewH - (r.y + r.h));
+    if (rects.panel && bt) {
       const br = Math.min(bt.x + bt.w, rects.panel.x);
       if (br - bt.x >= 200) rects.bottom = { ...bt, w: br - bt.x };
     }
-    widgetLayout.set({ custom: true, rects, viewport: { w: viewW, h: viewH }, chartPlaced: true });
+    if (topH !== undefined) setPanelWidth("top", topH, done);
+    if (botH !== undefined) setPanelWidth("bottom", botH, done);
+    if (!done) { setChartDrag(rects); return; }
+    chartDragBase.current = null;
+    setChartDrag(null);
+    widgetLayout.set({ custom: true, rects: { ...base, ...rects }, viewport: { w: viewW, h: viewH }, chartPlaced: true });
   };
   const unstretchChart = () => {
     if (!placed) return;

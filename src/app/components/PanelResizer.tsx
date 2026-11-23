@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 
 export type PanelWidths = { left?: number; right?: number; top?: number; bottom?: number };
 const KEY = "tv:panelWidths";
-const LIMITS = { left: [40, 200], right: [240, 760], top: [42, 200], bottom: [39, 700] } as const;
+const LIMITS = { left: [40, 200], right: [200, 760], top: [42, 200], bottom: [39, 700] } as const;
 
 let state: PanelWidths = read();
 const subs = new Set<() => void>();
@@ -23,10 +23,10 @@ function set(next: PanelWidths, save: boolean) {
 if (typeof window !== "undefined") window.addEventListener("storage", e => { if (e.key === KEY) { state = read(); subs.forEach(f => f()); } });
 
 // one side's size set from elsewhere (the chart's edge dragged: the bar next to it gives way)
-export function setPanelWidth(side: keyof PanelWidths, w: number | undefined) {
+export function setPanelWidth(side: keyof PanelWidths, w: number | undefined, save = true) {
   const next = { ...state };
   if (w === undefined) delete next[side]; else next[side] = Math.round(Math.max(LIMITS[side][0], Math.min(LIMITS[side][1], w)));
-  set(next, true);
+  set(next, save);
 }
 
 // The layout lock (the padlock on the top bar): no panel, bar or chart edge can be resized while it's on.
