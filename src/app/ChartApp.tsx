@@ -1707,25 +1707,7 @@ function AppLayout() {
       {/* The chart's feedback icon: a small bubble above the bottom bar, on the chart's bottom-left
           corner beside the logo; clicking it opens the bug-report panel. Hidden when panels are
           hidden or the panel itself is open */}
-      {!panelsHidden && !app && !showFeedback && (
-        <button
-          onClick={() => setShowFeedback(true)}
-          aria-label="Send feedback"
-          title="Send feedback / report a bug"
-          style={{
-            position: "fixed", left: "calc(var(--tv-left-toolbar-width) + 52px)", bottom: "calc(var(--tv-bottom-toolbar-height) + 14px)",
-            width: "36px", height: "36px", borderRadius: "50%",
-            border: "1px solid var(--tv-color-border)",
-            backgroundColor: "var(--tv-color-pane-bg)", color: "var(--tv-color-text)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            // (above the chart, under the toolbars (2001) so their flyout menus open over it)
-            cursor: "pointer", zIndex: 2000,
-            boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
-          }}
-        >
-          <MessageCircle size={17} strokeWidth={1.5} />
-        </button>
-      )}
+      {/* (the round feedback button on the chart is gone: Send feedback is in quick search, Ctrl + K) */}
 
       {/* Collab charts: opening links and invites, keeping the shared chart in step, others' cursors and trades */}
       <CollabController />
