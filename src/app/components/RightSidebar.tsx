@@ -138,8 +138,9 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
   );
 
   return (
-    <div onMouseOver={placeTip} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", minHeight: "100%", flexShrink: 0, padding: "2px 0" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+    <div onMouseOver={placeTip} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", height: "100%", minHeight: 0, flexShrink: 0, padding: "2px 0", boxSizing: "border-box" }}>
+      {/* (the panels' buttons scroll when the window is too short for all of them: none is cut off) */}
+      <div className="tv-rt-scroll" style={{ display: "flex", flexDirection: "column", gap: "2px", flex: "0 1 auto", minHeight: 0, overflowY: "auto", overflowX: "hidden", scrollbarWidth: "none" }}>
         {panels.map(p => (
           <div key={p.id} className="tv-tooltip-container">
             <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => onPanelChange(p.id)}
@@ -172,9 +173,9 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
         ))}
       </div>
 
-      <div style={{ flex: 1 }} />
+      <div style={{ flex: "1 0 4px" }} />
 
-      <div style={{ display: "flex", flexDirection: "column", gap: "0px" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "0px", flex: "none" }}>
         {/* Screeners and Pine Screener, right above Pine (TradingView's order and icons): a panel over the chart's right half (ScreenerDock) */}
         <div className="tv-tooltip-container">
           <button className={`tv-rt-btn ${dock === "screener" ? "active" : ""}`} onClick={() => toggleScreenerDock("screener")} aria-label="Screeners" aria-pressed={dock === "screener"} data-name="right-toolbar-screeners">
