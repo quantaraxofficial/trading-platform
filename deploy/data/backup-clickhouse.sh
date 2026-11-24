@@ -13,7 +13,15 @@ BUCKET=gs://tradepilot-backups-8dcc304c/clickhouse
 ch() { docker compose exec -T clickhouse clickhouse-client --user tradepilot --password "$CLICKHOUSE_PASSWORD" -q "$1"; }
 
 now=$(date -u +%Y%m%dT%H%M)
-last=$(ls -1 "$DIR" 2>/dev/null | sort | tail -1 || true)
+# A backup is complete once ClickHouse wrote its .backup file; an attempt that failed (e.g. a full disk)
+# leaves a folder without one, which can't be a base: it's removed, and the base is the newest complete one
+for d in "$DIR"/full-* "$DIR"/incr-*; do
+  [ -d "$d" ] || continue
+  [ -f "$d/.backup" ] || rm -rf -- "$d"
+done
+last=$(for d in "$DIR"/full-* "$DIR"/incr-*; do [ -f "$d/.backup" ] && basename "$d"; done 2>/dev/null | sort | tail -1 || true)
+# (this run's folder goes if the backup fails)
+trap '[ -f "$DIR/full-$now/.backup" ] || rm -rf -- "$DIR/full-$now"; [ -f "$DIR/incr-$now/.backup" ] || rm -rf -- "$DIR/incr-$now"' ERR
 dbs=$(ch "SELECT arrayStringConcat(groupArray('DATABASE ' || name), ', ') FROM system.databases WHERE name NOT IN ('system', 'default', 'INFORMATION_SCHEMA', 'information_schema')")
 if [ -z "$last" ] || { [ "$(date -u +%u)" = 7 ] && [ "$(date -u +%H)" = 00 ]; }; then
   ch "BACKUP $dbs TO Disk('backups', 'full-$now')" >/dev/null
