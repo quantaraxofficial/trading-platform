@@ -97,9 +97,6 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
       // New scripts from people you follow, followers, shared scripts, collab invites (community/NotificationsPanel)
       { id: "notifications", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" aria-hidden><path d="M14 6.5a5 5 0 0 0-5 5v3.5l-1.5 3h13l-1.5-3v-3.5a5 5 0 0 0-5-5Z" /><path d="M12 20.5a2 2 0 0 0 4 0" /></svg>, tooltip: "Notifications" },
     ] : []),
-    // Screeners and the Pine Screener (as on TradingView): a panel over the right half of the chart (ScreenerDock)
-    { id: "screeners", action: () => toggleScreenerDock("screener"), icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M6 7.5h16l-6 7v6l-4 2v-8l-6-7Z" /></svg>, tooltip: "Screeners" },
-    { id: "pine_screener", action: () => toggleScreenerDock("pine"), icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M5.5 7.5h11l-4.2 5v5l-2.6 1.4v-6.4l-4.2-5Z" /><path d="m17.5 15 2-3.5 2 3.5M18.2 14h2.6M17 19.5h5" /></svg>, tooltip: "Pine Screener" },
     // Prop firm rule guard: trade under a prop firm's challenge rules (components/PropGuardPanel)
     { id: "prop_guard", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M14 5.5 7.5 8v5.5c0 4 2.8 7.4 6.5 8.5 3.7-1.1 6.5-4.5 6.5-8.5V8L14 5.5Z" /><path d="m11 14 2.2 2.2L17.5 12" /></svg>, tooltip: "Prop firm rule guard" },
     // Your backtest sessions: one clicked opens in a new tab, carrying on where it was left
@@ -145,7 +142,7 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
       <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
         {panels.map(p => (
           <div key={p.id} className="tv-tooltip-container">
-            <button className={`tv-rt-btn ${isActive(p.id) || (p.id === "screeners" && dock === "screener") || (p.id === "pine_screener" && dock === "pine") ? "active" : ""}`} onClick={() => ((p as any).action ? (p as any).action() : onPanelChange(p.id))}
+            <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => onPanelChange(p.id)}
               onDoubleClick={extras ? () => window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: p.id } })) : undefined} aria-label={p.tooltip} aria-pressed={isActive(p.id)} data-name={`right-toolbar-${p.id}`} style={{ position: "relative" }}>
               {p.icon}
               {p.id === "alerts" && unread > 0 && (
@@ -178,6 +175,19 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
       <div style={{ flex: 1 }} />
 
       <div style={{ display: "flex", flexDirection: "column", gap: "0px" }}>
+        {/* Screeners and Pine Screener, right above Pine (TradingView's order and icons): a panel over the chart's right half (ScreenerDock) */}
+        <div className="tv-tooltip-container">
+          <button className={`tv-rt-btn ${dock === "screener" ? "active" : ""}`} onClick={() => toggleScreenerDock("screener")} aria-label="Screeners" aria-pressed={dock === "screener"} data-name="right-toolbar-screeners">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="8 8 28 28" width={28} height={28} fill="currentColor" aria-hidden><path fillRule="evenodd" clipRule="evenodd" d="M22 8a14 14 0 1 0 0 28 14 14 0 0 0 0-28ZM9 22a13 13 0 0 1 22.03-9.35L27.5 16.2a8 8 0 1 0 .68.73l3.55-3.55A13 13 0 1 1 9 22Zm17.79-5.1a7 7 0 1 0 .68.74l-3.62 3.6A2 2 0 0 1 22 24a2 2 0 1 1 1.25-3.56l3.54-3.54Z" /></svg>
+          </button>
+          {tooltip("Screeners")}
+        </div>
+        <div className="tv-tooltip-container">
+          <button className={`tv-rt-btn ${dock === "pine" ? "active" : ""}`} onClick={() => toggleScreenerDock("pine")} aria-label="Pine Screener" aria-pressed={dock === "pine"} data-name="right-toolbar-pine-screener">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="8 8 28 28" width={28} height={28} fill="none" aria-hidden><path fill="currentColor" d="M28.834 23.009A6.5 6.5 0 0 1 35 29.5l-.007.334A6.5 6.5 0 0 1 28.5 36l-.334-.008a6.5 6.5 0 0 1-6.158-6.158L22 29.501A6.5 6.5 0 0 1 28.5 23zM28.5 24a5.502 5.502 0 0 0 0 11.001 5.5 5.5 0 0 0 4.226-9.02l-1.424 1.423a3.5 3.5 0 1 1-.706-.707l1.423-1.423A5.48 5.48 0 0 0 28.5 24m-14.454 2.293.404.296L10.486 32h10.942q.183.52.438 1H9.5a.502.502 0 0 1-.403-.796l4.545-6.207zm14.453.706a2.5 2.5 0 1 0 2.084 1.124l-1.873 1.874-.353-.353-.354-.355 1.874-1.874a2.5 2.5 0 0 0-1.378-.416M21.986 10a.5.5 0 0 1 .395.178l9.498 11.25a.5.5 0 0 1-.115.745l-.539.34a7.5 7.5 0 0 0-1.284-.373l.804-.507-8.726-10.334-8.113 10.678 5.552-1.949.064-.017a.5.5 0 0 1 .425.106l4.034 3.398q-.406.306-.767.663l-3.694-3.113-6.854 2.407a.501.501 0 0 1-.564-.775l9.499-12.5.077-.08a.5.5 0 0 1 .308-.117" /></svg>
+          </button>
+          {tooltip("Pine Screener")}
+        </div>
         <div className="tv-tooltip-container">
           <button className={`tv-rt-btn ${pineOpen ? "active" : ""}`} onClick={() => onOpenPineEditor?.()} aria-label="Pine" aria-pressed={pineOpen}><TVPineIcon size={28} /></button>
           {tooltip("Pine")}
