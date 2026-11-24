@@ -61,6 +61,7 @@ import { installFeatureShortcuts } from "./lib/appShortcuts";
 import { raisePanel, usePanelZ } from "./lib/panelStack";
 import NewsGuardDialog from "./components/NewsGuardDialog";
 import AiRangeOverlay from "./components/AiRangeOverlay";
+import ScreenerDock, { setScreenerDock } from "./components/ScreenerDock";
 import PropGuardPanel, { PropGuardTracker, PropWarnDialog } from "./components/PropGuardPanel";
 import PanelResizer, { usePanelWidths, setPanelWidth, useLayoutLocked } from "./components/PanelResizer";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
@@ -668,8 +669,8 @@ function AppLayout() {
   // voice: "open the screener", "open the Pine screener"
   useEffect(() => {
     registerVoiceCommands("screeners", [
-      { id: "open-screener", run: () => { window.open("/screener", "_blank"); } },
-      { id: "open-pine-screener", run: () => { window.open("/screener?mode=pine", "_blank"); } },
+      { id: "open-screener", run: () => setScreenerDock("screener") },
+      { id: "open-pine-screener", run: () => setScreenerDock("pine") },
     ]);
     return () => registerVoiceCommands("screeners", null);
   }, []);
@@ -1673,6 +1674,7 @@ function AppLayout() {
       <PropGuardTracker />
       <PropWarnDialog />
       <AiRangeOverlay />
+      <ScreenerDock />
 
       {showAlertModal && (
         <CreateAlertModal
