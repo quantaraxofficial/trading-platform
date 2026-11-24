@@ -665,6 +665,14 @@ function AppLayout() {
   const shortcutCtx = useRef({ uid: null as string | null, extras: false });
   shortcutCtx.current = { uid: user?.uid || null, extras };
   useEffect(() => installFeatureShortcuts(() => shortcutCtx.current), []);
+  // voice: "open the screener", "open the Pine screener"
+  useEffect(() => {
+    registerVoiceCommands("screeners", [
+      { id: "open-screener", run: () => { window.open("/screener", "_blank"); } },
+      { id: "open-pine-screener", run: () => { window.open("/screener?mode=pine", "_blank"); } },
+    ]);
+    return () => registerVoiceCommands("screeners", null);
+  }, []);
 
   // Without premium (an account whose access ended, or signed out), what the chart opened with is
   // brought within the free plan, with the popup saying why: a 30s / custom interval becomes the

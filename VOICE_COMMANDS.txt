@@ -33,6 +33,7 @@ to the AI as before: a second instruction, a question, a date, other wording, or
 - Snapshot: "take a snapshot", "copy the chart image".
 - "Download the chart data".
 - Layouts: "new layout", "save the layout", "open my scalping layout".
+- Screeners: "open the screener", "open the Pine screener" (or Alt / Option + Shift + X).
 - AI range: "AI range", "analyse a range" (then click the start and end on the chart); "explain the move from Monday 9am to now", "what happened between 2 and 4 pm", "analyse the last 3 hours".
 - News guard: "don't let me trade during high impact news", "warn me before trading on news", "allow trading during news" (Buy / Sell then warns within 15 min of red news; "Trade anyway" goes ahead).
 - Prop firm rule guard: "open the prop guard", "show my prop challenge" (pick a firm, challenge, phase and size; its rules are tracked as you trade).

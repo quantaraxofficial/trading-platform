@@ -21,6 +21,7 @@ export const FEATURE_SHORTCUTS: FeatureShortcut[] = [
   { label: "Prop firm rule guard", keys: ["Alt", "Shift", "P"], code: "KeyP", run: panel("prop_guard") },
   { label: "Telegram alerts", keys: ["Alt", "Shift", "T"], code: "KeyT", run: () => window.dispatchEvent(new CustomEvent("tv:open-telegram")) },
   { label: "Backtest sessions", keys: ["Alt", "Shift", "K"], code: "KeyK", run: panel("backtest_sessions") },
+  { label: "Screener", keys: ["Alt", "Shift", "X"], code: "KeyX", run: () => window.open("/screener", "_blank") },
   { label: "Voice assistant", keys: ["Alt", "Shift", "V"], code: "KeyV", run: panel("voice") },
   { label: "Chats", keys: ["Alt", "Shift", "C"], code: "KeyC", premium: true, run: panel("chats") },
   { label: "Notifications", keys: ["Alt", "Shift", "O"], code: "KeyO", premium: true, run: panel("notifications") },
