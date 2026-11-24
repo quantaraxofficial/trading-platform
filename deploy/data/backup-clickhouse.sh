@@ -2,7 +2,9 @@
 # Hourly backup of ClickHouse (gold ticks, 1-second bars, crypto) to Cloud Storage. A full backup each
 # Sunday at 00:xx UTC (or when there's none yet), otherwise an incremental one on top of the previous
 # backup: only the parts that changed. Everything is copied to the bucket and kept there for ever; the
-# VM keeps the last 8 days locally (enough for this week's chain of incrementals).
+# VM keeps only the newest backup locally (the base of the next incremental), and only once the bucket
+# has it. (Keeping 8 days locally filled the 96 GB disk on 24 Nov 2026: each hourly incremental is
+# 5-8 GB, as ClickHouse rewrites the 1-second data as it merges, and Postgres stopped with no space.)
 set -euo pipefail
 cd /opt/tradepilot-data
 set -a; . ./.env; set +a
@@ -21,5 +23,14 @@ else
   echo "incremental backup incr-$now (on $last)"
 fi
 gcloud storage rsync --recursive --quiet "$DIR" "$BUCKET"
-# local copies older than 8 days: the bucket has them
-find "$DIR" -mindepth 1 -maxdepth 1 -type d -mtime +8 -exec rm -rf {} +
+# (set -e: reached only when the upload worked) every local backup but the newest goes: the bucket has
+# them all, and the newest is the next incremental's base
+newest=$(ls -1 "$DIR" | sort | tail -1)
+for d in "$DIR"/full-* "$DIR"/incr-*; do
+  [ -d "$d" ] || continue
+  [ "$(basename "$d")" = "$newest" ] && continue
+  gcloud storage ls "$BUCKET/$(basename "$d")/" >/dev/null 2>&1 && rm -rf -- "$d"
+done
+# Low on space anyway (under 15 % free): say so in the journal
+free=$(df --output=pcent / | tail -1 | tr -dc 0-9)
+[ "$free" -gt 85 ] && echo "WARNING: disk ${free}% full" >&2 || true
