@@ -179,7 +179,7 @@ export function EllipseTool({
           fill={backgroundVisible !== false ? (fill || (stroke || '#2962ff') + '33') : 'transparent'}
           hitFunc={strokeOnlyHit}
           hitStrokeWidth={10}
-          shadowColor={isSelected ? stroke : 'transparent'} shadowBlur={isSelected && !isDragging ? 4 : 0}
+          shadowColor={isSelected ? stroke : 'transparent'} shadowBlur={0}
         />
       ) : (
         <Line points={[ax, ay, bx, by]} stroke={stroke} strokeWidth={strokeWidth} />

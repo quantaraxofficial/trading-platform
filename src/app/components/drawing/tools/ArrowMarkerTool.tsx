@@ -136,7 +136,7 @@ export function ArrowMarkerTool({
         sceneFunc={sceneFunc}
         hitFunc={hitFunc}
         shadowColor={isSelected ? '#7c3aed' : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 6 : 0}
+        shadowBlur={0}
         shadowOpacity={0.4}
       />
 

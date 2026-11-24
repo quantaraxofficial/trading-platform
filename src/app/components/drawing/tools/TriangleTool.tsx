@@ -110,7 +110,7 @@ export function TriangleTool({ id, points, stroke, strokeWidth, isSelected, isHo
         hitFunc={strokeOnlyHit}
         closed={true}
         shadowColor={isSelected ? stroke : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 4 : 0}
+        shadowBlur={0}
         hitStrokeWidth={Math.max(strokeWidth + 10, 15)}
       />
       {(isSelected || isHovering) && pixelPoints.map((pt, i) => (

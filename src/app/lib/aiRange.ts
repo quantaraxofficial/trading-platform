@@ -36,7 +36,22 @@ const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach(f => f()); };
 const NONE: State = { armed: false, busy: false, picked: null, result: null, history: [] };
 export const useAiRange = (): State => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => NONE);
-export const closeAiRange = () => set({ result: null, armed: false, picked: null, history: [] });
+export const closeAiRange = () => { set({ result: null, armed: false, picked: null, history: [] }); clearRange(); };
+
+// The range on the chart: purple, from the first candle to the last, in its own group (removed on close)
+const RANGE_GROUP = "ai-range";
+function clearRange() { window.dispatchEvent(new CustomEvent("tv:remove-drawings", { detail: { groupPrefix: RANGE_GROUP } })); }
+export function showRange(from: number, to: number) {
+  const bars = getChartBars();
+  if (!bars.length) return;
+  const idx = (t: number) => { let k = 0; while (k < bars.length - 1 && bars[k + 1].time <= t) k++; return k; };
+  const i0 = idx(from), i1 = idx(to);
+  const hi = Math.max(...bars.slice(i0, i1 + 1).map(b => b.high)), lo = Math.min(...bars.slice(i0, i1 + 1).map(b => b.low));
+  const drawing = { id: `${RANGE_GROUP}-${Date.now().toString(36)}`, type: "date_range", visible: true, locked: false, group: { id: RANGE_GROUP, name: "AI range" },
+    stroke: "#9c27b0", fill: "rgba(156, 39, 176, 0.15)", backgroundVisible: true,
+    points: [{ logical: i0, price: hi, time: bars[i0].time }, { logical: i1, price: lo, time: bars[i1].time }] };
+  window.dispatchEvent(new CustomEvent("tv:add-drawings", { detail: { drawings: [drawing], replaceGroup: RANGE_GROUP } }));
+}
 
 let uidNow: string | null = null;
 let lastUp = { x: 400, y: 200 };
@@ -54,7 +69,7 @@ export function askAboutRange(question: string) {
   set({ picked: null });
   void analyseRange(uidNow, p.from, p.to, question.trim());
 }
-export function disarmAiRange() { set({ armed: false }); pickTool("cursor"); }
+export function disarmAiRange() { set({ armed: false, picked: null }); pickTool("cursor"); clearRange(); }
 
 if (typeof window !== "undefined") {
   window.addEventListener("tv:drawing-added", e => {
@@ -65,6 +80,9 @@ if (typeof window !== "undefined") {
     const a = t(d.points[0]), b = t(d.points[1]);
     set({ armed: false });
     if (a == null || b == null) return;
+    // (the range as drawn goes; a candle-snapped one in the AI range's colour takes its place)
+    window.dispatchEvent(new CustomEvent("tv:remove-drawings", { detail: { ids: [d.id] } }));
+    showRange(Math.min(a, b), Math.max(a, b));
     // (the menu opens where the range was finished)
     set({ picked: { from: Math.min(a, b), to: Math.max(a, b), x: lastUp.x, y: lastUp.y }, result: null, history: [] });
     pickTool("cursor");
@@ -133,6 +151,7 @@ export async function analyseRange(uid: string | null, from: number, to: number,
   const base = { symbol: info?.symbol || "", interval: info?.interval || "", from, to, question };
   if (!facts) { const r = { ...base, facts: null as any, error: "That range has fewer than 3 candles on this chart: pick a wider one, or a smaller timeframe." }; set({ result: r }); return r; }
   set({ busy: true, result: { ...base, facts } });
+  showRange(from, to);
   let result: AiRangeResult = { ...base, facts };
   const events = await eventsIn(from, to);
   if (!uid) result.error = "Sign in for the AI's reading; the figures are below.";

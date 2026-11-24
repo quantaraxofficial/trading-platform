@@ -145,7 +145,7 @@ export function CircleTool({
         hitFunc={strokeOnlyHit}
         hitStrokeWidth={10}
         shadowColor={isSelected ? stroke : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 4 : 0}
+        shadowBlur={0}
       />
       {/* Drawn while its text is being typed too (the editor over it is invisible and draws
           its caret on this node, found by name), so nothing moves when typing ends */}

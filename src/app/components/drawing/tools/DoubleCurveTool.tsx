@@ -85,7 +85,7 @@ export function DoubleCurveTool({ id, points, stroke, strokeWidth, isSelected, i
         lineCap="round"
         lineJoin="round"
         shadowColor={isSelected ? stroke : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 4 : 0}
+        shadowBlur={0}
         hitStrokeWidth={10}
       />
       {/* Arrowheads */}

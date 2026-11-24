@@ -153,7 +153,7 @@ export function ArcTool({ id, points, stroke, strokeWidth, fill, isSelected, isH
         hitStrokeWidth={10}
         lineCap="round"
         shadowColor={isSelected ? stroke : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 4 : 0}
+        shadowBlur={0}
       />
 
       {(isSelected || isHovering) && (

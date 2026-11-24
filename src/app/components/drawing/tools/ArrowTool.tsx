@@ -116,7 +116,7 @@ export function ArrowTool({
         dash={dash}
         hitStrokeWidth={14}
         shadowColor={isSelected ? '#7c3aed' : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 5 : 0}
+        shadowBlur={0}
         shadowOpacity={0.35}
         lineCap="round"
         lineJoin="round"
@@ -128,7 +128,7 @@ export function ArrowTool({
           strokeWidth={width}
           hitStrokeWidth={14}
           shadowColor={isSelected ? '#7c3aed' : 'transparent'}
-          shadowBlur={isSelected && !isDragging ? 5 : 0}
+          shadowBlur={0}
           shadowOpacity={0.35}
           lineCap="round"
           lineJoin="round"

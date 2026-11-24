@@ -88,7 +88,7 @@ export function ArrowIconTool({
         offsetX={isDown ? 24 : 0}
         offsetY={isDown ? 24 : 0}
         shadowColor={isSelected ? color : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 6 : 0}
+        shadowBlur={0}
         shadowOpacity={0.4}
       />
       {text && (

@@ -46,6 +46,17 @@ export function renderAnchoredVWAP(c: RenderCtx) {
     </Group>
   );
 }
+// A fixed range profile's ends stay on real candles (as on TradingView): never past the last one or
+// before the first, each on a whole bar
+export function clampToBars(points: Pt[]): Pt[] {
+  const data: Bar[] = (window as any).__chartFullData || [];
+  if (!data.length) return points;
+  return points.map(p => {
+    const i = Math.max(0, Math.min(data.length - 1, Math.round(p.logical)));
+    return { ...p, logical: i, time: data[i].time } as Pt;
+  });
+}
+
 // Puts the anchor on the anchor bar's typical price, where the VWAP starts
 export function anchorOnVWAP(points: Pt[]): Record<string, any> {
   const data: Bar[] = (window as any).__chartFullData || [];

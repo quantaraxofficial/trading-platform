@@ -94,7 +94,7 @@ export function CurveTool({ id, points, stroke, strokeWidth, isSelected, isHover
         hitFunc={strokeOnlyHit}
         dash={lineStyle === 'Dashed' ? [strokeWidth * 3, strokeWidth * 3] : lineStyle === 'Dotted' ? [strokeWidth, strokeWidth * 2] : undefined}
         shadowColor={isSelected ? stroke : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 4 : 0}
+        shadowBlur={0}
         hitStrokeWidth={10}
       />
       {/* Arrowheads */}

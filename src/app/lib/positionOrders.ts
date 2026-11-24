@@ -40,15 +40,28 @@ function orderType(side: "buy" | "sell", entry: number, price: number): "market"
   return entry > price ? "limit" : "stop";
 }
 
-// a new drawing: its starting size from the session's balance at 1% risk, and its order. Returns
+// The risk per trade in a backtest session (% of its balance): set on the replay bar (the session
+// chip's Risk %), kept in "tv:sessionRiskPct" (synced), 1% until set. A position drawn is sized so its
+// stop loses that much; moving the stop resizes a pending order to keep it.
+const RISK_KEY = "tv:sessionRiskPct";
+export function sessionRiskPct(): number {
+  try { const v = parseFloat(localStorage.getItem(RISK_KEY) || ""); return v > 0 && v <= 100 ? v : 1; } catch { return 1; }
+}
+export function setSessionRiskPct(v: number) {
+  if (!(v > 0 && v <= 100)) return;
+  try { localStorage.setItem(RISK_KEY, String(v)); } catch { /* storage off */ }
+  window.dispatchEvent(new CustomEvent("tv:session-risk", { detail: v }));
+}
+
+// a new drawing: its starting size from the session's balance at the risk per trade, and its order. Returns
 // what to add to the drawing (the order's id), or null when nothing's done.
 export function positionDrawingAdded(d: PositionDrawing): Partial<PositionDrawing> | null {
   if (!isPosition(d) || !positionsAsOrdersOn()) return null;
   const symbol = chartSymbol();
   if (!symbol) return null;
   const sized: PositionDrawing = { ...d };
-  // (still the tool's own defaults: sized from the session instead)
-  if ((d.accountSize ?? 1000) === 1000 && (d.risk ?? 25) === 25) { sized.accountSize = Math.round(sessionBalance() || 10000); sized.risk = 1; sized.riskType = "%"; }
+  // (sized from the session: its balance, at the risk per trade set on the replay bar — sessionRiskPct)
+  sized.accountSize = Math.round(sessionBalance() || 10000); sized.risk = sessionRiskPct(); sized.riskType = "%";
   const p = plan(sized, symbol);
   if (!p || !(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
   const price = engine.getState().quotes[symbol]?.price ?? 0;
@@ -91,3 +104,18 @@ export function positionDrawingDeleted(d: PositionDrawing | undefined) {
   const book = activeBook(engine.getState());
   if (book.orders.some(o => o.id === d.orderId)) { engine.cancelOrder(d.orderId); notify("The drawing's order was cancelled"); }
 }
+
+// Symbols whose trade a Long / Short Position drawing drives (the drawing has its order): the chart
+// then doesn't draw that trade's own order / target / stop lines, so they show once, on the drawing,
+// and are dragged there (positionDrawingChanged moves the order). Set by the drawing layer.
+let linked = new Set<string>();
+const linkedSubs = new Set<() => void>();
+export function setLinkedPositionSymbols(symbols: string[]) {
+  const next = new Set(symbols.map(s => s.toUpperCase()));
+  if (next.size === linked.size && Array.from(next).every(s => linked.has(s))) return;
+  linked = next;
+  linkedSubs.forEach(f => f());
+}
+export const isLinkedPositionSymbol = (symbol: string) => linked.has((symbol || "").toUpperCase());
+export const subscribeLinkedPositions = (f: () => void) => { linkedSubs.add(f); return () => { linkedSubs.delete(f); }; };
+export const linkedPositionsVersion = () => linked;

@@ -97,7 +97,7 @@ export function PathTool({
         hitFunc={strokeOnlyHit}
         closed={!!fill && fill !== 'transparent'}
         shadowColor={isSelected ? stroke : 'transparent'}
-        shadowBlur={isSelected && !isDragging ? 4 : 0}
+        shadowBlur={0}
         dash={lineStyle === 'Dashed' ? [5, 5] : lineStyle === 'Dotted' ? [2, 2] : undefined}
         listening={false}
       />

@@ -1,6 +1,6 @@
 "use client";
 
-import { positionDrawingAdded, positionDrawingChanged, positionDrawingDeleted } from "@/app/lib/positionOrders";
+import { positionDrawingAdded, positionDrawingChanged, positionDrawingDeleted, setLinkedPositionSymbols } from "@/app/lib/positionOrders";
 import { trackFeature } from "@/app/lib/featureUse";
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { registerVoiceCommands, registerToolPicker } from '@/app/lib/voice/registry';
@@ -212,6 +212,10 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
   // would bring back shapes deleted since that listener was registered. Written straight
   // away on each change so two edits before the next render still chain.
   const drawingsRef = useRef(drawings);
+  // (which symbols' trades a Long / Short drawing drives: their own lines aren't drawn too, lib/positionOrders)
+  useEffect(() => {
+    setLinkedPositionSymbols(drawings.filter((d: any) => d.orderId && d.orderSymbol && (d.type === 'long_position' || d.type === 'short_position')).map((d: any) => d.orderSymbol));
+  }, [drawings]);
   drawingsRef.current = drawings;
   const historyIndexRef = useRef(historyIndex);
   historyIndexRef.current = historyIndex;
@@ -485,9 +489,11 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
       externalEditRef.current([...keep, ...add.map(x => ({ ...x, modifiedAt: Date.now(), ...(x.group ? {} : positionDrawingAdded(x as any) || {}) }))]);
     };
     const onRemove = (e: Event) => {
+      // (or { ids }: those drawings)
       const prefix = (e as CustomEvent).detail?.groupPrefix;
-      if (typeof prefix !== "string" || !prefix) return;
-      const next = drawingsRef.current.filter(x => !x.group?.id?.startsWith(prefix));
+      const ids: string[] = Array.isArray((e as CustomEvent).detail?.ids) ? (e as CustomEvent).detail.ids : [];
+      if ((typeof prefix !== "string" || !prefix) && !ids.length) return;
+      const next = drawingsRef.current.filter(x => !(prefix && x.group?.id?.startsWith(prefix)) && !ids.includes(x.id));
       if (next.length !== drawingsRef.current.length) externalEditRef.current(next);
     };
     window.addEventListener("tv:add-drawings", onAdd);

@@ -2339,7 +2339,9 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
         onContextMenu={handleContextMenu}
         ref={stageRef}
       >
-        <Layer ref={layerRef}>
+        {/* (while a drawing tool is picked, the shapes already there don't take the click: it starts a new
+            drawing over them, as on TradingView; with no tool, or a cursor / eraser, they're picked and moved) */}
+        <Layer ref={layerRef} listening={!activeTool || ['cross', 'dot', 'arrow_cursor', 'eraser', 'magic', 'demonstration'].includes(activeTool)}>
           {/* Active stroke (being drawn) */}
           {activelyDrawingId && activeStrokePoints.length >= 2 && activeStrokeConfig && (
             activeStrokeConfig.type === 'brush' ? (

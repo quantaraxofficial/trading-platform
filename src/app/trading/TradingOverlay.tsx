@@ -5,7 +5,8 @@
 // TP/SL, close or cancel, and dragging to move an order or exit (confirmed with
 // Discard/Confirm unless one-click trading is on). Also the "+" button on the price axis.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isLinkedPositionSymbol, linkedPositionsVersion, subscribeLinkedPositions } from "../lib/positionOrders";
+import React, { useSyncExternalStore, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { IChartApi } from "lightweight-charts";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import {
@@ -50,6 +51,9 @@ export default function TradingOverlay({ chart, series, symbol, width, height, p
   const [, setTick] = useState(0);
   const bump = useCallback(() => setTick(t => (t + 1) % 1e9), []);
   const [drag, setDrag] = useState<DragState | null>(null);
+  // (a Long / Short Position drawing drives this symbol's trade: it shows its entry, target and stop
+  // itself and moves the order when dragged, so the lines aren't drawn twice, lib/positionOrders)
+  const linkedSet = useSyncExternalStore(subscribeLinkedPositions, linkedPositionsVersion, linkedPositionsVersion);
 
   // Stay pinned to the chart as it scrolls, zooms and rescales
   useEffect(() => {
@@ -429,6 +433,7 @@ export default function TradingOverlay({ chart, series, symbol, width, height, p
     }
   }
 
+  if (linkedSet.has((symbol || "").toUpperCase()) || isLinkedPositionSymbol(symbol)) return null;
   return (
     <div style={{ position: "absolute", left: 0, top: 0, width, height, pointerEvents: "none", zIndex: 70, overflow: "hidden", fontFamily: "inherit" }}>
       <div style={{ position: "absolute", left: paneLeft, top: 0, width: paneW, height: paneH, overflow: "hidden" }}>
