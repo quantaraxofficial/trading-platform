@@ -11,13 +11,13 @@ import { createPortal } from "react-dom";
 import { useEngineState } from "../trading/store";
 import { accountMetrics, activeBook } from "../trading/engine";
 import {
-  addGuard, answerProp, guardMoney, guardsOf, money, removeGuard, restartGuard, toggleGuard, trackAccount, usePropAsk, usePropPrograms, usePropStore, viewOf,
+  addGuard, answerProp, type PropPhase, type PropProgram, guardMoney, guardsOf, money, removeGuard, restartGuard, toggleGuard, trackAccount, usePropAsk, usePropPrograms, usePropStore, viewOf,
   type PropGuard,
 } from "../lib/propGuard";
 import { useEscapeClose } from "../lib/useEscapeClose";
 
 // The market's time now: the newest quote (a replay's bar time in a backtest session), else the clock
-function marketNow(quotes: Record<string, { time: number }>): number {
+export function marketNow(quotes: Record<string, { time: number }>): number {
   let t = 0;
   for (const q of Object.values(quotes)) if (q.time > t) t = q.time;
   if (t > 1e12) t = Math.floor(t / 1000);
@@ -80,7 +80,7 @@ function Meter({ label, used, total, danger }: { label: string; used: number; to
   );
 }
 
-function GuardCard({ g, balance, equity, now }: { g: PropGuard; balance: number; equity: number; now: number }) {
+export function GuardCard({ g, balance, equity, now }: { g: PropGuard; balance: number; equity: number; now: number }) {
   const [open, setOpen] = useState(false);
   const mny = guardMoney(g, balance, equity);
   const v = viewOf(g, mny.equity);
@@ -121,7 +121,59 @@ function GuardCard({ g, balance, equity, now }: { g: PropGuard; balance: number;
   );
 }
 
-function AddGuardForm({ onAdd, onCancel }: { onAdd: (programId: string, phase: number, size: number) => void; onCancel: () => void }) {
+// Rules of one's own (the "Custom rules" choice): one phase, kept on the guard
+function CustomRules({ onAdd, onCancel, field, label, btn }: { onAdd: (custom: PropProgram, size: number) => void; onCancel: () => void; field: React.CSSProperties; label: React.CSSProperties; btn: React.CSSProperties }) {
+  const [size, setSize] = useState("10000");
+  const [target, setTarget] = useState("10");
+  const [daily, setDaily] = useState("5");
+  const [basis, setBasis] = useState<PropPhase["dailyBasis"]>("day_start_balance");
+  const [max, setMax] = useState("10");
+  const [maxType, setMaxType] = useState<PropPhase["maxType"]>("static");
+  const [minDays, setMinDays] = useState("0");
+  const n = (v: string) => (v.trim() === "" ? null : Number(v));
+  const ok = Number(size) > 0 && Number(max) > 0;
+  const add = () => {
+    if (!ok) return;
+    const ph: PropPhase = { name: "Custom", target: n(target), daily: n(daily), dailyBasis: basis, max: Number(max), maxType, minDays: Number(minDays) || 0, maxDays: null };
+    onAdd({ id: "custom", firm: "Custom", program: `My rules (${max}% ${maxType === "static" ? "" : "trailing "}max${ph.daily != null ? `, ${ph.daily}% daily` : ""})`,
+      market: "cfd", sizes: [Number(size)], fees: null, split: null, phases: [ph], notes: [], source: "", checked: null }, Number(size));
+  };
+  const row: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 };
+  return (
+    <div data-testid="prop-custom-form">
+      <label style={label}>Account size (USD)</label>
+      <input style={field} value={size} onChange={e => setSize(e.target.value)} inputMode="decimal" />
+      <div style={row}>
+        <div><label style={label}>Profit target %</label><input style={field} value={target} onChange={e => setTarget(e.target.value)} placeholder="none" inputMode="decimal" /></div>
+        <div><label style={label}>Minimum trading days</label><input style={field} value={minDays} onChange={e => setMinDays(e.target.value)} inputMode="numeric" /></div>
+      </div>
+      <div style={row}>
+        <div><label style={label}>Daily loss %</label><input style={field} value={daily} onChange={e => setDaily(e.target.value)} placeholder="none" inputMode="decimal" /></div>
+        <div><label style={label}>Measured from</label>
+          <select style={field} value={basis} onChange={e => setBasis(e.target.value as PropPhase["dailyBasis"])}>
+            <option value="day_start_balance">Day&apos;s starting balance</option>
+            <option value="day_start_equity">Day&apos;s starting equity</option>
+            <option value="day_start_higher">Higher of the two</option>
+          </select></div>
+      </div>
+      <div style={row}>
+        <div><label style={label}>Maximum loss %</label><input style={field} value={max} onChange={e => setMax(e.target.value)} inputMode="decimal" /></div>
+        <div><label style={label}>Maximum loss type</label>
+          <select style={field} value={maxType} onChange={e => setMaxType(e.target.value as PropPhase["maxType"])}>
+            <option value="static">Static (from the start)</option>
+            <option value="trailing">Trailing the equity high</option>
+            <option value="eod_trailing">Trailing the end-of-day balance</option>
+          </select></div>
+      </div>
+      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+        <button type="button" onClick={onCancel} style={{ ...btn, border: "1px solid var(--tv-color-border)", background: "transparent", color: "var(--tv-color-text)" }}>Cancel</button>
+        <button type="button" data-testid="prop-custom-add" disabled={!ok} onClick={add} style={{ ...btn, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff", opacity: ok ? 1 : 0.5 }}>Add guard</button>
+      </div>
+    </div>
+  );
+}
+
+function AddGuardForm({ onAdd, onCancel, onAddCustom }: { onAdd: (programId: string, phase: number, size: number) => void; onCancel: () => void; onAddCustom: (custom: PropProgram, size: number) => void }) {
   const programs = usePropPrograms();
   const firms = useMemo(() => Array.from(new Set((programs || []).map(p => p.firm))), [programs]);
   const [firm, setFirm] = useState("");
@@ -129,6 +181,7 @@ function AddGuardForm({ onAdd, onCancel }: { onAdd: (programId: string, phase: n
   const [phase, setPhase] = useState(0);
   const [size, setSize] = useState(0);
   if (!programs) return <div style={{ color: "var(--tv-color-text-muted)", margin: "10px 0" }}>Loading the prop firms…</div>;
+  const custom = firm === "__custom";
   const list = programs.filter(p => p.firm === (firm || firms[0]));
   const prog = list.find(p => p.id === programId) || list[0];
   const sz = prog && prog.sizes.includes(size) ? size : prog?.sizes[Math.min(2, prog.sizes.length - 1)] || 0;
@@ -141,7 +194,9 @@ function AddGuardForm({ onAdd, onCancel }: { onAdd: (programId: string, phase: n
       <label style={label}>Prop firm</label>
       <select aria-label="Prop firm" data-testid="prop-firm" style={field} value={firm || firms[0]} onChange={e => { setFirm(e.target.value); setProgramId(""); setPhase(0); }}>
         {firms.map(f => <option key={f} value={f}>{f}</option>)}
+        <option value="__custom">Custom rules (your own drawdown limits)</option>
       </select>
+      {custom ? <CustomRules onAdd={onAddCustom} onCancel={onCancel} field={field} label={label} btn={btn} /> : <>
       <label style={label}>Challenge</label>
       <select aria-label="Challenge" style={field} value={prog?.id} onChange={e => { setProgramId(e.target.value); setPhase(0); }}>
         {list.map(p => <option key={p.id} value={p.id}>{p.program}</option>)}
@@ -168,6 +223,7 @@ function AddGuardForm({ onAdd, onCancel }: { onAdd: (programId: string, phase: n
         <button type="button" data-testid="prop-add" onClick={() => prog && ph && onAdd(prog.id, prog.phases.indexOf(ph), sz)}
           style={{ ...btn, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff" }}>Add guard</button>
       </div>
+      </>}
     </div>
   );
 }
@@ -188,7 +244,8 @@ export default function PropGuardPanel() {
         Your trades on {accName}, checked against prop firms&apos; challenge rules. Tick several to test the same trades against each.
       </div>
       {adding ? (
-        <AddGuardForm onCancel={() => setAdding(false)} onAdd={(programId, phase, size) => { if (m) addGuard(accountId, programId, phase, size, now, m.balance); setAdding(false); }} />
+        <AddGuardForm onCancel={() => setAdding(false)} onAdd={(programId, phase, size) => { if (m) addGuard(accountId, programId, phase, size, now, m.balance); setAdding(false); }}
+          onAddCustom={(custom, size) => { if (m) addGuard(accountId, "custom", 0, size, now, m.balance, { custom }); setAdding(false); }} />
       ) : (
         <button type="button" data-testid="prop-add-open" onClick={() => setAdding(true)}
           style={{ width: "100%", height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "transparent", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, cursor: "pointer", marginBottom: 12, whiteSpace: "nowrap" }}>

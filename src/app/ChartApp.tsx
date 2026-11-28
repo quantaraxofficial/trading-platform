@@ -63,6 +63,7 @@ import NewsGuardDialog from "./components/NewsGuardDialog";
 import AiRangeOverlay from "./components/AiRangeOverlay";
 import ScreenerDock, { setScreenerDock } from "./components/ScreenerDock";
 import PropGuardPanel, { PropGuardTracker, PropWarnDialog } from "./components/PropGuardPanel";
+import PropChallengePanel, { PropChallengeWatcher } from "./components/PropChallengePanel";
 import PanelResizer, { usePanelWidths, setPanelWidth, useLayoutLocked } from "./components/PanelResizer";
 import { calendarDock, defaultCalendarWidth, openCalendar } from "./lib/economicCalendar";
 import VoicePanel from "./components/VoicePanel";
@@ -1397,6 +1398,7 @@ function AppLayout() {
       : id === "chats" ? (extras ? <ChatsPanel open={openChat} onOpen={setOpenChat} /> : null)
       : id === "notifications" ? (extras ? <NotificationsPanel /> : null)
       : id === "prop_guard" ? (extras ? <PropGuardPanel /> : null)
+      : id === "prop_challenge" ? (extras ? <PropChallengePanel /> : null)
       : id === "backtest_sessions" ? <BacktestSessionsPanel />
       : id === "voice" ? (voiceAllowed ? <VoicePanel /> : null)
       : <RightToolbar symbol={symbol} onSymbolChange={setSymbol} />;
@@ -1673,6 +1675,7 @@ function AppLayout() {
       <NewsGuardDialog />
       {extras && <PropGuardTracker />}
       {extras && <PropWarnDialog />}
+      {extras && <PropChallengeWatcher />}
       <AiRangeOverlay />
       <ScreenerDock />
 
@@ -1779,7 +1782,7 @@ const blankTarget = (e: React.MouseEvent) => !(e.target as HTMLElement).closest(
 // The right-hand panels' names, for their floating windows' title bars
 const PANEL_TITLES: Record<string, string> = {
   watchlist: "Watchlist", alerts: "Alerts", object_tree: "Object tree", collab: "Collab", chats: "Chats",
-  notifications: "Notifications", backtest_sessions: "Backtest sessions", prop_guard: "Prop firm rule guard", voice: "Voice assistant",
+  notifications: "Notifications", backtest_sessions: "Backtest sessions", prop_guard: "Prop firm rule guard", prop_challenge: "Prop challenge simulator", voice: "Voice assistant",
 };
 
 export default function Home() {

@@ -47,11 +47,13 @@ export interface PropTrack {
   days: string[];                                     // days with a trade
   status: "active" | "passed" | "failed"; reason?: string; endedAt?: number;
 }
-export interface PropConfig { programId: string; phase: number; size: number; startedAt: number; track: PropTrack }
+// custom: rules of one's own (the guard's "Custom drawdown rule"), kept on the guard instead of a firm's program
+export interface PropConfig { programId: string; phase: number; size: number; startedAt: number; track: PropTrack; custom?: PropProgram }
 // A guard: a challenge followed on an account. Several can run on one account at once (the same
 // trades against each firm's rules): each follows the account's profit and loss from when it was
 // added (`base`, the account's balance then), on its own account size.
-export interface PropGuard extends PropConfig { id: string; accountId: string; base: number; on: boolean }
+// challenge: started from the Prop challenge simulator (its own paper account, phase after phase)
+export interface PropGuard extends PropConfig { id: string; accountId: string; base: number; on: boolean; challenge?: boolean }
 type Store = { guards: PropGuard[] };
 const KEY = "tv:propGuards";
 const read = (): Store => { try { const v = JSON.parse(localStorage.getItem(KEY) || "{}"); return Array.isArray(v?.guards) ? v : { guards: [] }; } catch { return { guards: [] }; } };
@@ -71,9 +73,9 @@ const setGuards = (guards: PropGuard[]) => { store = { guards }; save(); };
 // The guard's own balance / equity: its size plus the account's profit since it was added
 export const guardMoney = (g: PropGuard, balance: number, equity: number) => ({ balance: g.size + balance - g.base, equity: g.size + equity - g.base });
 
-export function addGuard(accountId: string, programId: string, phase: number, size: number, now: number, base: number) {
+export function addGuard(accountId: string, programId: string, phase: number, size: number, now: number, base: number, extra: { custom?: PropProgram; challenge?: boolean } = {}) {
   const g: PropGuard = { id: `pg${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, accountId, base, on: true, programId, phase, size, startedAt: now,
-    track: { day: dayKey(now), dayStartBalance: size, dayStartEquity: size, peakEquity: size, eodPeak: size, days: [], status: "active" } };
+    track: { day: dayKey(now), dayStartBalance: size, dayStartEquity: size, peakEquity: size, eodPeak: size, days: [], status: "active" }, ...extra };
   setGuards([...store.guards, g]);
   return g.id;
 }
@@ -88,6 +90,13 @@ export function restartGuard(id: string, now: number, balance: number) {
     track: { day: dayKey(now), dayStartBalance: g.size, dayStartEquity: g.size, peakEquity: g.size, eodPeak: g.size, days: [], status: "active" } })));
 }
 
+// The simulator: on to the next phase, on a fresh balance (the account reset to the size by the caller)
+export function nextPhase(id: string, now: number, balance: number) {
+  setGuards(store.guards.map(g => (g.id !== id ? g : { ...g, phase: g.phase + 1, base: balance, startedAt: now,
+    track: { day: dayKey(now), dayStartBalance: g.size, dayStartEquity: g.size, peakEquity: g.size, eodPeak: g.size, days: [], status: "active" } })));
+}
+export const programOf = (cfg: PropConfig): PropProgram | null => cfg.custom || programById(cfg.programId);
+
 // ---- the limits now
 export interface PropView {
   program: PropProgram; phase: PropPhase; size: number; cfg: PropConfig;
@@ -95,7 +104,7 @@ export interface PropView {
   dailyRoom: number | null; maxRoom: number; days: number; daysLeft: number | null;
 }
 export function viewOf(cfg: PropConfig, equity: number): PropView | null {
-  const program = programById(cfg.programId);
+  const program = programOf(cfg);
   const phase = program?.phases[cfg.phase];
   if (!program || !phase) return null;
   const t = cfg.track, init = cfg.size;
@@ -147,7 +156,7 @@ export function propWarning(accountId: string, accBalance: number, accEquity: nu
   const out: string[] = [];
   for (const g of guardsOf(accountId)) {
     if (!g.on) continue;
-    const program = programById(g.programId);
+    const program = programOf(g);
     const name = program ? `${program.firm} ${program.program}` : "A prop guard";
     if (g.track.status === "failed") { out.push(`${name}: failed (${g.track.reason}).`); continue; }
     const { equity } = guardMoney(g, accBalance, accEquity);
