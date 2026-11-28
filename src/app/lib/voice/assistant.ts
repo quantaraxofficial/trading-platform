@@ -14,6 +14,7 @@
 //               backtest session and clearing all the marks wait for a yes.
 // The state lives here, not in the panel: listening carries on while another panel is open.
 
+import { saveCurrent, newChat, openChat } from "./chats";
 import { analyseRange, armAiRange, rangeSpeech } from "../aiRange";
 import { parseLocal } from "./priceHistory";
 import { startTour } from "../tours";
@@ -111,7 +112,12 @@ let state: VoiceState = {
 let initialised = false;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach(l => l());
-const set = (p: Partial<VoiceState>) => { state = { ...state, ...p }; emit(); };
+// (the open conversation keeps its messages, lib/voice/chats; a moment after they settle)
+let chatSaveTimer: ReturnType<typeof setTimeout> | undefined;
+const set = (p: Partial<VoiceState>) => {
+  state = { ...state, ...p }; emit();
+  if (p.messages) { clearTimeout(chatSaveTimer); chatSaveTimer = setTimeout(() => saveCurrent(state.messages), 800); }
+};
 
 function init() {
   if (initialised || typeof window === "undefined") return;
@@ -1099,5 +1105,16 @@ export function clearVoiceChat() {
   clearConfirm();
   state.messages.forEach(m => { if (m.image && m.image !== state.attachment?.url) URL.revokeObjectURL(m.image); });
   sentImage = null;
-  set({ messages: [] });
+  clearTimeout(chatSaveTimer);
+  newChat();                 // (the conversation stays in the history; a new one starts)
+  state = { ...state, messages: [] }; emit();
+}
+
+// A saved conversation opened from the history (lib/voice/chats): its messages in the chat
+export function openVoiceChat(id: string) {
+  clearConfirm();
+  const c = openChat(id);
+  if (!c) return;
+  clearTimeout(chatSaveTimer);
+  state = { ...state, messages: c.messages.map(m => ({ id: nextId++, from: m.from, text: m.text })) }; emit();
 }

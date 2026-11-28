@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import TvSelect from "@/app/components/ui/TvSelect";
 import VoiceOrb, { type OrbMode } from "./VoiceOrb";
+import VoiceChatsMenu from "./VoiceChatsMenu";
 import {
   useVoice, toggleListening, handleText, setVoicePrefs, clearVoiceChat, attachImage, VOICE_LANGS, type VoiceMessage,
 } from "../lib/voice/assistant";
@@ -106,7 +107,9 @@ export default function VoicePanel() {
             {v.replies ? <path d="M12.5 6.5a3.5 3.5 0 0 1 0 5M14.5 4.5a6.3 6.3 0 0 1 0 9" /> : <path d="M12 7l4 4M16 7l-4 4" />}
           </svg>
         </button>
-        <button type="button" className="tv-icon-btn" style={iconBtn} title="Clear the chat" aria-label="Clear the chat" onClick={clearVoiceChat} disabled={!v.messages.length}>
+        {/* the conversations: a history dropdown (VoiceChatsMenu) */}
+        <VoiceChatsMenu iconBtn={iconBtn} />
+        <button type="button" className="tv-icon-btn" style={iconBtn} title="New chat (this one stays in your chats)" aria-label="New chat" onClick={clearVoiceChat} disabled={!v.messages.length}>
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M4 5.5h10M7.5 5.5V4h3v1.5M5.5 5.5l.7 9h5.6l.7-9" /></svg>
         </button>
       </div>
