@@ -1,0 +1,182 @@
+"""Live prices when the MT5 collector is down (e.g. its demo account expired): Vantage first (the
+collector, tp-mt5-collector), then Deriv's public feed, then TradingView's (OANDA's prices) as the last
+resort. Runs beside the collector on the MT5 VM and only posts while the collector isn't running
+steadily, into the same live ingest (pipeline.live_collector.Feed: 30- and 15-second bars; raw ticks
+stored only for TICKS_SYMBOLS, as for the collector).
+
+Deriv: wss://api.derivws.com/trading/v1/options/ws/public, `ticks` subscriptions (no account).
+TradingView: its public quote socket (~m~ framed, the unauthorised token) — against TradingView's
+terms for this use; kept as the last resort by the site owner's decision.
+
+  LIVE_INGEST_TOKEN=… python -m pipeline.marketdata.fallback_feed --url https://34-93-138-162.sslip.io
+"""
+import argparse
+import json
+import logging
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timezone
+
+import websocket
+
+from ..live_collector import Feed
+
+log = logging.getLogger("pipeline.fallback")
+SYMBOLS = ["XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD",
+           "EURJPY", "GBPJPY", "EURGBP", "AUDJPY", "EURAUD", "USDMXN", "USDINR"]
+DERIV_WS = "wss://api.derivws.com/trading/v1/options/ws/public"
+TV_WS = "wss://data.tradingview.com/socket.io/websocket"
+COLLECTOR = "tp-mt5-collector"
+STEADY_S = 90          # the collector counts as healthy once it has been running this long
+CHECK_S = 15
+
+
+def collector_healthy() -> bool:
+    try:
+        out = subprocess.run(["systemctl", "show", COLLECTOR, "-p", "ActiveState", "-p", "SubState", "-p", "ActiveEnterTimestampMonotonic"],
+                             capture_output=True, text=True, timeout=10).stdout
+        kv = dict(line.split("=", 1) for line in out.strip().splitlines() if "=" in line)
+        if kv.get("ActiveState") != "active" or kv.get("SubState") != "running":
+            return False
+        entered = int(kv.get("ActiveEnterTimestampMonotonic", "0")) / 1e6
+        return time.monotonic() - entered >= STEADY_S
+    except Exception:
+        return False
+
+
+class Source:
+    """One upstream: streams ticks into the feeds until stopped or it fails"""
+    name = ""
+
+    def __init__(self, feeds, lock):
+        self.feeds, self.lock = feeds, lock
+        self.stop = threading.Event()
+        self.last_tick = 0.0
+        self.ws = None
+
+    def tick(self, sym, price, t_ms=None):
+        if sym in self.feeds and price and price > 0:
+            with self.lock:
+                self.feeds[sym].add_tick(int(t_ms or time.time() * 1000), float(price), float(price))
+            self.last_tick = time.time()
+
+    def close(self):
+        self.stop.set()
+        try:
+            if self.ws:
+                self.ws.close()
+        except Exception:
+            pass
+
+
+class Deriv(Source):
+    name = "deriv"
+
+    def run(self):
+        self.ws = websocket.create_connection(DERIV_WS, timeout=30)
+        for s in self.feeds:
+            self.ws.send(json.dumps({"ticks": f"frx{s}", "subscribe": 1}))
+        self.ws.settimeout(60)
+        while not self.stop.is_set():
+            raw = self.ws.recv()
+            try:
+                m = json.loads(raw)
+            except ValueError:
+                continue          # (a keep-alive or an empty frame)
+            if m.get("error"):
+                log.info("deriv: %s %s", m.get("echo_req", {}).get("ticks"), m["error"].get("message"))
+                continue
+            t = m.get("tick")
+            if t and t.get("symbol", "").startswith("frx"):
+                self.tick(t["symbol"][3:], t.get("quote"), int(t.get("epoch", time.time())) * 1000)
+
+
+class TradingView(Source):
+    name = "tradingview"
+    TV = {s: f"OANDA:{s}" for s in SYMBOLS}
+
+    @staticmethod
+    def frame(obj):
+        p = json.dumps(obj, separators=(",", ":"))
+        return f"~m~{len(p)}~m~{p}"
+
+    def run(self):
+        self.ws = websocket.create_connection(TV_WS, timeout=30, header=["Origin: https://www.tradingview.com"])
+        qs = "qs_tpfallback"
+        self.ws.send(self.frame({"m": "set_auth_token", "p": ["unauthorized_user_token"]}))
+        self.ws.send(self.frame({"m": "quote_create_session", "p": [qs]}))
+        self.ws.send(self.frame({"m": "quote_set_fields", "p": [qs, "lp", "bid", "ask"]}))
+        self.ws.send(self.frame({"m": "quote_add_symbols", "p": [qs] + [self.TV[s] for s in self.feeds]}))
+        back = {v: k for k, v in self.TV.items()}
+        self.ws.settimeout(60)
+        while not self.stop.is_set():
+            raw = self.ws.recv()
+            for part in re.split(r"~m~\d+~m~", raw):
+                if not part:
+                    continue
+                if part.startswith("~h~"):
+                    self.ws.send(f"~m~{len(part)}~m~{part}")      # (the heartbeat, echoed)
+                    continue
+                try:
+                    m = json.loads(part)
+                except ValueError:
+                    continue
+                if m.get("m") == "qsd":
+                    d = (m.get("p") or [None, {}])[1] or {}
+                    sym = back.get(d.get("n"))
+                    v = d.get("v") or {}
+                    px = v.get("bid") or v.get("lp")
+                    if sym and px:
+                        self.tick(sym, px)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--url", required=True)
+    ap.add_argument("--symbols", default=",".join(SYMBOLS))
+    args = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stdout)
+    token = os.environ.get("LIVE_INGEST_TOKEN", "")
+    if not token:
+        sys.exit("LIVE_INGEST_TOKEN is not set")
+    lock = threading.Lock()
+    feeds = {s: Feed(args.url, token, s) for s in args.symbols.split(",") if s}
+    current: Source | None = None
+    thread = None
+    order = [Deriv, TradingView]
+    idx = 0
+    last_check = 0.0
+    while True:
+        now = time.time()
+        if now - last_check >= CHECK_S:
+            last_check = now
+            healthy = collector_healthy()
+            if healthy and current:
+                log.info("collector healthy again: %s stops", current.name)
+                current.close(); current = None; idx = 0
+            elif not healthy and (current is None or (thread and not thread.is_alive())):
+                if current and thread and not thread.is_alive():
+                    idx = min(idx + 1, len(order) - 1)          # that source failed: the next one
+                src = order[idx](feeds, lock)
+                log.info("collector down: live prices from %s", src.name)
+
+                def runner(s=src):
+                    try:
+                        s.run()
+                    except Exception as e:
+                        log.warning("%s failed: %s", s.name, e)
+                current, thread = src, threading.Thread(target=runner, daemon=True)
+                thread.start()
+        if current:
+            with lock:
+                for f in feeds.values():
+                    f.post()
+        time.sleep(0.5)
+
+
+if __name__ == "__main__":
+    main()
