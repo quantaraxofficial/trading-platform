@@ -30,6 +30,7 @@ import LagReporter from "./components/LagReporter";
 import PresencePing from "./components/PresencePing";
 import SiteThemeVars from "./components/SiteThemeVars";
 import FeatureTour from "./components/FeatureTour";
+import WeeklyRecapToast from "./components/WeeklyRecapToast";
 
 export default function RootLayout({
   children,
@@ -58,6 +59,8 @@ export default function RootLayout({
           {/* the guided tours of the site's features, each shown once (lib/tours) */}
           <FeatureTour />
           <DeviceLimitDialog />
+          {/* the weekly recap of their trades: a toast on any page, once a week (lib/weeklyRecap) */}
+          <WeeklyRecapToast />
           <PaperTradingProvider>
             <AlertsProvider>
               {children}

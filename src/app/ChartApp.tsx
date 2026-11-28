@@ -672,6 +672,7 @@ function AppLayout() {
     registerVoiceCommands("screeners", [
       { id: "open-screener", run: () => setScreenerDock("screener") },
       { id: "open-pine-screener", run: () => setScreenerDock("pine") },
+      { id: "open-weekly-recap", run: () => { window.open("/recap", "_blank"); } },
     ]);
     return () => registerVoiceCommands("screeners", null);
   }, []);
