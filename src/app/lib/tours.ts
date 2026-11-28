@@ -242,6 +242,8 @@ export const TOURS: Tour[] = [
     id: "prop-guard",
     title: "Simulate a prop firm challenge",
     page: "chart",
+    signedIn: true,
+    premium: true,
     steps: [
       { target: '[data-name="right-toolbar-prop_guard"]', title: "Prop firm rule guard",
         body: "Pick a prop firm, its challenge, the phase and the size: you trade a paper account under its daily loss, maximum loss and target, and get asked before a trade near a limit. Backtest sessions can use a challenge too." },

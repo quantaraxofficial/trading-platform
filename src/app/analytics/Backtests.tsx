@@ -346,6 +346,7 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
   const [time, setTime] = useState("00:00");
   const [balance, setBalance] = useState("10000");
   // A prop firm's challenge to simulate (optional, lib/propGuard): its account size becomes the balance
+  const extras = usePremiumExtras();   // (the prop firm challenge: premium with the extras)
   const propPrograms = usePropPrograms();
   const [propId, setPropId] = useState("");
   const [propPhase, setPropPhase] = useState(0);
@@ -450,7 +451,7 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
             </div>
             <span className="block text-purple-400/70 text-xs mt-1">{lengthValue ? `The session covers ${lengthText({ value: Number(lengthValue) || 1, unit: lengthUnit })} of market time from the start; the side panel shows what's left.` : "Leave empty to backtest as long as you like."}</span>
           </div>
-          <div className="col-span-2 rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-prop">
+          {extras && <div className="col-span-2 rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-prop">
             <span className="block text-purple-300 text-sm font-medium mb-1.5">Prop firm challenge (optional)</span>
             <div className="grid grid-cols-2 gap-2">
               <TvSelect className={field} value={propId} aria-label="Prop firm challenge" data-testid="ns-prop-program"
@@ -475,7 +476,7 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
                 A breach fails the session&apos;s challenge, as the firm would. (Rules from <a href={prop.source} target="_blank" rel="noreferrer" className="underline">the firm&apos;s site</a>{prop.checked ? `, read ${prop.checked}` : ""}.)
               </p>;
             })()}
-          </div>
+          </div>}
           <label className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">{prop ? "Account size (USD)" : "Starting balance (USD)"}</span>
             {prop ? (
               <TvSelect className={field} value={balance} onChange={e => setBalance(e.target.value)} data-testid="ns-balance">

@@ -18,7 +18,7 @@ export const FEATURE_SHORTCUTS: FeatureShortcut[] = [
   { label: "AI range (select a range to ask about)", keys: ["Alt", "Shift", "A"], code: "KeyA",
     run: ({ uid }) => { if (aiArmed) disarmAiRange(); else armAiRange(uid); aiArmed = !aiArmed; } },
   { label: "News guard on / off", keys: ["Alt", "Shift", "N"], code: "KeyN", run: () => newsGuard.set({ on: !newsGuard.get().on }) },
-  { label: "Prop firm rule guard", keys: ["Alt", "Shift", "P"], code: "KeyP", run: panel("prop_guard") },
+  { label: "Prop firm rule guard", keys: ["Alt", "Shift", "P"], code: "KeyP", premium: true, run: panel("prop_guard") },
   { label: "Telegram alerts", keys: ["Alt", "Shift", "T"], code: "KeyT", run: () => window.dispatchEvent(new CustomEvent("tv:open-telegram")) },
   { label: "Backtest sessions", keys: ["Alt", "Shift", "K"], code: "KeyK", run: panel("backtest_sessions") },
   { label: "Screener", keys: ["Alt", "Shift", "X"], code: "KeyX", run: () => window.dispatchEvent(new CustomEvent("tv:toggle-screener")) },

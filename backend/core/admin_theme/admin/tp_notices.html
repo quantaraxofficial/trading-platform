@@ -24,7 +24,7 @@
   .tp-bell-btn:hover, .tp-bell-btn[aria-expanded="true"] { background: rgba(147, 51, 234, .25); color: #fff; }
   .tp-bell-n { position: absolute; top: -6px; right: -7px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #f23645; color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #1a0b2e; }
   .tp-bell-panel, .tp-toasts { text-transform: none; letter-spacing: normal; font-weight: 400; }
-  .tp-bell-panel { position: absolute; right: 0; top: 46px; width: 400px; max-width: calc(100vw - 24px); max-height: 70vh; overflow: auto; background: #140a24; border: 1px solid rgba(147, 51, 234, .45); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,.55); z-index: 10000; text-align: left; }
+  .tp-bell-panel { position: fixed; right: 12px; top: 56px; width: 400px; max-width: calc(100vw - 24px); max-height: calc(100vh - 72px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: #140a24; border: 1px solid rgba(147, 51, 234, .45); border-radius: 12px; box-shadow: 0 16px 48px rgba(0,0,0,.55); z-index: 10000; text-align: left; }
   .tp-bell-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid rgba(147, 51, 234, .3); color: #f3e8ff; position: sticky; top: 0; background: #140a24; }
   .tp-bell-all { background: transparent; border: 0; color: #c4b5fd; cursor: pointer; font-size: 12px; padding: 0; }
   .tp-bell-all:hover { color: #fff; text-decoration: underline; }

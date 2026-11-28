@@ -1396,7 +1396,7 @@ function AppLayout() {
       : id === "collab" ? <CollabPanel onShare={() => setShowCollabDialog(true)} />
       : id === "chats" ? (extras ? <ChatsPanel open={openChat} onOpen={setOpenChat} /> : null)
       : id === "notifications" ? (extras ? <NotificationsPanel /> : null)
-      : id === "prop_guard" ? <PropGuardPanel />
+      : id === "prop_guard" ? (extras ? <PropGuardPanel /> : null)
       : id === "backtest_sessions" ? <BacktestSessionsPanel />
       : id === "voice" ? (voiceAllowed ? <VoicePanel /> : null)
       : <RightToolbar symbol={symbol} onSymbolChange={setSymbol} />;
@@ -1671,8 +1671,8 @@ function AppLayout() {
       <TradingNotifications />
       <AlertToasts theme={theme} />
       <NewsGuardDialog />
-      <PropGuardTracker />
-      <PropWarnDialog />
+      {extras && <PropGuardTracker />}
+      {extras && <PropWarnDialog />}
       <AiRangeOverlay />
       <ScreenerDock />
 
