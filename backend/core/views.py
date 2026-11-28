@@ -64,6 +64,17 @@ def sync_user(request):
         # device, refused while it's in use, and any number for the lifetime accounts (unlimited access)
         policy = profile.device_policy or ("multiple" if access_of(profile).get("unlimited") else "strict")
         signed_in = UserSession.objects.filter(user=profile)
+        # 'One device only' (set on the account): tied to the first device it signs in on, for good
+        if profile.device_policy == "strict":
+            vid = str(data.get('visitor_id') or '')[:64]
+            if not vid:
+                return Response({"limit_reached": True, "message": "This device can't be identified: allow this site to store data in the browser, then try again."})
+            if not profile.bound_device:
+                TraderProfile.objects.filter(pk=profile.pk).update(bound_device=vid)
+                profile.bound_device = vid
+            elif profile.bound_device != vid:
+                return Response({"limit_reached": True, "message": "This account can only be used on the device it was first signed in on. "
+                                 "Contact us to move it to a new device."})
         if policy == "single":
             # one at a time: this sign-in takes over, the other devices are signed out
             signed_in.delete()

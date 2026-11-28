@@ -15,9 +15,13 @@ class TraderProfile(models.Model):
     # device only (another is refused until it signs out)
     device_policy = models.CharField(max_length=10, blank=True, default='', verbose_name='Device login', choices=[
         ('', "Site default"), ('multiple', "Multiple devices (up to the number below)"),
-        ('single', "One at a time (a new sign-in signs the other device out)"), ('strict', "One device only (others refused until it signs out)")])
+        ('single', "One at a time (a new sign-in signs the other device out)"), ('strict', "One device only (tied to the first device it signs in on)")])
     max_devices = models.PositiveSmallIntegerField(default=0, verbose_name='Up to how many devices',
         help_text="With 'Multiple devices': how many may be signed in at once (0: no limit)")
+    # 'strict': the browser the account is tied to (its visitor id, lib/visitor tp_vid), set at its first
+    # sign-in; any other device is refused, even after signing out there. Cleared in admin to move it.
+    bound_device = models.CharField(max_length=64, blank=True, default='', verbose_name='Bound device',
+        help_text="With 'One device only': the device it's tied to. Clear it to let the next device that signs in take its place.")
     created_at = models.DateTimeField(auto_now_add=True)
     last_login = models.DateTimeField(auto_now=True)
     # The site open in a visible tab: pinged every minute (core/presence.py); active now = the last 2 minutes
