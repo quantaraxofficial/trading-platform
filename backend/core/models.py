@@ -9,6 +9,15 @@ class TraderProfile(models.Model):
     # (with a subscription, every tier has premium; 'basic' has it without the voice assistant and the
     # replay like the live market: core/access.py's extras)
     tier = models.CharField(max_length=20, default='free', choices=[('free', 'Free'), ('pro', 'Pro'), ('basic', 'Premium without voice & live replay')])
+    # How many devices may be signed in (views.sync_user): '' the site's default (one device, refused
+    # while it's in use; any number for the lifetime accounts); 'multiple' up to max_devices (0: no
+    # limit); 'single' one at a time (signing in elsewhere signs the other device out); 'strict' one
+    # device only (another is refused until it signs out)
+    device_policy = models.CharField(max_length=10, blank=True, default='', verbose_name='Device login', choices=[
+        ('', "Site default"), ('multiple', "Multiple devices (up to the number below)"),
+        ('single', "One at a time (a new sign-in signs the other device out)"), ('strict', "One device only (others refused until it signs out)")])
+    max_devices = models.PositiveSmallIntegerField(default=0, verbose_name='Up to how many devices',
+        help_text="With 'Multiple devices': how many may be signed in at once (0: no limit)")
     created_at = models.DateTimeField(auto_now_add=True)
     last_login = models.DateTimeField(auto_now=True)
     # The site open in a visible tab: pinged every minute (core/presence.py); active now = the last 2 minutes

@@ -166,6 +166,16 @@ def _extend_action(months):
     return action
 
 
+def _extend_days_action(days):
+    def action(modeladmin, request, queryset):
+        for p in queryset:
+            access.extend(p, days=days, note=f"Extended {days} days from admin")
+        modeladmin.message_user(request, f"Extended {queryset.count()} account(s) by {days} days", messages.SUCCESS)
+    action.__name__ = f"extend_{days}d"
+    action.short_description = f"Extend subscription by {days} days"
+    return action
+
+
 from .categories_admin import TraderCategoriesMixin  # noqa: E402  (student categories)
 
 
@@ -174,7 +184,38 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
     list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'came_from', 'categories_col', 'created_at', 'last_login', 'presence_dot')
     list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'categories', 'created_at')
     filter_horizontal = ('categories',)
-    readonly_fields = ('arrival_details',)
+    readonly_fields = ('extend_access', 'arrival_details',)
+
+    # On a trader's page: buttons that add time to their subscription (after what's left, or from today)
+    EXTEND_CHOICES = (('7d', 7, 0, '+7 days'), ('1m', 0, 1, '+1 month'), ('3m', 0, 3, '+3 months'), ('6m', 0, 6, '+6 months'), ('12m', 0, 12, '+1 year'))
+
+    @admin.display(description='Extend subscription')
+    def extend_access(self, obj):
+        if not obj or not obj.pk:
+            return 'Save the trader first.'
+        until = access.access_until(obj)
+        left = f"Access until {until:%d %b %Y}" if until and until > timezone.now() else "No active subscription (extending starts today)"
+        from django.urls import reverse
+        buttons = format_html_join(' ', '<a class="button" style="margin:2px 4px 2px 0" href="{}">{}</a>',
+            ((reverse('admin:core_traderprofile_extend', args=[obj.pk, key]), label) for key, _d, _m, label in self.EXTEND_CHOICES))
+        return format_html('<div style="margin-bottom:6px">{}</div>{}', left, buttons)
+
+    def get_urls(self):
+        from django.urls import path
+        return [path('<int:pk>/extend/<str:key>/', self.admin_site.admin_view(self.extend_view), name='core_traderprofile_extend')] + super().get_urls()
+
+    def extend_view(self, request, pk, key):
+        from django.shortcuts import get_object_or_404, redirect
+        if not self.has_change_permission(request):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
+        obj = get_object_or_404(TraderProfile, pk=pk)
+        choice = next((c for c in self.EXTEND_CHOICES if c[0] == key), None)
+        if choice:
+            _k, days, months, label = choice
+            sub = access.extend(obj, months=months, days=days, note=f"Extended {label.lstrip('+')} from admin")
+            self.message_user(request, f"{obj.name}: extended {label.lstrip('+')}, access until {sub.ends_at:%d %b %Y}.", messages.SUCCESS)
+        return redirect('admin:core_traderprofile_change', pk)
 
     @admin.display(description='Came from', ordering='source_kind')
     def came_from(self, obj):
@@ -231,7 +272,7 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
     search_fields = ('name', 'email', 'phone', 'uid')
     ordering = ('-created_at',)
     inlines = [SubscriptionInline]
-    actions = [_extend_action(1), _extend_action(3), _extend_action(6), _extend_action(12), 'end_access', 'send_reset', 'sign_out_devices']
+    actions = [_extend_days_action(7), _extend_action(1), _extend_action(3), _extend_action(6), _extend_action(12), 'end_access', 'send_reset', 'sign_out_devices']
 
     @admin.display(description='Subscription')
     def access_status(self, obj):

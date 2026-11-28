@@ -60,15 +60,23 @@ def sync_user(request):
     else:
         # (sessions left unused long enough have ended)
         UserSession.objects.filter(user=profile, last_active__lt=timezone.now() - timedelta(days=SESSION_IDLE_DAYS)).delete()
-        # (the lifetime accounts, with unlimited access, may be signed in on any number of devices)
-        unlimited = access_of(profile).get("unlimited")
-        if not unlimited and UserSession.objects.filter(user=profile).count() >= MAX_DEVICES:
-            # one device per account: no taking over the other one (`force` is not honoured)
-            return Response({
-                "limit_reached": True,
-                "message": "This account is already signed in on another device. Sign out there first, "
-                           "or contact us to sign it out.",
-            })
+        # The account's device rule (TraderProfile.device_policy, set in Django admin); by default one
+        # device, refused while it's in use, and any number for the lifetime accounts (unlimited access)
+        policy = profile.device_policy or ("multiple" if access_of(profile).get("unlimited") else "strict")
+        signed_in = UserSession.objects.filter(user=profile)
+        if policy == "single":
+            # one at a time: this sign-in takes over, the other devices are signed out
+            signed_in.delete()
+        else:
+            limit = (profile.max_devices or 0) if policy == "multiple" and profile.device_policy else (0 if policy == "multiple" else MAX_DEVICES)
+            if limit and signed_in.count() >= limit:
+                return Response({
+                    "limit_reached": True,
+                    "message": ("This account is already signed in on another device. Sign out there first, "
+                                "or contact us to sign it out.") if limit == 1 else
+                               (f"This account is already signed in on {limit} devices, its limit. Sign out on one of them first, "
+                                "or contact us."),
+                })
         new_key = new_session_key()
         # (the browser it's on, for Django Admin → Site analytics: devices)
         device = data.get('device_info') or request.headers.get('User-Agent') or ''
