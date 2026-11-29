@@ -3,7 +3,7 @@
 // Attached to a series in the script's pane (the candles for an overlay script), whose price scale
 // places y; x is a bar time, mapped through the chart's bars and extrapolated past the last one.
 
-import type { IChartApi, ISeriesApi, Logical, SeriesAttachedParameter, SeriesType, Time } from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, Logical, SeriesAttachedParameter, SeriesType, Time } from '@/app/lib/chart-engine';
 import type { PineDrawing, PineLabel, PineLine, PineBox, PinePolyline, PineLinefill } from '../../lib/pineScriptEngine';
 
 const FONT = "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif";

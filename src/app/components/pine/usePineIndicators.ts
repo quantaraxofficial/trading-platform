@@ -4,7 +4,7 @@
 // Scripts run in a background worker and re-run when the bars change.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { IChartApi, ISeriesApi, SeriesType } from "lightweight-charts";
+import type { IChartApi, ISeriesApi, SeriesType } from "@/app/lib/chart-engine";
 import { PineChartView, type PineLegendPlot } from "./PineChartView";
 import { PINE_INDICATORS } from "../../lib/pineIndicators";
 import { BUILTIN_SCRIPTS } from "./builtinScripts";

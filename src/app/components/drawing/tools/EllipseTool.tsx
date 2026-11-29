@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Ellipse as KonvaEllipse, Group, Circle, Text, Line } from 'react-konva';
-import { IChartApi, ISeriesApi } from 'lightweight-charts';
+import { IChartApi, ISeriesApi } from '@/app/lib/chart-engine';
 import { logicalToPixel, priceToPixel, pixelToLogical, pixelToPrice } from '../core/coordinates';
 import { useChartTick } from '../core/useChartTick';
 import { textLinesHitFunc, strokeOnlyHit } from '../core/textHit';

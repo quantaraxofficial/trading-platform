@@ -9,7 +9,7 @@
 // paints the visible line, reading color/lineWidth/visible straight off the
 // series' own options so it stays in sync with any later applyOptions() call
 // without needing separate wiring.
-import type { IChartApi, ISeriesApi, SeriesAttachedParameter, Time } from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, SeriesAttachedParameter, Time } from '@/app/lib/chart-engine';
 
 interface PixelPoint { x: number; y: number }
 

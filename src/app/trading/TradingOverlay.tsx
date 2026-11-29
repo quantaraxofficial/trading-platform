@@ -7,7 +7,7 @@
 
 import { isLinkedPositionSymbol, linkedPositionsVersion, subscribeLinkedPositions } from "../lib/positionOrders";
 import React, { useSyncExternalStore, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { IChartApi } from "lightweight-charts";
+import type { IChartApi } from "@/app/lib/chart-engine";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import {
   engine, useEngineState, useTradingUi, tradingUi, openTicket, closeTicket, sendChartProject, projectChartOrder,

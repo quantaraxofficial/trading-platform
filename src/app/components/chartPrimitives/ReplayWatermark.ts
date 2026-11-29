@@ -1,7 +1,7 @@
 // TradingView's "Replay" watermark: while replay mode is on, a faint rewind icon and the
 // word "Replay" sit in the middle of the chart, behind the candles and the crosshair.
 // A pane primitive drawn on the bottom layer; its colour follows the chart's background.
-import type { IChartApi } from 'lightweight-charts';
+import type { IChartApi } from '@/app/lib/chart-engine';
 
 const FONT_PX = 80;
 const ICON_D = 52;

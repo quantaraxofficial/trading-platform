@@ -2,8 +2,8 @@
 // script, else in a pane of its own under it), hline levels, fills, label/line/box drawings and
 // markers. The Pine editor's script and each built-in indicator get one each.
 
-import { AreaSeries, BarSeries, CandlestickSeries, HistogramSeries, LineSeries, LineStyle, LineType, createSeriesMarkers } from 'lightweight-charts';
-import type { IChartApi, ISeriesApi, SeriesType } from 'lightweight-charts';
+import { AreaSeries, BarSeries, CandlestickSeries, HistogramSeries, LineSeries, LineStyle, LineType, createSeriesMarkers } from '@/app/lib/chart-engine';
+import type { IChartApi, ISeriesApi, SeriesType } from '@/app/lib/chart-engine';
 import type { PineRunResult } from '../../lib/pineScriptEngine';
 import { CandleBodyAwareLine } from '../chartPrimitives/CandleBodyAwareLine';
 import { PineFills } from '../chartPrimitives/PineFills';

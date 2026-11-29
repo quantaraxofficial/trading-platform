@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createChart, CandlestickSeries, HistogramSeries, LineSeries, BarSeries, AreaSeries, BaselineSeries, ColorType, type IChartApi, type ISeriesApi } from "lightweight-charts";
+import { createChart, CandlestickSeries, HistogramSeries, LineSeries, BarSeries, AreaSeries, BaselineSeries, ColorType, type IChartApi, type ISeriesApi } from "@/app/lib/chart-engine";
 import { fetchStockData, legendIntervalLabel, remapDrawingPoints } from "./ChartContainer";
 import DrawingLayer from "./drawing/DrawingLayer";
 import { useDrawing } from "./drawing/core/DrawingContext";

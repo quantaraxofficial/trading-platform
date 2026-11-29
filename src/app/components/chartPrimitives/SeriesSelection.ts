@@ -1,7 +1,7 @@
 // TradingView's "series selected" look: clicking a candle selects the price series, and small
 // blue-ringed dots appear in the middle of candle bodies, every few bars (about 90px apart, on
 // fixed bars so they don't crawl while the chart scrolls). Clicking elsewhere / Esc clears it.
-import type { IChartApi } from 'lightweight-charts';
+import type { IChartApi } from '@/app/lib/chart-engine';
 
 type Bar = { open: number; close: number };
 

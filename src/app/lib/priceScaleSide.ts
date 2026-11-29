@@ -3,7 +3,7 @@
 // pane. Chart coordinates (timeToCoordinate, priceToCoordinate…) are relative to the pane, so
 // overlays drawn over the whole chart add `paneLeft` — the left scale's width when the scale is
 // on the left, else 0.
-import type { IChartApi } from "lightweight-charts";
+import type { IChartApi } from "@/app/lib/chart-engine";
 
 export type ScaleSide = "left" | "right";
 

@@ -3,7 +3,7 @@
 // puts a soft pill behind it and a chevron at each fill's exact price on the candle; clicking
 // opens the fills card (drawn by the chart as HTML). Several fills of one side in one bar share
 // one arrow.
-import type { IChartApi } from 'lightweight-charts';
+import type { IChartApi } from '@/app/lib/chart-engine';
 
 export interface ExecFill { qty: number; price: number; time: number }
 export interface ExecMark { key: string; time: number; side: 'buy' | 'sell'; fills: ExecFill[]; label?: string }

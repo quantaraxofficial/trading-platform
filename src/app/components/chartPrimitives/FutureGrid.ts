@@ -3,7 +3,7 @@
 // primitive draws those lines, at the times future bars will have, picking the step the
 // library itself would (its labels are kept at least (fontSize + 4) * 5 px apart, on minute /
 // 5-minute / 30-minute / hour / 3h / 6h / 12h / day / month / year boundaries).
-import type { IChartApi } from 'lightweight-charts';
+import type { IChartApi } from '@/app/lib/chart-engine';
 
 type Bar = { time: number };
 
