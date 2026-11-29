@@ -52,7 +52,7 @@ export async function fetchCryptoCandles(symbol: string, interval: string, endDa
     const data = await resp.json();
     if (!Array.isArray(data?.bars)) return null;
     // (b[6]: what takers bought, Binance's real order flow; absent from older servers)
-    return data.bars.map((b: number[]) => (b.length > 6 ? { time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5], buyVolume: b[6] } : { time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5] }));
+    return data.bars.map((b: number[]) => (b.length > 6 && typeof b[6] === "number" ? { time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5], buyVolume: b[6] } : { time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5] }));
   } catch {
     return null;
   }

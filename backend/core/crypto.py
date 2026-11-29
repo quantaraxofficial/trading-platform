@@ -73,7 +73,7 @@ def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int
     table = "bars_1m" if span >= 3600 else "bars_1s"
     sql = (
         f"SELECT {bucket_sql(unit, n, span)} AS k, "
-        "argMin(open, ts), max(high), min(low), argMax(close, ts), sum(volume), sum(buy_volume) "
+        "argMin(open, ts), max(high), min(low), argMax(close, ts), sum(volume), sum(buy_volume), countIf(buy_volume > 0) "
         f"FROM {MD_DB}.{table} FINAL WHERE {' AND '.join(where)} GROUP BY k "
         f"{'HAVING ' + ' AND '.join(having) if having else ''} ORDER BY k DESC LIMIT {limit} FORMAT JSONCompact"
     )
@@ -82,7 +82,9 @@ def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int
     r.raise_for_status()
     rows = json.loads(r.text)["data"]
     rows.reverse()
-    return [[int(k), float(o), float(h), float(l), float(c), float(v), float(bv)] for k, o, h, l, c, v, bv in rows]
+    # (a bar none of whose seconds recorded a buy is unknown — stored before buy_volume was kept — not
+    # "nobody bought": None, and the chart estimates it)
+    return [[int(k), float(o), float(h), float(l), float(c), float(v), float(bv) if int(nb) else None] for k, o, h, l, c, v, bv, nb in rows]
 
 
 @api_view(["GET"])
