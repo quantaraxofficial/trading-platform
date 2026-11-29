@@ -11,11 +11,14 @@ import { BUILTIN_SCRIPTS } from "./builtinScripts";
 import { CALC_BARS_INPUT, getPineInputsMeta, type PineInputMeta, type PineRunResult } from "../../lib/pineScriptEngine";
 import { runPineOffThread } from "../../lib/pineRunner";
 import { VolumeProfileVR, DEFAULT_VP, type VolumeProfileSettings } from "../chartPrimitives/VolumeProfileVR";
+import { LiquidityHeatmap } from "../chartPrimitives/LiquidityHeatmap";
 import { builtinScriptKey, scriptDefault } from "../../lib/scriptTemplates";
 import { COMMUNITY_SCRIPTS, communityScriptByName } from "../../lib/communityScripts";
 import { BUILTIN_STRATEGIES } from "../../lib/builtinStrategies";
 
 export const VOLUME_PROFILE_VR = "Volume Profile Visible Range";
+// Crypto order book heatmap (chartPrimitives/LiquidityHeatmap), recorded live from when it is added
+export const LIQUIDITY_HEATMAP = "Liquidity Heatmap";
 // Indicators the chart draws natively (not through Pine)
 const NATIVE = new Set(["Moving Average Exponential", "Volume", "FXN - Asian Session Range"]);
 
@@ -24,10 +27,10 @@ PINE_INDICATORS.forEach((i) => { CATALOG[i.name] = i.code; });
 BUILTIN_SCRIPTS.filter((s) => s.type === "indicator" && !NATIVE.has(s.name)).forEach((s) => { if (!CATALOG[s.name]) CATALOG[s.name] = s.code; });
 
 // Every indicator this hook can add, for the Indicators dialog
-export const PINE_INDICATOR_NAMES = [...Object.keys(CATALOG), VOLUME_PROFILE_VR].sort((a, b) => a.localeCompare(b));
+export const PINE_INDICATOR_NAMES = [...Object.keys(CATALOG), VOLUME_PROFILE_VR, LIQUIDITY_HEATMAP].sort((a, b) => a.localeCompare(b));
 // Community scripts (Editors' picks, open source): their code is fetched the first time one is used
 const COMMUNITY = new Set([...COMMUNITY_SCRIPTS, ...BUILTIN_STRATEGIES].map((s) => s.name));
-export const isPineIndicator = (name: string) => name === VOLUME_PROFILE_VR || !!CATALOG[name] || COMMUNITY.has(name);
+export const isPineIndicator = (name: string) => name === VOLUME_PROFILE_VR || name === LIQUIDITY_HEATMAP || !!CATALOG[name] || COMMUNITY.has(name);
 const codeLoads = new Map<string, Promise<string | null>>();
 export function loadIndicatorCode(name: string): Promise<string | null> {
   if (CATALOG[name]) return Promise.resolve(CATALOG[name]);
@@ -64,7 +67,7 @@ const vpSettings = (inputs?: Record<string, any>): VolumeProfileSettings => ({ .
 
 // busy: a run is under way; again: bars changed meanwhile (one more run when it ends); lastMs: how
 // long the last run took, so a slow script isn't re-run faster than it can finish
-interface Live { name: string; inputsKey: string; view?: PineChartView; vp?: VolumeProfileVR; vpOn?: ISeriesApi<SeriesType>; token: number; result?: PineRunResult | null; visible: boolean; busy?: boolean; again?: boolean; lastMs?: number }
+interface Live { name: string; inputsKey: string; view?: PineChartView; vp?: VolumeProfileVR | LiquidityHeatmap; vpOn?: ISeriesApi<SeriesType>; token: number; result?: PineRunResult | null; visible: boolean; busy?: boolean; again?: boolean; lastMs?: number }
 
 export function usePineIndicators(opts: {
   chart: IChartApi | null;
@@ -91,6 +94,10 @@ export function usePineIndicators(opts: {
     for (const ind of optsRef.current.indicators) {
       const l = live.current.get(ind.id);
       if (!l) continue;
+      if (l.vp instanceof LiquidityHeatmap) {
+        list.push({ id: ind.id, name: ind.name, title: "Heatmap", inputsText: [], plots: [], visible: l.visible, overlay: true });
+        continue;
+      }
       if (l.vp) {
         const s = vpSettings(ind.inputs);
         list.push({ id: ind.id, name: ind.name, title: "VRVP", inputsText: [String(s.rows), String(s.valueArea)], plots: [], visible: l.visible, overlay: true });
@@ -173,9 +180,12 @@ export function usePineIndicators(opts: {
         if (def?.inputs && Object.keys(def.inputs).length) {
           optsRef.current.onChangeInputs?.(ind.id, def.inputs);
           // (a Pine script runs once, on its new inputs; the volume profile reads them as it draws)
-          if (ind.name !== VOLUME_PROFILE_VR) { l.visible = visible; continue; }
+          if (ind.name !== VOLUME_PROFILE_VR && ind.name !== LIQUIDITY_HEATMAP) { l.visible = visible; continue; }
         }
-        if (ind.name === VOLUME_PROFILE_VR) {
+        if (ind.name === LIQUIDITY_HEATMAP) {
+          const main = optsRef.current.mainSeries();
+          if (main) { l.vp = new LiquidityHeatmap(() => optsRef.current.symbol, optsRef.current.getBars); main.attachPrimitive(l.vp as any); l.vpOn = main; }
+        } else if (ind.name === VOLUME_PROFILE_VR) {
           const main = optsRef.current.mainSeries();
           if (main) { l.vp = new VolumeProfileVR(optsRef.current.getBars, () => vpSettings(optsRef.current.indicators.find((i) => i.id === ind.id)?.inputs)); main.attachPrimitive(l.vp as any); l.vpOn = main; }
         } else run(ind.id);
@@ -226,7 +236,7 @@ export function usePineIndicators(opts: {
     const inst = instances.find((i) => i.id === id);
     // (and, as on TradingView, how many of the last bars it calculates: 0 for all of them)
     const calcBars: PineInputMeta = { varName: CALC_BARS_INPUT, type: "int", title: "Calculated bars", value: communityScriptByName(ind.name)?.calcBars ?? 0, minval: 0, step: 100, group: "Calculation", tooltip: "Run on only the last this many bars (0: all of them). Fewer bars make a heavy script faster." };
-    const inputsMeta = ind.name === VOLUME_PROFILE_VR ? VP_INPUTS : [...getPineInputsMeta(CATALOG[ind.name] || ""), calcBars];
+    const inputsMeta = ind.name === LIQUIDITY_HEATMAP ? [] : ind.name === VOLUME_PROFILE_VR ? VP_INPUTS : [...getPineInputsMeta(CATALOG[ind.name] || ""), calcBars];
     return {
       scriptName: inst?.title || ind.name,
       templateKey: builtinScriptKey(ind.name),
