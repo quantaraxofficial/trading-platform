@@ -123,8 +123,10 @@ class Feed:
 class Stream:
     """One symbol being streamed: its feed, where its ticks were read up to (server-time ms, and
     how many ticks at exactly that ms were already taken), how often it posts"""
-    def __init__(self, feed: Feed, post_every: float) -> None:
+    def __init__(self, feed: Feed, post_every: float, broker: str = "") -> None:
         self.feed = feed
+        # the broker's own name for it (Vantage's Standard accounts: "XAUUSD+"); posted as feed.symbol
+        self.broker = broker or feed.symbol
         self.post_every = post_every
         self.last_msc = 0
         self.seen = 0
@@ -142,7 +144,7 @@ def catch_up(mt5, s: Stream) -> None:
     last15 = max(feed.last_stored_ms(15), floor)
     start_utc = min(last30, last15)
     frm = datetime.fromtimestamp(start_utc / 1000, timezone.utc) + timedelta(hours=off)
-    ticks = mt5.copy_ticks_range(feed.symbol, frm, now_srv + timedelta(minutes=5), mt5.COPY_TICKS_ALL)
+    ticks = mt5.copy_ticks_range(s.broker, frm, now_srv + timedelta(minutes=5), mt5.COPY_TICKS_ALL)
     if ticks is not None and len(ticks):
         for bars_of, since in ((feed.b30, last30), (feed.b15, last15)):
             bars = [b for b in bars_from_ticks(ticks, off, bars_of.bar_ms) if b[0] >= since // bars_of.bar_ms * bars_of.bar_ms]
@@ -165,7 +167,7 @@ def catch_up(mt5, s: Stream) -> None:
 
 def read_new(mt5, s: Stream, off_ms: int) -> None:
     """The symbol's ticks since the last read, into its bars"""
-    ticks = mt5.copy_ticks_from(s.feed.symbol, datetime.fromtimestamp(s.last_msc // 1000, timezone.utc), 5000, mt5.COPY_TICKS_ALL)
+    ticks = mt5.copy_ticks_from(s.broker, datetime.fromtimestamp(s.last_msc // 1000, timezone.utc), 5000, mt5.COPY_TICKS_ALL)
     if ticks is None or not len(ticks):
         return
     msc = ticks["time_msc"].astype("int64")
@@ -212,11 +214,15 @@ def main() -> None:
             sys.exit(f"The terminal is logged into {acc.login if acc else None}, not {args.login}: nothing read")
         streams: list[Stream] = []
         for sym in dict.fromkeys(wanted):
-            # (a symbol the broker doesn't have is skipped, the rest still stream)
-            if not mt5.symbol_select(sym, True):
+            # (the broker's name: ours, or with the suffix its account type adds — Vantage Standard "+",
+            # others ".r", "m", "."; a symbol the broker doesn't have is skipped, the rest still stream)
+            broker = next((n for n in (sym, sym + "+", sym + ".r", sym + "m", sym + ".") if mt5.symbol_select(n, True)), None)
+            if not broker:
                 log.warning("No symbol %s on %s: skipped", sym, acc.server)
                 continue
-            streams.append(Stream(Feed(args.url, token, sym), 0.0 if sym in fast else args.slow_every))
+            if broker != sym:
+                log.info("%s is %s on %s", sym, broker, acc.server)
+            streams.append(Stream(Feed(args.url, token, sym), 0.0 if sym in fast else args.slow_every, broker))
         if not streams:
             sys.exit("None of the symbols are on this server")
 
