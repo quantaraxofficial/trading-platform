@@ -4,7 +4,9 @@ pipeline stores (pipeline/marketdata: market.bars_1s, source = "binance": histor
 start at 00:00 UTC, weeks on Monday, months on the 1st. Crypto trades every day, so no sessions.
 
 GET /api/users/crypto/candles/?symbol=BTCUSDT&interval=15min[&end_date=…][&start_date=…][&limit=5000]
--> {"bars": [[unix_s, o, h, l, c, volume], …] oldest first, "meta": {…}}
+-> {"bars": [[unix_s, o, h, l, c, volume, buy_volume], …] oldest first, "meta": {…}}. buy_volume: what
+takers bought (aggressive buyers, from Binance's taker buy volume); volume - buy_volume was sold into
+bids, so delta = 2 * buy_volume - volume (0 for seconds stored before it was kept)
 """
 import json
 import logging
@@ -71,7 +73,7 @@ def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int
     table = "bars_1m" if span >= 3600 else "bars_1s"
     sql = (
         f"SELECT {bucket_sql(unit, n, span)} AS k, "
-        "argMin(open, ts), max(high), min(low), argMax(close, ts), sum(volume) "
+        "argMin(open, ts), max(high), min(low), argMax(close, ts), sum(volume), sum(buy_volume) "
         f"FROM {MD_DB}.{table} FINAL WHERE {' AND '.join(where)} GROUP BY k "
         f"{'HAVING ' + ' AND '.join(having) if having else ''} ORDER BY k DESC LIMIT {limit} FORMAT JSONCompact"
     )
@@ -80,7 +82,7 @@ def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int
     r.raise_for_status()
     rows = json.loads(r.text)["data"]
     rows.reverse()
-    return [[int(k), float(o), float(h), float(l), float(c), float(v)] for k, o, h, l, c, v in rows]
+    return [[int(k), float(o), float(h), float(l), float(c), float(v), float(bv)] for k, o, h, l, c, v, bv in rows]
 
 
 @api_view(["GET"])

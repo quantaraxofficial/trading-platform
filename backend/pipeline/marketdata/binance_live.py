@@ -1,5 +1,6 @@
 """Binance spot 1-second bars, live, into market.bars_1s with source = "binance" (the same table the
-history job fills, so history and live join up).
+history job fills, so history and live join up), with each second's taker buy volume (buy_volume:
+what aggressive buyers bought; the rest was sold into bids), the real order flow behind delta and CVD.
 
 One WebSocket carries every symbol's 1-second candle stream (<symbol>@kline_1s); each second's bar is
 written once Binance closes it. Bars are written in batches (every few seconds). After a disconnect,
@@ -91,7 +92,7 @@ class Collector:
                 break
             for k in rows:
                 if int(k[8]):
-                    out.append((int(k[0]), float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5]), int(k[8])))
+                    out.append((int(k[0]), float(k[1]), float(k[2]), float(k[3]), float(k[4]), float(k[5]), int(k[8]), float(k[9])))
             nxt = int(rows[-1][0]) + 1000
             time.sleep(0.2)
         return out
@@ -144,7 +145,7 @@ class Collector:
                             # with trades is stored)
                             if d.get("e") == "kline" and k and k.get("x"):
                                 t = int(k["t"])
-                                bar = (t, float(k["o"]), float(k["h"]), float(k["l"]), float(k["c"]), float(k["v"]), int(k["n"])) if int(k.get("n", 0)) else None
+                                bar = (t, float(k["o"]), float(k["h"]), float(k["l"]), float(k["c"]), float(k["v"]), int(k["n"]), float(k.get("V") or 0)) if int(k.get("n", 0)) else None
                                 self.add(d["s"], t, bar)
                 except (websockets.ConnectionClosed, OSError, asyncio.TimeoutError) as e:
                     log.warning("connection lost (%s): reconnecting in %ds", e, backoff)

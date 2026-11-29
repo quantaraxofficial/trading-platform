@@ -22,6 +22,8 @@ export interface Bar {
   low: number;
   close: number;
   volume?: number;
+  // what takers bought (aggressive buyers) where the market reports it (Binance crypto); absent elsewhere
+  buyVolume?: number;
 }
 
 export interface PinePlotResult {
@@ -1528,6 +1530,10 @@ function resolveIdent(name: string, ctx: Ctx): any {
     case "high": return ctx.bar.high;
     case "low": return ctx.bar.low;
     case "volume": return ctx.bar.volume ?? 0;
+    // TradePilot's real order flow (a script's own variable of the same name comes first): what takers
+    // bought / sold this bar where the market reports it (Binance crypto), else na
+    case "buy_volume": return typeof (ctx.bar as any).buyVolume === "number" ? (ctx.bar as any).buyVolume : NaN;
+    case "sell_volume": return typeof (ctx.bar as any).buyVolume === "number" ? Math.max(0, (ctx.bar.volume ?? 0) - (ctx.bar as any).buyVolume) : NaN;
     case "hl2": return (ctx.bar.high + ctx.bar.low) / 2;
     case "hlc3": return (ctx.bar.high + ctx.bar.low + ctx.bar.close) / 3;
     case "ohlc4": return (ctx.bar.open + ctx.bar.high + ctx.bar.low + ctx.bar.close) / 4;
@@ -3580,6 +3586,11 @@ function evalNodeSlow(node: Expr, ctx: Ctx): any {
         if (bn === "bar_index") return idx;
         const h = ctx.varHistory[bn];
         if (h) return h[idx] !== undefined ? h[idx] : NaN;
+        if ((bn === "buy_volume" || bn === "sell_volume") && !own(ctx.vars, bn)) {
+          const bb: any = ctx.bars[idx];
+          if (typeof bb?.buyVolume !== "number") return NaN;
+          return bn === "buy_volume" ? bb.buyVolume : Math.max(0, (bb.volume ?? 0) - bb.buyVolume);
+        }
         // a script variable without history: na; a built-in value (strategy.position_size[1],
         // strategy.equity[1], time[1]…) keeps its own history below, as an expression does
         if (bn.indexOf(".") < 0 && !BUILTIN_SERIES.has(bn)) return NaN;
@@ -4155,7 +4166,7 @@ function parseProgram(code: string, libs: Record<string, string> = PINE_LIBRARIE
 // Declarations are gathered program-wide (assignments, tuple targets, functions, parameters,
 // loop variables), so the check never flags a name the script does declare.
 const PINE_TOP_LEVEL = new Set((PINE_CATALOG[""] || []).map(e => e[0]));
-const ENGINE_NAMES = new Set(["close", "open", "high", "low", "volume", "hl2", "hlc3", "ohlc4", "hlcc4", "bar_index", "na", "time", "time_close", "true", "false"]);
+const ENGINE_NAMES = new Set(["close", "open", "high", "low", "volume", "buy_volume", "sell_volume", "hl2", "hlc3", "ohlc4", "hlcc4", "bar_index", "na", "time", "time_close", "true", "false"]);
 function checkUndeclared(stmts: Stmt[]) {
   const declared = new Set<string>();
   const collect = (list: Stmt[]) => {

@@ -2986,6 +2986,8 @@ export default function ChartContainer({
       const hi = Math.max(d.price, typeof d.high === 'number' ? d.high : d.price);
       const lo = Math.min(d.price, typeof d.low === 'number' ? d.low : d.price);
       const vol = (b: any) => (typeof d.ticks === 'number' && typeof b.volume === 'number' ? b.volume + d.ticks : b.volume);
+      // (Binance: what takers bought, the real order flow, added up the same way)
+      const buy = (b: any) => (typeof d.buy === 'number' && typeof b.buyVolume === 'number' ? { buyVolume: b.buyVolume + d.buy } : {});
       // Our own feed's bars (Vantage) start on its own boundaries (17:00 New York sessions), so the
       // bar a tick belongs to is computed, not stepped
       const start = d.source === 'vantage' ? vantageBarTime(intervalRef.current, d.time)
@@ -2995,14 +2997,14 @@ export default function ChartContainer({
       let bar: any;
       let opened = false;
       if (start !== null ? start === last.time : t >= last.time && t < end) {
-        bar = { ...last, high: Math.max(last.high, hi), low: Math.min(last.low, lo), close: d.price, volume: vol(last) };
+        bar = { ...last, high: Math.max(last.high, hi), low: Math.min(last.low, lo), close: d.price, volume: vol(last), ...buy(last) };
         bars[bars.length - 1] = bar;
       } else if (start !== null && start > last.time) {
         // (bars missing between the last one and this: the feed was away — fetched and put back)
         const expected = futureTimes(d.symbol, intervalRef.current, last.time, step, 1)[0];
         if (expected !== undefined && start > expected) void backfillGapRef.current(`${d.source} gap`);
         const open = typeof d.open === 'number' ? d.open : d.price;
-        bar = { time: start, open, high: Math.max(open, hi), low: Math.min(open, lo), close: d.price, volume: d.ticks };
+        bar = { time: start, open, high: Math.max(open, hi), low: Math.min(open, lo), close: d.price, volume: d.ticks, ...(typeof d.buy === 'number' ? { buyVolume: d.buy } : {}) };
         bars.push(bar);
         opened = true;
       } else if (start === null && step < 86400 && t >= end && t < end + step) {

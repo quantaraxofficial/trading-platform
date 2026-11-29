@@ -85,7 +85,7 @@ def parse_klines(raw: bytes):
                 t = int(p[0])
                 if t > 10**14:
                     t //= 1000
-                yield (t, float(p[1]), float(p[2]), float(p[3]), float(p[4]), float(p[5]), n)
+                yield (t, float(p[1]), float(p[2]), float(p[3]), float(p[4]), float(p[5]), n, float(p[9]) if len(p) > 9 and p[9].strip() else 0.0)
 
 
 def import_file(store, s: requests.Session, symbol: str, kind: str, period: str) -> int | None:

@@ -33,7 +33,8 @@ def schema(db: str) -> str:
         close  Float64 CODEC(Gorilla, ZSTD(3)),
         volume Float64 CODEC(Gorilla, ZSTD(3)),
         trades UInt32  CODEC(T64, ZSTD(3)),
-        ver    UInt32
+        ver    UInt32,
+        buy_volume Float64 DEFAULT 0 CODEC(Gorilla, ZSTD(3))
     ) ENGINE = ReplacingMergeTree(ver)
     PARTITION BY (source, toYYYYMM(ts))
     ORDER BY (source, symbol, ts)"""
@@ -41,9 +42,10 @@ def schema(db: str) -> str:
 
 def rebuild(st: Store, where: str, ver: int) -> None:
     st._sql(
-        f"INSERT INTO {st.db}.bars_1m SELECT source, symbol, toStartOfMinute(toDateTime(ts, 'UTC')) AS m, "
+        f"INSERT INTO {st.db}.bars_1m (source, symbol, ts, open, high, low, close, volume, trades, ver, buy_volume) "
+        "SELECT source, symbol, toStartOfMinute(toDateTime(ts, 'UTC')) AS m, "
         "argMin(open, ts), max(high), min(low), argMax(close, ts), sum(volume), sum(trades), "
-        f"{ver} FROM {st.db}.bars_1s FINAL WHERE {where} GROUP BY source, symbol, m")
+        f"{ver}, sum(buy_volume) FROM {st.db}.bars_1s FINAL WHERE {where} GROUP BY source, symbol, m")
 
 
 def period_range(period: str) -> tuple[str, str] | None:
@@ -64,6 +66,7 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     st = Store()
     st._sql(schema(st.db))
+    st._sql(f"ALTER TABLE {st.db}.bars_1m ADD COLUMN IF NOT EXISTS buy_volume Float64 DEFAULT 0 CODEC(Gorilla, ZSTD(3))")
     ver = int(time.time())
     if a.all:
         for src in ("binance", "dukascopy"):

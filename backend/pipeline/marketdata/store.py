@@ -52,7 +52,8 @@ def schema_sql(db: str, ttl_days: int) -> list[str]:
             close  Float64 CODEC(Gorilla, ZSTD(3)),
             volume Float64 CODEC(Gorilla, ZSTD(3)),
             trades UInt32  CODEC(T64, ZSTD(3)),
-            ver    UInt8
+            ver    UInt8,
+            buy_volume Float64 DEFAULT 0 CODEC(Gorilla, ZSTD(3))
         ) ENGINE = ReplacingMergeTree(ver)
         PARTITION BY (source, toYYYYMM(ts))
         ORDER BY (source, symbol, ts){ttl}""",
@@ -95,11 +96,11 @@ class Store:
                 time.sleep(5 * (attempt + 1))
         raise RuntimeError("ClickHouse unreachable")
 
-    def _insert(self, table: str, lines: list[str]) -> None:
+    def _insert(self, table: str, lines: list[str], columns: str = "") -> None:
         if not lines:
             return
         body = gzip.compress(("\n".join(lines) + "\n").encode(), compresslevel=5)
-        params = {"query": f"INSERT INTO {self.db}.{table} FORMAT TabSeparated"}
+        params = {"query": f"INSERT INTO {self.db}.{table}{f' ({columns})' if columns else ''} FORMAT TabSeparated"}
         for attempt in range(6):
             try:
                 r = self.s.post(self.base, params=params, data=body, headers={"Content-Encoding": "gzip"}, timeout=300)
@@ -115,14 +116,17 @@ class Store:
     def ensure_schema(self) -> None:
         for stmt in schema_sql(self.db, self.ttl_days):
             self._sql(stmt)
+        # (tables made before buy_volume: the column is added, existing rows read 0)
+        self._sql(f"ALTER TABLE {self.db}.bars_1s ADD COLUMN IF NOT EXISTS buy_volume Float64 DEFAULT 0 CODEC(Gorilla, ZSTD(3))")
 
     # ------------------------------------------------------------------ writes
     def insert_bars(self, source: str, symbol: str, rows: list[tuple], ver: int) -> None:
-        """rows: (ts_ms, open, high, low, close, volume, trades)"""
+        """rows: (ts_ms, open, high, low, close, volume, trades[, buy_volume]). buy_volume: the volume
+        bought by takers (aggressive buyers; Binance's taker buy base volume), 0 where a source has none"""
         self._insert("bars_1s", [
-            f"{source}\t{symbol}\t{_ts(t)}\t{o!r}\t{h!r}\t{l!r}\t{c!r}\t{v!r}\t{n}\t{ver}"
-            for t, o, h, l, c, v, n in rows
-        ])
+            f"{source}\t{symbol}\t{_ts(r[0])}\t{r[1]!r}\t{r[2]!r}\t{r[3]!r}\t{r[4]!r}\t{r[5]!r}\t{r[6]}\t{ver}\t{(r[7] if len(r) > 7 else 0.0)!r}"
+            for r in rows
+        ], columns="source, symbol, ts, open, high, low, close, volume, trades, ver, buy_volume")
 
     def mark_done(self, source: str, dataset: str, symbol: str, period: str, rows: int) -> None:
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")

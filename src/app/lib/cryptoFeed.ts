@@ -37,7 +37,7 @@ export function cryptoBarTime(interval: string, tMs: number): number | null {
   return Math.floor(u / spec.secs) * spec.secs;
 }
 
-export type Bar = { time: number; open: number; high: number; low: number; close: number; volume?: number };
+export type Bar = { time: number; open: number; high: number; low: number; close: number; volume?: number; buyVolume?: number };
 
 // History for the chart (oldest first). null = not ours or the server couldn't answer (the caller
 // retries); an empty page further back is a real answer (no older history)
@@ -51,7 +51,8 @@ export async function fetchCryptoCandles(symbol: string, interval: string, endDa
     if (!resp.ok) return null;
     const data = await resp.json();
     if (!Array.isArray(data?.bars)) return null;
-    return data.bars.map((b: number[]) => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5] }));
+    // (b[6]: what takers bought, Binance's real order flow; absent from older servers)
+    return data.bars.map((b: number[]) => (b.length > 6 ? { time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5], buyVolume: b[6] } : { time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5] }));
   } catch {
     return null;
   }
@@ -70,7 +71,7 @@ let retryTimer: ReturnType<typeof setTimeout> | undefined;
 let flushTimer: ReturnType<typeof setTimeout> | undefined;
 // Keyed by the pair ("BTCUSDT"); names = how the app spells it where it's watched
 let names = new Map<string, Set<string>>();
-const pending = new Map<string, { t: number; o: number; p: number; h: number; l: number; v: number }>();
+const pending = new Map<string, { t: number; o: number; p: number; h: number; l: number; v: number; b: number }>();
 
 function flush() {
   flushTimer = undefined;
@@ -78,18 +79,20 @@ function flush() {
     names.get(pair)?.forEach(symbol => {
       engine.setQuote(symbol, q.p, q.t);
       window.dispatchEvent(new CustomEvent("tv:live-price", {
-        detail: { symbol, price: q.p, open: q.o, high: q.h, low: q.l, ticks: q.v, time: q.t, marketOpen: true, source: "binance" },
+        detail: { symbol, price: q.p, open: q.o, high: q.h, low: q.l, ticks: q.v, buy: q.b, time: q.t, marketOpen: true, source: "binance" },
       }));
     });
   });
   pending.clear();
 }
 
-function onTrade(pair: string, t: number, p: number, v: number) {
+// (buy: the quantity a taker bought — the buyer wasn't the resting order)
+function onTrade(pair: string, t: number, p: number, v: number, buyerIsMaker: boolean) {
   if (!(p > 0) || !(t > 0)) return;
+  const b = buyerIsMaker ? 0 : v;
   const q = pending.get(pair);
-  if (q) { q.t = Math.max(q.t, t); q.p = p; q.h = Math.max(q.h, p); q.l = Math.min(q.l, p); q.v += v; }
-  else pending.set(pair, { t, o: p, p, h: p, l: p, v });
+  if (q) { q.t = Math.max(q.t, t); q.p = p; q.h = Math.max(q.h, p); q.l = Math.min(q.l, p); q.v += v; q.b += b; }
+  else pending.set(pair, { t, o: p, p, h: p, l: p, v, b });
   if (!flushTimer) flushTimer = setTimeout(flush, FLUSH_MS);
 }
 
@@ -110,8 +113,8 @@ function connect() {
   sock.onmessage = ev => {
     try {
       const d = JSON.parse(ev.data)?.data;
-      // aggTrade: s pair, p price, q quantity, T trade time (ms)
-      if (d?.e === "aggTrade") onTrade(d.s, Number(d.T), parseFloat(d.p), parseFloat(d.q));
+      // aggTrade: s pair, p price, q quantity, T trade time (ms), m the buyer was the maker (a sell)
+      if (d?.e === "aggTrade") onTrade(d.s, Number(d.T), parseFloat(d.p), parseFloat(d.q), d.m === true);
     } catch { /* ignore a bad frame */ }
   };
   sock.onclose = () => {

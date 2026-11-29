@@ -6,6 +6,31 @@ export interface BuiltinScript { name: string; type: "indicator" | "strategy"; c
 const src = (s: string) => s.replace(/^\n/, "");
 
 export const BUILTIN_SCRIPTS: BuiltinScript[] = [
+  // Order flow. buy_volume / sell_volume: what takers bought / sold in the bar (TradePilot's real order
+  // flow, from Binance's trades for crypto); na where the market doesn't report it, and then each bar's
+  // volume counts as buying when it closed up, selling when down (TradingView's estimate)
+  { name: "Volume Delta", type: "indicator", code: src(`
+//@version=6
+indicator(title="Volume Delta", shorttitle="Vol Δ", format=format.volume, timeframe="", timeframe_gaps=true)
+real = not na(buy_volume)
+delta = real ? buy_volume - sell_volume : close > open ? volume : close < open ? -volume : 0.0
+plot(delta, title="Volume delta", style=plot.style_columns, color=delta >= 0 ? color.new(#089981, real ? 0 : 50) : color.new(#F23645, real ? 0 : 50))
+hline(0, "Zero", color=color.new(#787B86, 50))
+`) },
+  { name: "Cumulative Volume Delta", type: "indicator", code: src(`
+//@version=6
+indicator(title="Cumulative Volume Delta", shorttitle="CVD", format=format.volume, timeframe="", timeframe_gaps=true)
+anchor = input.timeframe("1D", "Anchor period (starts again each)")
+real = not na(buy_volume)
+delta = real ? buy_volume - sell_volume : close > open ? volume : close < open ? -volume : 0.0
+var float cvd = 0.0
+float o = cvd
+if timeframe.change(anchor)
+    o := 0.0
+cvd := o + delta
+plotcandle(o, math.max(o, cvd), math.min(o, cvd), cvd, title="CVD", color=cvd >= o ? #089981 : #F23645, wickcolor=color.new(#787B86, 50), bordercolor=cvd >= o ? #089981 : #F23645)
+hline(0, "Zero", color=color.new(#787B86, 50))
+`) },
   { name: "Average True Range", type: "indicator", code: src(`
 //@version=6
 indicator(title="Average True Range", shorttitle="ATR", overlay=false, timeframe="", timeframe_gaps=true)
