@@ -4,7 +4,7 @@
 // candles, hollow candles, high-low bars, bricks. For the types drawn by an extra line / area /
 // bar series, or by StyleLayer below, it carries only what the price scale should fit and is
 // drawn transparent; the extra series then also carries the price label.
-import type { IChartApi } from 'lightweight-charts';
+import type { IChartApi } from '@/app/lib/chart-engine';
 import type { ChartType } from '../../lib/chartType';
 import { DEFAULT_SERIES_STYLES, sourcePrice, type SeriesStyles } from '../../lib/seriesStyles';
 

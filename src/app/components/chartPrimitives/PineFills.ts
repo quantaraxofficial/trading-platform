@@ -3,7 +3,7 @@
 // [bottomValue, topValue] and shaded from topColor down to bottomColor (RSI's overbought / oversold
 // fills). Attached to one series of the pane, whose price scale converts values to pixels.
 
-import type { IChartApi, ISeriesApi, SeriesAttachedParameter, SeriesType, Time } from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, SeriesAttachedParameter, SeriesType, Time } from '@/app/lib/chart-engine';
 import type { PineFill, PineHline, PinePlotResult } from '../../lib/pineScriptEngine';
 
 export class PineFills {

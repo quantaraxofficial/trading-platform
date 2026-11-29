@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { withAlpha } from '@/app/lib/chartBackgroundImage';
 import { Group, Rect, Text, Line, Circle } from 'react-konva';
-import { IChartApi, ISeriesApi } from 'lightweight-charts';
+import { IChartApi, ISeriesApi } from '@/app/lib/chart-engine';
 import { logicalToPixel, priceToPixel, pixelToLogical, pixelToPrice } from '../core/coordinates';
 import { useChartTick } from '../core/useChartTick';
 import { qtyStepOf } from '../../../trading/instruments';

@@ -10,7 +10,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import {
   createChart, BaselineSeries, HistogramSeries, LineSeries, ColorType, CrosshairMode, TickMarkType,
   type IChartApi, type ISeriesApi, type UTCTimestamp, type Time,
-} from "lightweight-charts";
+} from "@/app/lib/chart-engine";
 import type { PineStrategyReport, PineStrategyTrade } from "../../lib/pineScriptEngine";
 import { fmtNum, zoned, growthEpisodes } from "./stats";
 

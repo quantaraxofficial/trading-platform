@@ -7,7 +7,7 @@
 // In a replay (replayId) the bars are those of the replay's moment, moved by its ticks.
 
 import React, { useEffect, useRef, useState } from "react";
-import { createChart, ColorType, CandlestickSeries, LineSeries, LineStyle, type IChartApi, type ISeriesApi } from "lightweight-charts";
+import { createChart, ColorType, CandlestickSeries, LineSeries, LineStyle, type IChartApi, type ISeriesApi } from "@/app/lib/chart-engine";
 import { fetchVantageCandles, vantageBarTime } from "../lib/vantageFeed";
 import { digitsOf, feedSymbol, fmtMoney, liveProfit, type Order, type Position, type Quote } from "./data";
 import { barsAt, onReplayTicks, recentTicks, replayNow, type Tick } from "./replay";

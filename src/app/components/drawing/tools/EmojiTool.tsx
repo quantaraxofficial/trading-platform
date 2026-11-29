@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { Text as KonvaText, Group, Transformer, Image as KonvaImage, Path as KonvaPath, Rect as KonvaRect } from 'react-konva';
-import { IChartApi, ISeriesApi } from 'lightweight-charts';
+import { IChartApi, ISeriesApi } from '@/app/lib/chart-engine';
 import { logicalToPixel, priceToPixel, pixelToLogical, pixelToPrice } from '../core/coordinates';
 import { useChartTick } from '../core/useChartTick';
 import { useSnap } from '../core/snap';

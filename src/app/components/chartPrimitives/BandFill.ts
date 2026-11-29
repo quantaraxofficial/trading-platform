@@ -1,6 +1,6 @@
 // Fills the area between two line series (an indicator's upper and lower band), drawn behind
 // the series it's attached to — TradingView's "Bollinger Bands Background Fill".
-import type { ISeriesApi } from 'lightweight-charts';
+import type { ISeriesApi } from '@/app/lib/chart-engine';
 
 export class BandFill {
   private chart: any = null;

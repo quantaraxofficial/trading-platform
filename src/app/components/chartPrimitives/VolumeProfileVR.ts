@@ -3,7 +3,7 @@
 // holding `valueArea`% of the volume around the point of control (POC, the busiest row) are drawn
 // stronger, and the POC is marked with a line. Same binning as the fixed-range volume profile tool.
 
-import type { IChartApi, ISeriesApi, SeriesAttachedParameter, SeriesType, Time } from 'lightweight-charts';
+import type { IChartApi, ISeriesApi, SeriesAttachedParameter, SeriesType, Time } from '@/app/lib/chart-engine';
 
 export interface VolumeProfileSettings {
   rows: number;            // number of price rows
