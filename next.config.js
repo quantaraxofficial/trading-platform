@@ -30,6 +30,11 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  // Development only (TP_DEV_PROXY=https://…): the backend reached through this server, so a local
+  // page can use a deployed backend (its CORS doesn't allow localhost)
+  ...(process.env.NODE_ENV !== 'production' && process.env.TP_DEV_PROXY ? {
+    async rewrites() { return [{ source: '/tp-backend/:path*', destination: `${process.env.TP_DEV_PROXY}/:path*` }, { source: '/api/users/:path*', destination: `${process.env.TP_DEV_PROXY}/api/users/:path*/` }]; },
+  } : {}),
   webpack: (config) => {
     // Ignore node-specific modules when bundling for the browser
     config.resolve.alias = {

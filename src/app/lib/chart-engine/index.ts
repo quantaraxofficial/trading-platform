@@ -1,5 +1,19 @@
-export type Time = any; export type UTCTimestamp = number;
-export interface IChartApi {} export interface ISeriesApi<T = any> {}
-export const createChart: any = null; export const LineSeries: any = null; export const HistogramSeries: any = null; export const CandlestickSeries: any = null;
-export const BaselineSeries: any = null; export const BarSeries: any = null; export const AreaSeries: any = null; export const createSeriesMarkers: any = null; export const createTextWatermark: any = null;
-export const ColorType: any = {}; export const LineStyle: any = {}; export const TickMarkType: any = {}; export const LineType: any = {}; export const PriceScaleMode: any = {}; export const MismatchDirection: any = {}; export const CrosshairMode: any = {};
+// TradePilot's own chart engine (in place of lightweight-charts): the same API, our own code.
+export * from "./types";
+export { createChart } from "./chart";
+export type { ChartApi, PaneApi, TimeScaleApi, PriceScaleApi } from "./chart";
+export type { SeriesApi } from "./series";
+export { createSeriesMarkers, createTextWatermark } from "./plugins";
+import type { SeriesDefinition } from "./types";
+
+// Series types, passed to chart.addSeries(…)
+export const CandlestickSeries: SeriesDefinition<"Candlestick"> = { type: "Candlestick", defaults: {} };
+export const BarSeries: SeriesDefinition<"Bar"> = { type: "Bar", defaults: {} };
+export const LineSeries: SeriesDefinition<"Line"> = { type: "Line", defaults: {} };
+export const AreaSeries: SeriesDefinition<"Area"> = { type: "Area", defaults: {} };
+export const BaselineSeries: SeriesDefinition<"Baseline"> = { type: "Baseline", defaults: {} };
+export const HistogramSeries: SeriesDefinition<"Histogram"> = { type: "Histogram", defaults: {} };
+
+export const version = () => "tradepilot-1.0";
+export const isUTCTimestamp = (t: unknown): t is number => typeof t === "number";
+export const isBusinessDay = (t: unknown): t is { year: number; month: number; day: number } => !!t && typeof t === "object" && "year" in (t as any);
