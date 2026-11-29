@@ -88,7 +88,13 @@ def dm_thread(request, uid, token, partner_uid):
         return denied
     pair = Q(author=me, recipient=partner) | Q(author=partner, recipient=me)
     if request.method == 'GET':
-        msgs = list(CollabMessage.objects.filter(room=room).filter(pair).select_related('author', 'recipient').order_by('-created_at')[:THREAD_MESSAGES])
+        # (a chat this person deleted on their side: only what came after, core/chat_clear)
+        from .chat_clear import cleared_at
+        since = cleared_at(me, f"dm:{room.token}:{partner.uid}")
+        q = CollabMessage.objects.filter(room=room).filter(pair)
+        if since:
+            q = q.filter(created_at__gt=since)
+        msgs = list(q.select_related('author', 'recipient').order_by('-created_at')[:THREAD_MESSAGES])
         CollabMessage.objects.filter(room=room, author=partner, recipient=me, read_at__isnull=True).update(read_at=timezone.now())
         touch(me)
         receipts = receipts_between(me, partner)

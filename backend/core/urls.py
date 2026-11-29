@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -128,6 +128,8 @@ urlpatterns = [
     path('collab/<str:uid>/groups/', chat_groups.groups, name='chat_groups'),
     path('collab/<str:uid>/groups/contacts/', chat_groups.group_contacts, name='chat_group_contacts'),
     path('collab/<str:uid>/groups/<str:token>/', chat_groups.group, name='chat_group'),
+    # Delete a chat for me (core/chat_clear.py)
+    path('collab/<str:uid>/chats/clear/', chat_clear.clear_chat, name='chat_clear'),
     path('collab/<str:uid>/groups/<str:token>/members/', chat_groups.group_add, name='chat_group_add'),
     path('collab/<str:uid>/groups/<str:token>/members/<str:member_uid>/', chat_groups.group_member, name='chat_group_member'),
     path('collab/<str:uid>/groups/<str:token>/messages/', chat_groups.group_send, name='chat_group_send'),

@@ -536,6 +536,11 @@ class CollabConsumer(AsyncJsonWebsocketConsumer):
         """The group's recent messages, and this person's private ones"""
         base = CollabMessage.objects.filter(room_id=self.room.id).select_related('author', 'recipient')
         me = self.member.profile
+        # (a collab chat this person deleted on their side: only what came after, core/chat_clear)
+        from .chat_clear import cleared_at
+        since = cleared_at(me, f"room:{self.room.token}")
+        if since:
+            base = base.filter(created_at__gt=since)
         group = list(base.filter(recipient__isnull=True).order_by('-created_at')[:HISTORY_MESSAGES])
         private = list(base.filter(recipient__isnull=False).filter(Q(author=me) | Q(recipient=me)).order_by('-created_at')[:HISTORY_MESSAGES])
         msgs = sorted(group + private, key=lambda m: (m.created_at, m.id))

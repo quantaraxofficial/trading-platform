@@ -3,6 +3,7 @@
 // The collab's group panel in the right column: who's here, the voice call, and the group chat
 // (text, and pictures / documents: attach, drop or paste them).
 
+import ChatActionsMenu from "./ChatActionsMenu";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeClose } from "../../lib/useEscapeClose";
@@ -163,6 +164,8 @@ export default function CollabPanel({ onShare }: { onShare: () => void }) {
         <button className="tv-co-iconbtn small" title="Your collabs" aria-label="Your collabs" data-name="collab-show-list" onClick={() => setShowList(true)}>
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden><path d="M6.5 4.5h9M6.5 9h9M6.5 13.5h9" /><circle cx="3.2" cy="4.5" r=".9" /><circle cx="3.2" cy="9" r=".9" /><circle cx="3.2" cy="13.5" r=".9" /></svg>
         </button>
+        {uid && state.token && <ChatActionsMenu uid={uid} title={(room as any)?.name || "Collab chat"} messages={messages}
+          clearKey={`room:${state.token}`} onCleared={() => collab.clearChatLocally()} />}
         <button className="tv-co-iconbtn small" title="Share and add people" aria-label="Share and add people" onClick={onShare}><AddPersonIcon /></button>
         <button className="tv-co-iconbtn small" title="Leave collab" aria-label="Leave collab" onClick={leaveCollab}><LeaveIcon /></button>
       </div>

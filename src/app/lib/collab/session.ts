@@ -552,6 +552,8 @@ class CollabSession {
     this.set({ replay: null, replayDetached: false });
     this.send({ type: "replay", action: "stop" });
   }
+  // Deleted for me (core/chat_clear): the collab's chat is emptied here; private messages stay
+  clearChatLocally() { this.set({ messages: this.state.messages.filter(m => m.to), unread: 0 }); }
   setReplayDetached(detached: boolean) { this.set({ replayDetached: detached }); }
 
   // ---- chat

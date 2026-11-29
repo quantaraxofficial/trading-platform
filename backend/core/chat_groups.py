@@ -171,7 +171,12 @@ def group(request, uid, token):
     if denied:
         return denied
     if request.method == 'GET':
-        msgs = list(g.messages.select_related('author').order_by('-created_at')[:THREAD_MESSAGES])
+        from .chat_clear import cleared_at
+        since = cleared_at(me, f"group:{g.token}")
+        q = g.messages.all()
+        if since:
+            q = q.filter(created_at__gt=since)
+        msgs = list(q.select_related('author').order_by('-created_at')[:THREAD_MESSAGES])
         mine.last_read_at = timezone.now()
         mine.save(update_fields=['last_read_at'])
         touch(me)

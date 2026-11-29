@@ -23,6 +23,7 @@ import { PRESET_THEMES, chatAreaStyle, groupTheme, themeVars, useChatTheme, type
 import { Avatar } from "./CollabDialog";
 import { FileGlyph, ImageViewer, Message, type FileActions } from "./CollabPanel";
 import ChatThemeMenu, { ThemeEditor } from "./ChatThemeMenu";
+import ChatActionsMenu from "./ChatActionsMenu";
 import { CloseIcon, SendIcon } from "./icons";
 import { reportTyping, seenText, setPrivacy, usePrivacy, type Seen } from "../../lib/collab/presence";
 import { VoiceRecorder } from "./VoiceMessage";
@@ -389,6 +390,9 @@ function Conversation({ uid, chat, onBack }: { uid: string; chat: OpenChat; onBa
         {isGroup
           ? <button className="tv-co-iconbtn small" title="Group settings" aria-label="Group settings" data-name="group-settings" onClick={() => setSettings(true)}><TVSettingsHexIcon size={22} /></button>
           : <ChatThemeMenu />}
+        <ChatActionsMenu uid={uid} title={isGroup ? group?.name || "Group" : partner?.name || "Chat"} messages={messages}
+          clearKey={isGroup ? `group:${chat.token}` : `dm:${chat.token}:${chat.uid}`} onCleared={() => { setMessages([]); load(); }}
+          onRename={isGroup ? () => setSettings(true) : undefined} />
       </div>
       {error && <div className="tv-co-banner error">{error}</div>}
       <div className="tv-co-chat" ref={chatRef} style={chatAreaStyle(theme)} data-name="chats-thread"
