@@ -2886,6 +2886,8 @@ export default function ChartContainer({
   // fetched and put back: before, a gap stayed in the chart until a reload ("the chart drops bits")
   // — and on TwelveData's symbols the candles stopped moving altogether after one. The latest bars
   // from the server, the ones the chart lacks merged in; the view and the drawings stay where they were.
+  // The bars were fetched up to a past date (endDateStr), not the newest ones
+  const historicRef = useRef(false);
   const backfillRef = useRef({ busy: false, at: 0 });
   const backfillGap = async (why: string) => {
     const st = backfillRef.current;
@@ -2898,6 +2900,12 @@ export default function ChartContainer({
       const raw = rawBars();
       const cs = candleSeriesRef.current, ch = chartRef.current;
       if (!raw.length || !got?.length || !cs || !ch) return;
+      // Only a real gap: the server's latest bars must reach back to the chart's last one. A chart
+      // holding older history (after a replay, or a timeframe switch around an old date) got the newest
+      // 5,000 bars glued straight after it — weeks missing, the price scale spread over both, and short
+      // timeframes (15 s) squashed flat ("15 seconds doesn't come")
+      const firstGot = Math.min(...got.map((b: any) => b.time));
+      if (firstGot > raw[raw.length - 1].time) return;
       const have = new Set(raw.map((b: any) => b.time));
       const add = got.filter((b: any) => b.time > raw[0].time && !have.has(b.time) && !weekendBar(sym, b.time));
       if (!add.length) return;
@@ -2918,6 +2926,25 @@ export default function ChartContainer({
       console.info('[LiveGap] filled', add.length, 'missing bars', { symbol: sym, interval: iv, why });
     } catch { /* tried again on the next gap */ } finally { st.busy = false; }
   };
+  // A chart holding past bars (historicRef) back to the newest ones: the go-to-latest button
+  const reloadLatest = async () => {
+    const sym = symbolRef.current, iv = intervalRef.current;
+    const got = await fetchStockData(sym, iv).catch(() => []);
+    const cs = candleSeriesRef.current, ch = chartRef.current;
+    if (sym !== symbolRef.current || iv !== intervalRef.current || !got?.length || !cs || !ch || modeRef.current !== 'idle') return;
+    const oldShown = fullDataRef.current.slice();
+    const data = got.filter((b: any) => !weekendBar(sym, b.time)).sort((a: any, b: any) => a.time - b.time);
+    historicRef.current = false;
+    fullDataRef.current = data;
+    (window as any).__chartFullData = data; (window as any).__chartDataKey = `${sym}|${iv}`;
+    cs.setData(data);
+    if (volumeSeriesRef.current) volumeSeriesRef.current.setData(volumeHistogram(data, volumeConfigRef.current.upColor, volumeConfigRef.current.downColor));
+    updateEmaData(data);
+    setDrawings(prev => remapDrawingPoints(prev, data, 'DrawingRemap-Latest', oldShown));
+    ch.timeScale().scrollToRealTime();
+  };
+  const reloadLatestRef = useRef(reloadLatest);
+  reloadLatestRef.current = reloadLatest;
   const backfillGapRef = useRef(backfillGap);
   backfillGapRef.current = backfillGap;
 
@@ -2948,7 +2975,9 @@ export default function ChartContainer({
       if (!d || d.symbol !== symbolRef.current || mode !== 'idle' || (window as any).__replayActive || !d.marketOpen) return;
       const bars = rawBars();
       const cs = candleSeriesRef.current;
-      if (!bars.length || !cs) return;
+      // (a chart holding past bars only — loaded around an old date — isn't the live chart: it isn't
+      // extended with today's ticks, weeks after its last bar)
+      if (!bars.length || !cs || historicRef.current) return;
       const step = getIntervalMs(intervalRef.current) / 1000;
       if (!(step > 0)) return;
       const last = bars[bars.length - 1];
@@ -3964,6 +3993,7 @@ export default function ChartContainer({
           if (!usedAggCache) {
             stockData = await fetchStockData(symbol, interval, endDateStr);
           }
+          historicRef.current = !!endDateStr && !usedAggCache;
 
           // A newer symbol/interval switch started while this fetch was in flight —
           // discard this stale response instead of letting it clobber the current view
@@ -5379,7 +5409,7 @@ export default function ChartContainer({
       {/* Jump to real-time */}
       <button
         title="Jump to real-time"
-        onClick={() => chartRef.current?.timeScale().scrollToRealTime()}
+        onClick={() => { if (historicRef.current) void reloadLatestRef.current(); else chartRef.current?.timeScale().scrollToRealTime(); }}
         style={{
           position: "absolute", bottom: "32px", right: "45px",
           width: "26px", height: "26px", borderRadius: "50%",
