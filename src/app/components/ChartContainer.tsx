@@ -3841,6 +3841,7 @@ export default function ChartContainer({
   }, [mode]);
 
   const prevIntervalRef = useRef(interval);
+  const prevSymbolRef = useRef(symbol);
 
   useEffect(() => {
     if (series) {
@@ -4060,7 +4061,15 @@ export default function ChartContainer({
             }
             const maxTo = stockData.length - 1 + Math.max(5, liveEdgeGap ?? 0);
             if (to > maxTo) { from -= to - maxTo; to = maxTo; }
+            // (always some bars on screen: the window never starts past the newest bar)
+            if (from > stockData.length - 10) { const w = Math.max(20, to - from); to = stockData.length - 1 + 5; from = to - w; }
             chartRef.current.timeScale().setVisibleLogicalRange({ from, to });
+          }
+          // A new symbol: price autoscale back on, as on TradingView — the old symbol's fixed price
+          // range (gold's 2,600 for EURUSD's 1.08) left the candles off screen until Reset view
+          if (prevSymbolRef.current !== symbol) {
+            prevSymbolRef.current = symbol;
+            try { mainPriceScale(chartRef.current!).applyOptions({ autoScale: true }); setPsAutoScale(true); notifyPriceScaleChanged(); } catch { /* chart removed */ }
           }
 
           // If interval changes, preserve active replay by mapping the time
