@@ -24,6 +24,14 @@ export const DEFAULTS: Record<SeriesType, Record<string, any>> = {
   Custom: { ...COMMON, color: "#2196f3" },
 };
 const OHLC = (t: SeriesType) => t === "Candlestick" || t === "Bar";
+// (as in lightweight-charts: a candlestick's borderColor / wickColor set both the up and down ones)
+export function upDown(type: SeriesType, o: Record<string, any>): Record<string, any> {
+  if (type !== "Candlestick" || !o) return o;
+  const out = { ...o };
+  if (o.borderColor !== undefined) { out.borderUpColor = o.borderColor; out.borderDownColor = o.borderColor; }
+  if (o.wickColor !== undefined) { out.wickUpColor = o.wickColor; out.wickDownColor = o.wickColor; }
+  return out;
+}
 
 export type PriceLineOptions = { id?: string; price: number; color: string; lineWidth: number; lineStyle: number; lineVisible: boolean; axisLabelVisible: boolean; title: string; axisLabelColor: string; axisLabelTextColor: string };
 export class PriceLine {
@@ -45,7 +53,7 @@ export class SeriesModel implements ScaleSource {
   idx: Int32Array = new Int32Array(0);
   api!: SeriesApi;
   constructor(public chart: ChartModel, public type: SeriesType, options: Record<string, any>, public customDefaults: Record<string, any> = {}) {
-    this.options = merge(clone({ ...DEFAULTS[type], ...customDefaults }), options);
+    this.options = merge(clone({ ...DEFAULTS[type], ...customDefaults }), upDown(type, options));
   }
   get priceScaleId(): string { return this.options.priceScaleId ?? this.chart.defaultScaleId(); }
   visible() { return !!this.options.visible; }
@@ -219,7 +227,7 @@ export class SeriesApi {
   }
   applyOptions(o: Record<string, any>) {
     const scaleBefore = this.m.priceScaleId;
-    merge(this.m.options, o);
+    merge(this.m.options, upDown(this.m.type, o));
     if (this.m.priceScaleId !== scaleBefore) this.m.chart.layoutScales();
     this.m.chart.invalidate();
   }
@@ -227,11 +235,13 @@ export class SeriesApi {
   seriesType(): SeriesType { return this.m.type; }
   priceScale() { return this.m.chart.priceScaleApi(this.m.priceScaleId, this.m.paneIndex); }
   priceToCoordinate(price: number): number | null {
+    this.m.chart.ensureFresh();
     const s = this.m.chart.scaleFor(this.m);
     if (!s || s.isEmpty() || !isFinite(price)) return null;
     return s.priceToCoordinate(price);
   }
   coordinateToPrice(y: number): number | null {
+    this.m.chart.ensureFresh();
     const s = this.m.chart.scaleFor(this.m);
     if (!s || s.isEmpty()) return null;
     return s.coordinateToPrice(y);

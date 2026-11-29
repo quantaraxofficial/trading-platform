@@ -45,6 +45,7 @@ class Pane {
   primitives: ISeriesPrimitive[] = [];
   stretch = 1;
   height = 0;
+  preserve = false;
   tr!: HTMLTableRowElement;
   left!: Cell; main!: Cell; right!: Cell;
   sepTr: HTMLTableRowElement | null = null;
@@ -165,6 +166,7 @@ export class ChartModel {
   removePane(i: number) {
     const p = this.panes[i];
     if (!p || this.panes.length === 1) return;
+    p.preserve = true;   // (its series go first: the pane mustn't remove itself along the way)
     for (const s of p.series.slice()) this.removeSeries(s);
     p.tr.remove();
     if (p.sepTr) p.sepTr.remove();
@@ -257,10 +259,21 @@ export class ChartModel {
   // ---- series and scales
   defaultScaleId(): string {
     const o = this.options;
-    return o.rightPriceScale.visible ? "right" : o.leftPriceScale.visible ? "left" : "right";
+    return o.rightPriceScale.visible ? "right" : "left";
+  }
+  // A pane by index; past the last one: one new pane (lightweight-charts' rule — not every pane in between)
+  paneOrCreate(index: number): number {
+    index = Math.max(0, Math.min(this.panes.length, index));
+    if (index === this.panes.length) this.addPane();
+    return index;
+  }
+  // A pane left with no series goes (unless made to stay: addPane(true)), and never the last one
+  private cleanupPane(p: Pane | undefined) {
+    if (!p || p.preserve || p.series.length || this.panes.length <= 1) return;
+    this.removePane(this.panes.indexOf(p));
   }
   addSeries(type: SeriesType, opts: Record<string, any>, paneIndex = 0, customDefaults?: Record<string, any>): SeriesModel {
-    while (paneIndex >= this.panes.length) this.addPane();
+    paneIndex = this.paneOrCreate(paneIndex);
     const s = new SeriesModel(this, type, opts || {}, customDefaults);
     s.paneIndex = paneIndex;
     this.series.push(s);
@@ -277,14 +290,18 @@ export class ChartModel {
     if (pane) pane.series = pane.series.filter(x => x !== s);
     this.dataDelegates.delete(s);
     this.pointsDirty = true;
+    this.cleanupPane(pane);
     this.layoutScales();
   }
   moveSeriesToPane(s: SeriesModel, i: number) {
-    while (i >= this.panes.length) this.addPane();
+    if (i === s.paneIndex) return;
     const from = this.panes[s.paneIndex];
     if (from) from.series = from.series.filter(x => x !== s);
-    s.paneIndex = i;
-    this.panes[i].series.push(s);
+    i = this.paneOrCreate(i);
+    const to = this.panes[i];
+    to.series.push(s);
+    this.cleanupPane(from);
+    this.panes.forEach((p, k) => p.series.forEach(x => (x.paneIndex = k)));
     this.layoutScales();
   }
   seriesOrder(s: SeriesModel) { return this.panes[s.paneIndex]?.series.indexOf(s) ?? 0; }
@@ -367,7 +384,19 @@ export class ChartModel {
   markerMargins(_s: SeriesModel): { above: number; below: number } | null { return null; }
 
   // ---- drawing
+  // The scales as of now (lightweight-charts recalculates them when asked, not only when it draws:
+  // a drawing placed right after new data or a zoom needs the new range at once)
+  private scalesDirty = true;
+  ensureFresh() {
+    if (this.removed) return;
+    if (this.pointsDirty) this.rebuildPoints(this.timeScale.points.length);
+    if (!this.scalesDirty) return;
+    this.scalesDirty = false;
+    const r = this.timeScale.visibleStrictRange();
+    for (const p of this.panes) for (const sc of Array.from(p.scales.values())) { sc.height = p.height; if (r) sc.recalc(r.from, r.to); }
+  }
   invalidate() {
+    this.scalesDirty = true;
     if (this.removed || this.raf) return;
     this.dirty = true;
     this.raf = requestAnimationFrame(() => { this.raf = 0; this.render(); });
@@ -404,6 +433,7 @@ export class ChartModel {
     const r = this.timeScale.visibleStrictRange();
     // scales first (their marks decide the axes' widths)
     for (const p of this.panes) for (const sc of Array.from(p.scales.values())) { sc.height = p.height; if (r) sc.recalc(r.from, r.to); }
+    this.scalesDirty = false;
     const lw = this.axisWidth("left"), rw = this.axisWidth("right");
     if (lw !== this.leftW || rw !== this.rightW) {
       this.leftW = lw; this.rightW = rw;
@@ -831,7 +861,7 @@ export class ChartModel {
     d.moved = true;
     if (d.kind === "pan") {
       if (this.options.handleScroll.pressedMouseMove) {
-        this.timeScale.setRightOffset(d.startOffset + dx / this.timeScale.barSpacing);
+        this.timeScale.setRightOffset(d.startOffset - dx / this.timeScale.barSpacing);   // (dragging right shows older bars)
         d.samples.push({ x: cx, t: performance.now() });
         if (d.samples.length > 6) d.samples.shift();
       }
@@ -879,7 +909,7 @@ export class ChartModel {
       const dt = now - last; last = now;
       v *= Math.pow(0.995, dt);
       if (Math.abs(v) < 0.02) { this.kinetic = 0; return; }
-      this.timeScale.setRightOffset(this.timeScale.rightOffset + v * dt / this.timeScale.barSpacing);
+      this.timeScale.setRightOffset(this.timeScale.rightOffset - v * dt / this.timeScale.barSpacing);
       this.kinetic = requestAnimationFrame(step);
     };
     this.kinetic = requestAnimationFrame(step);
@@ -920,7 +950,7 @@ export class ChartModel {
         e.preventDefault();
       } else if (!t1 && this.options.handleScroll.horzTouchDrag) {
         const dx = t0.clientX - start.x;
-        this.timeScale.setRightOffset(start.offset + dx / this.timeScale.barSpacing);
+        this.timeScale.setRightOffset(start.offset - dx / this.timeScale.barSpacing);
         start.samples.push({ x: t0.clientX, t: performance.now() });
         if (start.samples.length > 6) start.samples.shift();
         if (Math.abs(dx) > Math.abs(t0.clientY - start.y)) e.preventDefault();
@@ -1068,8 +1098,8 @@ export class PriceScaleApi {
     return { ...clone(m ? m.options : base), visible: this.id === "left" || this.id === "right" ? base.visible : false };
   }
   width() { return this.id === "left" ? this.c.axisWidths.left : this.id === "right" ? this.c.axisWidths.right : 0; }
-  setVisibleRange(r: { from: number; to: number }) { this.m?.setPriceRange(r.from, r.to); this.c.invalidate(); }
-  getVisibleRange() { return this.m?.priceRange() ?? null; }
+  setVisibleRange(r: { from: number; to: number }) { this.c.ensureFresh(); this.m?.setPriceRange(r.from, r.to); this.c.invalidate(); }
+  getVisibleRange() { this.c.ensureFresh(); return this.m?.priceRange() ?? null; }
   setAutoScale(on: boolean) { const m = this.m; if (m) { m.options.autoScale = on; this.c.invalidate(); } }
 }
 
@@ -1127,7 +1157,7 @@ export class ChartApi {
   chartElement() { return this.c.el; }
   paneSize(paneIndex = 0) { const p = this.c.panes[paneIndex]; return { width: this.c.timeScale.width, height: p ? p.height : 0 }; }
   panes() { return this.c.panes.map(p => p.api); }
-  addPane(_preserveEmpty?: boolean) { return this.c.addPane().api; }
+  addPane(preserveEmptyPane = false) { const p = this.c.addPane(); p.preserve = preserveEmptyPane; return p.api; }
   removePane(i: number) { this.c.removePane(i); }
   swapPanes(a: number, b: number) { this.c.swapPanes(a, b); }
   subscribeCrosshairMove(f: (p: MouseEventParams) => void) { this.c.crosshairMoved.subscribe(f); }
