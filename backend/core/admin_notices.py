@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 FIRST_LOOK_BACK = timedelta(days=7)    # an admin's first time: the last week's are new
-ITEMS_PER_KIND = 8
+ITEMS_PER_KIND = 50   # (the bell panel scrolls through them: with 8 there was nothing to scroll to)
 MAX_SEEN_IDS = 500
 
 
