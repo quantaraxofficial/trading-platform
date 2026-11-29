@@ -62,6 +62,26 @@ class SignInTests(TestCase):
         UserSession.objects.filter(session_key=k2).update(last_active=timezone.now() - timedelta(days=31))
         self.assertIn("session_key", self.sync({"uid": "u1"}, claims).json())
 
+    def test_same_browser_signing_in_twice_is_one_device(self):
+        # the page signs in twice while it starts, before keeping the first key: the same browser
+        # (visitor id) is the same device — 'One at a time' doesn't sign it out, one device isn't refused
+        claims = {"user_id": "u1", "email": "a@example.com"}
+        self.sync({"uid": "u1", "visitor_id": "vA"}, claims)
+        TraderProfile.objects.filter(uid="u1").update(device_policy="single")
+        k1 = self.sync({"uid": "u1", "visitor_id": "vA"}, claims).json()["session_key"]
+        k2 = self.sync({"uid": "u1", "visitor_id": "vA"}, claims).json()["session_key"]
+        keys = set(UserSession.objects.filter(user__uid="u1").values_list("session_key", flat=True))
+        self.assertTrue({k1, k2} <= keys)
+        # another browser (same user agent, another visitor id) still takes over
+        self.sync({"uid": "u1", "visitor_id": "vB"}, claims)
+        self.assertFalse(UserSession.objects.filter(session_key__in=[k1, k2]).exists())
+        # one device: the same browser again isn't refused, another one is
+        TraderProfile.objects.filter(uid="u1").update(device_policy="")
+        UserSession.objects.filter(user__uid="u1").delete()
+        self.sync({"uid": "u1", "visitor_id": "vA"}, claims)
+        self.assertIn("session_key", self.sync({"uid": "u1", "visitor_id": "vA"}, claims).json())
+        self.assertTrue(self.sync({"uid": "u1", "visitor_id": "vC"}, claims).json()["limit_reached"])
+
     def test_lifetime_accounts_have_no_device_limit(self):
         from datetime import timedelta as td
         from core.models import Subscription, TraderProfile

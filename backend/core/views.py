@@ -63,7 +63,14 @@ def sync_user(request):
         # The account's device rule (TraderProfile.device_policy, set in Django admin); by default one
         # device, refused while it's in use, and any number for the lifetime accounts (unlimited access)
         policy = profile.device_policy or ("multiple" if access_of(profile).get("unlimited") else "strict")
+        # (the same browser (its visitor id) signing in again within a couple of minutes — the page asks
+        # twice while it starts, before it has kept the first key — is the same device: it neither signs that session
+        # out nor counts against the limit; it was logging 'One at a time' accounts out after a minute)
+        device = str(data.get('device_info') or request.headers.get('User-Agent') or '')[:255]
+        this_vid = str(data.get('visitor_id') or '')[:64]
         signed_in = UserSession.objects.filter(user=profile)
+        if this_vid:
+            signed_in = signed_in.exclude(visitor_id=this_vid, last_active__gte=timezone.now() - timedelta(minutes=2))
         # 'One device only' (set on the account): tied to the first device it signs in on, for good
         if profile.device_policy == "strict":
             vid = str(data.get('visitor_id') or '')[:64]
@@ -93,8 +100,7 @@ def sync_user(request):
                 })
         new_key = new_session_key()
         # (the browser it's on, for Django Admin → Site analytics: devices)
-        device = data.get('device_info') or request.headers.get('User-Agent') or ''
-        UserSession.objects.create(user=profile, session_key=new_key, device_info=str(device)[:255])
+        UserSession.objects.create(user=profile, session_key=new_key, device_info=device, visitor_id=this_vid)
 
     # The signed-out visitor this browser was: now this account (and, a new account, a sign-up)
     vid = str(data.get('visitor_id') or '')[:40]

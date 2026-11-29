@@ -124,6 +124,8 @@ class UserSession(models.Model):
     user = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='sessions')
     session_key = models.CharField(max_length=255, unique=True)
     device_info = models.CharField(max_length=255, blank=True)
+    # the browser's own random id (lib/visitor tp_vid): the same browser signing in again is the same device
+    visitor_id = models.CharField(max_length=64, blank=True, default='')
     last_active = models.DateTimeField(auto_now=True)
 
     def __str__(self):
