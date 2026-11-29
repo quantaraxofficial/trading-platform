@@ -220,9 +220,6 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
             ((reverse('admin:core_traderprofile_extend', args=[obj.pk, key]), label) for key, _d, _m, label in self.EXTEND_CHOICES))
         return format_html('<div style="margin-bottom:6px">{}</div>{}', left, buttons)
 
-    def get_urls(self):
-        from django.urls import path
-        return [path('<int:pk>/extend/<str:key>/', self.admin_site.admin_view(self.extend_view), name='core_traderprofile_extend')] + super().get_urls()
 
     def extend_view(self, request, pk, key):
         from django.shortcuts import get_object_or_404, redirect
@@ -352,8 +349,11 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
             extra_context = {**(extra_context or {}), "activity": trader_activity(obj, _india, _duration, parse_day(request.GET.get("day")))}
         return super().change_view(request, object_id, form_url, extra_context)
 
+    # (one get_urls for both: a second definition replaced the first, and the account page broke on the
+    # missing extend route)
     def get_urls(self):
-        return [path('create-account/', self.admin_site.admin_view(self.create_account), name='core_traderprofile_create_account')] + super().get_urls()
+        return [path('create-account/', self.admin_site.admin_view(self.create_account), name='core_traderprofile_create_account'),
+                path('<int:pk>/extend/<str:key>/', self.admin_site.admin_view(self.extend_view), name='core_traderprofile_extend')] + super().get_urls()
 
     def create_account(self, request):
         """After a payment: the buyer's sign-in (email, generated password) and their subscription"""
