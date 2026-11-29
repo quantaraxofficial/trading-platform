@@ -9,9 +9,16 @@
 
 const WS = "wss://data-stream.binance.vision/stream?streams=";
 const REST = "https://data-api.binance.vision/api/v3/depth";
-export const BIN_BP = 1;            // a price bin: 1 basis point (0.01%)
 const RANGE = 0.015;                // recorded around the price: ±1.5%
 const KEEP_S = 2 * 3600;            // seconds of columns kept
+
+// A price bin: a round step near 1 basis point (1, 2 or 5 × 10^n: BTC $5, ETH $0.2), the same as the
+// server's recorder (pipeline/marketdata/book_recorder.nice_grain), so recorded history lines up
+export function niceGrain(price: number): number {
+  const raw = price * 1e-4, p = 10 ** Math.floor(Math.log10(raw));
+  for (const m of [1, 2, 5, 10]) if (raw <= m * p * 1.5) return m * p;
+  return 10 * p;
+}
 
 export type Column = { t: number; base: number; q: Float32Array; buy: number; sell: number; vwap: number };
 type Diff = { U: number; u: number; b: [string, string][]; a: [string, string][] };
@@ -96,7 +103,7 @@ class Recorder {
     this.bids.forEach((_, p) => { if (p > bestBid) bestBid = p; });
     this.asks.forEach((_, p) => { if (p < bestAsk) bestAsk = p; });
     const mid = (bestBid + bestAsk) / 2;
-    if (!this.grain) this.grain = mid * BIN_BP / 10000;
+    if (!this.grain) this.grain = niceGrain(mid);
     const g = this.grain;
     const lo = Math.floor(mid * (1 - RANGE) / g), hi = Math.ceil(mid * (1 + RANGE) / g);
     const q = new Float32Array(hi - lo + 1);

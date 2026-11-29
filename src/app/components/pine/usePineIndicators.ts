@@ -12,6 +12,7 @@ import { CALC_BARS_INPUT, getPineInputsMeta, type PineInputMeta, type PineRunRes
 import { runPineOffThread } from "../../lib/pineRunner";
 import { VolumeProfileVR, DEFAULT_VP, type VolumeProfileSettings } from "../chartPrimitives/VolumeProfileVR";
 import { LiquidityHeatmap } from "../chartPrimitives/LiquidityHeatmap";
+import { hasExtras } from "@/lib/access";
 import { builtinScriptKey, scriptDefault } from "../../lib/scriptTemplates";
 import { COMMUNITY_SCRIPTS, communityScriptByName } from "../../lib/communityScripts";
 import { BUILTIN_STRATEGIES } from "../../lib/builtinStrategies";
@@ -184,7 +185,7 @@ export function usePineIndicators(opts: {
         }
         if (ind.name === LIQUIDITY_HEATMAP) {
           const main = optsRef.current.mainSeries();
-          if (main) { l.vp = new LiquidityHeatmap(() => optsRef.current.symbol, optsRef.current.getBars); main.attachPrimitive(l.vp as any); l.vpOn = main; }
+          if (main) { l.vp = new LiquidityHeatmap(() => optsRef.current.symbol, optsRef.current.getBars, hasExtras); main.attachPrimitive(l.vp as any); l.vpOn = main; }
         } else if (ind.name === VOLUME_PROFILE_VR) {
           const main = optsRef.current.mainSeries();
           if (main) { l.vp = new VolumeProfileVR(optsRef.current.getBars, () => vpSettings(optsRef.current.indicators.find((i) => i.id === ind.id)?.inputs)); main.attachPrimitive(l.vp as any); l.vpOn = main; }

@@ -34,6 +34,7 @@ urlpatterns = [
     # Live data read endpoints (ClickHouse -> the site)
     path('live/last-prices/', views.get_last_prices, name='live_last_prices'),
     path('crypto/candles/', crypto.candles, name='crypto_candles'),
+    path('crypto/book/', crypto.book, name='crypto_book'),
     # Shared settings files (premium with the extras: core/shared_settings.py)
     path('shared-settings/<str:uid>/', shared_settings.shared_list, name='shared_settings'),
     # Prop firms' challenge rules (core/prop_firms.py)

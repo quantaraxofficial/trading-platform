@@ -128,3 +128,49 @@ def candles(request):
         # (long bars read many seconds, so their latest window is kept a little longer)
         _cache[key] = (now + ((3 if span < 3600 else 30) if end is None else 600), bars)
     return Response({"bars": bars, "meta": {"symbol": sym, "interval": interval, "source": "binance"}})
+
+
+# ---- the liquidity heatmap's history (pipeline/marketdata/book_recorder: market.book_1s)
+BOOK_SYMBOLS = {"BTCUSDT", "ETHUSDT"}
+BOOK_MAX_COLS = 800
+BOOK_MAX_SPAN = 7 * 86400
+
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def book(request):
+    """?symbol=BTCUSDT&from=<unix s>&to=<unix s>[&cols=600]: the recorded order book's columns in that
+    window, at most `cols` of them evenly spread (a column = the resting quantity per price bin, bids and
+    asks together). Premium accounts with live replay only.
+    -> {"grain": price step, "cols": [[t, base bin, [quantities…]], …]} oldest first"""
+    from .access import has_extras
+    from .auth import session_owner
+    if not has_extras(session_owner(request)):
+        return Response({"error": "The liquidity heatmap's history is for premium accounts with live replay"}, status=status.HTTP_403_FORBIDDEN)
+    sym = (request.query_params.get("symbol") or "").strip().upper().replace("/", "").split(":")[-1]
+    if sym not in BOOK_SYMBOLS:
+        return Response({"grain": 0, "cols": []})
+    try:
+        t0, t1 = int(request.query_params.get("from")), int(request.query_params.get("to"))
+        cols = max(10, min(BOOK_MAX_COLS, int(request.query_params.get("cols") or BOOK_MAX_COLS)))
+    except (TypeError, ValueError):
+        return Response({"error": "from and to are unix seconds"}, status=status.HTTP_400_BAD_REQUEST)
+    if t1 <= t0:
+        return Response({"grain": 0, "cols": []})
+    t0 = max(t0, t1 - BOOK_MAX_SPAN)
+    step = max(1, -(-(t1 - t0) // cols))
+    # (one column per step: the first second of each, evenly spread)
+    sql = (f"SELECT toUnixTimestamp(ts), grain, base, q FROM {MD_DB}.book_1s WHERE symbol = '{sym}' "
+           f"AND ts >= toDateTime({t0}, 'UTC') AND ts <= toDateTime({t1}, 'UTC') AND toUnixTimestamp(ts) % {step} = 0 "
+           f"ORDER BY ts LIMIT {BOOK_MAX_COLS + 10} FORMAT JSONCompact")
+    try:
+        ch = _ch()
+        r = ch._session.post(f"{ch._base}/", data=sql.encode(), timeout=30)
+        r.raise_for_status()
+        rows = json.loads(r.text)["data"]
+    except Exception as e:  # noqa: BLE001
+        log.warning("book history unavailable for %s: %s", sym, e)
+        return Response({"error": "unavailable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    grain = float(rows[-1][1]) if rows else 0
+    return Response({"grain": grain, "step": step, "cols": [[int(t), int(b), q] for t, g, b, q in rows if float(g) == grain]})

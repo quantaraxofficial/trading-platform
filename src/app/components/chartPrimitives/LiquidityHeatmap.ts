@@ -1,14 +1,19 @@
 // Liquidity heatmap (Bookmap style) for crypto: the order book's resting quantity at each price over
 // time, behind the candles (dark blue little → cyan → white → yellow → orange most, scaled to the
 // biggest orders in view), and each moment's trades as bubbles at their average price, sized by
-// volume, green where takers bought more, red where they sold more. Recorded live in the browser
-// (lib/liquidityBook): it starts when the heatmap is opened.
+// volume, green where takers bought more, red where they sold more.
+// Live: recorded in the browser from when it's added (lib/liquidityBook). History: premium accounts
+// with live replay also get BTC's and ETH's recorded book for whatever is on screen (backend
+// crypto/book/, from pipeline/marketdata/book_recorder), and in a replay only up to its moment.
 
 import type { IChartApi, ISeriesApi, SeriesAttachedParameter, SeriesType, Time } from '@/app/lib/chart-engine';
 import { acquireBook, releaseBook, type Recorder } from '@/app/lib/liquidityBook';
 import { cryptoNorm, isCryptoSymbol } from '@/app/lib/cryptoSymbols';
+import { BACKEND_URL, backendFetch } from '@/lib/backend';
 
 type HBar = { time: number };
+type Col = { t: number; base: number; q: Float32Array | number[]; buy: number; sell: number; vwap: number };
+const HISTORY_PAIRS = new Set(['BTCUSDT', 'ETHUSDT']);
 
 // The colour scale: 0 transparent … 1 hottest
 const STOPS: [number, [number, number, number]][] = [[0, [10, 30, 70]], [0.25, [20, 90, 170]], [0.5, [40, 170, 220]], [0.7, [230, 245, 255]], [0.85, [255, 215, 0]], [1, [255, 120, 0]]];
@@ -35,11 +40,15 @@ export class LiquidityHeatmap {
   private _onCol = () => this._req?.();
   private _canvas: HTMLCanvasElement | null = null;
   private _key = '';
+  // the recorded history on screen (premium with live replay)
+  private _hist: { pair: string; grain: number; from: number; to: number; step: number; cols: Col[] } | null = null;
+  private _histWant = '';
+  private _histTimer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(private _symbol: () => string, private _bars: () => HBar[]) {}
+  constructor(private _symbol: () => string, private _bars: () => HBar[], private _canHistory: () => boolean = () => false) {}
 
   attached(p: SeriesAttachedParameter<Time>) { this._chart = p.chart as IChartApi; this._series = p.series as ISeriesApi<SeriesType>; this._req = p.requestUpdate; this.follow(); }
-  detached() { this.release(); this._chart = null; this._series = null; this._req = null; }
+  detached() { this.release(); if (this._histTimer) clearTimeout(this._histTimer); this._chart = null; this._series = null; this._req = null; }
   setVisible(v: boolean) { this._visible = v; this._req?.(); }
   updateAllViews() { this.follow(); }
   paneViews() { return [{ zOrder: () => 'bottom' as const, renderer: () => ({ draw: (t: any) => this._draw(t) }) }]; }
@@ -51,6 +60,7 @@ export class LiquidityHeatmap {
     if (pair === this._pair) return;
     this.release();
     this._pair = pair;
+    this._hist = null; this._histWant = '';
     if (pair) { this._book = acquireBook(pair); this._book.listeners.add(this._onCol); }
   }
   private release() {
@@ -58,9 +68,36 @@ export class LiquidityHeatmap {
     this._book = null; this._pair = null;
   }
 
+  // History for [from, to] at about `cols` columns, fetched once the view has settled
+  private wantHistory(from: number, to: number, cols: number) {
+    const pair = this._pair;
+    if (!pair || !HISTORY_PAIRS.has(pair) || !this._canHistory()) return;
+    const h = this._hist;
+    const step = Math.max(1, Math.ceil((to - from) / cols));
+    // (what's held already covers it, at about this detail)
+    if (h && h.pair === pair && h.from <= from && h.to >= Math.min(to, Date.now() / 1000 - 5) && h.step <= step * 2 && h.step * 2 >= step) return;
+    const key = `${pair}|${Math.floor(from / step)}|${Math.floor(to / step)}|${step}`;
+    if (key === this._histWant) return;
+    this._histWant = key;
+    if (this._histTimer) clearTimeout(this._histTimer);
+    this._histTimer = setTimeout(async () => {
+      // (a margin either side, so a little scrolling doesn't fetch again)
+      const span = to - from, a = Math.floor(from - span * 0.25), b = Math.ceil(to + span * 0.25);
+      try {
+        const r = await backendFetch(`${BACKEND_URL}/api/users/crypto/book/?symbol=${pair}&from=${a}&to=${b}&cols=${Math.min(800, cols * 1.5 | 0)}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        if (this._pair !== pair || !d.grain) return;
+        this._hist = { pair, grain: d.grain, from: a, to: b, step: d.step || 1, cols: (d.cols || []).map((c: any[]) => ({ t: c[0], base: c[1], q: c[2], buy: 0, sell: 0, vwap: 0 })) };
+        this._key = '';
+        this._req?.();
+      } catch { /* none this time */ }
+    }, 350);
+  }
+
   private _draw(target: any) {
     const chart = this._chart, series = this._series, book = this._book;
-    if (!this._visible || !chart || !series || !book || !book.grain || !book.columns.length) return;
+    if (!this._visible || !chart || !series || !book) return;
     const bars = this._bars();
     if (bars.length < 2) return;
     const ts = chart.timeScale();
@@ -72,16 +109,31 @@ export class LiquidityHeatmap {
     if (xLast == null || x0 == null || x1 == null || !(barSec > 0)) return;
     const spacing = x1 - x0;
     const xOf = (t: number) => xLast + ((t - last.time) / barSec - 0.5) * spacing;
+    const tOf = (x: number) => last.time + ((x - xLast) / spacing + 0.5) * barSec;
+    // In a replay: nothing after its moment
+    const w = window as any;
+    const cutoff = w.__replayActive && typeof w.__replayNow === 'number' ? w.__replayNow : Infinity;
     target.useMediaCoordinateSpace(({ context: c, mediaSize }: any) => {
       const W = Math.floor(mediaSize.width), H = Math.floor(mediaSize.height);
       if (W < 2 || H < 2) return;
+      this.wantHistory(Math.floor(tOf(0)), Math.ceil(Math.min(tOf(W), Date.now() / 1000)), W);
       const pTop = series.coordinateToPrice(0), pBot = series.coordinateToPrice(H);
       if (pTop == null || pBot == null) return;
-      const g = book.grain;
-      const cols = book.columns;
+      // the columns: history up to where the live recording starts, then the live ones (one price step)
+      const live = book.columns;
+      const hist = this._hist && this._hist.pair === this._pair ? this._hist : null;
+      const g = hist?.grain || book.grain;
+      if (!g) return;
+      const liveFrom = live.length && book.grain === g ? live[0].t : Infinity;
+      const cols: Col[] = [];
+      if (hist) for (const col of hist.cols) if (col.t < liveFrom && col.t <= cutoff) cols.push(col);
+      if (book.grain === g) for (const col of live) if (col.t <= cutoff) cols.push(col);
+      if (!cols.length) return;
+      // each column spans until the next one (history comes every few seconds when zoomed out)
+      const span = (i: number) => (i + 1 < cols.length ? Math.min(cols[i + 1].t - cols[i].t, 3600) : 1);
       const secW = spacing / barSec;     // a second's width in pixels
       // ---- the heatmap image (rebuilt when a column arrives or the view moves)
-      const key = `${W}x${H}|${cols.length}|${cols[cols.length - 1].t}|${xLast.toFixed(1)}|${spacing.toFixed(3)}|${(+pTop).toFixed(6)}|${(+pBot).toFixed(6)}`;
+      const key = `${W}x${H}|${cols.length}|${cols[0].t}|${cols[cols.length - 1].t}|${xLast.toFixed(1)}|${spacing.toFixed(3)}|${(+pTop).toFixed(6)}|${(+pBot).toFixed(6)}`;
       if (key !== this._key || !this._canvas) {
         this._key = key;
         const cv = this._canvas || (this._canvas = document.createElement('canvas'));
@@ -94,18 +146,20 @@ export class LiquidityHeatmap {
           const a = +pTop + (+pBot - +pTop) * (y / H), b = +pTop + (+pBot - +pTop) * ((y + 1) / H);
           binLo[y] = Math.floor(Math.min(a, b) / g); binHi[y] = Math.max(binLo[y], Math.floor(Math.max(a, b) / g));
         }
+        const visible: number[] = [];
+        cols.forEach((col, i) => { const x = xOf(col.t); if (x + span(i) * secW >= 0 && x <= W) visible.push(i); });
         // the scale: the 97th percentile of what's in view (so a few huge orders don't wash out the rest)
         const sample: number[] = [];
-        const visible = cols.filter(col => { const x = xOf(col.t); return x + secW >= 0 && x <= W; });
-        for (let i = 0; i < visible.length; i += Math.max(1, Math.floor(visible.length / 200))) {
-          const col = visible[i];
+        for (let j = 0; j < visible.length; j += Math.max(1, Math.floor(visible.length / 200))) {
+          const col = cols[visible[j]];
           for (let y = 0; y < H; y += 4) { const k = binLo[y] - col.base; if (k >= 0 && k < col.q.length && col.q[k] > 0) sample.push(col.q[k]); }
         }
         sample.sort((a, b) => a - b);
         const norm = sample.length ? sample[Math.floor(sample.length * 0.97)] || sample[sample.length - 1] : 1;
         const d = img.data;
-        for (const col of visible) {
-          const xa = Math.max(0, Math.floor(xOf(col.t))), xb = Math.min(W, Math.max(xa + 1, Math.ceil(xOf(col.t) + secW)));
+        for (const i of visible) {
+          const col = cols[i];
+          const xa = Math.max(0, Math.floor(xOf(col.t))), xb = Math.min(W, Math.max(xa + 1, Math.ceil(xOf(col.t) + span(i) * secW)));
           for (let y = 0; y < H; y++) {
             let q = 0;
             for (let k = binLo[y]; k <= binHi[y]; k++) { const v = col.q[k - col.base]; if (v > q) q = v; }
@@ -123,12 +177,12 @@ export class LiquidityHeatmap {
       c.save();
       c.imageSmoothingEnabled = false;
       c.drawImage(this._canvas!, 0, 0, W, H);
-      // ---- trade bubbles: a bar's worth of seconds together when they'd overlap
+      // ---- trade bubbles (the live recording's): seconds together when they'd overlap
       const per = Math.max(1, Math.round(10 / Math.max(secW, 0.01)));
       const groups: { t: number; buy: number; sell: number; pv: number }[] = [];
-      for (const col of cols) {
+      for (const col of live) {
         const vol = col.buy + col.sell;
-        if (!vol) continue;
+        if (!vol || col.t > cutoff) continue;
         const k = Math.floor(col.t / per) * per, gr = groups[groups.length - 1];
         if (gr && gr.t === k) { gr.buy += col.buy; gr.sell += col.sell; gr.pv += col.vwap * vol; }
         else groups.push({ t: k, buy: col.buy, sell: col.sell, pv: col.vwap * vol });
