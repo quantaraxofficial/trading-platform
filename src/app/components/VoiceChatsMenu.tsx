@@ -57,12 +57,23 @@ export default function VoiceChatsMenu({ iconBtn }: { iconBtn: React.CSSProperti
   const { chats, currentId } = useVoiceChats();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  // Placed from the button on the screen, kept inside it: in the narrow assistant panel a list
+  // hanging off the button's right edge went off the left side, cut off
+  const [at, setAt] = useState<{ left: number; top: number; width: number } | null>(null);
+  const place = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const width = Math.min(300, window.innerWidth - 16);
+    setAt({ width, top: r.bottom + 6, left: Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)) });
+  };
   useEffect(() => {
     if (!open) return;
+    place();
+    window.addEventListener("resize", place);
     const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", away); document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); window.removeEventListener("resize", place); };
   }, [open]);
   return (
     <div ref={ref} style={{ position: "relative" }}>
@@ -71,7 +82,7 @@ export default function VoiceChatsMenu({ iconBtn }: { iconBtn: React.CSSProperti
       </button>
       {open && (
         <div role="menu" data-testid="voice-chats-menu"
-          style={{ position: "absolute", right: 0, top: "calc(100% + 6px)", zIndex: 40, width: 300, maxHeight: 420, overflowY: "auto", padding: 6, borderRadius: 8,
+          style={{ position: "fixed", left: at?.left ?? 8, top: at?.top ?? 0, zIndex: 1000, width: at?.width ?? 300, maxHeight: `min(420px, calc(100vh - ${(at?.top ?? 0) + 12}px))`, visibility: at ? "visible" : "hidden", overflowY: "auto", padding: 6, borderRadius: 8,
             background: "var(--st-menu-bg, var(--tv-color-pane-bg, #1e222d))", border: "1px solid var(--tv-color-border)", boxShadow: "0 10px 28px rgba(0,0,0,.4)" }}>
           <button type="button" onClick={() => { clearVoiceChat(); setOpen(false); }}
             style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", padding: "8px 10px", marginBottom: 4, borderRadius: 6, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "none", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
