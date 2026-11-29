@@ -27,8 +27,16 @@ export class PineChartView {
 
   // Draws a run's result, replacing what this view drew before. Returns the legend's plots.
   apply(result: PineRunResult | null, colorOverrides: Record<string, string> = {}): PineLegendPlot[] {
+    // The same plots as the last run (a new bar, a live tick): the series stay where they are and only
+    // their data changes. Removing and adding them again emptied the pane, which the chart removes, and
+    // made a new one at the bottom: the panes blinked and swapped places on every update.
+    if (result && this.update(result, colorOverrides)) {
+      const plots = (result.plots || []).filter(p => !p.hidden);
+      return plots.map(p => ({ title: p.title, color: colorOverrides[p.title] || p.color, lastValue: p.values.length ? p.values[p.values.length - 1].value : null }));
+    }
     this.clear();
     if (!result) return [];
+    this._sig = this.signature(result, colorOverrides);
     const chart = this._chart;
     const allPlots = result.plots || [];
     const plots = allPlots.filter(p => !p.hidden);
@@ -120,6 +128,50 @@ export class PineChartView {
     return plots.map(p => ({ title: p.title, color: colorOverrides[p.title] || p.color, lastValue: p.values.length ? p.values[p.values.length - 1].value : null }));
   }
 
+  // What decides the series a run needs: if it's unchanged, a re-run can update them in place
+  private _sig = '';
+  private signature(result: PineRunResult, colorOverrides: Record<string, string>): string {
+    const plots = (result.plots || []).filter(p => !p.hidden);
+    return JSON.stringify([
+      result.meta?.overlay !== false, result.meta?.precision,
+      plots.map(p => [p.style, p.title, p.lineWidth, colorOverrides[p.title] || p.color]),
+      (result.candles || []).filter(c => !(c as any).hidden).map(c => [c.kind, c.title, colorOverrides[c.title] || c.color, c.borderColor, c.wickColor]),
+      (result.hlines || []).map(h => [h.price, h.color, h.lineStyle, h.lineWidth]),
+    ]);
+  }
+  private update(result: PineRunResult, colorOverrides: Record<string, string>): boolean {
+    if (!this._sig || this._sig !== this.signature(result, colorOverrides)) return false;
+    const plots = (result.plots || []).filter(p => !p.hidden);
+    const candles = (result.candles || []).filter(c => !(c as any).hidden);
+    if (plots.some((_, i) => !this._series[i]) || candles.some((_, k) => !this._series[1000 + k])) return false;
+    try {
+      plots.forEach((p, i) => this._series[i].setData(p.values as any));
+      candles.forEach((c, k) => this._series[1000 + k].setData(c.values as any));
+      const host = this._series[0] || this._series[1000] || this._anchor;
+      if (this._anchor) {
+        const times = this._times(), v = ((this._anchor as any).data() as any[])[0]?.value ?? 0;
+        this._anchor.setData(times.length ? [{ time: times[0], value: v }, { time: times[times.length - 1], value: v }] as any : []);
+      }
+      // fills and drawings: their primitives replaced on the same series (the pane stays)
+      const fills = result.fills || [];
+      if (this._fills && host) { try { host.detachPrimitive(this._fills as any); } catch { /* ignore */ } this._fills = null; }
+      if (fills.length && host) { this._fills = new PineFills(fills, result.plots || [], result.hlines || []); host.attachPrimitive(this._fills as any); }
+      const drawings = result.drawings || [];
+      if (this._drawings && this._drawingsOn) { try { this._drawingsOn.detachPrimitive(this._drawings as any); } catch { /* ignore */ } }
+      this._drawings = null;
+      const drawOn = this.overlay ? this._main() : host;
+      if (drawings.length && drawOn) { this._drawings = new PineDrawings(drawings, this._times); drawOn.attachPrimitive(this._drawings as any); this._drawingsOn = drawOn; }
+      const markers = result.markers || [];
+      if (!this.overlay) {
+        this._paneMarkerList = markers;
+        if (this._paneMarkers) this._paneMarkers.setMarkers(this._visible ? markers : []);
+        else if (host && markers.length) this._paneMarkers = createSeriesMarkers(host, markers as any);
+      } else this._markers = markers;
+      if (!this._visible) this.setVisible(false);
+      return true;
+    } catch { return false; }
+  }
+
   overlayMarkers(): any[] { return this._visible ? this._markers : []; }
 
   // Top of this script's pane in chart pixels (undefined for an overlay script)
@@ -158,5 +210,6 @@ export class PineChartView {
     try { this._paneMarkers?.setMarkers([]); } catch { /* ignore */ }
     this._paneMarkers = null;
     this._markers = [];
+    this._sig = '';
   }
 }
