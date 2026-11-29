@@ -173,10 +173,10 @@ function CustomRules({ onAdd, onCancel, field, label, btn }: { onAdd: (custom: P
   );
 }
 
-function AddGuardForm({ onAdd, onCancel, onAddCustom }: { onAdd: (programId: string, phase: number, size: number) => void; onCancel: () => void; onAddCustom: (custom: PropProgram, size: number) => void }) {
+function AddGuardForm({ onAdd, onCancel, onAddCustom, startCustom }: { onAdd: (programId: string, phase: number, size: number) => void; onCancel: () => void; onAddCustom: (custom: PropProgram, size: number) => void; startCustom?: boolean }) {
   const programs = usePropPrograms();
   const firms = useMemo(() => Array.from(new Set((programs || []).map(p => p.firm))), [programs]);
-  const [firm, setFirm] = useState("");
+  const [firm, setFirm] = useState(startCustom ? "__custom" : "");
   const [programId, setProgramId] = useState("");
   const [phase, setPhase] = useState(0);
   const [size, setSize] = useState(0);
@@ -234,7 +234,8 @@ export default function PropGuardPanel() {
   const accountId = s.activeAccountId;
   const m = s.accounts.some(a => a.id === accountId) ? accountMetrics(s) : null;
   const guards = guardsOf(accountId);
-  const [adding, setAdding] = useState(false);
+  // false, or which form: a firm's rules or your own (custom drawdown rules)
+  const [adding, setAdding] = useState<false | "firm" | "custom">(false);
   const now = marketNow(s.quotes);
   const accName = s.accounts.find(a => a.id === accountId)?.name || "this account";
   return (
@@ -244,13 +245,20 @@ export default function PropGuardPanel() {
         Your trades on {accName}, checked against prop firms&apos; challenge rules. Tick several to test the same trades against each.
       </div>
       {adding ? (
-        <AddGuardForm onCancel={() => setAdding(false)} onAdd={(programId, phase, size) => { if (m) addGuard(accountId, programId, phase, size, now, m.balance); setAdding(false); }}
+        <AddGuardForm startCustom={adding === "custom"} onCancel={() => setAdding(false)} onAdd={(programId, phase, size) => { if (m) addGuard(accountId, programId, phase, size, now, m.balance); setAdding(false); }}
           onAddCustom={(custom, size) => { if (m) addGuard(accountId, "custom", 0, size, now, m.balance, { custom }); setAdding(false); }} />
       ) : (
-        <button type="button" data-testid="prop-add-open" onClick={() => setAdding(true)}
-          style={{ width: "100%", height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "transparent", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, cursor: "pointer", marginBottom: 12, whiteSpace: "nowrap" }}>
-          + Add a prop firm guard
-        </button>
+        <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+          <button type="button" data-testid="prop-add-open" onClick={() => setAdding("firm")}
+            style={{ flex: 1, minWidth: 0, height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "transparent", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
+            + Prop firm guard
+          </button>
+          {/* (your own drawdown rules: also in the firm list, but easy to miss there) */}
+          <button type="button" data-testid="prop-add-custom" onClick={() => setAdding("custom")}
+            style={{ flex: 1, minWidth: 0, height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "transparent", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
+            + Custom DD rules
+          </button>
+        </div>
       )}
       {!m ? null : guards.length === 0 ? (
         !adding && <div style={{ fontSize: 13, color: "var(--tv-color-text-muted)" }}>No guards on this account yet.</div>

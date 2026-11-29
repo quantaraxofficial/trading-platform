@@ -1165,3 +1165,5 @@ Posting signals out
     https://<site>/analytics/ctrader, also entered as the application's redirect URI) in
     backend/quantarax_backend/.env. Without them "Connect with cTrader" says it isn't set up
   - Feature ideas for later are listed in FEATURE_IDEAS.txt
+  - Unread messages toast: after signing in, a toast (top right) tells you about new messages in private
+    chats, groups and your collabs since you last read them; clicking opens the Chats panel or the collab

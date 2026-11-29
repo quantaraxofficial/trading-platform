@@ -65,14 +65,29 @@ class FeedbackMessageAdmin(admin.ModelAdmin):
 @admin.register(FailedRequest)
 class FailedRequestAdmin(admin.ModelAdmin):
     """Why a user's request did not come back: who, which endpoint, status, and the reason."""
-    list_display = ("created_at", "user", "source", "path", "method", "status_code", "reason_code", "ip")
+    list_display = ("created_at", "user", "source", "path", "symbol", "method", "status_code", "reason_code", "ip")
     list_filter = ("source", "status_code", "reason_code", "user")
     date_hierarchy = "created_at"  # day/week/month drill-down (change_list block; the default admin index template doesn't render list_filter)
     search_fields = ("path", "reason_message", "user__name", "user__email", "session_key")
-    readonly_fields = ("created_at", "user", "session_key", "source", "path",
+    readonly_fields = ("created_at", "user", "session_key", "source", "path", "symbol",
                        "method", "status_code", "reason_code", "reason_message",
                        "user_agent", "ip")
     ordering = ("-created_at",)
+
+    @admin.display(description="Symbol")
+    def symbol(self, obj):
+        """Which symbol it was for: a ?symbol= in the path, or the reason's "SYMBOL: …" / "for SYMBOL"
+        (quote and candle errors name it); "-" when it doesn't say"""
+        import re
+        from urllib.parse import parse_qs, urlsplit
+        q = parse_qs(urlsplit(obj.path or "").query).get("symbol")
+        if q and q[0].strip():
+            return q[0]
+        msg = obj.reason_message or ""
+        m = re.match(r"^\s*([A-Za-z0-9._/:!-]{1,30})\s*:\s", msg) or re.search(r"\bfor ([A-Z0-9._/:!-]{2,30})\b", msg)
+        if m:
+            return m.group(1)
+        return "(empty)" if re.match(r"^\s*:\s", msg) else "-"
 
     def has_add_permission(self, request):
         return False   # records are system-generated, not hand-entered
