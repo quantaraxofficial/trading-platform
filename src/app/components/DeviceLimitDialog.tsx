@@ -7,16 +7,18 @@ import { useEscapeClose } from "../lib/useEscapeClose";
 // AuthContext (tv:device-limit) when a sign-in is refused because the account is in use elsewhere.
 export default function DeviceLimitDialog() {
   const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
   useEffect(() => {
-    const on = () => setOpen(true);
+    // (the server's own reason: one device, or an account's limit of several)
+    const on = (e: Event) => { setMessage(String((e as CustomEvent).detail?.message || "")); setOpen(true); };
     window.addEventListener("tv:device-limit", on);
     return () => window.removeEventListener("tv:device-limit", on);
   }, []);
   if (!open) return null;
-  return <Dialog onClose={() => setOpen(false)} />;
+  return <Dialog message={message} onClose={() => setOpen(false)} />;
 }
 
-function Dialog({ onClose }: { onClose: () => void }) {
+function Dialog({ message, onClose }: { message: string; onClose: () => void }) {
   useEscapeClose(onClose);
   const p: React.CSSProperties = { fontSize: 15, lineHeight: "22px", margin: "0 0 10px" };
   return (
@@ -41,8 +43,10 @@ function Dialog({ onClose }: { onClose: () => void }) {
           </svg>
           Signed in on another device
         </div>
-        <p style={p}>This account is already signed in on another device. Only <b>one device</b> can use an account at a time.</p>
-        <p style={p}>To use it here, sign out on the other device first (account menu → Sign out), then sign in again.</p>
+        {message
+          ? <p style={p}>{message}</p>
+          : <><p style={p}>This account is already signed in on another device. Only <b>one device</b> can use an account at a time.</p>
+              <p style={p}>To use it here, sign out on the other device first (account menu → Sign out), then sign in again.</p></>}
         <p style={{ ...p, marginBottom: 0, color: "var(--tv-legend-args, #787b86)" }}>Don&apos;t have the other device any more? Contact us and we&apos;ll sign it out for you.</p>
         <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 28 }}>
           <button type="button" onClick={onClose} autoFocus

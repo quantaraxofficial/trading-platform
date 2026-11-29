@@ -80,7 +80,10 @@ def sync_user(request):
             signed_in.delete()
         else:
             limit = (profile.max_devices or 0) if policy == "multiple" and profile.device_policy else (0 if policy == "multiple" else MAX_DEVICES)
-            if limit and signed_in.count() >= limit:
+            # (several devices allowed: a browser not used for 3 days doesn't hold a place — closing a
+            # browser never signs it out, so old ones filled the limit; it signs in again if it comes back)
+            counted = signed_in.filter(last_active__gte=timezone.now() - timedelta(days=3)) if policy == "multiple" else signed_in
+            if limit and counted.count() >= limit:
                 return Response({
                     "limit_reached": True,
                     "message": ("This account is already signed in on another device. Sign out there first, "
