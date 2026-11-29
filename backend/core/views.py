@@ -487,6 +487,8 @@ def favorite_tools(request, uid):
 
 # --- Failed-request tracking ---
 
+PLAN_LIMIT = re.compile(r"available starting with the|upgrad(e|ing) (now )?at|twelvedata\.com/pricing", re.I)
+
 @api_view(['POST'])
 @throttle_classes([ReportThrottle])
 def track_failure(request):
@@ -506,6 +508,10 @@ def track_failure(request):
         status_code = int(data.get("status_code") or 0)
     except (TypeError, ValueError):
         status_code = 0
+    # Our TwelveData plan's limits (a symbol "available starting with the Grow or Venture plan"), not
+    # a failure: not kept (thousands of them buried the real errors in the admin bell)
+    if reason_code == "twelve_data_error" and PLAN_LIMIT.search(reason_message):
+        return Response({"success": True, "ignored": "plan limit"})
     FailedRequest.objects.create(
         user=owner,
         session_key=session_key_of(request) or "",

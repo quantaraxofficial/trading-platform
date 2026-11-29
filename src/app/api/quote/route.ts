@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const data = await response.json();
 
     if (data.status === 'error' || data.code) {
-      reportServerFailure({ path: '/api/quote', method: 'GET', status_code: 400, reason_code: 'twelve_data_error', reason_message: data.message || 'Quote unavailable' });
+      reportServerFailure({ path: '/api/quote', method: 'GET', status_code: 400, reason_code: 'twelve_data_error', reason_message: `${symbol}: ${data.message || 'Quote unavailable'}` });
       return NextResponse.json({ error: data.message || 'Quote unavailable' }, { status: 400 });
     }
 
