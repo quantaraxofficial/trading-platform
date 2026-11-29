@@ -34,6 +34,8 @@ import ChartSettingsModal from "./ChartSettingsModal";
 import SaveTemplateModal from "./SaveTemplateModal";
 import CreateAlertModal from "./CreateAlertModal";
 import StrategyReportPanel from "./StrategyReportPanel";
+import { Footprint } from "./chartPrimitives/Footprint";
+import { hasExtras } from "@/lib/access";
 import { strategyDock } from "./strategy/strategyStore";
 import { fetchPineTimeframeData } from "../lib/pineDataFetch";
 import { appIntervalToPineTf, runCompiledPineAsync, getCompiledPineInputsMeta, type CompiledPine, type PineInputMeta } from "../lib/pineScriptEngine";
@@ -4425,6 +4427,14 @@ export default function ChartContainer({
     else sr.applyOptions({ upColor: clear, downColor: clear, borderUpColor: clear, borderDownColor: clear, wickUpColor: clear, wickDownColor: clear, lastValueVisible: false, priceLineVisible: false });
     o.api.applyOptions({ lastValueVisible: cs.symbolValue, priceLineVisible: cs.symbolLine, visible: mainVisible, priceScaleId: mainScaleSide(chart) });
   }), [series, chart, effectiveType, typeStyleKey, cs, candleColors, lastPriceData, mainVisible, scaleSide]);
+  // Volume footprint for crypto (premium with live replay): Binance's real trades per price row on each
+  // candle (chartPrimitives/Footprint); the candles stay under it
+  useEffect(() => {
+    if (!series || chartTypeState !== 'volFootprint') return;
+    const fp = new Footprint(() => symbolRef.current, () => fullDataRef.current, hasExtras);
+    try { series.attachPrimitive(fp as any); } catch { return; }
+    return () => { try { series.detachPrimitive(fp as any); } catch { /* chart gone */ } };
+  }, [series, chartTypeState]);
   // Baseline: the base level sits at its percentage of the visible prices, so it follows scrolling / zooming
   useEffect(() => {
     if (!chart || effectiveType !== 'baseline') return;

@@ -9,6 +9,8 @@ import { Tip } from "../trading/ui";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import { CHART_TYPE_GROUPS, chartTypeInfo, chartTypeStore, useChartType, setChartType, toggleFavoriteChartType, DRAWN_TYPES, type ChartType } from "../lib/chartType";
 import { CHART_TYPE_ICONS } from "../lib/chartTypeIcons";
+import { isCryptoSymbol } from "../lib/cryptoSymbols";
+import { hasExtras } from "@/lib/access";
 
 export const ChartTypeIcon = ({ type }: { type: ChartType }) => (
   <span aria-hidden style={{ display: "inline-flex", width: 28, height: 28 }} dangerouslySetInnerHTML={{ __html: CHART_TYPE_ICONS[type] || CHART_TYPE_ICONS.candle }} />
@@ -39,7 +41,10 @@ export default function ChartTypeMenu() {
   const [unavailable, setUnavailable] = useState(false);
   const pick = (t: ChartType) => {
     setOpen(false);
-    if (!DRAWN_TYPES.has(t)) { setUnavailable(true); setAbout(t); return; }
+    // (the volume footprint: from Binance's real trades on crypto charts, premium with live replay —
+    // chartPrimitives/Footprint)
+    const footprintOk = t === "volFootprint" && hasExtras() && isCryptoSymbol(String((window as any).__chartSymbol || ""));
+    if (!DRAWN_TYPES.has(t) && !footprintOk) { setUnavailable(true); setAbout(t); return; }
     setChartType(t);
   };
 
