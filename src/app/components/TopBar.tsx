@@ -178,8 +178,13 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
   }, []);
 
   // Load favorited timeframes from localStorage once on mount
+  // …and again when the account's copy arrives (lib/cloudSync, after the first paint): read once,
+  // the bar kept this browser's old list until another refresh
   useEffect(() => {
     setFavorites(loadFavoriteIntervals());
+    const synced = (e: Event) => { if ((e as CustomEvent).detail?.keys?.includes(FAVORITES_STORAGE_KEY)) setFavorites(loadFavoriteIntervals()); };
+    window.addEventListener("tv:cloud-sync", synced);
+    return () => window.removeEventListener("tv:cloud-sync", synced);
   }, []);
 
   // Snapshot dropdown: Esc / outside click closes it

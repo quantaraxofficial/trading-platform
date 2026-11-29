@@ -898,6 +898,28 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
   // Re-sends a press on this layer to the chart element beneath it (see handleMouseDown).
   // The chart follows the rest of the gesture at document level, so only the press is needed.
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const moveTargetRef = useRef<Element | null>(null);
+  const forwardMoveToChart = (evt: MouseEvent, type: 'mousemove' | 'mouseleave') => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper || evt.isTrusted === false) return;
+    let target = moveTargetRef.current;
+    if (type === 'mousemove') {
+      const prev = wrapper.style.pointerEvents;
+      wrapper.style.pointerEvents = 'none';
+      target = document.elementFromPoint(evt.clientX, evt.clientY);
+      wrapper.style.pointerEvents = prev;
+      if (!target || wrapper.contains(target) || !wrapper.parentElement?.contains(target)) target = null;
+      if (moveTargetRef.current && moveTargetRef.current !== target) moveTargetRef.current.dispatchEvent(new MouseEvent('mouseleave', { clientX: evt.clientX, clientY: evt.clientY }));
+      if (target && moveTargetRef.current !== target) target.dispatchEvent(new MouseEvent('mouseenter', { clientX: evt.clientX, clientY: evt.clientY, view: window }));
+      moveTargetRef.current = target;
+    } else moveTargetRef.current = null;
+    if (!target) return;
+    target.dispatchEvent(new MouseEvent(type, {
+      bubbles: type === 'mousemove', cancelable: true, view: window,
+      clientX: evt.clientX, clientY: evt.clientY, screenX: evt.screenX, screenY: evt.screenY,
+      button: 0, buttons: evt.buttons, ctrlKey: evt.ctrlKey, shiftKey: evt.shiftKey, altKey: evt.altKey, metaKey: evt.metaKey,
+    }));
+  };
   const forwardPressToChart = (evt: MouseEvent): boolean => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return false;
@@ -2328,6 +2350,11 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
         pointerEvents: shouldCaptureEvents && !readOnly ? 'auto' : 'none', 
         cursor: cursorStyle 
       }}
+      // While this layer takes the mouse (a drawing tool picked, a drawing selected…) the chart under
+      // it never saw it move, so its crosshair (and the price / time labels, the magnet's snap) was
+      // gone exactly while drawing: each move is passed on to the chart, as on TradingView
+      onMouseMove={e => forwardMoveToChart(e.nativeEvent, 'mousemove')}
+      onMouseLeave={e => forwardMoveToChart(e.nativeEvent, 'mouseleave')}
     >
       <Stage
         width={width - scaleW}
