@@ -7,7 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
 import { DEFAULT_FAVORITE_INDICATORS, loadFavoriteIndicators, saveFavoriteIndicators } from "@/app/utils/favoriteIndicators";
 import { useEscapeClose } from "../lib/useEscapeClose";
-import { PINE_INDICATOR_NAMES } from "./pine/usePineIndicators";
+import { PINE_INDICATOR_NAMES, LIQUIDITY_HEATMAP } from "./pine/usePineIndicators";
 import {
   ADD_SCRIPT_EVENT, getScript, listScripts, profileUrl, searchPeople, initials, type PublishedScript, type ScriptScope, type SearchPerson,
 } from "../community/social";
@@ -106,7 +106,9 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
     "FXN - Asian Session Range",
     "Volume",
     ...PINE_INDICATOR_NAMES,
-  ])).filter(n => n.toLowerCase().includes(search.trim().toLowerCase()));
+  ])).filter(n => n.toLowerCase().includes(search.trim().toLowerCase()))
+    // (the liquidity heatmap: premium with live replay only)
+    .filter(n => extras || n !== LIQUIDITY_HEATMAP);
   const q = search.trim().toLowerCase();
   const picks = COMMUNITY_SCRIPTS.filter(p => p.kind === kind && (!q || p.name.toLowerCase().includes(q) || p.author.toLowerCase().includes(q)));
 

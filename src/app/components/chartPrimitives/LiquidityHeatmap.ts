@@ -2,8 +2,8 @@
 // time, behind the candles (dark blue little → cyan → white → yellow → orange most, scaled to the
 // biggest orders in view), and each moment's trades as bubbles at their average price, sized by
 // volume, green where takers bought more, red where they sold more.
-// Live: recorded in the browser from when it's added (lib/liquidityBook). History: premium accounts
-// with live replay also get BTC's and ETH's recorded book for whatever is on screen (backend
+// For premium accounts with live replay only. Live: recorded in the browser from when it's added
+// (lib/liquidityBook). History: BTC's and ETH's recorded book for whatever is on screen (backend
 // crypto/book/, from pipeline/marketdata/book_recorder), and in a replay only up to its moment.
 
 import type { IChartApi, ISeriesApi, SeriesAttachedParameter, SeriesType, Time } from '@/app/lib/chart-engine';
@@ -56,7 +56,8 @@ export class LiquidityHeatmap {
   // The chart's pair (crypto only): recording follows the symbol
   private follow() {
     const sym = this._symbol();
-    const pair = sym && isCryptoSymbol(sym) ? cryptoNorm(sym) : null;
+    // (premium with live replay only: anyone else gets nothing recorded or drawn)
+    const pair = sym && isCryptoSymbol(sym) && this._canHistory() ? cryptoNorm(sym) : null;
     if (pair === this._pair) return;
     this.release();
     this._pair = pair;
