@@ -1,3 +1,4 @@
+from django.conf import settings as dj_settings
 from django.db import models
 from django.utils import timezone
 
@@ -22,6 +23,9 @@ class TraderProfile(models.Model):
     # sign-in; any other device is refused, even after signing out there. Cleared in admin to move it.
     bound_device = models.CharField(max_length=64, blank=True, default='', verbose_name='Bound device',
         help_text="With 'One device only': the device it's tied to. Clear it to let the next device that signs in take its place.")
+    # Who brought this account (a reseller, see Reseller): set when a reseller creates it in admin
+    referred_by = models.ForeignKey('Reseller', null=True, blank=True, on_delete=models.SET_NULL, related_name='accounts',
+                                    verbose_name='Brought by')
     created_at = models.DateTimeField(auto_now_add=True)
     last_login = models.DateTimeField(auto_now=True)
     # The site open in a visible tab: pinged every minute (core/presence.py); active now = the last 2 minutes
@@ -1358,3 +1362,20 @@ class PropProgram(models.Model):
 
     def __str__(self):
         return f"{self.firm} · {self.program}"
+
+
+class Reseller(models.Model):
+    """Someone who sells accounts: their admin login may only create accounts (admin → Create account),
+    each account they create is marked as brought by them, and they earn a commission on what those
+    accounts paid (the subscriptions' amounts, read as on the Earnings page)."""
+    user = models.OneToOneField(dj_settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='reseller')
+    name = models.CharField(max_length=120)
+    commission_percent = models.DecimalField(max_digits=5, decimal_places=2, default=20)
+    active = models.BooleanField(default=True, help_text="Off: their login can't create accounts any more")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name

@@ -7,7 +7,7 @@ from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
-from .models import LockedFeature, PlanSettings, Subscription, Earning
+from .models import LockedFeature, PlanSettings, Subscription, Earning, Reseller
 from .models import BacktestRun, TradeJournal, ReplaySession, SavedReplay
 from . import access
 from .models import GitHubLink, Follow, PublishedScript, Notification, TraderSource
@@ -159,6 +159,9 @@ class CreateAccountForm(forms.Form):
     max_devices = forms.IntegerField(min_value=0, max_value=50, initial=0, required=False, label="Up to how many devices",
                                      help_text="With 'Multiple devices': how many at once (0: no limit)")
 
+    referred_by = forms.ModelChoiceField(queryset=Reseller.objects.filter(active=True), required=False, label="Brought by",
+                                         help_text="A reseller who brought them (their commission counts this account)")
+
     def clean_login(self):
         v = self.cleaned_data['login']
         try:
@@ -199,10 +202,54 @@ def _extend_days_action(days):
 from .categories_admin import TraderCategoriesMixin  # noqa: E402  (student categories)
 
 
+
+# ---- Resellers: a login that may only create accounts, with a commission on what those accounts paid
+def reseller_of(user):
+    try:
+        return user.reseller if user.is_authenticated else None
+    except Reseller.DoesNotExist:
+        return None
+
+
+def reseller_summary(r):
+    """The accounts a reseller brought, what each paid (its subscriptions' amounts) and the commission"""
+    from decimal import Decimal
+    from .earnings import parse_amount
+    rate = Decimal(r.commission_percent) / 100
+    rows, total = [], Decimal(0)
+    for p in r.accounts.prefetch_related('subscriptions').order_by('-created_at'):
+        paid = sum(((parse_amount(s.amount) or (Decimal(0), ""))[0] for s in p.subscriptions.all()), Decimal(0))
+        until = max((s.ends_at for s in p.subscriptions.all()), default=None)
+        rows.append({"name": p.name, "email": p.email, "created": p.created_at, "until": until, "paid": paid, "commission": paid * rate})
+        total += paid
+    return {"mine": rows, "mine_total": total, "mine_commission": total * rate}
+
+
+@admin.register(Reseller)
+class ResellerAdmin(admin.ModelAdmin):
+    """Resellers: who they are, their commission, how many accounts they brought, what those paid and
+    the commission due. Their login: Users → their user (staff, no permissions); they set its password"""
+    list_display = ('name', 'user', 'commission_percent', 'active', 'accounts_count', 'paid_total', 'commission_total')
+    readonly_fields = ('accounts_count', 'paid_total', 'commission_total', 'created_at')
+    fields = ('name', 'user', 'commission_percent', 'active', 'accounts_count', 'paid_total', 'commission_total', 'created_at')
+
+    @admin.display(description="Accounts brought")
+    def accounts_count(self, obj):
+        return obj.accounts.count() if obj.pk else 0
+
+    @admin.display(description="They paid")
+    def paid_total(self, obj):
+        return f"{reseller_summary(obj)['mine_total']:.2f}" if obj.pk else "—"
+
+    @admin.display(description="Commission")
+    def commission_total(self, obj):
+        return f"{reseller_summary(obj)['mine_commission']:.2f}" if obj.pk else "—"
+
+
 @admin.register(TraderProfile)
 class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
-    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'came_from', 'categories_col', 'created_at', 'last_login', 'presence_dot')
-    list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'categories', 'created_at')
+    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
+    list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', 'categories', 'created_at')
     filter_horizontal = ('categories',)
     readonly_fields = ('extend_access', 'arrival_details',)
 
@@ -356,9 +403,18 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
                 path('<int:pk>/extend/<str:key>/', self.admin_site.admin_view(self.extend_view), name='core_traderprofile_extend')] + super().get_urls()
 
     def create_account(self, request):
-        """After a payment: the buyer's sign-in (email, generated password) and their subscription"""
+        """After a payment: the buyer's sign-in (email, generated password) and their subscription.
+        Admins, and resellers (their login can do only this: each account they make is theirs, and
+        the page lists the accounts they brought with their commission)"""
+        reseller = reseller_of(request.user)
+        if not request.user.is_superuser and not (reseller and reseller.active):
+            from django.core.exceptions import PermissionDenied
+            raise PermissionDenied
         ctx = {**self.admin_site.each_context(request), "title": "Create account", "opts": self.model._meta}
         form = CreateAccountForm(request.POST or None)
+        if reseller and not request.user.is_superuser:
+            form.fields.pop('referred_by', None)
+            ctx.update(reseller=reseller, **reseller_summary(reseller))
         if request.method == 'POST' and form.is_valid():
             d = form.cleaned_data
             email = d['login']
@@ -374,11 +430,14 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
                 return TemplateResponse(request, "admin/core/create_account.html", ctx)
             with transaction.atomic():
                 p = TraderProfile.objects.create(uid=uid, name=d['name'], email=email, phone=d.get('phone') or '', tier=d.get('plan') or 'pro',
+                                               referred_by=(reseller if reseller and not request.user.is_superuser else d.get('referred_by')),
                                                device_policy=d.get('device_policy') or '', max_devices=d.get('max_devices') or 0)
                 if d['months'] == -1:
                     sub = access.extend(p, days=access.UNLIMITED_DAYS, amount=d.get('amount') or '', note=d.get('note') or 'Unlimited, created from admin')
                 else:
                     sub = access.extend(p, months=d['months'], days=d.get('days') or 0, amount=d.get('amount') or '', note=d.get('note') or 'Created from admin')
+            if reseller and not request.user.is_superuser:
+                ctx.update(reseller_summary(reseller))
             ctx["created"] = {"name": p.name, "email": email, "user_id": user_id, "unlimited": d['months'] == -1, "password": password, "until": sub.ends_at, "profile_id": p.id}
             return TemplateResponse(request, "admin/core/create_account.html", ctx)
         ctx["form"] = form

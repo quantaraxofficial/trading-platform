@@ -150,3 +150,22 @@ class FailedRequestMiddleware(MiddlewareMixin):
             logging.getLogger("core.middleware").exception("FailedRequest recording failed")
         return response
 
+
+
+class ResellerOnlyMiddleware:
+    """A reseller's admin login (core.models.Reseller, not a superuser) sees only Create account: any
+    other admin page sends them there (sign-out and changing their own password stay open)"""
+    ALLOWED = ("/admin/core/traderprofile/create-account/", "/admin/logout/", "/admin/password_change/", "/admin/jsi18n/")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        p = request.path
+        u = getattr(request, "user", None)
+        if p.startswith("/admin/") and u is not None and u.is_authenticated and not u.is_superuser and not p.startswith(self.ALLOWED):
+            from .models import Reseller
+            if Reseller.objects.filter(user=u).exists():
+                from django.shortcuts import redirect
+                return redirect("/admin/core/traderprofile/create-account/")
+        return self.get_response(request)

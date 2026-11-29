@@ -68,6 +68,7 @@ MIDDLEWARE = [
     'csp.middleware.CSPMiddleware', # Content Security Policy
     'core.middleware.FailedRequestMiddleware', # Records failed /api/users/* requests for the admin
     'core.traffic.TrafficMiddleware',  # Requests per minute and their time (Django Admin → Site analytics)
+    'core.middleware.ResellerOnlyMiddleware',  # a reseller's admin login sees only Create account
 ]
 
 # Configure Authentication Backends to use Axes

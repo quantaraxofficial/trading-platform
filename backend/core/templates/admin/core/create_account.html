@@ -22,7 +22,7 @@
 {% if created.user_id %}User ID: {{ created.user_id }}{% else %}Email: {{ created.email }}{% endif %}
 Password: {{ created.password }}
 Valid until: {% if created.unlimited %}unlimited{% else %}{{ created.until|date:"j M Y" }}{% endif %}</textarea></p>
-    <p><a class="button" href="{% url 'admin:core_traderprofile_change' created.profile_id %}">Open the profile</a>
+    <p>{% if not reseller %}<a class="button" href="{% url 'admin:core_traderprofile_change' created.profile_id %}">Open the profile</a>{% endif %}
        <a class="button" href="{% url 'admin:core_traderprofile_create_account' %}">Create another</a></p>
   {% else %}
     <h1>Create account</h1>
@@ -41,6 +41,20 @@ Valid until: {% if created.unlimited %}unlimited{% else %}{{ created.until|date:
       </fieldset>
       <div class="submit-row"><input type="submit" class="default" value="Create account"></div>
     </form>
+  {% endif %}
+  {% if reseller %}
+    <h2 style="margin-top:28px">Accounts you brought · {{ reseller.name }}</h2>
+    <p>Your commission: {{ reseller.commission_percent|floatformat:"-2" }}% of what they paid.
+       Total paid <b>{{ mine_total|floatformat:2 }}</b> · your commission <b>{{ mine_commission|floatformat:2 }}</b></p>
+    <table style="width:100%">
+      <thead><tr><th>Name</th><th>Sign-in</th><th>Created</th><th>Access until</th><th>Paid</th><th>Commission</th></tr></thead>
+      <tbody>
+      {% for a in mine %}
+        <tr><td>{{ a.name }}</td><td>{{ a.email }}</td><td>{{ a.created|date:"d M Y" }}</td><td>{{ a.until|date:"d M Y"|default:"—" }}</td>
+            <td>{{ a.paid|floatformat:2 }}</td><td>{{ a.commission|floatformat:2 }}</td></tr>
+      {% empty %}<tr><td colspan="6">No accounts yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
   {% endif %}
 </div>
 {% endblock %}
