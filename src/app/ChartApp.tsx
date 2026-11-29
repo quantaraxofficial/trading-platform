@@ -236,6 +236,8 @@ function AppLayout() {
       setRightPanel(true);
     };
     window.addEventListener("tv:open-sidebar-panel", open);
+    // (/chart?chats=1: the unread-messages toast from another page opens the Chats panel)
+    if (new URLSearchParams(window.location.search).get("chats") === "1") setTimeout(() => open(new CustomEvent("x", { detail: "chats" })), 0);
     return () => window.removeEventListener("tv:open-sidebar-panel", open);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

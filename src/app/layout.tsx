@@ -31,6 +31,7 @@ import PresencePing from "./components/PresencePing";
 import SiteThemeVars from "./components/SiteThemeVars";
 import FeatureTour from "./components/FeatureTour";
 import WeeklyRecapToast from "./components/WeeklyRecapToast";
+import UnreadChatsToast from "./components/UnreadChatsToast";
 
 export default function RootLayout({
   children,
@@ -61,6 +62,7 @@ export default function RootLayout({
           <DeviceLimitDialog />
           {/* the weekly recap of their trades: a toast on any page, once a week (lib/weeklyRecap) */}
           <WeeklyRecapToast />
+          <UnreadChatsToast />
           <PaperTradingProvider>
             <AlertsProvider>
               {children}
