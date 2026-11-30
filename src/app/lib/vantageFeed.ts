@@ -43,8 +43,8 @@ export function vantageInterval(interval: string): Spec | null {
   if (!(n > 0)) return null;
   if (m[2] === "s" || m[2] === "min" || m[2] === "h") {
     const secs = n * (m[2] === "s" ? 1 : m[2] === "min" ? 60 : 3600);
-    // (15 s / 45 s come from the 15-second bars the server keeps too)
-    return secs % 15 === 0 && secs <= 86400 ? { kind: "intraday", n: secs } : null;
+    // (15 s / 45 s come from the 15-second bars the server keeps too, other seconds from its 1-second bars)
+    return secs <= 86400 ? { kind: "intraday", n: secs } : null;
   }
   return { kind: m[2] as Spec["kind"], n };
 }

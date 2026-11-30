@@ -1,4 +1,6 @@
 import { isCryptoSymbol } from "./cryptoSymbols";
+import { isVantageSymbol } from "./vantageFeed";
+import { hasExtras } from "@/lib/access";
 // Chart intervals as the app writes them ("30s", "15min", "4h", "1day", "2week", "3month", "10r",
 // "100t"), with TradingView's names for them ("15 minutes", "15m"), their length, the interval
 // menu's standard sections and the user's custom intervals (TradingView's "Add custom interval").
@@ -96,7 +98,8 @@ export function sectionOf(v: string): SectionId | null {
 // (30- and 15-second bars: 15s, 30s, 45s); there is no tick-by-tick feed, so tick and range bars
 // and the other second intervals can't be built.
 // The chart's symbol (ChartApp sets it): our crypto pairs have every second stored, so any number of
-// seconds (1s, 5s, 10s…) builds for them; the rest have 15- and 30-second bars only
+// seconds (1s, 5s, 10s…) builds for them; so do our own feed's symbols (gold, forex, NSE: their 1-second
+// bars, Vantage's own) for premium with live replay; the rest have 15- and 30-second bars only
 let chartSymbol = "";
 export function setIntervalSymbol(symbol: string) { chartSymbol = symbol || ""; }
 
@@ -104,14 +107,18 @@ export function isIntervalAvailable(v: string): boolean {
   const p = parseInterval(v);
   if (!p) return false;
   if (p.unit === "t" || p.unit === "r") return false;
-  if (p.unit === "s") return isCryptoSymbol(chartSymbol) ? p.n >= 1 && p.n <= 3600 : p.n === 15 || p.n === 30 || p.n === 45;
+  if (p.unit === "s") {
+    if (isCryptoSymbol(chartSymbol) || (isVantageSymbol(chartSymbol) && hasExtras())) return p.n >= 1 && p.n <= 3600;
+    return p.n === 15 || p.n === 30 || p.n === 45;
+  }
   return true;
 }
 
 // ---------------------------------------------------------------- custom intervals
 
 // The "Add custom interval" dialog's types and their largest values (TradingView's limits)
-export const CUSTOM_TYPES: { id: "min" | "h" | "day" | "week" | "month" | "r"; label: string; max: number }[] = [
+export const CUSTOM_TYPES: { id: "s" | "min" | "h" | "day" | "week" | "month" | "r"; label: string; max: number }[] = [
+  { id: "s", label: "seconds", max: 59 },
   { id: "min", label: "minutes", max: 1440 },
   { id: "h", label: "hours", max: 24 },
   { id: "day", label: "days", max: 365 },

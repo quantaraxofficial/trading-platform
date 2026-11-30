@@ -104,8 +104,8 @@ def parse_interval(interval: str):
         return None
     if unit in ("s", "min", "h"):
         secs = n * {"s": 1, "min": 60, "h": 3600}[unit]
-        # Built from 30-second bars, or 15-second ones for 15 s / 45 s: other lengths can't be made
-        if secs % 15 or secs > 86400:
+        # Built from 30-second bars, 15-second ones for 15 s / 45 s, 1-second ones for the rest (1 s, 3 s, 7 s…)
+        if secs > 86400:
             return None
         return ("intraday", secs)
     return (unit, n)
@@ -160,26 +160,27 @@ def bucket_of(kind: str, n: int, t_ms: int, symbol: str = "") -> int:
 
 def _table(kind: str, n: int) -> str:
     """The stored bars a timeframe is built from"""
-    return "tick_bars_15s" if kind == "intraday" and n % 30 else "tick_bars"
+    if kind != "intraday" or n % 30 == 0:
+        return "tick_bars"
+    return "tick_bars_15s" if n % 15 == 0 else "tick_bars_1s"
 
 
-_bars15_ready = False
+_tables_ready: set = set()
 
 
-def _ensure_bars15(ch) -> None:
-    """The 15-second bars' table (made the first time it's needed), like tick_bars"""
-    global _bars15_ready
-    if _bars15_ready:
+def _ensure_bars(ch, table: str) -> None:
+    """The 15- or 1-second bars' table (made the first time it's needed), like tick_bars"""
+    if table == "tick_bars" or table in _tables_ready:
         return
     from pipeline.config import CONFIG
-    sql = (f"CREATE TABLE IF NOT EXISTS {_db()}.tick_bars_15s ("
+    sql = (f"CREATE TABLE IF NOT EXISTS {_db()}.{table} ("
            " symbol LowCardinality(String), ts DateTime64(3, 'UTC') CODEC(Delta, ZSTD(3)),"
            " open Float64, high Float64, low Float64, close Float64, ticks UInt32)"
            " ENGINE = ReplacingMergeTree() ORDER BY (symbol, ts)"
            f" TTL toDateTime(ts) + toIntervalDay({CONFIG.DATA_TTL_DAYS}) SETTINGS index_granularity = 8192")
     r = ch._session.post(f"{ch._base}/", params={"database": _db()}, data=sql.encode(), timeout=30)
     r.raise_for_status()
-    _bars15_ready = True
+    _tables_ready.add(table)
 
 
 def _ensure_ticks(ch) -> None:
@@ -273,8 +274,7 @@ def query_bars(symbol: str, kind: str, n: int, end: int | None, start: int | Non
         f"ORDER BY k DESC LIMIT {limit} FORMAT JSONCompact"
     )
     ch = _ch()
-    if _table(kind, n) == "tick_bars_15s":
-        _ensure_bars15(ch)
+    _ensure_bars(ch, _table(kind, n))
     r = ch._session.post(f"{ch._base}/", params={"database": _db()}, data=sql.encode(), timeout=20)
     r.raise_for_status()
     rows = json.loads(r.text)["data"]
@@ -285,7 +285,7 @@ def query_bars(symbol: str, kind: str, n: int, end: int | None, start: int | Non
 def _with_live(symbol: str, kind: str, n: int, bars: list) -> list:
     live = LIVE.get(symbol)
     # (the open 15-second bar for timeframes built from 15-second bars)
-    open_bar = live and live.get("bar15" if _table(kind, n) == "tick_bars_15s" else "bar")
+    open_bar = live and live.get({"tick_bars_15s": "bar15", "tick_bars_1s": "bar1"}.get(_table(kind, n), "bar"))
     if not open_bar:
         return bars
     t, o, h, l, c, cnt = open_bar
@@ -394,7 +394,8 @@ def ingest(request):
     GET ?symbol=[&res=15] -> {"last_ts": ms of the newest stored 30-second (15-second) bar}
     (where to resume from).
     POST {"symbol", "ticks": [[t_ms, bid, ask], …], "bar": [t_ms, o, h, l, c, n] (open bar),
-          "closed": [[t_ms, o, h, l, c, n], …], "bar15", "closed15" (the same for 15-second bars)}
+          "closed": [[t_ms, o, h, l, c, n], …], "bar15", "closed15", "bar1", "closed1" (the same for 15- and
+          1-second bars)}
     -> closed bars to ClickHouse, ticks to the charts and to the raw ticks' table.
     POST {"symbol", "ticks", "backfill": true} -> past ticks to the raw ticks' table only."""
     if not _authorized(request):
@@ -404,10 +405,8 @@ def ingest(request):
         if not SYMBOL_RE.match(sym):
             return Response({"error": "bad symbol"}, status=status.HTTP_400_BAD_REQUEST)
         ch = _ch()
-        table = "tick_bars"
-        if request.query_params.get("res") == "15":
-            _ensure_bars15(ch)
-            table = "tick_bars_15s"
+        table = {"15": "tick_bars_15s", "1": "tick_bars_1s"}.get(request.query_params.get("res") or "", "tick_bars")
+        _ensure_bars(ch, table)
         rows = ch.query(f"SELECT toUnixTimestamp64Milli(max(ts)) AS t FROM {_db()}.{table} WHERE symbol = '{sym}'")
         return Response({"last_ts": int(rows[0]["t"]) if rows and rows[0].get("t") not in (None, "") else 0})
 
@@ -421,23 +420,24 @@ def ingest(request):
         bar = _bar(d["bar"]) if d.get("bar") else None
         closed15 = [_bar(r) for r in (d.get("closed15") or [])[:MAX_CLOSED_PER_POST]]
         bar15 = _bar(d["bar15"]) if d.get("bar15") else None
+        closed1 = [_bar(r) for r in (d.get("closed1") or [])[:MAX_CLOSED_PER_POST]]
+        bar1 = _bar(d["bar1"]) if d.get("bar1") else None
     except (TypeError, ValueError, KeyError):
         return Response({"error": "bad payload"}, status=status.HTTP_400_BAD_REQUEST)
 
-    for table, rows in (("tick_bars", closed), ("tick_bars_15s", closed15)):
+    for table, rows in (("tick_bars", closed), ("tick_bars_15s", closed15), ("tick_bars_1s", closed1)):
         if not rows:
             continue
         body = "\n".join(f"{sym}\t{t / 1000:.3f}\t{o}\t{h}\t{l}\t{c}\t{n}" for t, o, h, l, c, n in rows) + "\n"
         ch = _ch()
-        if table == "tick_bars_15s":
-            _ensure_bars15(ch)
+        _ensure_bars(ch, table)
         r = ch._session.post(f"{ch._base}/", params={"database": _db(), "query": f"INSERT INTO {_db()}.{table} FORMAT TabSeparated"},
                              data=body.encode(), timeout=30)
         if r.status_code // 100 != 2:
             return Response({"error": "store failed"}, status=status.HTTP_502_BAD_GATEWAY)
         _cache.clear()
 
-    # A backfill of past ticks (pipeline/tick_backfill.py): stored, not sent to the charts as live
+    # A backfill of past ticks or 1-second bars (pipeline/tick_backfill.py): stored, not sent to the charts as live
     if d.get("backfill"):
         _store_ticks(sym, ticks, force=True)
         return Response({"ok": True, "ticks_stored": len(ticks)})
@@ -451,6 +451,8 @@ def ingest(request):
             live["bar"] = bar
         if bar15:
             live["bar15"] = bar15
+        if bar1:
+            live["bar1"] = bar1
         if ticks:
             t, bid, ask = ticks[-1]
             live.update(t=t, bid=bid, ask=ask)

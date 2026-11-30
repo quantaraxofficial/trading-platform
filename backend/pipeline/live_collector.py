@@ -76,6 +76,7 @@ class Feed:
         self.s.headers["X-Ingest-Token"] = token
         self.b30 = Bars(BAR_MS)
         self.b15 = Bars(BAR15_MS)
+        self.b1 = Bars(1000)                          # (any seconds chart: 1 s, 3 s, 7 s…)
         self.ticks: list = []
         self.last_post = 0.0
 
@@ -84,7 +85,7 @@ class Feed:
         return self.b30.closed
 
     def pending(self) -> int:
-        return len(self.b30.closed) + len(self.b15.closed)
+        return len(self.b30.closed) + len(self.b15.closed) + len(self.b1.closed)
 
     def last_stored_ms(self, res: int = 30) -> int:
         r = self.s.get(self.url, params={"symbol": self.symbol, "res": res}, timeout=15)
@@ -95,6 +96,7 @@ class Feed:
         if bid <= 0:
             return
         self.b15.add(t_ms, bid)
+        self.b1.add(t_ms, bid)
         if self.b30.add(t_ms, bid):
             self.ticks.append([t_ms, bid, ask])
 
@@ -103,8 +105,9 @@ class Feed:
             return
         closed = list(self.b30.closed)[:10000]
         closed15 = list(self.b15.closed)[:10000]
+        closed1 = list(self.b1.closed)[:10000]
         body = {"symbol": self.symbol, "ticks": self.ticks[-5000:], "bar": self.b30.bar, "closed": closed,
-                "bar15": self.b15.bar, "closed15": closed15}
+                "bar15": self.b15.bar, "closed15": closed15, "bar1": self.b1.bar, "closed1": closed1}
         try:
             r = self.s.post(self.url, json=body, timeout=10)
             if r.status_code == 403:
@@ -114,6 +117,8 @@ class Feed:
                 self.b30.closed.popleft()
             for _ in closed15:
                 self.b15.closed.popleft()
+            for _ in closed1:
+                self.b1.closed.popleft()
         except requests.RequestException as e:
             log.warning("post failed (%s); %d finished bars kept for the next try", e, self.pending())
         self.ticks = []                               # live ticks are only worth sending now
@@ -143,10 +148,12 @@ def catch_up(mt5, s: Stream) -> None:
     last30 = max(feed.last_stored_ms(30), floor)
     last15 = max(feed.last_stored_ms(15), floor)
     start_utc = min(last30, last15)
+    # (the 1-second bars: the same window at most; their history is the backfill's, tick_backfill --bars1s)
+    last1 = max(feed.last_stored_ms(1), start_utc)
     frm = datetime.fromtimestamp(start_utc / 1000, timezone.utc) + timedelta(hours=off)
     ticks = mt5.copy_ticks_range(s.broker, frm, now_srv + timedelta(minutes=5), mt5.COPY_TICKS_ALL)
     if ticks is not None and len(ticks):
-        for bars_of, since in ((feed.b30, last30), (feed.b15, last15)):
+        for bars_of, since in ((feed.b30, last30), (feed.b15, last15), (feed.b1, last1)):
             bars = [b for b in bars_from_ticks(ticks, off, bars_of.bar_ms) if b[0] >= since // bars_of.bar_ms * bars_of.bar_ms]
             if bars:
                 bars_of.bar = list(bars[-1])
