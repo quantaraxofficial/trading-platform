@@ -37,6 +37,11 @@ from rest_framework.response import Response
 
 NY = ZoneInfo("America/New_York")
 SERVER_SHIFT = 7 * 3600          # Vantage server clock = New York + 7 h
+# NSE indices (Angel One, pipeline/marketdata/angel_one.py) keep India's clock instead, shifted so their
+# day starts at the 09:15 IST open: intraday bars from 09:15 (09:15, 10:15… as on TradingView), daily
+# bars on the IST date
+IST_SYMBOLS = {"NIFTY50", "BANKNIFTY", "FINNIFTY"}
+NSE_SHIFT = 19800 - (9 * 3600 + 15 * 60)
 SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9._-]{0,23}$")
 INTERVAL_RE = re.compile(r"^(\d{1,4})(s|min|h|day|week|month)$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}( \d{2}:\d{2}(:\d{2})?)?$")
@@ -81,8 +86,10 @@ def _db() -> str:
 
 # ------------------------------------------------------------------ bar boundaries
 
-def _server_secs(utc_s: float) -> int:
-    """UTC seconds -> seconds on Vantage's server clock (New York + 7 h)"""
+def _server_secs(utc_s: float, symbol: str = "") -> int:
+    """UTC seconds -> seconds on Vantage's server clock (New York + 7 h), or the NSE clock"""
+    if symbol in IST_SYMBOLS:
+        return int(utc_s + NSE_SHIFT)
     off = datetime.fromtimestamp(utc_s, NY).utcoffset().total_seconds()
     return int(utc_s + SERVER_SHIFT + off)
 
@@ -133,10 +140,10 @@ def _bucket_sql(kind: str, n: int) -> str:
     return f"toUnixTimestamp(toDateTime({date}, 'UTC'))"
 
 
-def bucket_of(kind: str, n: int, t_ms: int) -> int:
+def bucket_of(kind: str, n: int, t_ms: int, symbol: str = "") -> int:
     """The same label in Python, for the live bar"""
     u = t_ms // 1000
-    s = _server_secs(u)
+    s = _server_secs(u, symbol)
     if kind == "intraday" and in_blocks(n):
         return (s // BLOCK * BLOCK + (s % BLOCK) // n * n) - (s - u)
     if kind == "intraday":
@@ -235,6 +242,13 @@ def _parse_dt(value: str, end: bool) -> int | None:
 
 # ------------------------------------------------------------------ candles
 
+def _clock_sql(symbol: str) -> str:
+    """_server_secs in ClickHouse, given ts and u (its UTC seconds)"""
+    if symbol in IST_SYMBOLS:
+        return f"u + {NSE_SHIFT}"
+    return f"u + {SERVER_SHIFT} + timeZoneOffset(toTimeZone(ts, 'America/New_York'))"
+
+
 def query_bars(symbol: str, kind: str, n: int, end: int | None, start: int | None, limit: int) -> list:
     span = _span(kind, n)
     where = [f"symbol = '{symbol}'"]
@@ -253,7 +267,7 @@ def query_bars(symbol: str, kind: str, n: int, end: int | None, start: int | Non
         "SELECT k, argMin(open, ts) AS o, max(high) AS h, min(low) AS l, argMax(close, ts) AS c, "
         "sum(ticks) AS v FROM ("
         f"SELECT ts, open, high, low, close, ticks, toUnixTimestamp(ts) AS u, "
-        f"u + {SERVER_SHIFT} + timeZoneOffset(toTimeZone(ts, 'America/New_York')) AS s, "
+        f"{_clock_sql(symbol)} AS s, "
         f"{_bucket_sql(kind, n)} AS k FROM {_db()}.{_table(kind, n)} WHERE {' AND '.join(where)}"
         f") GROUP BY k {'HAVING ' + ' AND '.join(having) if having else ''} "
         f"ORDER BY k DESC LIMIT {limit} FORMAT JSONCompact"
@@ -275,7 +289,7 @@ def _with_live(symbol: str, kind: str, n: int, bars: list) -> list:
     if not open_bar:
         return bars
     t, o, h, l, c, cnt = open_bar
-    k = bucket_of(kind, n, t)
+    k = bucket_of(kind, n, t, symbol)
     if bars and bars[-1][0] == k:
         last = bars[-1]
         bars[-1] = [k, last[1], max(last[2], h), min(last[3], l), c, last[5] + cnt]

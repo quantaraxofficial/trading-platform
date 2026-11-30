@@ -910,7 +910,7 @@ export default function ChartContainer({
       const last = replayLive ? shown![shown!.length - 1] : data[data.length - 1];
       if (!last) { if (countdownRef.current) setCountdown(null); return; }
       // (the short bar before a 4-hour boundary — 45m's last of each four hours — ends there: lib/barBlocks)
-      const barEnd = (isVantageSymbol(symbolRef.current) ? vantageBarEnd(intervalRef.current, last.time) : null)
+      const barEnd = (isVantageSymbol(symbolRef.current) ? vantageBarEnd(intervalRef.current, last.time, symbolRef.current) : null)
         ?? blockBarEnd(intervalRef.current, last.time) ?? last.time + Math.floor(getIntervalMs(intervalRef.current) / 1000);
       const remain = Math.floor(barEnd - (replayLive ? (window as any).__replayNow : toChartTime(symbolRef.current, Date.now())));
       const y = series.priceToCoordinate(last.close);
@@ -2992,7 +2992,7 @@ export default function ChartContainer({
       const buy = (b: any) => (typeof d.buy === 'number' && typeof b.buyVolume === 'number' ? { buyVolume: b.buyVolume + d.buy } : {});
       // Our own feed's bars (Vantage) start on its own boundaries (17:00 New York sessions), so the
       // bar a tick belongs to is computed, not stepped
-      const start = d.source === 'vantage' ? vantageBarTime(intervalRef.current, d.time)
+      const start = d.source === 'vantage' ? vantageBarTime(intervalRef.current, d.time, symbolRef.current)
         : d.source === 'binance' ? cryptoBarTime(intervalRef.current, d.time) : null;
       // (45m and the like: the bar before a 4-hour boundary is short, the next starts on it: lib/barBlocks)
       const end = blockBarEnd(intervalRef.current, last.time) ?? last.time + step;
@@ -5610,7 +5610,7 @@ function titleBaseClose(bars: { time: number; close: number }[], symbol: string,
   const n = bars.length;
   if (n < 2) return null;
   if (/day|week|month/.test(interval)) return bars[n - 2].close;
-  const dayOf = (t: number) => (isVantageSymbol(symbol) ? vantageBarTime("1day", t * 1000) : null) ?? Math.floor(t / 86400) * 86400;
+  const dayOf = (t: number) => (isVantageSymbol(symbol) ? vantageBarTime("1day", t * 1000, symbol) : null) ?? Math.floor(t / 86400) * 86400;
   const today = dayOf(bars[n - 1].time);
   for (let i = n - 2; i >= 0; i--) if (dayOf(bars[i].time) !== today) return bars[i].close;
   return null;

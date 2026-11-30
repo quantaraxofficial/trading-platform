@@ -8,13 +8,15 @@
 
 import { BACKEND_URL } from "@/lib/backend";
 import { engine } from "../trading/store";
+import { isNseSymbol, NSE_SHIFT, nseMarketOpen } from "./nseSymbols";
 
 // Gold and the forex pairs whose full history is stored (pipeline/start_backfill.ps1) and which the
 // live collector streams (pipeline/start_live_collector.ps1). A pair joins this list only once its
 // backfill is done: before that its charts would show just the collector's last few days.
 // Still to join when their backfill finishes: NZDUSD, EURJPY, GBPJPY, EURGBP, AUDJPY, USDINR,
 // USDMXN, EURAUD. NEXT_PUBLIC_VANTAGE_SYMBOLS, when set at build time, replaces the list.
-const DEFAULT_VANTAGE_SYMBOLS = "XAUUSD,XAGUSD,EURUSD,GBPUSD,USDJPY,USDCHF,USDCAD,AUDUSD";
+// (NIFTY50, BANKNIFTY: NSE indices from Angel One, on India's clock: lib/nseSymbols)
+const DEFAULT_VANTAGE_SYMBOLS = "XAUUSD,XAGUSD,EURUSD,GBPUSD,USDJPY,USDCHF,USDCAD,AUDUSD,NIFTY50,BANKNIFTY";
 export const VANTAGE_SYMBOLS = new Set(
   (process.env.NEXT_PUBLIC_VANTAGE_SYMBOLS || DEFAULT_VANTAGE_SYMBOLS).split(",").map(s => s.trim().toUpperCase()).filter(Boolean),
 );
@@ -67,6 +69,10 @@ function nyOffset(utcS: number): number {
   return off;
 }
 
+// A moment (UTC s) on the symbol's bar clock: Vantage's server clock (New York + 7 h), or India's
+// shifted to the 09:15 open for NSE indices
+const clock = (u: number, symbol?: string) => (symbol && isNseSymbol(symbol) ? u + NSE_SHIFT : u + 7 * 3600 + nyOffset(u));
+
 // Intraday bars shorter than 4 hours that don't fit evenly into 4 hours (45m, 50m, 70m…) restart at each
 // 4-hour bar's start, as the backend builds them (core/market.py): five 45-minute bars, then a
 // 15-minute one, so none crosses a 4-hour candle's edge
@@ -76,29 +82,32 @@ const inBlocks = (n: number) => n <= 7200 && BLOCK % n !== 0;
 
 // When the bar starting at `barTime` (unix s) ends: its length, or sooner for the short last bar
 // before a 4-hour boundary
-export function vantageBarEnd(interval: string, barTime: number): number | null {
+export function vantageBarEnd(interval: string, barTime: number, symbol?: string): number | null {
   const spec = vantageInterval(interval);
   if (!spec || spec.kind !== "intraday") return null;
   const { n } = spec;
   if (!inBlocks(n)) return barTime + n;
-  const s = barTime + 7 * 3600 + nyOffset(barTime);
+  const s = clock(barTime, symbol);
   return Math.min(barTime + n, barTime + (BLOCK - (s % BLOCK)));
 }
 
 // When a bar really starts (unix s). Day, week and month bars are labelled with the server's date
 // (00:00 UTC) but start at the server's midnight: 17:00 New York the evening before (21:00 / 22:00
 // UTC). Intraday labels are their real start already. null: not a Vantage interval
-export function vantageBarStart(interval: string, barTime: number): number | null {
+export function vantageBarStart(interval: string, barTime: number, symbol?: string): number | null {
   const spec = vantageInterval(interval);
   if (!spec) return null;
   if (spec.kind === "intraday") return barTime;
+  if (symbol && isNseSymbol(symbol)) return barTime - NSE_SHIFT;      // (09:15 IST)
   const guess = barTime - 2 * 3600;
   return barTime - 7 * 3600 - nyOffset(guess);
 }
 
 // Whether Vantage's gold is trading at a moment: on its server clock (New York + 7 h) Monday 01:00 to
 // Friday 23:57, closed each day 23:57 → 01:00 (its daily break) and from Friday 23:57 to Monday 01:00
-export function vantageMarketOpen(tMs: number): boolean {
+// (NSE indices: their own session, lib/nseSymbols)
+export function vantageMarketOpen(tMs: number, symbol?: string): boolean {
+  if (symbol && isNseSymbol(symbol)) return nseMarketOpen(tMs);
   const u = Math.floor(tMs / 1000);
   const s = u + 7 * 3600 + nyOffset(u);
   const day = new Date(s * 1000).getUTCDay();        // the server clock's weekday (0 = Sunday)
@@ -108,11 +117,11 @@ export function vantageMarketOpen(tMs: number): boolean {
 }
 
 // The time (unix s) of the bar a moment belongs to: the same rule the backend uses
-export function vantageBarTime(interval: string, tMs: number): number | null {
+export function vantageBarTime(interval: string, tMs: number, symbol?: string): number | null {
   const spec = vantageInterval(interval);
   if (!spec) return null;
   const u = Math.floor(tMs / 1000);
-  const s = u + 7 * 3600 + nyOffset(u);
+  const s = clock(u, symbol);
   const { kind, n } = spec;
   // (a length that doesn't fit evenly into 4 hours, 45m say, restarts at each 4-hour boundary)
   if (kind === "intraday" && inBlocks(n)) return Math.floor(s / BLOCK) * BLOCK + Math.floor((s % BLOCK) / n) * n - (s - u);

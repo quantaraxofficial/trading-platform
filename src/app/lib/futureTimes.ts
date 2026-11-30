@@ -12,7 +12,7 @@ const nyHourFmt = typeof Intl !== "undefined"
 
 // Is the market trading at this moment (unix s)?
 function trading(symbol: string, cls: string, t: number): boolean {
-  if (isVantageSymbol(symbol)) return vantageMarketOpen(t * 1000);
+  if (isVantageSymbol(symbol)) return vantageMarketOpen(t * 1000, symbol);
   if (cls === "crypto") return true;
   if (cls === "stocks") {
     if (!nyHourFmt) return true;
@@ -58,7 +58,7 @@ export function futureTimes(symbol: string, interval: string, last: number, barS
   let t = last + barSec;
   let lastLabel = last;
   for (let guard = 0; out.length < count && guard < count * 200; guard++) {
-    const label = vantage ? (vantageBarTime(interval, t * 1000) ?? t) : t;
+    const label = vantage ? (vantageBarTime(interval, t * 1000, symbol) ?? t) : t;
     if (label > lastLabel && (trading(symbol, cls, t) || trading(symbol, cls, t + barSec / 2) || trading(symbol, cls, t + barSec - 60))) {
       out.push(label);
       lastLabel = label;

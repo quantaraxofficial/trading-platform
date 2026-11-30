@@ -7,12 +7,12 @@
 import { isVantageSymbol, vantageBarEnd, vantageBarStart } from "./vantageFeed";
 
 export function barStart(symbol: string, interval: string, time: number): number {
-  return (isVantageSymbol(symbol) ? vantageBarStart(interval, time) : null) ?? time;
+  return (isVantageSymbol(symbol) ? vantageBarStart(interval, time, symbol) : null) ?? time;
 }
 
 export function barEnd(data: { time: number }[], i: number, symbol: string, interval: string, sec: number): number {
   const start = barStart(symbol, interval, data[i].time);
-  const own = (isVantageSymbol(symbol) ? vantageBarEnd(interval, data[i].time) : null) ?? start + sec;
+  const own = (isVantageSymbol(symbol) ? vantageBarEnd(interval, data[i].time, symbol) : null) ?? start + sec;
   const next = data[i + 1];
   return next ? Math.min(own, barStart(symbol, interval, next.time)) : own;
 }

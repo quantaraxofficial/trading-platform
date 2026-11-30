@@ -9,6 +9,7 @@ import { rememberFromQuote } from "../../utils/symbolInfo";
 import { performance, seasonals, technicalRating, type DailyBar, type SeasonalYear, type TechnicalRating } from "./analytics";
 import { feedTimeToUnix } from "../../utils/feedTime";
 import { fetchVantageCandles, isVantageSymbol, vantageMarketOpen, watchVantageSymbols } from "../../lib/vantageFeed";
+import { NSE_INDICES } from "../../lib/nseSymbols";
 import { fetchCryptoCandles, isCryptoSymbol, watchCryptoSymbols } from "../../lib/cryptoFeed";
 import { CRYPTO_PAIRS } from "../../lib/cryptoSymbols";
 
@@ -58,7 +59,7 @@ export function parseQuote(sym: string, d: any): Quote | null {
     week52: d.fifty_two_week && num(d.fifty_two_week.low) !== undefined ? { low: num(d.fifty_two_week.low)!, high: num(d.fifty_two_week.high)! } : undefined,
     lastUpdate: num(d.last_quote_at) ?? num(d.timestamp),
     // (our own gold, Vantage's: open by Vantage's hours, not the general forex ones)
-    isMarketOpen: isVantageSymbol(sym) ? vantageMarketOpen(Date.now()) : isCryptoSymbol(sym) ? true : d.exchange === "Forex" ? forexOpenNow() : !!d.is_market_open,
+    isMarketOpen: isVantageSymbol(sym) ? vantageMarketOpen(Date.now(), sym) : isCryptoSymbol(sym) ? true : d.exchange === "Forex" ? forexOpenNow() : !!d.is_market_open,
   };
 }
 
@@ -103,6 +104,7 @@ export async function fetchQuote(sym: string): Promise<Quote | null> {
 // the last minute with prices)
 async function vantageQuote(sym: string, meta: any): Promise<Quote | null> {
   const crypto = isCryptoSymbol(sym);
+  const nse = NSE_INDICES.find(i => i.symbol === sym.toUpperCase().replace(/[^A-Z0-9]/g, ""));
   const candles = crypto ? fetchCryptoCandles : fetchVantageCandles;
   const days = await candles(sym, "1day");
   if (!days || !days.length) return meta ? parseQuote(sym, meta) : null;
@@ -114,8 +116,8 @@ async function vantageQuote(sym: string, meta: any): Promise<Quote | null> {
   const year = days.slice(-260);
   const base = meta ? parseQuote(sym, meta) : null;
   return {
-    symbol: base?.symbol || sym, name: base?.name || (crypto ? CRYPTO_PAIRS.find(p => p.symbol === sym.toUpperCase())?.name : undefined) || sym,
-    exchange: base?.exchange || (crypto ? "Binance" : ""), currency: base?.currency || (crypto ? "USDT" : "USD"),
+    symbol: base?.symbol || sym, name: base?.name || (crypto ? CRYPTO_PAIRS.find(p => p.symbol === sym.toUpperCase())?.name : nse?.name) || sym,
+    exchange: base?.exchange || (crypto ? "Binance" : nse ? "NSE" : ""), currency: base?.currency || (crypto ? "USDT" : nse ? "INR" : "USD"),
     close,
     change: prev ? close - prev.close : 0,
     percentChange: prev && prev.close ? ((close - prev.close) / prev.close) * 100 : 0,
@@ -123,7 +125,7 @@ async function vantageQuote(sym: string, meta: any): Promise<Quote | null> {
     volume: day.volume, averageVolume: base?.averageVolume,
     week52: { low: Math.min(...year.map(b => b.low)), high: Math.max(...year.map(b => b.high)) },
     lastUpdate: lastMin ? lastMin.time + 60 : base?.lastUpdate,
-    isMarketOpen: crypto || vantageMarketOpen(Date.now()),
+    isMarketOpen: crypto || vantageMarketOpen(Date.now(), sym),
   };
 }
 

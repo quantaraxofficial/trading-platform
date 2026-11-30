@@ -20,3 +20,20 @@ class BarBlockTests(SimpleTestCase):
                          [False, False, True, True, False, True, False, False, False])
         # the ones that fit, and 3h, keep counting from the day's start
         self.assertEqual([(t - H4) // 60 for t in self.labels(1800, 61)], [0, 30, 60])
+
+
+class NseClockTests(SimpleTestCase):
+    """NSE indices count their bars from the 09:15 IST open, and their days are IST dates"""
+    OPEN = 1764647100   # Tue 2 Dec 2025, 09:15 IST (03:45 UTC)
+
+    def test_hours_from_the_open(self):
+        labels = sorted({bucket_of("intraday", 3600, (self.OPEN + m * 60) * 1000, "NIFTY50") for m in range(375)})
+        self.assertEqual([(t - self.OPEN) // 60 for t in labels], [0, 60, 120, 180, 240, 300, 360])
+
+    def test_day_is_the_ist_date(self):
+        day = 1764633600   # 2 Dec 2025 00:00 UTC
+        for m in (0, 374):
+            self.assertEqual(bucket_of("day", 1, (self.OPEN + m * 60) * 1000, "BANKNIFTY"), day)
+
+    def test_other_symbols_unchanged(self):
+        self.assertEqual(bucket_of("intraday", 3600, self.OPEN * 1000), bucket_of("intraday", 3600, self.OPEN * 1000, "XAUUSD"))
