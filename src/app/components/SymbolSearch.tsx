@@ -33,6 +33,8 @@ const SYMBOLS: SymbolItem[] = [
 // the starting list, all of them under Crypto and when searched for
 // NSE indices, live from Angel One into our own store (lib/nseSymbols): premium with live replay
 const NSE_ITEMS: SymbolItem[] = NSE_INDICES.map(i => ({ symbol: i.symbol, name: i.name, type: "index", exchange: "NSE", color: "#1d4ed8" }));
+// Gold's Dukascopy prices, a chart of their own beside our Vantage gold (premium with live replay)
+const DUKAS_ITEMS: SymbolItem[] = [{ symbol: "XAUUSD.DUKAS", name: "Gold · Dukascopy", type: "commodity cfd", exchange: "Dukascopy", color: "#f7b500" }];
 const CRYPTO_ITEMS: SymbolItem[] = CRYPTO_PAIRS.map(p => ({ symbol: p.symbol, name: p.name, type: "spot crypto", exchange: "Binance", color: "#f0b90b" }));
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -76,7 +78,7 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
   // Matching ignores "/", spaces and case: "xauusd" finds XAU/USD, "eur usd" EUR/USD
   const q = search.trim();
   const nq = norm(q);
-  const local = [...SYMBOLS, ...(hasExtras() ? NSE_ITEMS : []), ...(nq || activeCategory === "Crypto" ? CRYPTO_ITEMS : CRYPTO_ITEMS.slice(0, 2))]
+  const local = [...SYMBOLS, ...(hasExtras() ? [...DUKAS_ITEMS, ...NSE_ITEMS] : []), ...(nq || activeCategory === "Crypto" ? CRYPTO_ITEMS : CRYPTO_ITEMS.slice(0, 2))]
     .map(s => ({ s, rank: !nq ? 2 : norm(s.symbol) === nq ? 0 : norm(s.symbol).startsWith(nq) ? 1 : norm(s.symbol).includes(nq) || s.name.toLowerCase().includes(q.toLowerCase()) ? 2 : -1 }))
     .filter(x => x.rank >= 0).sort((a, b) => a.rank - b.rank).map(x => x.s);
   // …plus everything the data provider knows (any symbol), fetched as you type

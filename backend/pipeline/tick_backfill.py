@@ -46,6 +46,8 @@ def main() -> None:
     ap.add_argument("--login", type=int, required=True, help="the MT5 account it must be logged into (checked, never changed)")
     ap.add_argument("--url", required=True)
     ap.add_argument("--bars1s", action="store_true", help="post 1-second bars made from the ticks, not the ticks")
+    ap.add_argument("--all-bars", action="store_true",
+                    help="re-make a period entirely from Vantage: its ticks and its 30-, 15- and 1-second bars")
     args = ap.parse_args()
     token = os.environ.get("LIVE_INGEST_TOKEN", "")
     if not token:
@@ -69,7 +71,7 @@ def main() -> None:
             if not broker:
                 print(f"{sym} isn't available in the terminal: skipped", flush=True)
                 continue
-            backfill_symbol(mt5, s, url, sym, broker, start, end, args.bars1s)
+            backfill_symbol(mt5, s, url, sym, broker, start, end, args.bars1s, args.all_bars)
     finally:
         mt5.shutdown()
 
@@ -83,7 +85,7 @@ def post(s, url, body) -> None:
     sys.exit(f"The backend refused the data: {r.status_code} {r.text[:200]}")
 
 
-def backfill_symbol(mt5, s, url, sym, broker, start, end, bars1s) -> None:
+def backfill_symbol(mt5, s, url, sym, broker, start, end, bars1s, all_bars=False) -> None:
         total = 0
         day = start
         # a day at a time (the terminal's clock offset is per day; a day's ticks fit in memory)
@@ -91,7 +93,12 @@ def backfill_symbol(mt5, s, url, sym, broker, start, end, bars1s) -> None:
             nxt = min(end, (day + DAY).replace(hour=0, minute=0, second=0, microsecond=0))
             off = server_offset_hours(day + timedelta(hours=2))
             ticks = mt5.copy_ticks_range(broker, day + timedelta(hours=off), nxt + timedelta(hours=off), mt5.COPY_TICKS_ALL)
-            if bars1s:
+            if all_bars and ticks is not None and len(ticks):
+                for key, ms in (("closed", 30000), ("closed15", 15000), ("closed1", 1000)):
+                    bars = [list(b) for b in bars_from_ticks(ticks, off, ms)]
+                    for i in range(0, len(bars), BARS_CHUNK):
+                        post(s, url, {"symbol": sym, key: bars[i:i + BARS_CHUNK], "backfill": True})
+            if bars1s and not all_bars:
                 rows = [list(b) for b in bars_from_ticks(ticks, off, 1000)] if ticks is not None and len(ticks) else []
                 for i in range(0, len(rows), BARS_CHUNK):
                     post(s, url, {"symbol": sym, "closed1": rows[i:i + BARS_CHUNK], "backfill": True})

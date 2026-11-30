@@ -15,8 +15,9 @@ import { isNseSymbol, NSE_SHIFT, nseMarketOpen } from "./nseSymbols";
 // backfill is done: before that its charts would show just the collector's last few days.
 // Still to join when their backfill finishes: NZDUSD, EURJPY, GBPJPY, EURGBP, AUDJPY, USDINR,
 // USDMXN, EURAUD. NEXT_PUBLIC_VANTAGE_SYMBOLS, when set at build time, replaces the list.
-// (NIFTY50, BANKNIFTY: NSE indices from Angel One, on India's clock: lib/nseSymbols)
-const DEFAULT_VANTAGE_SYMBOLS = "XAUUSD,XAGUSD,EURUSD,GBPUSD,USDJPY,USDCHF,USDCAD,AUDUSD,NIFTY50,BANKNIFTY";
+// (NIFTY50, BANKNIFTY: NSE indices from Angel One, on India's clock: lib/nseSymbols; XAUUSD.DUKAS: gold's
+// Dukascopy prices as a chart of their own, history published hour by hour, no live ticks)
+const DEFAULT_VANTAGE_SYMBOLS = "XAUUSD,XAGUSD,EURUSD,GBPUSD,USDJPY,USDCHF,USDCAD,AUDUSD,NIFTY50,BANKNIFTY,XAUUSD.DUKAS";
 export const VANTAGE_SYMBOLS = new Set(
   (process.env.NEXT_PUBLIC_VANTAGE_SYMBOLS || DEFAULT_VANTAGE_SYMBOLS).split(",").map(s => s.trim().toUpperCase()).filter(Boolean),
 );

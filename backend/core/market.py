@@ -41,6 +41,10 @@ SERVER_SHIFT = 7 * 3600          # Vantage server clock = New York + 7 h
 # day starts at the 09:15 IST open: intraday bars from 09:15 (09:15, 10:15… as on TradingView), daily
 # bars on the IST date
 IST_SYMBOLS = {"NIFTY50", "BANKNIFTY", "FINNIFTY"}
+# "XAUUSD.DUKAS": the same instrument's Dukascopy prices (pipeline/marketdata/dukascopy_history.py, in
+# market.bars_1s / bars_1m, source "dukascopy"), on gold's sessions; a chart of its own, never mixed in
+DUKAS_SUFFIX = ".DUKAS"
+MD_DB = os.environ.get("MD_CLICKHOUSE_DATABASE", "market")
 NSE_SHIFT = 19800 - (9 * 3600 + 15 * 60)
 SYMBOL_RE = re.compile(r"^[A-Z0-9][A-Z0-9._-]{0,23}$")
 INTERVAL_RE = re.compile(r"^(\d{1,4})(s|min|h|day|week|month)$")
@@ -254,6 +258,12 @@ def query_bars(symbol: str, kind: str, n: int, end: int | None, start: int | Non
     span = _span(kind, n)
     where = [f"symbol = '{symbol}'"]
     having = []
+    source, ticks = f"{_db()}.{_table(kind, n)}", "ticks"
+    if symbol.endswith(DUKAS_SUFFIX):
+        # (minutes and longer from the 1-minute rollup; FINAL: a re-fetched hour counts once)
+        source = f"{MD_DB}.{'bars_1s' if kind == 'intraday' and n % 60 else 'bars_1m'} FINAL"
+        where = [f"source = 'dukascopy'", f"symbol = '{symbol[:-len(DUKAS_SUFFIX)]}'"]
+        ticks = "trades AS ticks"
     if end is not None:
         where.append(f"ts < toDateTime64({end + span + 86400}, 3, 'UTC')")
         having.append(f"k <= {end}")
@@ -267,14 +277,15 @@ def query_bars(symbol: str, kind: str, n: int, end: int | None, start: int | Non
     sql = (
         "SELECT k, argMin(open, ts) AS o, max(high) AS h, min(low) AS l, argMax(close, ts) AS c, "
         "sum(ticks) AS v FROM ("
-        f"SELECT ts, open, high, low, close, ticks, toUnixTimestamp(ts) AS u, "
+        f"SELECT ts, open, high, low, close, {ticks}, toUnixTimestamp(ts) AS u, "
         f"{_clock_sql(symbol)} AS s, "
-        f"{_bucket_sql(kind, n)} AS k FROM {_db()}.{_table(kind, n)} WHERE {' AND '.join(where)}"
+        f"{_bucket_sql(kind, n)} AS k FROM {source} WHERE {' AND '.join(where)}"
         f") GROUP BY k {'HAVING ' + ' AND '.join(having) if having else ''} "
         f"ORDER BY k DESC LIMIT {limit} FORMAT JSONCompact"
     )
     ch = _ch()
-    _ensure_bars(ch, _table(kind, n))
+    if not symbol.endswith(DUKAS_SUFFIX):
+        _ensure_bars(ch, _table(kind, n))
     r = ch._session.post(f"{ch._base}/", params={"database": _db()}, data=sql.encode(), timeout=20)
     r.raise_for_status()
     rows = json.loads(r.text)["data"]
@@ -345,7 +356,7 @@ def candles(request):
     if end is None:
         bars = _with_live(sym, kind, n, bars)
     return Response({"bars": bars, "meta": {"symbol": sym, "interval": request.query_params.get("interval") or "30s",
-                                            "source": "vantage", "live": live_age(sym) is not None}})
+                                            "source": "dukascopy" if sym.endswith(DUKAS_SUFFIX) else "vantage", "live": live_age(sym) is not None}})
 
 
 def live_age(symbol: str) -> float | None:
