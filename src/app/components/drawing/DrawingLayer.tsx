@@ -1557,21 +1557,19 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
       const entryLogical = finalPoints[0].logical;
       const entryPrice = finalPoints[0].price;
       
-      // Calculate pixel distances for 1-click instantiation
-      const entryY = priceToPixel(series, entryPrice) || 0;
-      
-      let targetPrice, stopPrice;
-      if (isLong) {
-        targetPrice = pixelToPrice(series, entryY - 100) || entryPrice * 1.05;
-        stopPrice = pixelToPrice(series, entryY + 50) || entryPrice * 0.95;
-      } else {
-        targetPrice = pixelToPrice(series, entryY + 100) || entryPrice * 0.95;
-        stopPrice = pixelToPrice(series, entryY - 50) || entryPrice * 1.05;
-      }
-      
-      // 15 logical points (bars) width roughly
-      const rightLogical = entryLogical + 15;
-      
+      // TradingView's one-click size, measured on TradingView: 15% of the visible bars wide, the
+      // target and stop equally far from the entry, each 16.4% of the visible price range (20% of the
+      // range inside the price scale's margins), so it looks the same at any zoom
+      const vis = chart?.timeScale?.().getVisibleLogicalRange?.();
+      const rightLogical = entryLogical + (vis ? Math.max(1, Math.round((vis.to - vis.from) * 0.15)) : 15);
+      const paneH = chart?.paneSize?.(0)?.height || 0;
+      const topPrice = paneH ? pixelToPrice(series, 0) : null, bottomPrice = paneH ? pixelToPrice(series, paneH) : null;
+      const prec: number = (window as any).__pricePrecision ?? 2;
+      const raw = topPrice != null && bottomPrice != null ? Math.abs(topPrice - bottomPrice) * 0.164 : Math.abs(entryPrice) * 0.01;
+      const dist = Math.max(Math.pow(10, -prec), +raw.toFixed(prec));
+      const targetPrice = isLong ? entryPrice + dist : entryPrice - dist;
+      const stopPrice = isLong ? entryPrice - dist : entryPrice + dist;
+
       // Map to 4 explicit points: [0] = Entry Point, [1] = Right Logical Point, [2] = Target Point, [3] = Stop Point
       finalPoints = [
         { logical: entryLogical, price: entryPrice }, // Entry

@@ -215,7 +215,6 @@ export function PositionTool({
     const dLogical = Math.round(s.logical - start[0].logical);
     const dPrice = s.price - start[0].price;
     const moved = start.map(p => ({ logical: p.logical + dLogical, price: p.price + dPrice }));
-    logPosition('move', side, id, moved, { mouseDx: Math.round(dx), mouseDy: Math.round(dy), barsMoved: dLogical });
     onUpdatePoints(moved);
   };
   const handleDragEnd = (e: any) => {
@@ -242,7 +241,8 @@ export function PositionTool({
     const minGap = Math.pow(10, -((window as any).__pricePrecision ?? 2));
     let next = points;
     if (index === 0) {
-      const startL = Math.min(logical, r0.logical - 1);
+      // (either end may cross the other: the box flips, as on TradingView)
+      const startL = logical === r0.logical ? logical - 1 : logical;
       // The entry (breakeven) line stays inside its zones, a tick short of the stop and the
       // target, as on TradingView; TP and SL keep their prices
       const lo = Math.min(t0.price, s0.price) + minGap;
@@ -250,7 +250,7 @@ export function PositionTool({
       const entry = lo <= hi ? Math.min(hi, Math.max(lo, price)) : (t0.price + s0.price) / 2;
       next = [{ logical: startL, price: entry }, { logical: r0.logical, price: entry }, { logical: startL, price: t0.price }, { logical: startL, price: s0.price }];
     } else if (index === 1) {
-      next = [e0, { logical: Math.max(logical, e0.logical + 1), price: e0.price }, t0, s0];
+      next = [e0, { logical: logical === e0.logical ? logical + 1 : logical, price: e0.price }, t0, s0];
     } else if (index === 2) {
       const p = isLong ? Math.max(price, e0.price + minGap) : Math.min(price, e0.price - minGap);
       next = [e0, r0, { logical: t0.logical, price: p }, s0];
@@ -258,7 +258,6 @@ export function PositionTool({
       const p = isLong ? Math.min(price, e0.price - minGap) : Math.max(price, e0.price + minGap);
       next = [e0, r0, t0, { logical: s0.logical, price: p }];
     }
-    logPosition('move', side, id, next, { handle: ['entry', 'right end', 'target', 'stop'][index] });
     onUpdatePoints(next);
   };
 
