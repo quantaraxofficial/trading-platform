@@ -77,7 +77,9 @@ export async function fetchQuote(sym: string): Promise<Quote | null> {
   // other feed's quote only for its name and exchange (when it answers)
   if (isVantageSymbol(sym)) {
     let meta: any = null;
-    if (Date.now() >= limitedUntil) {
+    // (NSE indices and Dukascopy gold are ours only: TwelveData doesn't know them by these names)
+    const own = !!NSE_INDICES.find(i => i.symbol === sym.toUpperCase().replace(/[^A-Z0-9]/g, "")) || /\.DUKAS$/i.test(sym);
+    if (!own && Date.now() >= limitedUntil) {
       try { const d = await (await fetch(`/api/quote?symbol=${encodeURIComponent(sym)}`)).json(); if (!d.error) meta = d; } catch { /* name only */ }
     }
     const q = await vantageQuote(sym, meta);
@@ -116,8 +118,8 @@ async function vantageQuote(sym: string, meta: any): Promise<Quote | null> {
   const year = days.slice(-260);
   const base = meta ? parseQuote(sym, meta) : null;
   return {
-    symbol: base?.symbol || sym, name: base?.name || (crypto ? CRYPTO_PAIRS.find(p => p.symbol === sym.toUpperCase())?.name : nse?.name) || sym,
-    exchange: base?.exchange || (crypto ? "Binance" : nse ? "NSE" : ""), currency: base?.currency || (crypto ? "USDT" : nse ? "INR" : "USD"),
+    symbol: base?.symbol || sym, name: base?.name || (crypto ? CRYPTO_PAIRS.find(p => p.symbol === sym.toUpperCase())?.name : nse?.name || (/\.DUKAS$/i.test(sym) ? "Gold · Dukascopy" : undefined)) || sym,
+    exchange: base?.exchange || (crypto ? "Binance" : nse ? "NSE" : /\.DUKAS$/i.test(sym) ? "Dukascopy" : ""), currency: base?.currency || (crypto ? "USDT" : nse ? "INR" : "USD"),
     close,
     change: prev ? close - prev.close : 0,
     percentChange: prev && prev.close ? ((close - prev.close) / prev.close) * 100 : 0,
