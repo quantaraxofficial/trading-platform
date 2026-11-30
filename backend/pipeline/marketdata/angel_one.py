@@ -123,8 +123,17 @@ def backfill(args):
         empty = 0
         while end > back_to:
             start = max(back_to, end - timedelta(days=29))
-            r = api.getCandleData({"exchange": exch, "symboltoken": tok, "interval": "ONE_MINUTE",
-                                   "fromdate": start.strftime("%Y-%m-%d %H:%M"), "todate": end.strftime("%Y-%m-%d %H:%M")})
+            req = {"exchange": exch, "symboltoken": tok, "interval": "ONE_MINUTE",
+                   "fromdate": start.strftime("%Y-%m-%d %H:%M"), "todate": end.strftime("%Y-%m-%d %H:%M")}
+            for attempt in range(8):
+                try:
+                    r = api.getCandleData(req)
+                    break
+                except Exception as e:                               # (over the rate limit: wait and ask again)
+                    if "rate" not in str(e).lower() or attempt == 7:
+                        raise
+                    log.info("%s: rate limit, waiting %d s", sym, 30 * (attempt + 1))
+                    time.sleep(30 * (attempt + 1))
             rows = (r or {}).get("data") or []
             if not rows:
                 empty += 1
