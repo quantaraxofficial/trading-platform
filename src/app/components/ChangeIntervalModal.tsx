@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import TvSelect from "@/app/components/ui/TvSelect";
+import { isIntervalAvailable } from "@/app/lib/intervals";
 
 // Maps a chart interval value to the short label TradingView's "Change interval"
 // dialog pre-fills: "1day" → "1d", "5min" → "5m", "4h" → "4h", "1month" → "1m".
@@ -38,8 +39,10 @@ interface ChangeIntervalModalProps {
 
 type IntervalUnit = "s" | "min" | "h" | "day" | "week" | "month";
 
-// Seconds come from the stored 15- and 30-second bars: 15s, 30s or 45s (others go to the nearest)
-const secondsInterval = (n: number) => `${Math.min(45, Math.max(15, Math.round(n / 15) * 15))}s`;
+// Any seconds where the chart has 1-second bars (crypto; gold, forex and NSE for premium with live
+// replay: lib/intervals); elsewhere the stored 15- and 30-second bars give 15s, 30s or 45s (others go to the nearest)
+const secondsInterval = (n: number) =>
+  isIntervalAvailable(`${n}s`) ? `${n}s` : `${Math.min(45, Math.max(15, Math.round(n / 15) * 15))}s`;
 
 export default function ChangeIntervalModal({ initialDigit, currentInterval, startInCustomForm, onApply, onClose, theme }: ChangeIntervalModalProps) {
   const [value, setValue] = useState(initialDigit ? initialDigit : currentInterval ? toShortLabel(currentInterval) : "");
