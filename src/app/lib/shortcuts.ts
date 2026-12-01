@@ -58,7 +58,7 @@ const TOOL_DEFAULT: Record<string, string> = {
   rotated_rectangle: "Ctrl+Alt+Q", path: "Ctrl+Alt+P", circle: "Ctrl+Alt+O", ellipse: "Ctrl+Alt+E", polyline: "Ctrl+Alt+Y",
   triangle: "Ctrl+Alt+T", arc: "Ctrl+Alt+J", curve: "Ctrl+Alt+U", double_curve: "Ctrl+Alt+D", text: "Ctrl+Alt+N", measure: "Ctrl+Alt+M",
 };
-const ORDER_FLOW: [string, string][] = [["delta", "Delta"], ["cvd", "Cumulative delta (CVD)"], ["speed", "Speed of tape"], ["big", "Big trades"], ["iceberg", "Icebergs"], ["panel", "Order flow panel"]];
+const ORDER_FLOW: [string, string][] = [["delta", "Delta"], ["cvd", "Cumulative delta (CVD)"], ["speed", "Speed of tape"], ["big", "Big trades"], ["iceberg", "Icebergs"], ["panel", "Order flow panel"], ["liq", "Liquidations"], ["walls", "Order book walls"]];
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 

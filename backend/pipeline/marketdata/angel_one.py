@@ -253,16 +253,110 @@ def backfill(args):
             time.sleep(args.pause)
 
 
+# ---- Option chains: the nearest expiry's strikes around the index, from Angel One's market data
+# (getMarketData FULL: last price, volume, open interest, best bid / ask), posted to the site every
+# minute in market hours (core/market.py option_chain). OI change is against the day's first reading.
+OC_NAMES = {"NIFTY50": "NIFTY", "BANKNIFTY": "BANKNIFTY", "FINNIFTY": "FINNIFTY"}
+
+
+def _options(master, name):
+    """expiry date -> {strike: {"CE": token, "PE": token}} for an index's options (NFO)"""
+    out = {}
+    for m in master:
+        if m.get("exch_seg") != "NFO" or m.get("instrumenttype") != "OPTIDX" or m.get("name") != name:
+            continue
+        sym = str(m.get("symbol", ""))
+        kind = sym[-2:]
+        if kind not in ("CE", "PE"):
+            continue
+        try:
+            exp = datetime.strptime(m["expiry"], "%d%b%Y").date()
+            strike = float(m["strike"]) / 100.0
+        except (KeyError, ValueError):
+            continue
+        out.setdefault(exp, {}).setdefault(strike, {})[kind] = str(m["token"])
+    return out
+
+
+def _full(api, tokens):
+    """getMarketData FULL for NFO tokens, 50 at a time -> token -> quote"""
+    res = {}
+    for i in range(0, len(tokens), 50):
+        for attempt in range(5):
+            try:
+                r = api.getMarketData("FULL", {"NFO": tokens[i:i + 50]}) or {}
+                for q in ((r.get("data") or {}).get("fetched") or []):
+                    res[str(q.get("symbolToken"))] = q
+                break
+            except Exception as e:  # rate limit / network: wait and ask again
+                log.warning("option chain quotes: %s", e)
+                time.sleep(2 + 2 * attempt)
+        time.sleep(0.4)
+    return res
+
+
+def option_chain(args):
+    token = _env("LIVE_INGEST_TOKEN")
+    url = args.url.rstrip("/").replace("/live/ingest", "") + "/option-chain/"
+    api, _, _ = login()
+    syms = [x.strip().upper() for x in args.symbols.split(",") if x.strip()]
+    day_oi = {}                      # (day, token) -> the day's first open interest
+    master_day = None
+    chains = {}
+    while True:
+        now = datetime.now(IST)
+        if master_day != now.date():
+            master = json.loads(_cached("scripmaster.json", SCRIP_MASTER))
+            chains = {sym: _options(master, OC_NAMES[sym]) for sym in syms if sym in OC_NAMES}
+            master_day = now.date()
+            del master
+        for sym, by_exp in chains.items():
+            try:
+                exps = sorted(e for e in by_exp if e >= now.date())
+                if not exps:
+                    continue
+                exp = exps[0]
+                spot_q = (api.getMarketData("LTP", {INDICES[sym][0]: [INDICES[sym][1]]}) or {}).get("data", {}).get("fetched") or []
+                spot = float(spot_q[0]["ltp"]) if spot_q else 0.0
+                strikes = sorted(by_exp[exp])
+                if spot > 0:
+                    near = min(range(len(strikes)), key=lambda k: abs(strikes[k] - spot))
+                    strikes = strikes[max(0, near - args.strikes):near + args.strikes + 1]
+                toks = [t for k in strikes for t in by_exp[exp][k].values()]
+                q = _full(api, toks)
+
+                def side(tok):
+                    x = q.get(tok)
+                    if not x:
+                        return None
+                    oi = int(x.get("opnInterest") or 0)
+                    first = day_oi.setdefault((now.date(), tok), oi)
+                    dep = x.get("depth") or {}
+                    bid = ((dep.get("buy") or [{}])[0] or {}).get("price")
+                    ask = ((dep.get("sell") or [{}])[0] or {}).get("price")
+                    return {"ltp": x.get("ltp"), "chg": x.get("netChange"), "vol": x.get("tradeVolume"), "oi": oi, "oiChg": oi - first, "bid": bid, "ask": ask}
+                rows = [{"strike": k, "ce": side(by_exp[exp][k].get("CE", "")), "pe": side(by_exp[exp][k].get("PE", ""))} for k in strikes]
+                body = {"symbol": OC_NAMES[sym], "index": sym, "expiry": exp.isoformat(), "expiries": [e.isoformat() for e in exps[:6]],
+                        "spot": spot, "t": int(time.time() * 1000), "rows": rows}
+                r = requests.post(url, json=body, headers={"X-Ingest-Token": token}, timeout=30)
+                log.info("%s %s: %d strikes, spot %.2f -> %s", sym, exp, len(rows), spot, r.status_code)
+            except Exception as e:
+                log.warning("%s option chain: %s", sym, e)
+        hm = now.hour * 60 + now.minute
+        time.sleep(60 if 9 * 60 + 10 <= hm <= 15 * 60 + 35 and now.weekday() < 5 else 900)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["live", "backfill"])
+    ap.add_argument("mode", choices=["live", "backfill", "option-chain"])
+    ap.add_argument("--strikes", type=int, default=20, help="option chain: strikes each side of the money")
     ap.add_argument("--url", required=True)
     ap.add_argument("--symbols", default="NIFTY50")
     ap.add_argument("--back-to", default="2015-01-01")
     ap.add_argument("--pause", type=float, default=0.6)
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stdout)
-    (live if args.mode == "live" else backfill)(args)
+    {"live": live, "backfill": backfill, "option-chain": option_chain}[args.mode](args)
 
 
 if __name__ == "__main__":

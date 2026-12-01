@@ -38,6 +38,7 @@ import { Footprint } from "./chartPrimitives/Footprint";
 import OrderFlowTools from "./orderflow/OrderFlowTools";
 import PaneControls from "./PaneControls";
 import LiveNewsMarker from "./LiveNewsMarker";
+import OptionChainPanel from "./OptionChainPanel";
 import PositionBookButtons from "./drawing/PositionBookButtons";
 import { hasExtras } from "@/lib/access";
 import { expectEffect, installErrorWatch } from "@/lib/actionWatch";
@@ -4942,6 +4943,8 @@ export default function ChartContainer({
             if (!any) setTimeout(() => { try { const j = chart.panes().indexOf(panes[i]); if (j > 0) chart.removePane(j); } catch { /* gone */ } }, 0);
           }} />;
       })()}
+      {/* NSE option chain on NIFTY 50 / BANKNIFTY / FINNIFTY charts (OptionChainPanel) */}
+      <OptionChainPanel symbol={symbol} dark={theme === "dark"} />
       {/* TradingView's news flash at the live candle (LiveNewsMarker) */}
       {/* Book beside a moved / resized Long / Short that places orders (drawing/PositionBookButtons) */}
       <PositionBookButtons chart={chart} series={series} />

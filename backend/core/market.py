@@ -521,3 +521,53 @@ def ticks(request):
     # (a full answer stops at its last tick: the next request starts just after it)
     covered = out[-1][0] / 1000 + 0.001 if len(out) >= MAX_TICKS_SERVED else end
     return Response({"ticks": out, "to": covered, "next": nxt / 1000 if nxt else None})
+
+
+# ---- NSE option chains (pipeline/marketdata/angel_one.py option-chain posts them from Angel One's
+# market data: each strike's call and put last price, open interest and its change, volume, best bid /
+# ask). The latest one per index is kept in memory and in MEDIA_ROOT/option_chains/<symbol>.json.
+_OPTION_CHAINS: dict = {}
+_OC_SYMBOLS = {"NIFTY", "BANKNIFTY", "FINNIFTY"}
+
+
+def _oc_path(sym):
+    from django.conf import settings
+    d = os.path.join(settings.MEDIA_ROOT, "option_chains")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, f"{sym}.json")
+
+
+@api_view(['GET', 'POST'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([])
+def option_chain(request):
+    """GET ?symbol=NIFTY -> the latest chain {symbol, expiry, expiries, spot, t, rows: [{strike, ce, pe}]}.
+    POST (X-Ingest-Token) the same -> kept as the latest."""
+    import json as _json
+    if request.method == 'POST':
+        if not _authorized(request):
+            return Response({"error": "forbidden"}, status=status.HTTP_403_FORBIDDEN)
+        d = request.data if isinstance(request.data, dict) else {}
+        sym = str(d.get("symbol") or "").upper()
+        if sym not in _OC_SYMBOLS or not isinstance(d.get("rows"), list):
+            return Response({"error": "bad chain"}, status=status.HTTP_400_BAD_REQUEST)
+        _OPTION_CHAINS[sym] = d
+        try:
+            with open(_oc_path(sym), "w") as f:
+                _json.dump(d, f)
+        except OSError:
+            pass
+        return Response({"ok": True, "rows": len(d["rows"])})
+    sym = (request.query_params.get("symbol") or "NIFTY").upper().replace("50", "")
+    if sym not in _OC_SYMBOLS:
+        return Response({"error": "Option chains are for NIFTY, BANKNIFTY and FINNIFTY"}, status=status.HTTP_400_BAD_REQUEST)
+    d = _OPTION_CHAINS.get(sym)
+    if d is None:
+        try:
+            with open(_oc_path(sym)) as f:
+                d = _json.load(f)
+            _OPTION_CHAINS[sym] = d
+        except (OSError, ValueError):
+            return Response({"error": "No option chain yet"}, status=status.HTTP_404_NOT_FOUND)
+    return Response(d)

@@ -297,6 +297,19 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // NSE option chain (premium with live replay)
+  {
+    id: "premium-option-chain",
+    title: "NSE option chain",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="option-chain-button"]', title: "Option chain",
+        body: "On a NIFTY 50, BANKNIFTY or FINNIFTY chart: the nearest expiry's calls and puts around the index — open interest and its change, volume, prices — with the put/call ratio and max pain, refreshed every minute. Or say \"open the option chain\"." },
+    ],
+  },
   // Page components removed / brought back (premium with live replay)
   {
     id: "premium-page-components",

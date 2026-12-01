@@ -14,6 +14,7 @@ import { HistogramSeries, LineSeries, type IChartApi } from "@/app/lib/chart-eng
 import { hasExtras } from "@/lib/access";
 import { cryptoNorm, isCryptoSymbol } from "@/app/lib/cryptoSymbols";
 import { acquireOrderFlow, releaseOrderFlow, tradeCounts, type OrderFlowHub } from "@/app/lib/orderFlow";
+import { acquireFlowWatch, flowEvents, flowThresholds, liquidations, subscribeFlowEvents, usdText, type FlowKind } from "@/app/lib/flowEvents";
 import { registerVoiceFunctions, VoiceQuestion } from "@/app/lib/voice/registry";
 
 type Bar = { time: number; open: number; high: number; low: number; close: number; volume?: number; buyVolume?: number };
@@ -25,6 +26,9 @@ export type FlowStyle = {
   bigBuy: string; bigSell: string; bigOpacity: number; bigScale: number; bigMaxR: number; bigLabels: boolean;
   iceColor: string; iceSize: number; iceLabels: boolean; iceRatio: number;
   panelBars: number;
+  liqLong: string; liqShort: string; liqMinUsd: number; liqLabels: boolean;
+  wallBid: string; wallAsk: string; wallWidth: number; wallLabels: boolean;
+  whaleUsd: number; sweepUsd: number; absorbUsd: number; pulledUsd: number;
 };
 export const DEFAULT_STYLE: FlowStyle = {
   deltaUp: "#089981", deltaDown: "#F23645",
@@ -33,15 +37,19 @@ export const DEFAULT_STYLE: FlowStyle = {
   bigBuy: "#089981", bigSell: "#F23645", bigOpacity: 45, bigScale: 1, bigMaxR: 26, bigLabels: true,
   iceColor: "#00BCD4", iceSize: 7, iceLabels: true, iceRatio: 2,
   panelBars: 12,
+  liqLong: "#F23645", liqShort: "#089981", liqMinUsd: 1000, liqLabels: true,
+  wallBid: "#089981", wallAsk: "#F23645", wallWidth: 140, wallLabels: true,
+  whaleUsd: 250_000, sweepUsd: 50_000, absorbUsd: 300_000, pulledUsd: 500_000,
 };
-type Tools = { delta: boolean; cvd: boolean; speed: boolean; big: boolean; iceberg: boolean; panel: boolean; bigMin: number; style: FlowStyle };
-const DEFAULT: Tools = { delta: false, cvd: false, speed: false, big: false, iceberg: false, panel: false, bigMin: 0, style: DEFAULT_STYLE };
+type Tools = { delta: boolean; cvd: boolean; speed: boolean; big: boolean; iceberg: boolean; liq: boolean; walls: boolean; panel: boolean; bigMin: number; style: FlowStyle };
+const DEFAULT: Tools = { delta: false, cvd: false, speed: false, big: false, iceberg: false, liq: false, walls: false, panel: false, bigMin: 0, style: DEFAULT_STYLE };
 const KEY = "tp-orderflow";
 const load = (): Tools => { try { const v = JSON.parse(localStorage.getItem(KEY) || "{}"); return { ...DEFAULT, ...v, style: { ...DEFAULT_STYLE, ...(v.style || {}) } }; } catch { return DEFAULT; } };
 const alpha = (hex: string, a: number) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return hex; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const save = (t: Tools) => { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* fine */ } };
 export const ORDER_FLOW_TOOLS: Record<keyof Omit<Tools, "bigMin" | "style">, string> = {
-  delta: "Delta", cvd: "Cumulative delta (CVD)", speed: "Speed of tape", big: "Big trades", iceberg: "Icebergs", panel: "Order flow panel (cluster statistics, smart tape, pressure)",
+  delta: "Delta", cvd: "Cumulative delta (CVD)", speed: "Speed of tape", big: "Big trades", iceberg: "Icebergs",
+  liq: "Liquidations (Binance futures, live)", walls: "Order book walls", panel: "Order flow panel (cluster statistics, smart tape, pressure, live events)",
 };
 
 const UP = "#089981", DN = "#F23645";
@@ -54,15 +62,76 @@ class FlowMarks {
   private chart: IChartApi | null = null;
   private series: any = null;
   req: (() => void) | null = null;
-  constructor(private get: () => { hub: OrderFlowHub | null; big: boolean; ice: boolean; st: FlowStyle; barTime: (ms: number) => number }) {}
+  constructor(private get: () => { hub: OrderFlowHub | null; big: boolean; ice: boolean; liq: boolean; walls: boolean; pair: string; st: FlowStyle; barTime: (ms: number) => number }) {}
   attached(p: any) { this.chart = p.chart; this.series = p.series; this.req = p.requestUpdate; }
   detached() { this.chart = null; this.series = null; this.req = null; }
   updateAllViews() { /* drawn from the hub each time */ }
   paneViews() { return [{ zOrder: () => "top" as const, renderer: () => ({ draw: (t: any) => this.draw(t) }) }]; }
   private draw(target: any) {
-    const { hub, big, ice, st, barTime } = this.get();
+    const { hub, big, ice, liq, walls, pair, st, barTime } = this.get();
     const chart = this.chart, series = this.series;
-    if (!hub || !chart || !series) return;
+    if (!chart || !series) return;
+    // Liquidations (Binance futures): per candle and side, a diamond at their average price,
+    // "Longs −$X" (forced sells) below / "Shorts −$X" (forced buys) above
+    if (liq) {
+      const ts0 = chart.timeScale();
+      const per = new Map<string, { t: number; long: boolean; usd: number; pq: number; q: number }>();
+      for (const L of liquidations.get(pair) || []) {
+        const bt = barTime(L.t), k = `${bt}|${L.long}`;
+        const e = per.get(k) || { t: bt, long: L.long, usd: 0, pq: 0, q: 0 };
+        e.usd += L.usd; e.pq += L.price * L.qty; e.q += L.qty; per.set(k, e);
+      }
+      target.useMediaCoordinateSpace(({ context: c, mediaSize }: any) => {
+        c.save(); c.font = "bold 10px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+        per.forEach(e => {
+          if (e.usd < st.liqMinUsd) return;
+          const x = ts0.timeToCoordinate(e.t as any), y = series.priceToCoordinate(e.pq / e.q);
+          if (x == null || y == null || x < -30 || x > mediaSize.width + 30) return;
+          const col = e.long ? st.liqLong : st.liqShort, z = Math.min(10, 4 + Math.log10(Math.max(10, e.usd)) - 2);
+          c.beginPath(); c.moveTo(x, y - z); c.lineTo(x + z, y); c.lineTo(x, y + z); c.lineTo(x - z, y); c.closePath();
+          c.fillStyle = col; c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1; c.stroke();
+          if (st.liqLabels) { c.fillStyle = col; c.fillText(`${e.long ? "Longs" : "Shorts"} −${usdText(e.usd)}`, x, e.long ? y + z + 8 : y - z - 8); }
+        });
+        c.restore();
+      });
+    }
+    // Order book walls: the book's resting size now, in rows, as bars from the pane's right edge
+    if (walls && hub && hub.book.isSynced) {
+      target.useMediaCoordinateSpace(({ context: c, mediaSize }: any) => {
+        const H = mediaSize.height, W = mediaSize.width;
+        const pTop = series.coordinateToPrice(0), pBot = series.coordinateToPrice(H);
+        if (pTop == null || pBot == null) return;
+        const hi = Math.max(pTop, pBot), lo = Math.min(pTop, pBot);
+        const rows = Math.max(20, Math.min(160, Math.floor(H / 4))), step = (hi - lo) / rows;
+        if (!(step > 0)) return;
+        const bid = new Float64Array(rows), ask = new Float64Array(rows);
+        hub.book.bids.forEach((q, p) => { if (p >= lo && p < hi) bid[Math.floor((p - lo) / step)] += q; });
+        hub.book.asks.forEach((q, p) => { if (p >= lo && p < hi) ask[Math.floor((p - lo) / step)] += q; });
+        let max = 0; for (let i = 0; i < rows; i++) max = Math.max(max, bid[i], ask[i]);
+        if (!(max > 0)) return;
+        c.save();
+        const rowH = H / rows, tops: { v: number; y: number; p: number; bid: boolean }[] = [];
+        for (let i = 0; i < rows; i++) {
+          const y = H - (i + 1) * rowH;
+          for (const [arr, isBid] of [[bid, true], [ask, false]] as const) {
+            const v = arr[i]; if (!v) continue;
+            const len = st.wallWidth * Math.sqrt(v / max);
+            c.fillStyle = alpha(isBid ? st.wallBid : st.wallAsk, 0.25 + 0.5 * v / max);
+            c.fillRect(W - len, y + 0.5, len, Math.max(1, rowH - 1));
+            tops.push({ v, y: y + rowH / 2, p: lo + (i + 0.5) * step, bid: isBid });
+          }
+        }
+        if (st.wallLabels) {
+          c.font = "10px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif"; c.textAlign = "right"; c.textBaseline = "middle";
+          for (const w of tops.sort((a, b) => b.v - a.v).slice(0, 4)) {
+            c.fillStyle = w.bid ? st.wallBid : st.wallAsk;
+            c.fillText(usdText(w.v * w.p), W - st.wallWidth - 4, w.y);
+          }
+        }
+        c.restore();
+      });
+    }
+    if (!hub) return;
     const ts = chart.timeScale();
     const th = hub.bigThreshold();
     target.useMediaCoordinateSpace(({ context: c, mediaSize }: any) => {
@@ -101,7 +170,9 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
 }) {
   const [tools, setToolsState] = useState<Tools>(DEFAULT);
   const [menu, setMenu] = useState(false);
-  const [tab, setTab] = useState<"stats" | "tape" | "pressure" | "ice">("stats");
+  const [tab, setTab] = useState<"stats" | "tape" | "pressure" | "ice" | "events">("stats");
+  const [evKind, setEvKind] = useState<FlowKind | "all">("all");
+  const [evMine, setEvMine] = useState(false);
   const [, setTick] = useState(0);
   const hubRef = useRef<OrderFlowHub | null>(null);
   const toolsRef = useRef(tools); toolsRef.current = tools;
@@ -113,7 +184,18 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
   const pair = available ? cryptoNorm(symbol) : "";
   const setTools = (t: Tools) => { setToolsState(t); save(t); };
   useEffect(() => { setToolsState(load()); }, []);
-  const needHub = available && (tools.big || tools.iceberg || tools.panel || tools.speed);
+  const needHub = available && (tools.big || tools.iceberg || tools.panel || tools.speed || tools.walls);
+  // the multi-market watcher (live events, liquidations): while the panel or the liquidation markers are on
+  const needWatch = available && (tools.panel || tools.liq);
+  useEffect(() => { if (!needWatch) return; return acquireFlowWatch(pair); }, [needWatch, pair]);
+  useEffect(() => { const s = tools.style; Object.assign(flowThresholds, { whaleUsd: s.whaleUsd, sweepUsd: s.sweepUsd, absorbUsd: s.absorbUsd, pulledUsd: s.pulledUsd }); }, [tools.style]);
+  // the marks redraw as events / liquidations come in, and the walls with the book (every second)
+  useEffect(() => {
+    if (!available || !(tools.liq || tools.walls)) return;
+    const unsub = subscribeFlowEvents(() => marksRef.current?.req?.());
+    const iv = tools.walls ? setInterval(() => marksRef.current?.req?.(), 1000) : undefined;
+    return () => { unsub(); if (iv) clearInterval(iv); };
+  }, [available, tools.liq, tools.walls]);
 
   // the hub, while something needs it
   useEffect(() => {
@@ -129,12 +211,12 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
   // big trades / icebergs on the candles
   const marksRef = useRef<FlowMarks | null>(null);
   useEffect(() => {
-    if (!series || !available || !(tools.big || tools.iceberg)) return;
-    const m = new FlowMarks(() => ({ hub: hubRef.current, big: toolsRef.current.big, ice: toolsRef.current.iceberg, st: toolsRef.current.style, barTime: ms => Math.floor(ms / 1000 / barSec) * barSec }));
+    if (!series || !available || !(tools.big || tools.iceberg || tools.liq || tools.walls)) return;
+    const m = new FlowMarks(() => ({ hub: hubRef.current, big: toolsRef.current.big, ice: toolsRef.current.iceberg, liq: toolsRef.current.liq, walls: toolsRef.current.walls, pair, st: toolsRef.current.style, barTime: ms => Math.floor(ms / 1000 / barSec) * barSec }));
     marksRef.current = m;
     try { series.attachPrimitive(m); } catch { return; }
     return () => { try { series.detachPrimitive(m); } catch { /* gone */ } marksRef.current = null; };
-  }, [series, available, tools.big, tools.iceberg, barSec]);
+  }, [series, available, tools.big, tools.iceberg, tools.liq, tools.walls, barSec, pair]);
 
   // the panes: Delta, CVD, Speed of tape
   useEffect(() => {
@@ -285,7 +367,7 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
       <div data-name="order-flow-panel" style={{ position: "absolute", left: 8, bottom: 36, zIndex: 20, width: "min(760px, calc(100% - 90px))", height: "min(300px, 48%)", display: "flex", flexDirection: "column", background: bg, color: fg, border: `1px solid ${line}`, borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,0.25)", fontSize: 12 }}
         onMouseDown={e => e.stopPropagation()} onWheel={e => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", borderBottom: `1px solid ${line}`, padding: "0 4px" }}>
-          {([["stats", "Cluster statistics"], ["tape", "Smart tape"], ["pressure", "Pressure & speed"], ["ice", "Icebergs"]] as const).map(([k, l]) => (
+          {([["stats", "Cluster statistics"], ["tape", "Smart tape"], ["pressure", "Pressure & speed"], ["ice", "Icebergs"], ["events", "Live events"]] as const).map(([k, l]) => (
             <button key={k} type="button" onClick={() => setTab(k)} style={{ background: "none", border: "none", borderBottom: tab === k ? "2px solid #2962FF" : "2px solid transparent", color: tab === k ? fg : sub, padding: "6px 8px", cursor: "pointer", fontSize: 12 }}>{l}</button>
           ))}
           <span style={{ flex: 1 }} />
@@ -314,6 +396,26 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
             {mp && gauge("Market pressure (last 30 s, takers)", mp.buy, mp.sell, "bought", "sold")}
             <div>Speed of tape: <b>{hub ? hub.speed(10).toFixed(1) : "–"}</b> trades/s (last 10 s) · <b>{hub ? hub.speed(60).toFixed(1) : "–"}</b> trades/s (last minute)</div>
           </div>)}
+          {tab === "events" && (() => {
+            const KINDS: [FlowKind | "all", string][] = [["all", "All"], ["whale", "Whales"], ["burst", "Bursts"], ["absorption", "Absorption"], ["iceberg", "Icebergs"], ["pulled", "Pulled"], ["sweep", "Sweeps"], ["liquidation", "Liquidations"]];
+            const list = flowEvents.filter(e => (evKind === "all" || e.kind === evKind) && (!evMine || e.sym === pair)).slice(-80).reverse();
+            const icon: Record<FlowKind, string> = { whale: "🐋", burst: "⚡", sweep: "🧹", absorption: "🧱", iceberg: "🧊", pulled: "↩", liquidation: "💥" };
+            return (<div data-name="order-flow-events">
+              <div style={{ display: "flex", gap: 4, flexWrap: "wrap", alignItems: "center", marginBottom: 6 }}>
+                {KINDS.map(([k, l]) => <button key={k} type="button" onClick={() => setEvKind(k)} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 10, cursor: "pointer", border: `1px solid ${line}`, background: evKind === k ? "#2962FF" : "transparent", color: evKind === k ? "#fff" : fg }}>{l}</button>)}
+                <label style={{ marginLeft: "auto", fontSize: 11, color: sub, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" checked={evMine} onChange={e => setEvMine(e.target.checked)} />This chart only</label>
+              </div>
+              {list.length === 0 ? <div style={{ color: sub, padding: 4 }}>Watching {pair} and BTC, ETH, SOL, BNB, XRP, DOGE, and every Binance futures liquidation. Events appear here as they happen.</div>
+                : list.map(e => (
+                  <div key={e.id} style={{ display: "flex", gap: 8, padding: "4px 2px", borderBottom: `1px solid ${line}`, alignItems: "baseline" }}>
+                    <span style={{ width: 18 }}>{icon[e.kind]}</span>
+                    <b style={{ minWidth: 70 }}>{e.sym.replace(/USDT$/, "")}</b>
+                    <span style={{ flex: 1, color: e.buy ? UP : DN }}>{e.text}</span>
+                    <span style={{ color: sub, fontSize: 11 }}>{new Date(e.t).toLocaleTimeString()}</span>
+                  </div>
+                ))}
+            </div>);
+          })()}
           {tab === "ice" && (
             (hub?.icebergs.length ?? 0) === 0 ? <div style={{ color: sub, padding: 4 }}>No icebergs since this chart opened. One is found where takers fill more than twice what the book showed at a price while it keeps standing.</div> :
             <table style={{ borderCollapse: "collapse", width: "100%" }}><thead><tr style={{ color: sub }}><th style={{ textAlign: "left" }}>Time</th><th style={{ textAlign: "left" }}>Side</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Filled</th><th style={{ textAlign: "right" }}>Shown</th></tr></thead><tbody>
@@ -372,7 +474,13 @@ function FlowSettings({ tool, tools, dark, onChange, onClose }: { tool: keyof ty
     big: <>{row("Buy colour", color("bigBuy"))}{row("Sell colour", color("bigSell"))}{row("Fill opacity %", num("bigOpacity", 5, 100))}{row("Bubble size ×", num("bigScale", 0.3, 4, 0.1))}{row("Largest bubble (px)", num("bigMaxR", 8, 60))}{row("Show sizes", check("bigLabels"))}
       {row("Minimum size (0 = adaptive)", <input type="number" min={0} step="any" value={tools.bigMin} onChange={e => onChange({ ...tools, bigMin: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 80, background: "transparent", color: fg, border: `1px solid ${line}`, borderRadius: 4, padding: "2px 6px" }} />)}</>,
     iceberg: <>{row("Colour", color("iceColor"))}{row("Diamond size (px)", num("iceSize", 3, 20))}{row("Show filled size", check("iceLabels"))}{row("Filled ≥ × shown", num("iceRatio", 1.2, 20, 0.1))}</>,
-    panel: <>{row("Candles in cluster statistics", num("panelBars", 4, 40))}</>,
+    panel: <>{row("Candles in cluster statistics", num("panelBars", 4, 40))}
+      {row("Whale: one print of at least ($)", num("whaleUsd", 1000, 100_000_000, 1000))}
+      {row("Sweep: at least ($)", num("sweepUsd", 1000, 100_000_000, 1000))}
+      {row("Absorption: in 5 s at least ($)", num("absorbUsd", 1000, 100_000_000, 1000))}
+      {row("Pulled wall: at least ($)", num("pulledUsd", 1000, 100_000_000, 1000))}</>,
+    liq: <>{row("Longs liquidated", color("liqLong"))}{row("Shorts liquidated", color("liqShort"))}{row("Smallest shown ($)", num("liqMinUsd", 0, 10_000_000, 100))}{row("Show amounts", check("liqLabels"))}</>,
+    walls: <>{row("Bids", color("wallBid"))}{row("Asks", color("wallAsk"))}{row("Longest bar (px)", num("wallWidth", 40, 400))}{row("Show the biggest walls' size", check("wallLabels"))}</>,
   };
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.25)" }} onMouseDown={e => { if (e.target === e.currentTarget) cancel(); }}>

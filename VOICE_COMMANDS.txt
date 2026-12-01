@@ -46,6 +46,9 @@ to the AI as before: a second instruction, a question, a date, other wording, or
   "show the bottom panel" (Settings → Canvas → Page components does the same).
 - Order flow on crypto (premium): "show delta", "show CVD", "show big trades", "show icebergs",
   "speed of tape on", "open the order flow panel", "turn on all order flow", "hide big trades".
+  Also "show liquidations", "show order book walls" (the panel's Live events tab lists whales, bursts,
+  absorption, icebergs, pulled walls, sweeps and liquidations).
+- Option chain (premium, NIFTY 50 / BANKNIFTY / FINNIFTY charts): "open the option chain", "close the option chain".
 
 
 1b. WHAT A MARKET DID (ANY SYMBOL)

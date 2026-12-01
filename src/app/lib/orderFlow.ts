@@ -1,5 +1,6 @@
 "use client";
 import { binanceGet } from "./binanceRest";
+import { flowThresholds, pushFlowEvent, usdText } from "./flowEvents";
 
 // Crypto order flow (ATAS-style tools), from Binance's real trades and order book, shared by everything
 // that shows it (components/orderflow): one connection per pair, the liquidity heatmap's (lib/liquidityBook).
@@ -41,11 +42,16 @@ export class OrderFlowHub {
   readonly listeners = new Set<() => void>();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private onTrade = (t: number, p: number, q: number, sold: boolean) => this.trade(t, p, q, sold, true);
+  // the event feed's book-based events (lib/flowEvents): absorption and pulled walls
+  private lastTradeAt = new Map<number, number>();    // price -> when it last traded
+  private absorb = { buy: [] as { t: number; usd: number }[], sell: [] as { t: number; usd: number }[], at: { buy: 0, sell: 0 } };
+  private onLevel = (bid: boolean, p: number, was: number, now: number) => this.level(bid, p, was, now);
 
   constructor(pair: string) {
     this.pair = pair;
     this.book = acquireBook(pair);
     this.book.tradeListeners.add(this.onTrade);
+    this.book.levelListeners.add(this.onLevel);
     void this.history();
   }
 
@@ -80,6 +86,9 @@ export class OrderFlowHub {
     else { this.flush(); this.open = { t, p, q, buy, n: 1 }; }
     if (live) {
       this.flow.push({ t, buy: buy ? q : 0, sell: sold ? q : 0 });
+      this.lastTradeAt.set(p, t);
+      if (this.lastTradeAt.size > 4000) { const cut = t - 10_000; this.lastTradeAt.forEach((v, k) => { if (v < cut) this.lastTradeAt.delete(k); }); }
+      this.absorption(t, p, q, buy);
       this.iceberg(t, p, q, buy);
       this.ping();
     }
@@ -102,6 +111,34 @@ export class OrderFlowHub {
     while (this.big.length && this.big[0].t < cut) this.big.shift();
   }
 
+  // Absorption: takers hitting one side for absorbUsd or more in 5 s while the price holds (within 0.02%)
+  private absorption(t: number, p: number, q: number, buy: boolean) {
+    const side = buy ? "buy" : "sell";
+    const w = this.absorb[side];
+    w.push({ t, usd: p * q });
+    while (w.length && w[0].t < t - 5000) w.shift();
+    if (t - this.absorb.at[side] < 20_000) return;
+    const usd = w.reduce((a, x) => a + x.usd, 0);
+    if (usd < flowThresholds.absorbUsd) return;
+    const first = this.tape.find(x => x.t >= t - 5000);
+    if (!first) return;
+    const moved = Math.abs(p - first.p) / p;
+    if (moved > 0.0002) return;
+    this.absorb.at[side] = t;
+    pushFlowEvent({ t, sym: this.pair, kind: "absorption", buy, usd, price: p, text: `Absorption: ${buy ? "buyers lifted" : "sellers hit"} ${usdText(usd)} in 5 s at ${p}, price held (passive ${buy ? "seller" : "buyer"})` });
+  }
+
+  // Pulled: a resting wall of pulledUsd or more within 0.5% of the price withdrawn (down to under 20%)
+  // without trades at that price in the last 3 s
+  private level(bid: boolean, p: number, was: number, now: number) {
+    if (!(was > now) || was * p < flowThresholds.pulledUsd || now > was * 0.2) return;
+    const t = Date.now();
+    if ((this.lastTradeAt.get(p) ?? 0) > t - 3000) return;
+    const mid = this.tape.length ? this.tape[this.tape.length - 1].p : p;
+    if (Math.abs(p - mid) / mid > 0.005) return;
+    pushFlowEvent({ t, sym: this.pair, kind: "pulled", buy: bid, usd: (was - now) * p, price: p, text: `Pulled ${usdText((was - now) * p)} ${bid ? "bid" : "offer"} at ${p} (withdrawn, not traded)` });
+  }
+
   bigThreshold() { return this.bigMin > 0 ? this.bigMin : this.threshold; }
 
   // An aggressive buy lifts the ask at p; a sell hits the bid at p. The level's resting size is read as
@@ -122,6 +159,7 @@ export class OrderFlowHub {
       if (L!.exec >= this.iceRatio * L!.shown && L!.exec >= 10 * typical) {
         L!.reported = true;
         this.icebergs.push({ t: L!.t0, p, buy, executed: L!.exec, shown: L!.shown });
+        pushFlowEvent({ t: L!.t0, sym: this.pair, kind: "iceberg", buy, usd: L!.exec * p, price: p, text: `Iceberg: ${usdText(L!.exec * p)} filled at ${p} where the book showed ${usdText(L!.shown * p)} (hidden ${buy ? "seller" : "buyer"})` });
         if (this.icebergs.length > 300) this.icebergs.shift();
         this.ping();
       }
@@ -168,6 +206,7 @@ export class OrderFlowHub {
 
   close() {
     this.book.tradeListeners.delete(this.onTrade);
+    this.book.levelListeners.delete(this.onLevel);
     releaseBook(this.pair);
     if (this.timer) clearTimeout(this.timer);
   }

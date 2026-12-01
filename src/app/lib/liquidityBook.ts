@@ -40,6 +40,8 @@ class Recorder {
   readonly listeners = new Set<() => void>();
   // every trade as it comes (time ms, price, quantity, sold = the buyer was resting): lib/orderFlow
   readonly tradeListeners = new Set<(t: number, p: number, q: number, sold: boolean) => void>();
+  // every change of a level's resting size (bid?, price, was, now): lib/orderFlow's pulled-liquidity watch
+  readonly levelListeners = new Set<(bid: boolean, p: number, was: number, now: number) => void>();
   get isSynced() { return this.synced; }
 
   constructor(pair: string) { this.pair = pair; this.open(); this.tick = setInterval(() => this.record(), 1000); }
@@ -94,8 +96,9 @@ class Recorder {
     if (d.u <= this.lastId) return;
     // (the first event after the snapshot straddles it; after that each starts where the last ended)
     if (d.U > this.lastId + 1) { this.synced = false; this.queue = [d]; void this.snapshot(); return; }
-    for (const [p, q] of d.b) { const pr = +p, qt = +q; if (qt === 0) this.bids.delete(pr); else this.bids.set(pr, qt); }
-    for (const [p, q] of d.a) { const pr = +p, qt = +q; if (qt === 0) this.asks.delete(pr); else this.asks.set(pr, qt); }
+    const watch = this.levelListeners.size > 0;
+    for (const [p, q] of d.b) { const pr = +p, qt = +q; const was = watch ? this.bids.get(pr) ?? 0 : 0; if (qt === 0) this.bids.delete(pr); else this.bids.set(pr, qt); if (watch && was !== qt) this.levelListeners.forEach(f => f(true, pr, was, qt)); }
+    for (const [p, q] of d.a) { const pr = +p, qt = +q; const was = watch ? this.asks.get(pr) ?? 0 : 0; if (qt === 0) this.asks.delete(pr); else this.asks.set(pr, qt); if (watch && was !== qt) this.levelListeners.forEach(f => f(false, pr, was, qt)); }
     this.lastId = d.u;
   }
 
