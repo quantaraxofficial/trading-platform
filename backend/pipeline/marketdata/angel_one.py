@@ -297,7 +297,8 @@ def _full(api, tokens):
 
 def option_chain(args):
     token = _env("LIVE_INGEST_TOKEN")
-    url = args.url.rstrip("/").replace("/live/ingest", "") + "/option-chain/"
+    base = args.url.rstrip("/").split("/api/users")[0]
+    url = base + "/api/users/option-chain/"
     api, _, _ = login()
     syms = [x.strip().upper() for x in args.symbols.split(",") if x.strip()]
     day_oi = {}                      # (day, token) -> the day's first open interest
