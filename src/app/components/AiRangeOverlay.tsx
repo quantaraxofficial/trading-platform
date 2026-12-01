@@ -131,9 +131,10 @@ function Hint() {
   );
 }
 
+const noSub = () => () => {};
 export default function AiRangeOverlay() {
-  const [mounted, setMounted] = useState(false);
-  React.useEffect(() => setMounted(true), []);
+  // (in the browser only: no effect needed to know it — one setting a "mounted" flag was seen never to run)
+  const mounted = React.useSyncExternalStore(noSub, () => true, () => false);
   // A click anywhere outside the menu / answer closes the whole AI range (the range, the menu, the answer)
   const { picked, result } = useAiRange();
   React.useEffect(() => {
