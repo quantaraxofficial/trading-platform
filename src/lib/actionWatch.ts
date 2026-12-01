@@ -42,11 +42,61 @@ export function expectEffect(action: string, ok: () => boolean, failure: string,
   }, ms);
 }
 
+// ---- every request and live connection the browser makes: the failures nothing else records ----
+// Our backend's own /api/users/* failures (its middleware records them, with the real reason) and the
+// site's /api/* data routes' upstream errors (they report themselves) are left to those records; a
+// request that never got an answer (offline, timeout, unreachable) is recorded whatever it went to, and
+// so is any other site's (Binance…) failure. Addresses are kept without their query (no keys, no ids).
+const where = (u: string) => { try { const x = new URL(u, location.href); return x.origin === location.origin ? x.pathname : `${x.host}${x.pathname}`; } catch { return String(u).split("?")[0].slice(0, 120); } };
+const recordedElsewhere = (u: string) => { try { const x = new URL(u, location.href); return /\/api\/users\//.test(x.pathname) || (x.origin === location.origin && x.pathname.startsWith("/api/")); } catch { return false; } };
+
+function installRequestWatch() {
+  const orig = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (/track-failure/.test(url)) return orig(input, init);           // (the reports themselves)
+    const method = (init?.method || (typeof input === "object" && "method" in input ? (input as Request).method : "GET") || "GET").toUpperCase();
+    const t0 = performance.now();
+    try {
+      const r = await orig(input, init);
+      if (!r.ok && r.status !== 304 && !recordedElsewhere(url)) {
+        send("request_failed", `${method} ${where(url)}`, `HTTP ${r.status} after ${Math.round(performance.now() - t0)} ms`);
+      }
+      return r;
+    } catch (e: any) {
+      if (e?.name !== "AbortError" && navigator.onLine !== false) {
+        send("request_failed", `${method} ${where(url)}`, `no answer (${e?.message || e}) after ${Math.round(performance.now() - t0)} ms`);
+      }
+      throw e;
+    }
+  };
+  // Live connections (prices, order books…): one that can't open, or drops without being closed by us
+  const Orig = window.WebSocket;
+  const Watched = function (this: any, url: string | URL, protocols?: string | string[]) {
+    const ws: WebSocket = protocols === undefined ? new Orig(url) : new Orig(url, protocols);
+    const at = where(String(url));
+    let opened = false;
+    ws.addEventListener("open", () => { opened = true; });
+    ws.addEventListener("close", ev => {
+      // (offline, or a hidden tab whose connections the browser cuts on purpose: not a failure)
+      if (navigator.onLine === false || document.visibilityState === "hidden") return;
+      if (!opened) send("connection_failed", `WebSocket ${at}`, `couldn't connect (code ${ev.code})`);
+      else if (ev.code === 1006 || ev.code >= 1011) send("connection_failed", `WebSocket ${at}`, `dropped (code ${ev.code}${ev.reason ? `, ${ev.reason}` : ""})`);
+    });
+    return ws;
+  } as unknown as typeof WebSocket;
+  Watched.prototype = Orig.prototype;
+  Object.assign(Watched, { CONNECTING: Orig.CONNECTING, OPEN: Orig.OPEN, CLOSING: Orig.CLOSING, CLOSED: Orig.CLOSED });
+  window.WebSocket = Watched;
+}
+
 let installed = false;
-/** The page's uncaught JavaScript errors and unhandled promise rejections, recorded once each */
+/** The page's uncaught JavaScript errors and unhandled promise rejections, recorded once each; and the
+ *  failed requests and dropped live connections (installRequestWatch) */
 export function installErrorWatch() {
   if (installed || typeof window === "undefined") return;
   installed = true;
+  try { installRequestWatch(); } catch { /* the page works without it */ }
   window.addEventListener("error", e => {
     // (a resource that failed to load, an image say, isn't a script error)
     if (!(e instanceof ErrorEvent) || !e.message) return;

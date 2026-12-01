@@ -9,12 +9,15 @@ import { useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { BACKEND_URL, backendFetch } from "@/lib/backend";
 import { visitorId } from "@/lib/visitor";
+import { installErrorWatch } from "@/lib/actionWatch";
 
 const TICK = 500;
 
 export default function LagReporter() {
   const { user } = useAuth() as any;
   const uid: string | undefined = user?.uid;
+  // (every page: script errors, failed requests and dropped live connections, lib/actionWatch)
+  useEffect(() => { installErrorWatch(); }, []);
   useEffect(() => {
     let last = performance.now();
     let worst = 0, total = 0, count = 0;
