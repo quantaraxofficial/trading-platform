@@ -8,14 +8,15 @@
 //   absorption   takers hitting one side for absorbUsd or more in 5 s while the price holds   (chart pair)
 //   iceberg      more filled at a price than the book ever showed there                    (chart pair)
 //   pulled       a resting wall of pulledUsd or more near the price withdrawn without trades (chart pair)
-//   liquidation  a forced liquidation on Binance futures (all markets; long or short)
+//   liquidation  a forced liquidation on Bybit's perpetual futures (the watched markets; long or short)
 // whale / burst / sweep are watched on several markets at once over one connection (Binance's public
 // trade stream, the markets in WATCH plus the chart's); liquidations from Binance futures' public
-// all-market stream; the chart pair's book-based events come from its OrderFlowHub (lib/orderFlow).
+// public liquidation stream (each watched market); the chart pair's book-based events come from its OrderFlowHub (lib/orderFlow).
 // Everything is live from when it starts: Binance publishes no history of liquidations.
 
 const SPOT_WS = "wss://data-stream.binance.vision/stream?streams=";
-const FUT_WS = "wss://fstream.binance.com/ws/!forceOrder@arr";
+// (liquidations from Bybit's public stream: Binance's futures streams were seen delivering nothing in India)
+const LIQ_WS = "wss://stream.bybit.com/v5/public/linear";
 export const WATCH = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT"];
 
 export type FlowKind = "whale" | "burst" | "sweep" | "absorption" | "iceberg" | "pulled" | "liquidation";
@@ -43,7 +44,7 @@ export const liquidations = new Map<string, Liquidation[]>();     // symbol -> i
 const LIQ_KEEP = 6 * 3600_000;
 
 // ---- the watcher: several markets' trades + the liquidation stream, while anything needs it
-type PairState = { perSec: Map<number, number>; lastBurst: number; open: { t: number; buy: boolean; q: number; usd: number; prices: Set<number>; lo: number; hi: number } | null };
+type PairState = { since: number; perSec: Map<number, number>; lastBurst: number; open: { t: number; buy: boolean; q: number; usd: number; prices: Set<number>; lo: number; hi: number } | null };
 
 class Watcher {
   private spot: WebSocket | null = null;
@@ -54,15 +55,16 @@ class Watcher {
   private retry = 0;
   private futRetry = 0;
 
-  constructor(extra: string[]) { this.setPairs(extra); this.openFut(); }
+  constructor(extra: string[]) { this.setPairs(extra); }
 
   setPairs(extra: string[]) {
     const next = Array.from(new Set([...WATCH, ...extra.filter(Boolean)]));
     if (next.join() === this.pairs.join()) return;
     this.pairs = next;
-    const ws = this.spot; this.spot = null;
-    if (ws) { ws.onclose = null; try { ws.close(); } catch { /* closed */ } }
+    for (const ws of [this.spot, this.fut]) if (ws) { ws.onclose = null; try { ws.close(); } catch { /* closed */ } }
+    this.spot = this.fut = null;
     this.openSpot();
+    this.openFut();
   }
 
   private openSpot() {
@@ -80,30 +82,38 @@ class Watcher {
   private openFut() {
     if (this.closed) return;
     let ws: WebSocket;
-    try { ws = new WebSocket(FUT_WS); } catch { return; }
+    try { ws = new WebSocket(LIQ_WS); } catch { return; }
     this.fut = ws;
-    ws.onopen = () => { this.futRetry = 0; };
+    let hb: ReturnType<typeof setInterval> | undefined;
+    ws.onopen = () => {
+      this.futRetry = 0;
+      ws.send(JSON.stringify({ op: "subscribe", args: this.pairs.map(p => `allLiquidation.${p}`) }));
+      // (Bybit closes a quiet connection: a ping every 20 s)
+      hb = setInterval(() => { try { ws.send(JSON.stringify({ op: "ping" })); } catch { /* closed */ } }, 20_000);
+    };
     ws.onmessage = ev => {
       try {
-        const o = JSON.parse(ev.data)?.o;
-        if (!o) return;
-        const price = +o.ap || +o.p, qty = +o.z || +o.q, usd = price * qty;
-        // (a SELL liquidation closes a long; a BUY one closes a short)
-        const L: Liquidation = { t: Number(o.T), sym: String(o.s), long: o.S === "SELL", price, qty, usd };
-        const list = liquidations.get(L.sym) || [];
-        list.push(L);
-        while (list.length && list[0].t < L.t - LIQ_KEEP) list.shift();
-        liquidations.set(L.sym, list);
-        if (usd >= 10_000) pushFlowEvent({ t: L.t, sym: L.sym, kind: "liquidation", buy: !L.long, usd, price, text: `${L.long ? "Long" : "Short"} liquidated ${usdText(usd)} at ${price}` });
-        else ping();
+        const m = JSON.parse(ev.data);
+        if (!String(m?.topic || "").startsWith("allLiquidation.")) return;
+        for (const o of m.data || []) {
+          const price = +o.p, qty = +o.v, usd = price * qty;
+          // (Bybit: side "Buy" means a long position was liquidated, "Sell" a short one)
+          const L: Liquidation = { t: Number(o.T), sym: String(o.s), long: o.S === "Buy", price, qty, usd };
+          const list = liquidations.get(L.sym) || [];
+          list.push(L);
+          while (list.length && list[0].t < L.t - LIQ_KEEP) list.shift();
+          liquidations.set(L.sym, list);
+          if (usd >= 10_000) pushFlowEvent({ t: L.t, sym: L.sym, kind: "liquidation", buy: !L.long, usd, price, text: `${L.long ? "Long" : "Short"} liquidated ${usdText(usd)} at ${price}` });
+          else ping();
+        }
       } catch { /* a bad frame */ }
     };
-    ws.onclose = () => { if (this.fut !== ws || this.closed) return; this.fut = null; setTimeout(() => this.openFut(), Math.min(60000, 2000 * 2 ** this.futRetry++)); };
+    ws.onclose = () => { if (hb) clearInterval(hb); if (this.fut !== ws || this.closed) return; this.fut = null; setTimeout(() => this.openFut(), Math.min(60000, 2000 * 2 ** this.futRetry++)); };
   }
 
   private state(sym: string): PairState {
     let s = this.st.get(sym);
-    if (!s) { s = { perSec: new Map(), lastBurst: 0, open: null }; this.st.set(sym, s); }
+    if (!s) { s = { since: Date.now(), perSec: new Map(), lastBurst: 0, open: null }; this.st.set(sym, s); }
     return s;
   }
 
@@ -117,7 +127,8 @@ class Watcher {
     if (o && o.t === t && o.buy === buy) { o.q += q; o.usd += usd; o.prices.add(p); o.lo = Math.min(o.lo, p); o.hi = Math.max(o.hi, p); }
     else { this.closePrint(sym, s); s.open = { t, buy, q, usd, prices: new Set([p]), lo: p, hi: p }; }
     // bursts: the last 2 s against the minute before
-    if (t - s.lastBurst > 30_000) {
+    // (only once a full minute has been seen: before that the "last minute" isn't one)
+    if (t - s.lastBurst > 30_000 && Date.now() - s.since > 65_000) {
       let last2 = 0, prev = 0;
       for (let k = sec - 1; k <= sec; k++) last2 += s.perSec.get(k) ?? 0;
       for (let k = sec - 61; k < sec - 1; k++) prev += s.perSec.get(k) ?? 0;

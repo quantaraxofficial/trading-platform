@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { BACKEND_URL } from "@/lib/backend";
 import { hasExtras } from "@/lib/access";
+import { useEscapeClose } from "@/app/lib/useEscapeClose";
 import { registerVoiceFunctions, VoiceQuestion } from "@/app/lib/voice/registry";
 
 type Side = { ltp?: number; chg?: number; vol?: number; oi?: number; oiChg?: number; bid?: number; ask?: number } | null;
@@ -27,6 +28,8 @@ export default function OptionChainPanel({ symbol, dark }: { symbol: string; dar
   const [chain, setChain] = useState<Chain | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const allowed = !!under && hasExtras();
+  // Esc closes it (the site's shared Esc stack: the topmost open thing closes first)
+  useEscapeClose(() => setOpen(false), open);
 
   useEffect(() => {
     if (!open || !under) return;
@@ -36,9 +39,7 @@ export default function OptionChainPanel({ symbol, dark }: { symbol: string; dar
       .then(({ ok, d }) => { if (gone) return; if (ok) { setChain(d); setErr(null); } else setErr(d?.error || "No option chain yet"); }, () => { if (!gone) setErr("The option chain couldn't be reached"); });
     load();
     const iv = setInterval(load, 30_000);
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
-    window.addEventListener("keydown", esc);
-    return () => { gone = true; clearInterval(iv); window.removeEventListener("keydown", esc); };
+    return () => { gone = true; clearInterval(iv); };
   }, [open, under]);
 
   // voice: "open the option chain"

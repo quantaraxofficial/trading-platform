@@ -49,7 +49,7 @@ const alpha = (hex: string, a: number) => { const m = /^#?([0-9a-f]{6})$/i.exec(
 const save = (t: Tools) => { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* fine */ } };
 export const ORDER_FLOW_TOOLS: Record<keyof Omit<Tools, "bigMin" | "style">, string> = {
   delta: "Delta", cvd: "Cumulative delta (CVD)", speed: "Speed of tape", big: "Big trades", iceberg: "Icebergs",
-  liq: "Liquidations (Binance futures, live)", walls: "Order book walls", panel: "Order flow panel (cluster statistics, smart tape, pressure, live events)",
+  liq: "Liquidations (Bybit futures, live)", walls: "Order book walls", panel: "Order flow panel (cluster statistics, smart tape, pressure, live events)",
 };
 
 const UP = "#089981", DN = "#F23645";
@@ -71,7 +71,7 @@ class FlowMarks {
     const { hub, big, ice, liq, walls, pair, st, barTime } = this.get();
     const chart = this.chart, series = this.series;
     if (!chart || !series) return;
-    // Liquidations (Binance futures): per candle and side, a diamond at their average price,
+    // Liquidations (Bybit futures): per candle and side, a diamond at their average price,
     // "Longs −$X" (forced sells) below / "Shorts −$X" (forced buys) above
     if (liq) {
       const ts0 = chart.timeScale();
@@ -405,7 +405,7 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
                 {KINDS.map(([k, l]) => <button key={k} type="button" onClick={() => setEvKind(k)} style={{ fontSize: 11, padding: "2px 8px", borderRadius: 10, cursor: "pointer", border: `1px solid ${line}`, background: evKind === k ? "#2962FF" : "transparent", color: evKind === k ? "#fff" : fg }}>{l}</button>)}
                 <label style={{ marginLeft: "auto", fontSize: 11, color: sub, display: "flex", gap: 4, alignItems: "center" }}><input type="checkbox" checked={evMine} onChange={e => setEvMine(e.target.checked)} />This chart only</label>
               </div>
-              {list.length === 0 ? <div style={{ color: sub, padding: 4 }}>Watching {pair} and BTC, ETH, SOL, BNB, XRP, DOGE, and every Binance futures liquidation. Events appear here as they happen.</div>
+              {list.length === 0 ? <div style={{ color: sub, padding: 4 }}>Watching {pair} and BTC, ETH, SOL, BNB, XRP, DOGE, and their Bybit futures liquidations. Events appear here as they happen.</div>
                 : list.map(e => (
                   <div key={e.id} style={{ display: "flex", gap: 8, padding: "4px 2px", borderBottom: `1px solid ${line}`, alignItems: "baseline" }}>
                     <span style={{ width: 18 }}>{icon[e.kind]}</span>

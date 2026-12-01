@@ -247,6 +247,12 @@ export function watchVantageSymbols(symbols: string[], owner = "main") {
     if (e) { e.names = names; return; }
     sockets.set(s, { ws: null, closed: false, retry: 0, names });
     connect(s);
+    // (the latest price at once, from the last minute candle: with the market closed no tick comes, and
+    // paper trading kept whatever price it last had — an old replay's, say)
+    void fetchVantageCandles(s, "1min").then(bars => {
+      const b = bars && bars[bars.length - 1];
+      if (b && sockets.has(s) && !pending.has(s)) onTick(s, { s, t: (b.time + 59) * 1000, p: b.close, a: b.close, h: b.close, l: b.close, n: 0 } as Tick);
+    }, () => { /* the stream brings it */ });
   });
 }
 
