@@ -313,7 +313,9 @@ def option_chain(args):
             del master
         for sym, by_exp in chains.items():
             try:
-                exps = sorted(e for e in by_exp if e >= now.date())
+                # (an expiry day's options are done after the 15:30 close: the next expiry then)
+                done = now.hour * 60 + now.minute >= 15 * 60 + 30
+                exps = sorted(e for e in by_exp if e > now.date() or (e == now.date() and not done))
                 if not exps:
                     continue
                 exp = exps[0]
