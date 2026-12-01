@@ -1,0 +1,299 @@
+"use client";
+
+// Order flow tools for crypto charts (premium with live replay), as in ATAS, from Binance's real trades
+// and book (lib/orderFlow; each candle's bought volume comes with our candles):
+//   panes:   Delta (bought − sold per candle), Cumulative delta (CVD), Speed of tape (trades per candle,
+//            bursts in yellow)
+//   chart:   Big trades (bubbles sized by the print), Icebergs (diamonds where hidden size filled)
+//   panel:   Cluster statistics (per candle: ask, bid, delta, delta/volume, session delta, volume,
+//            session volume, trades, time), Smart tape, DOM and market pressure, speed, the iceberg list
+// The volume footprint (chart type), the liquidity heatmap and the DOM are elsewhere.
+
+import { useEffect, useRef, useState } from "react";
+import { HistogramSeries, LineSeries, type IChartApi } from "@/app/lib/chart-engine";
+import { hasExtras } from "@/lib/access";
+import { cryptoNorm, isCryptoSymbol } from "@/app/lib/cryptoSymbols";
+import { acquireOrderFlow, releaseOrderFlow, tradeCounts, type OrderFlowHub } from "@/app/lib/orderFlow";
+import { registerVoiceFunctions, VoiceQuestion } from "@/app/lib/voice/registry";
+
+type Bar = { time: number; open: number; high: number; low: number; close: number; volume?: number; buyVolume?: number };
+type Tools = { delta: boolean; cvd: boolean; speed: boolean; big: boolean; iceberg: boolean; panel: boolean; bigMin: number };
+const DEFAULT: Tools = { delta: false, cvd: false, speed: false, big: false, iceberg: false, panel: false, bigMin: 0 };
+const KEY = "tp-orderflow";
+const load = (): Tools => { try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return DEFAULT; } };
+const save = (t: Tools) => { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* fine */ } };
+export const ORDER_FLOW_TOOLS: Record<keyof Omit<Tools, "bigMin">, string> = {
+  delta: "Delta", cvd: "Cumulative delta (CVD)", speed: "Speed of tape", big: "Big trades", iceberg: "Icebergs", panel: "Order flow panel (cluster statistics, smart tape, pressure)",
+};
+
+const UP = "#089981", DN = "#F23645";
+const fmt = (v: number) => { const a = Math.abs(v); return a >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : a >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : a >= 100 ? v.toFixed(0) : a >= 1 ? v.toFixed(2) : v.toFixed(4); };
+const hhmm = (s: number) => new Date(s * 1000).toISOString().slice(11, 19);
+const sold = (b: Bar) => Math.max(0, (b.volume ?? 0) - (b.buyVolume ?? 0));
+
+// Big trades and icebergs on the candles
+class FlowMarks {
+  private chart: IChartApi | null = null;
+  private series: any = null;
+  req: (() => void) | null = null;
+  constructor(private get: () => { hub: OrderFlowHub | null; big: boolean; ice: boolean; barTime: (ms: number) => number }) {}
+  attached(p: any) { this.chart = p.chart; this.series = p.series; this.req = p.requestUpdate; }
+  detached() { this.chart = null; this.series = null; this.req = null; }
+  updateAllViews() { /* drawn from the hub each time */ }
+  paneViews() { return [{ zOrder: () => "top" as const, renderer: () => ({ draw: (t: any) => this.draw(t) }) }]; }
+  private draw(target: any) {
+    const { hub, big, ice, barTime } = this.get();
+    const chart = this.chart, series = this.series;
+    if (!hub || !chart || !series) return;
+    const ts = chart.timeScale();
+    const th = hub.bigThreshold();
+    target.useMediaCoordinateSpace(({ context: c, mediaSize }: any) => {
+      c.save();
+      c.font = "10px -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, sans-serif";
+      c.textAlign = "center"; c.textBaseline = "middle";
+      if (big && th < Infinity) {
+        for (const p of hub.big) {
+          const x = ts.timeToCoordinate(barTime(p.t) as any), y = series.priceToCoordinate(p.p);
+          if (x == null || y == null || x < -20 || x > mediaSize.width + 20) continue;
+          const r = Math.min(26, 4 + 5 * Math.sqrt(p.q / th));
+          c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
+          c.fillStyle = p.buy ? "rgba(8,153,129,0.45)" : "rgba(242,54,69,0.45)"; c.fill();
+          c.lineWidth = 1; c.strokeStyle = p.buy ? UP : DN; c.stroke();
+          if (r >= 11) { c.fillStyle = "#fff"; c.fillText(fmt(p.q), x, y); }
+        }
+      }
+      if (ice) {
+        for (const k of hub.icebergs) {
+          const x = ts.timeToCoordinate(barTime(k.t) as any), y = series.priceToCoordinate(k.p);
+          if (x == null || y == null) continue;
+          c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 7, y); c.lineTo(x, y + 7); c.lineTo(x - 7, y); c.closePath();
+          c.fillStyle = "rgba(0,188,212,0.85)"; c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1; c.stroke();
+          c.fillStyle = "#00bcd4"; c.fillText(`ICE ${fmt(k.executed)}`, x, y - 14);
+        }
+      }
+      c.restore();
+    });
+  }
+}
+
+export default function OrderFlowTools({ chart, series, symbol, barSec, bars, dark }: {
+  chart: IChartApi | null; series: any; symbol: string; barSec: number; bars: () => Bar[]; dark: boolean;
+}) {
+  const [tools, setToolsState] = useState<Tools>(DEFAULT);
+  const [menu, setMenu] = useState(false);
+  const [tab, setTab] = useState<"stats" | "tape" | "pressure" | "ice">("stats");
+  const [, setTick] = useState(0);
+  const hubRef = useRef<OrderFlowHub | null>(null);
+  const toolsRef = useRef(tools); toolsRef.current = tools;
+  const countsRef = useRef<Map<number, number>>(new Map());
+  const available = !!symbol && isCryptoSymbol(symbol) && hasExtras() && barSec > 0;
+  const pair = available ? cryptoNorm(symbol) : "";
+  const setTools = (t: Tools) => { setToolsState(t); save(t); };
+  useEffect(() => { setToolsState(load()); }, []);
+  const needHub = available && (tools.big || tools.iceberg || tools.panel || tools.speed);
+
+  // the hub, while something needs it
+  useEffect(() => {
+    if (!needHub) return;
+    const h = acquireOrderFlow(pair);
+    hubRef.current = h;
+    const on = () => { marksRef.current?.req?.(); };
+    h.listeners.add(on);
+    return () => { h.listeners.delete(on); releaseOrderFlow(pair); hubRef.current = null; };
+  }, [needHub, pair]);
+  useEffect(() => { if (hubRef.current) hubRef.current.bigMin = tools.bigMin; }, [tools.bigMin, needHub, pair]);
+
+  // big trades / icebergs on the candles
+  const marksRef = useRef<FlowMarks | null>(null);
+  useEffect(() => {
+    if (!series || !available || !(tools.big || tools.iceberg)) return;
+    const m = new FlowMarks(() => ({ hub: hubRef.current, big: toolsRef.current.big, ice: toolsRef.current.iceberg, barTime: ms => Math.floor(ms / 1000 / barSec) * barSec }));
+    marksRef.current = m;
+    try { series.attachPrimitive(m); } catch { return; }
+    return () => { try { series.detachPrimitive(m); } catch { /* gone */ } marksRef.current = null; };
+  }, [series, available, tools.big, tools.iceberg, barSec]);
+
+  // the panes: Delta, CVD, Speed of tape
+  useEffect(() => {
+    if (!chart || !available || !(tools.delta || tools.cvd || tools.speed)) return;
+    const made: any[] = [];
+    const add = (def: any, opts: any) => { const s = chart.addSeries(def, { priceLineVisible: false, lastValueVisible: true, ...opts }, chart.panes().length); made.push(s); return s; };
+    const dS = tools.delta ? add(HistogramSeries, { title: "Delta", priceFormat: { type: "volume" } }) : null;
+    const cS = tools.cvd ? add(LineSeries, { title: "CVD", color: "#2962FF", lineWidth: 2, priceFormat: { type: "volume" } }) : null;
+    const sS = tools.speed ? add(HistogramSeries, { title: "Speed of tape", priceFormat: { type: "volume" } }) : null;
+    let sig = "", stop = false, fetching = false;
+    const run = () => {
+      if (stop) return;
+      const all = bars();
+      if (!all.length) return;
+      const last = all[all.length - 1];
+      if (sS && !fetching) {
+        fetching = true;
+        const from = all[Math.max(0, all.length - 3000)].time;
+        void tradeCounts(pair, barSec, from, last.time).then(m => { countsRef.current = m; fetching = false; sig = ""; }).catch(() => { fetching = false; });
+      }
+      const s = `${all.length}|${all[0].time}|${last.time}|${last.volume}|${last.buyVolume}|${countsRef.current.size}`;
+      if (s === sig) return;
+      const whole = sig.split("|").slice(0, 2).join("|") !== s.split("|").slice(0, 2).join("|") || sig.split("|")[5] !== s.split("|")[5];
+      sig = s;
+      const rows = whole ? all : all.slice(-1);
+      if (dS) {
+        const d = rows.filter(b => typeof b.buyVolume === "number").map(b => { const v = 2 * (b.buyVolume as number) - (b.volume ?? 0); return { time: b.time, value: v, color: v >= 0 ? UP : DN }; });
+        if (whole) dS.setData(d); else if (d.length) dS.update(d[0]);
+      }
+      if (cS) {
+        // (cumulative over the loaded candles: recomputed in full, it's one pass)
+        let cum = 0; const d: any[] = [];
+        for (const b of all) if (typeof b.buyVolume === "number") { cum += 2 * b.buyVolume - (b.volume ?? 0); d.push({ time: b.time, value: cum }); }
+        if (whole) cS.setData(d); else if (d.length) cS.update(d[d.length - 1]);
+      }
+      if (sS) {
+        const cnt = (b: Bar) => countsRef.current.get(b.time) ?? hubRef.current?.tradesIn(b.time, b.time + barSec) ?? null;
+        const vals = all.slice(-200).map(cnt).filter((v): v is number => v != null);
+        const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
+        const d = rows.map(b => { const v = cnt(b); return v == null ? null : { time: b.time, value: v, color: avg && v >= 2 * avg ? "#FFD400" : "rgba(120,123,134,0.7)" }; }).filter(Boolean) as any[];
+        if (whole) sS.setData(d); else if (d.length) sS.update(d[0]);
+      }
+    };
+    run();
+    const iv = setInterval(run, 1000);
+    return () => { stop = true; clearInterval(iv); made.forEach(s => { try { chart.removeSeries(s); } catch { /* gone */ } }); };
+  }, [chart, available, tools.delta, tools.cvd, tools.speed, pair, barSec, bars]);
+
+  // the panel refreshes once a second while open
+  useEffect(() => {
+    if (!available || !tools.panel) return;
+    const iv = setInterval(() => setTick(x => x + 1), 1000);
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setTools({ ...toolsRef.current, panel: false }); };
+    window.addEventListener("keydown", esc);
+    return () => { clearInterval(iv); window.removeEventListener("keydown", esc); };
+  }, [available, tools.panel]);
+  useEffect(() => {
+    if (!menu) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [menu]);
+
+  // voice
+  useEffect(() => {
+    registerVoiceFunctions("order-flow", [{
+      name: "order_flow",
+      signature: `order_flow(tool, on?) turns a crypto chart's order flow tool on or off: tool one of ${Object.keys(ORDER_FLOW_TOOLS).join(", ")} (${Object.values(ORDER_FLOW_TOOLS).join("; ")}), or "all"; on true / false`,
+      run: (a: any) => {
+        if (!hasExtras()) throw new VoiceQuestion("The order flow tools come with premium with live replay.");
+        if (!isCryptoSymbol(symbol)) throw new VoiceQuestion("Order flow is for crypto charts. Shall I open BTCUSDT?");
+        const on = a.on === undefined ? true : a.on === true || /^(true|on|yes|1)$/i.test(String(a.on));
+        const t = String(a.tool || "").toLowerCase();
+        const keys = t === "all" ? Object.keys(ORDER_FLOW_TOOLS) : Object.keys(ORDER_FLOW_TOOLS).filter(k => k === t || ORDER_FLOW_TOOLS[k as keyof typeof ORDER_FLOW_TOOLS].toLowerCase().includes(t));
+        if (!t || !keys.length) throw new VoiceQuestion(`Which order flow tool: ${Object.values(ORDER_FLOW_TOOLS).join(", ")}?`);
+        const next: any = { ...toolsRef.current };
+        keys.forEach(k => { next[k] = on; });
+        setTools(next);
+        return `${keys.map(k => ORDER_FLOW_TOOLS[k as keyof typeof ORDER_FLOW_TOOLS]).join(", ")} ${on ? "on" : "off"}.`;
+      },
+    }]);
+    return () => registerVoiceFunctions("order-flow", null);
+  }, [symbol]);
+
+  if (!available) return null;
+  const bg = dark ? "#1e222d" : "#ffffff", fg = dark ? "#d1d4dc" : "#131722", line = dark ? "#363a45" : "#e0e3eb", sub = dark ? "#787b86" : "#6a6d78";
+  const anyOn = Object.keys(ORDER_FLOW_TOOLS).some(k => (tools as any)[k]);
+  const hub = hubRef.current;
+
+  const panel = () => {
+    const all = bars();
+    const shown = all.slice(-12);
+    const day = (t: number) => Math.floor(t / 86400);
+    const sess = new Map<number, { d: number; v: number }>();
+    { let cd = 0, cv = 0, dd = -1;
+      for (const b of all.slice(-500)) { if (day(b.time) !== dd) { dd = day(b.time); cd = 0; cv = 0; } cv += b.volume ?? 0; if (typeof b.buyVolume === "number") cd += 2 * b.buyVolume - (b.volume ?? 0); sess.set(b.time, { d: cd, v: cv }); } }
+    const cnt = (b: Bar) => countsRef.current.get(b.time) ?? hub?.tradesIn(b.time, b.time + barSec) ?? null;
+    const maxV = Math.max(1, ...shown.map(b => b.volume ?? 0));
+    const cell = (v: number | null, tone?: "pos" | "neg" | "vol", w = 0) => (
+      <td style={{ padding: "2px 6px", textAlign: "right", whiteSpace: "nowrap", borderLeft: `1px solid ${line}`,
+        background: tone === "pos" ? `rgba(8,153,129,${0.15 + 0.6 * w})` : tone === "neg" ? `rgba(242,54,69,${0.15 + 0.6 * w})` : tone === "vol" ? `rgba(41,98,255,${0.1 + 0.5 * w})` : undefined }}>{v == null ? "–" : fmt(v)}</td>);
+    const rows: [string, (b: Bar) => React.ReactNode][] = [
+      ["Ask (bought)", b => cell(b.buyVolume ?? null, "pos", (b.buyVolume ?? 0) / maxV)],
+      ["Bid (sold)", b => cell(typeof b.buyVolume === "number" ? sold(b) : null, "neg", sold(b) / maxV)],
+      ["Delta", b => { const d = typeof b.buyVolume === "number" ? 2 * b.buyVolume - (b.volume ?? 0) : null; return cell(d, d == null ? undefined : d >= 0 ? "pos" : "neg", d == null ? 0 : Math.min(1, Math.abs(d) / maxV * 2)); }],
+      ["Delta / Volume", b => <td style={{ padding: "2px 6px", textAlign: "right", borderLeft: `1px solid ${line}` }}>{typeof b.buyVolume === "number" && b.volume ? `${((2 * b.buyVolume - b.volume) / b.volume * 100).toFixed(1)}%` : "–"}</td>],
+      ["Session delta", b => { const s = sess.get(b.time)?.d ?? null; return cell(s, s == null ? undefined : s >= 0 ? "pos" : "neg", 0.2); }],
+      ["Volume", b => cell(b.volume ?? null, "vol", (b.volume ?? 0) / maxV)],
+      ["Session volume", b => cell(sess.get(b.time)?.v ?? null)],
+      ["Trades", b => cell(cnt(b))],
+      ["Time (UTC)", b => <td style={{ padding: "2px 6px", textAlign: "right", borderLeft: `1px solid ${line}`, color: sub }}>{hhmm(b.time)}</td>],
+    ];
+    const dp = hub?.domPressure(), mp = hub?.marketPressure();
+    const gauge = (label: string, a: number, b: number, la: string, lb: string) => {
+      const share = a + b > 0 ? a / (a + b) : 0.5;
+      return (<div style={{ marginBottom: 10 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, marginBottom: 3 }}><span>{label}</span><span style={{ color: sub }}>{(share * 100).toFixed(0)}% {la}</span></div>
+        <div style={{ display: "flex", height: 14, borderRadius: 3, overflow: "hidden" }}><div style={{ width: `${share * 100}%`, background: UP }} /><div style={{ flex: 1, background: DN }} /></div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: sub }}><span>{la} {fmt(a)}</span><span>{lb} {fmt(b)}</span></div>
+      </div>);
+    };
+    return (
+      <div data-name="order-flow-panel" style={{ position: "absolute", left: 8, bottom: 36, zIndex: 20, width: "min(760px, calc(100% - 90px))", maxHeight: "48%", display: "flex", flexDirection: "column", background: bg, color: fg, border: `1px solid ${line}`, borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,0.25)", fontSize: 12 }}
+        onMouseDown={e => e.stopPropagation()} onWheel={e => e.stopPropagation()}>
+        <div style={{ display: "flex", alignItems: "center", borderBottom: `1px solid ${line}`, padding: "0 4px" }}>
+          {([["stats", "Cluster statistics"], ["tape", "Smart tape"], ["pressure", "Pressure & speed"], ["ice", "Icebergs"]] as const).map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setTab(k)} style={{ background: "none", border: "none", borderBottom: tab === k ? "2px solid #2962FF" : "2px solid transparent", color: tab === k ? fg : sub, padding: "6px 8px", cursor: "pointer", fontSize: 12 }}>{l}</button>
+          ))}
+          <span style={{ flex: 1 }} />
+          <button type="button" aria-label="Close" onClick={() => setTools({ ...tools, panel: false })} style={{ background: "none", border: "none", color: sub, cursor: "pointer", fontSize: 16 }}>✕</button>
+        </div>
+        <div style={{ overflow: "auto", padding: 6 }}>
+          {tab === "stats" && (
+            <table style={{ borderCollapse: "collapse", width: "100%" }}><tbody>
+              {rows.map(([l, f]) => <tr key={l} style={{ borderTop: `1px solid ${line}` }}><th style={{ textAlign: "left", fontWeight: 400, padding: "2px 6px", whiteSpace: "nowrap", color: sub }}>{l}</th>{shown.map(b => <FragmentCell key={b.time}>{f(b)}</FragmentCell>)}</tr>)}
+            </tbody></table>
+          )}
+          {tab === "tape" && (<>
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6, color: sub }}>
+              Grouped prints (one moment, one side). Big from
+              <input type="number" min={0} step="any" value={tools.bigMin || ""} placeholder={hub && hub.bigThreshold() < Infinity ? `auto ${fmt(hub.bigThreshold())}` : "auto"}
+                onChange={e => setTools({ ...tools, bigMin: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 90, background: "transparent", color: fg, border: `1px solid ${line}`, borderRadius: 3, padding: "1px 4px" }} />
+            </div>
+            <table style={{ borderCollapse: "collapse", width: "100%" }}><thead><tr style={{ color: sub }}><th style={{ textAlign: "left" }}>Time</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Size</th><th style={{ textAlign: "right" }}>Trades</th></tr></thead><tbody>
+              {(hub?.tape ?? []).slice(-60).reverse().map((p, i) => { const isBig = p.q >= (hub?.bigThreshold() ?? Infinity); return (
+                <tr key={i} style={{ color: p.buy ? UP : DN, fontWeight: isBig ? 700 : 400, background: isBig ? (p.buy ? "rgba(8,153,129,0.15)" : "rgba(242,54,69,0.15)") : undefined }}>
+                  <td>{new Date(p.t).toISOString().slice(11, 23)}</td><td style={{ textAlign: "right" }}>{p.p}</td><td style={{ textAlign: "right" }}>{fmt(p.q)}</td><td style={{ textAlign: "right" }}>{p.n}</td></tr>); })}
+            </tbody></table>
+          </>)}
+          {tab === "pressure" && (<div style={{ padding: 4 }}>
+            {dp ? gauge("DOM pressure (resting size within ±0.5%)", dp.bid, dp.ask, "bids", "asks") : <div style={{ color: sub, marginBottom: 10 }}>Order book loading…</div>}
+            {mp && gauge("Market pressure (last 30 s, takers)", mp.buy, mp.sell, "bought", "sold")}
+            <div>Speed of tape: <b>{hub ? hub.speed(10).toFixed(1) : "–"}</b> trades/s (last 10 s) · <b>{hub ? hub.speed(60).toFixed(1) : "–"}</b> trades/s (last minute)</div>
+          </div>)}
+          {tab === "ice" && (
+            (hub?.icebergs.length ?? 0) === 0 ? <div style={{ color: sub, padding: 4 }}>No icebergs since this chart opened. One is found where takers fill more than twice what the book showed at a price while it keeps standing.</div> :
+            <table style={{ borderCollapse: "collapse", width: "100%" }}><thead><tr style={{ color: sub }}><th style={{ textAlign: "left" }}>Time</th><th style={{ textAlign: "left" }}>Side</th><th style={{ textAlign: "right" }}>Price</th><th style={{ textAlign: "right" }}>Filled</th><th style={{ textAlign: "right" }}>Shown</th></tr></thead><tbody>
+              {hub!.icebergs.slice().reverse().map((k, i) => <tr key={i}><td>{new Date(k.t).toISOString().slice(11, 19)}</td><td style={{ color: k.buy ? DN : UP }}>{k.buy ? "Hidden seller (ask)" : "Hidden buyer (bid)"}</td><td style={{ textAlign: "right" }}>{k.p}</td><td style={{ textAlign: "right" }}>{fmt(k.executed)}</td><td style={{ textAlign: "right" }}>{fmt(k.shown)}</td></tr>)}
+            </tbody></table>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (<>
+    <div style={{ position: "absolute", top: 6, right: 72, zIndex: 20 }} onMouseDown={e => e.stopPropagation()}>
+      <button type="button" data-name="order-flow-button" onClick={() => setMenu(m => !m)} title="Order flow tools"
+        style={{ fontSize: 12, padding: "3px 8px", borderRadius: 4, cursor: "pointer", border: `1px solid ${line}`, background: anyOn ? "#2962FF" : bg, color: anyOn ? "#fff" : fg }}>Order flow</button>
+      {menu && (
+        <div data-name="order-flow-menu" style={{ position: "absolute", right: 0, top: 28, width: 290, background: bg, color: fg, border: `1px solid ${line}`, borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,0.25)", padding: 6, fontSize: 13 }}>
+          {(Object.keys(ORDER_FLOW_TOOLS) as (keyof typeof ORDER_FLOW_TOOLS)[]).map(k => (
+            <label key={k} style={{ display: "flex", gap: 8, alignItems: "center", padding: "5px 6px", cursor: "pointer" }}>
+              <input type="checkbox" checked={tools[k]} onChange={e => setTools({ ...tools, [k]: e.target.checked })} />{ORDER_FLOW_TOOLS[k]}
+            </label>
+          ))}
+          <div style={{ color: sub, fontSize: 11, padding: "4px 6px", borderTop: `1px solid ${line}`, marginTop: 4 }}>Footprint: chart type → Volume footprint. Liquidity heatmap and DOM: the trading panel.</div>
+        </div>
+      )}
+    </div>
+    {tools.panel && panel()}
+  </>);
+}
+
+function FragmentCell({ children }: { children: React.ReactNode }) { return <>{children}</>; }

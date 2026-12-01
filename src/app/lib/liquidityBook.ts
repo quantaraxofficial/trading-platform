@@ -27,8 +27,8 @@ class Recorder {
   readonly pair: string;
   columns: Column[] = [];
   grain = 0;                        // the bin size in price, fixed when the first column is made
-  private bids = new Map<number, number>();
-  private asks = new Map<number, number>();
+  readonly bids = new Map<number, number>();      // (read by lib/orderFlow: DOM pressure, icebergs)
+  readonly asks = new Map<number, number>();
   private lastId = 0;
   private synced = false;
   private queue: Diff[] = [];
@@ -38,6 +38,9 @@ class Recorder {
   private closed = false;
   private trades = { buy: 0, sell: 0, pv: 0 };
   readonly listeners = new Set<() => void>();
+  // every trade as it comes (time ms, price, quantity, sold = the buyer was resting): lib/orderFlow
+  readonly tradeListeners = new Set<(t: number, p: number, q: number, sold: boolean) => void>();
+  get isSynced() { return this.synced; }
 
   constructor(pair: string) { this.pair = pair; this.open(); this.tick = setInterval(() => this.record(), 1000); }
 
@@ -57,6 +60,7 @@ class Recorder {
           const q = parseFloat(d.q), px = parseFloat(d.p);
           if (d.m) this.trades.sell += q; else this.trades.buy += q;
           this.trades.pv += px * q;
+          if (this.tradeListeners.size) this.tradeListeners.forEach(f => f(Number(d.T), px, q, d.m === true));
         }
       } catch { /* a bad frame */ }
     };

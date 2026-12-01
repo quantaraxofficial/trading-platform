@@ -297,6 +297,19 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // Order flow tools for crypto (premium with live replay)
+  {
+    id: "premium-order-flow",
+    title: "Order flow tools on crypto charts",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="order-flow-button"]', title: "Order flow",
+        body: "On a crypto chart, open Order flow for Delta, Cumulative delta, Speed of tape, Big trades and Icebergs from Binance's real trades, and a panel with cluster statistics, the smart tape and DOM / market pressure. Or say \"show big trades\"." },
+    ],
+  },
   // Weekend candles (premium with live replay)
   {
     id: "premium-weekend-candles",

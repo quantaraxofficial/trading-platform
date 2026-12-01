@@ -35,6 +35,7 @@ import SaveTemplateModal from "./SaveTemplateModal";
 import CreateAlertModal from "./CreateAlertModal";
 import StrategyReportPanel from "./StrategyReportPanel";
 import { Footprint } from "./chartPrimitives/Footprint";
+import OrderFlowTools from "./orderflow/OrderFlowTools";
 import { hasExtras } from "@/lib/access";
 import { expectEffect, installErrorWatch } from "@/lib/actionWatch";
 import { strategyDock } from "./strategy/strategyStore";
@@ -2272,6 +2273,7 @@ export default function ChartContainer({
     set current(v: any[]) { const raw = v.length && v.every(isBrick) ? barsRef.current.raw : v; barsRef.current = { raw, shown: shownOf(raw), builtWith: brickKeyRef.current }; },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), []) as React.MutableRefObject<any[]>;
+  const orderFlowBars = useCallback(() => fullDataRef.current as any[], [fullDataRef]);
   const isNavigatingRef = useRef(false); // Guard to prevent infinite scroll during GoToDate
   const isSwitchingIntervalRef = useRef(false); // Guard to prevent infinite scroll while an interval switch is (re)cropping replay data
   const refreshRunIdRef = useRef(0); // Lets a stale refresh's trailing guard-clear no-op if a newer switch has since started
@@ -4907,6 +4909,10 @@ export default function ChartContainer({
         }} 
         data-bg-image={bgImageOn ? "on" : undefined}
       />
+
+      {/* Order flow tools for crypto (premium with live replay): Delta, CVD, speed of tape, big trades,
+          icebergs, cluster statistics, smart tape, pressure (orderflow/OrderFlowTools) */}
+      <OrderFlowTools chart={chart} series={series} symbol={symbol} barSec={cryptoInterval(interval)?.secs ?? 0} bars={orderFlowBars} dark={theme === "dark"} />
 
       {/* Settings → Scales: the currency label at the top of the price scale and the A (auto)
           / L (logarithmic) buttons at its bottom — shown on hover, always or never */}
