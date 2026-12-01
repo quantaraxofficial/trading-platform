@@ -78,7 +78,9 @@ export function positionDrawingAdded(d: PositionDrawing): Partial<PositionDrawin
   if (!p || !(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
   const price = engine.getState().quotes[symbol]?.price ?? 0;
   const type = orderType(p.side, p.entry, price);
-  const r = engine.placeOrder({ symbol, side: p.side, type, qty: p.qty, price: type === "market" ? undefined : p.entry, levels: [{ qty: p.qty, tp: p.tp, sl: p.sl }] });
+  // (good till cancelled, as TradingView's chart orders are: a Day order expired at the replay's midnight,
+  // taking its stop loss and take profit with it)
+  const r = engine.placeOrder({ symbol, side: p.side, type, qty: p.qty, price: type === "market" ? undefined : p.entry, levels: [{ qty: p.qty, tp: p.tp, sl: p.sl }], tif: "GTD", expiresAt: Date.UTC(2100, 0, 1) });
   if (!r.ok) { notify(`Order not placed: ${r.error || "the account refused it"}`); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
   notify(`${p.side === "buy" ? "Buy" : "Sell"} ${type} ${p.qty} placed from the drawing`);
   return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType, orderId: r.orderId, orderSymbol: symbol };
