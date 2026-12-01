@@ -51,7 +51,7 @@ import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
 import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
 import { chartSettings } from "./lib/chartSettings";
-import { usePremiumExtras } from "@/lib/access";
+import { usePremiumExtras, hasExtras } from "@/lib/access";
 import { setIntervalSymbol } from "./lib/intervals";
 import { ourCrypto } from "./lib/cryptoSymbols";
 import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVENT } from "./lib/floatingPanels";
