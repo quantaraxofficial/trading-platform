@@ -36,6 +36,7 @@ import CreateAlertModal from "./CreateAlertModal";
 import StrategyReportPanel from "./StrategyReportPanel";
 import { Footprint } from "./chartPrimitives/Footprint";
 import { hasExtras } from "@/lib/access";
+import { expectEffect, installErrorWatch } from "@/lib/actionWatch";
 import { strategyDock } from "./strategy/strategyStore";
 import { fetchPineTimeframeData } from "../lib/pineDataFetch";
 import { appIntervalToPineTf, runCompiledPineAsync, getCompiledPineInputsMeta, type CompiledPine, type PineInputMeta } from "../lib/pineScriptEngine";
@@ -2815,6 +2816,15 @@ export default function ChartContainer({
   symbolRef.current = symbol;
   const intervalRef = useRef(interval);
   intervalRef.current = interval;
+
+  // A symbol or timeframe whose candles never come is recorded (lib/actionWatch), as are the page's
+  // uncaught script errors
+  useEffect(() => { installErrorWatch(); }, []);
+  useEffect(() => {
+    const sym = symbol, iv = interval;
+    expectEffect(`Opening ${sym} on ${iv}`, () => symbolRef.current !== sym || intervalRef.current !== iv || (fullDataRef.current?.length ?? 0) > 0,
+      "no candles after 15 seconds", 15000);
+  }, [symbol, interval]);
 
   // Bar replay trades in its own account, filled at the replay's prices and bar times
   useEffect(() => {

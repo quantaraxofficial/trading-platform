@@ -1,5 +1,6 @@
 "use client";
 
+import { expectEffect } from '@/lib/actionWatch';
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { useCollab, useCollabChartActive } from '../../lib/collab/session';
 import { applyChartWheel } from '../../lib/chartWheel';
@@ -936,6 +937,24 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
     return true;
   };
 
+  // A press on empty chart handed to the chart (above): on release, a click must have deselected the
+  // drawing, a drag must have moved the chart; else it's recorded (lib/actionWatch)
+  const watchPress = (down: MouseEvent) => {
+    const hadSelection = !!selectedIdRef.current;
+    const ts = chart?.timeScale?.();
+    const range0 = ts?.getVisibleLogicalRange?.();
+    const up = (ev: MouseEvent) => {
+      window.removeEventListener('mouseup', up, true);
+      const dx = ev.clientX - down.clientX, dy = ev.clientY - down.clientY;
+      if (Math.abs(dx) + Math.abs(dy) < 3) {
+        if (hadSelection) expectEffect("Left click on empty chart", () => !selectedIdRef.current, "the selected drawing stayed selected");
+      } else if (Math.abs(dx) > 20 && range0) {
+        expectEffect("Dragging the chart", () => { const r = ts.getVisibleLogicalRange(); return !r || Math.abs(r.from - range0.from) > 0.01; }, "the chart didn't move", 250);
+      }
+    };
+    window.addEventListener('mouseup', up, true);
+  };
+
   const handleMouseDown = (e: any) => {
     const stage = e.target.getStage();
     const pointerPos = stage.getPointerPosition();
@@ -992,6 +1011,7 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
     const isCursorLike = !activeTool || ['cross', 'dot', 'arrow_cursor', 'eraser', 'magic', 'demonstration'].includes(activeTool);
     if (clickedOnEmpty && isCursorLike && e.evt?.button === 0 && forwardPressToChart(e.evt)) {
       drawings.forEach(d => { if (d.type === 'measure') deleteDrawing(d.id); });
+      watchPress(e.evt);
       return;
     }
 

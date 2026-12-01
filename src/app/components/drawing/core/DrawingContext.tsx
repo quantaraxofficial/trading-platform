@@ -170,6 +170,7 @@ import { isTypingTarget } from '../../../lib/isTypingTarget';
 import { writeDrawingIndex } from '../../../lib/drawingIndex';
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
 import { cleanDrawings } from '../../../lib/drawingData';
+import { expectEffect } from '@/lib/actionWatch';
 import { useCollabChartActive } from '../../../lib/collab/session';
 import { getDrawingSession, getSessionDrawings, registerDrawingsGetter, saveSessionDrawings, subscribeDrawingSession } from '@/app/analytics/sessions';
 
@@ -795,9 +796,22 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
       // --- Ctrl/Cmd shortcuts ---
       if (e.ctrlKey || e.metaKey) {
         // Ctrl+Z = Undo
-        if (e.key === 'z' && !e.shiftKey && !e.altKey) { e.preventDefault(); undo(); return; }
+        if (e.key === 'z' && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          // (with something to undo, the drawings must change: else it's recorded, lib/actionWatch)
+          const could = historyIndexRef.current > 0 || historyPendingRef.current, before = JSON.stringify(drawingsRef.current);
+          undo();
+          if (could) expectEffect("Undo (Ctrl+Z)", () => JSON.stringify(drawingsRef.current) !== before, "the drawings didn't change");
+          return;
+        }
         // Ctrl+Y or Ctrl+Shift+Z = Redo
-        if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return; }
+        if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) {
+          e.preventDefault();
+          const could = historyIndexRef.current < historyRef.current.length - 1, before = JSON.stringify(drawingsRef.current);
+          redo();
+          if (could) expectEffect("Redo (Ctrl+Y)", () => JSON.stringify(drawingsRef.current) !== before, "the drawings didn't change");
+          return;
+        }
         // Ctrl+A does nothing on the chart, as on TradingView (it doesn't select the drawings,
         // and the page's text mustn't get highlighted either)
         if (e.key === 'a' || e.key === 'A') {
@@ -857,6 +871,9 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
       // --- Simple key shortcuts ---
       // Delete / Backspace = Delete selected
       if (e.key === 'Delete' || e.key === 'Backspace') {
+        const gone = selectedShapeIds.size > 0 ? Array.from(selectedShapeIds) : selectedShapeId ? [selectedShapeId] : [];
+        if (gone.length) expectEffect(`Delete key (${gone.length} drawing${gone.length > 1 ? "s" : ""})`,
+          () => !drawingsRef.current.some(d => gone.includes(d.id)), "the selected drawing is still there");
         if (selectedShapeIds.size > 0) {
           deleteMultipleDrawings(Array.from(selectedShapeIds));
         } else if (selectedShapeId) {
