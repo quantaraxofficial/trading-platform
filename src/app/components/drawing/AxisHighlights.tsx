@@ -11,6 +11,8 @@
 import React, { useEffect, useState } from "react";
 import { useChartTick } from "./core/useChartTick";
 import { paneGeometry } from "../../lib/priceScaleSide";
+import { withAlpha } from "@/app/lib/chartBackgroundImage";
+const solidOf = (c: string) => withAlpha(c, 1).replace(/,\s*[\d.]+\)$/, ", 1)");
 
 const BLUE = "#7c3aed";
 const BAND = "rgba(124, 58, 237, 0.25)";
@@ -74,7 +76,8 @@ function axisPoints(d: Drawing): { prices: PriceLabel[]; times: number[]; timeCo
   if (d.type === "long_position" || d.type === "short_position") {
     if (pts.length < 4) return { prices: [], times: [] };
     return {
-      prices: [{ price: pts[2].price, color: TARGET }, { price: pts[0].price, color: ENTRY }, { price: pts[3].price, color: STOP }],
+      // (in the position's own target / stop colours, made solid, as its badges are)
+      prices: [{ price: pts[2].price, color: (d as any).targetFillColor ? solidOf((d as any).targetFillColor) : TARGET }, { price: pts[0].price, color: ENTRY }, { price: pts[3].price, color: (d as any).stopFillColor ? solidOf((d as any).stopFillColor) : STOP }],
       times: [pts[0].logical, pts[1].logical],
     };
   }
