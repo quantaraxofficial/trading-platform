@@ -80,7 +80,7 @@ import { LAYOUTS, LAYOUT_ROWS } from "./lib/chartLayouts";
 import { setLayoutSync } from "./lib/layoutSync";
 import SecondaryChart from "./components/SecondaryChart";
 import LayoutEditor from "./components/layout/LayoutEditor";
-import { chartArea, defaultRects, fitRects, MIN_CUSTOM_WIDTH, WIDGETS, widgetLayout, widgetLayoutTemplates, type Rect, type WidgetId } from "./lib/widgetLayout";
+import { chartArea, defaultRects, fitRects, MIN_CUSTOM_WIDTH, WIDGETS, widgetLayout, widgetLayoutTemplates, setWidgetRemoved, type Rect, type WidgetId } from "./lib/widgetLayout";
 import { watchlists, listSymbols, sameSymbol } from "./components/watchlist/store";
 import { backendFetch, sessionKey, BACKEND_URL } from "@/lib/backend";
 import CollabController from "./components/collab/CollabController";
@@ -1172,6 +1172,23 @@ function AppLayout() {
     }]);
     return () => registerVoiceFunctions("economic-calendar", null);
   }, [voiceAllowed]);
+  // voice: "remove the top bar", "bring back the drawing toolbar" (premium with the extras)
+  useEffect(() => {
+    registerVoiceFunctions("page-components", [{
+      name: "page_component",
+      signature: "page_component(component, show) removes a component from the page or brings it back: component one of topbar (top bar), left (drawing toolbar), panel (right panel), sidebar (right toolbar), bottom (bottom panel); show true / false",
+      run: (a: any) => {
+        if (!hasExtras()) throw new VoiceQuestion("Removing page components comes with premium with live replay.");
+        const id = String(a.component || "").toLowerCase();
+        const w = WIDGETS.find(x => x.id === id && x.id !== "chart") || WIDGETS.find(x => x.id !== "chart" && x.label.toLowerCase().includes(id));
+        if (!w) throw new VoiceQuestion("Which one: the top bar, the drawing toolbar, the right panel, the right toolbar or the bottom panel?");
+        const show = a.show === undefined ? false : a.show === true || /^(true|yes|on|1|show)$/i.test(String(a.show));
+        setWidgetRemoved(w.id, !show);
+        return show ? `${w.label} is back.` : `${w.label} removed. Settings → Canvas → Page components brings it back.`;
+      },
+    }]);
+    return () => registerVoiceFunctions("page-components", null);
+  }, []);
   const quickActions: QuickAction[] = [
     { id: 'indicators', label: 'Indicators, metrics, and strategies', section: 'FUNCTIONS', keywords: ['indicator', 'study', 'add'], shortcut: ['/'], icon: <TVIndicatorsIcon size={28} />, run: () => window.dispatchEvent(new CustomEvent('tv:open-indicators')) },
     { id: 'alert', label: 'Create alert', section: 'FUNCTIONS', keywords: ['alarm', 'notify'], shortcut: ['Alt', 'A'], icon: <TVAlertIcon size={28} />, run: () => openAlert() },
@@ -1274,7 +1291,9 @@ function AppLayout() {
   const [redesign, setRedesign] = useState<Record<WidgetId, Rect> | null>(null);
   const viewW = layoutW, viewH = winH;
   const canCustom = viewW >= MIN_CUSTOM_WIDTH && viewH > 0 && !panelsHidden;
-  const widgetsShown: Record<WidgetId, boolean> = { topbar: true, left: drawingsPanelVisible, panel: showRightPanel, sidebar: true, bottom: true, chart: true };
+  // (components removed from the page: premium with the extras, lib/widgetLayout removed)
+  const removed = (extras && !app ? lay.removed : null) || {};
+  const widgetsShown: Record<WidgetId, boolean> = { topbar: !removed.topbar, left: drawingsPanelVisible && !removed.left, panel: showRightPanel && !removed.panel, sidebar: !removed.sidebar, bottom: !removed.bottom, chart: true };
   // the chart's edge being dragged: the chart and the widgets giving way to it, shown live
   const [chartDrag, setChartDrag] = useState<Partial<Record<WidgetId, Rect>> | null>(null);
   const chartDragBase = useRef<{ placed: Record<WidgetId, Rect>; area: Rect } | null>(null);
@@ -1425,6 +1444,12 @@ function AppLayout() {
         ...(extras && panelWidths.right ? { ["--tv-right-toolbar-width" as any]: `${panelWidths.right}px` } : {}),
         ...(!drawingsPanelVisible ? { ["--tv-left-toolbar-width" as any]: "0px" } : {}),
         ...(!showRightPanel ? { ["--tv-right-toolbar-width" as any]: "0px" } : {}),
+        // components removed from the page give their room to the chart
+        ...(removed.topbar ? { ["--tv-header-height" as any]: "0px" } : {}),
+        ...(removed.left ? { ["--tv-left-toolbar-width" as any]: "0px" } : {}),
+        ...(removed.panel ? { ["--tv-right-toolbar-width" as any]: "0px" } : {}),
+        ...(removed.sidebar ? { ["--tv-right-sidebar-width" as any]: "0px" } : {}),
+        ...(removed.bottom ? { ["--tv-bottom-toolbar-height" as any]: "0px" } : {}),
         // Pine Editor in split view: the whole layout makes room beside it
         ...(splitW ? { width: `calc(100vw - ${splitW}px)` } : {}),
         // A redesigned layout: what sits around the chart for the overlays that read these
@@ -1436,7 +1461,7 @@ function AppLayout() {
         } : {}),
       }}
     >
-      {!panelsHidden && (
+      {!panelsHidden && !removed.topbar && (
         <header className={`${styles.topbar} tv-chart-header`} ref={headerRef}
           data-widget="topbar" style={app ? { ...widgetStyle("topbar"), height: 0, minHeight: 0, padding: 0, overflow: "hidden", border: 0 } : widgetStyle("topbar")}>
           {extras && !app && <PanelResizer side="top" current={panelWidths.top || 42} />}
@@ -1469,7 +1494,7 @@ function AppLayout() {
         </header>
       )}
 
-      {(app ? appDraw : !panelsHidden && drawingsPanelVisible) && (
+      {(app ? appDraw : !panelsHidden && drawingsPanelVisible && !removed.left) && (
         <aside className={styles.leftToolbar} data-widget="left" style={{ position: "relative", ...widgetStyle("left") }} data-left-toolbar>
           {extras && !app && <PanelResizer side="left" current={placed ? placed.left.w : panelWidths.left || 56} onChange={placed ? (w) => resizePlaced("left", w) : undefined} />}
           <ScrollArrows />
@@ -1572,7 +1597,7 @@ function AppLayout() {
         {voiceAllowed && <VoiceBridge />}
       </main>
 
-      {!panelsHidden && !app && showRightPanel && (
+      {!panelsHidden && !app && showRightPanel && !removed.panel && (
         <aside ref={dockRef} className={styles.rightToolbar} data-widget="panel" style={{ position: "relative", ...widgetStyle("panel") }}
           // (double-clicking a bar or panel doesn't pop it out: the right toolbar's icons do)
           >
@@ -1587,7 +1612,7 @@ function AppLayout() {
         return body && <FloatingPanel key={id} id={id} title={PANEL_TITLES[id] || "Panel"} rect={r}>{body}</FloatingPanel>;
       })}
 
-      {!panelsHidden && !app && (
+      {!panelsHidden && !app && !removed.sidebar && (
         <aside className={styles.rightSidebar} data-widget="sidebar" style={widgetStyle("sidebar")}>
           <ScrollArrows />
           <RightSidebar
@@ -1610,6 +1635,7 @@ function AppLayout() {
 
       <footer className={styles.bottomPanel} data-widget="bottom" data-float-src="bottom" ref={footerRef}
         onPointerDownCapture={() => raisePanel("bottom")}
+        hidden={!!removed.bottom}
         style={extras && !app && floating.bottom ? floatBox(floating.bottom, { background: "var(--tv-color-pane-bg)", display: "flex", flexDirection: "column" })
           : app && !appBottom ? { ...widgetStyle("bottom"), overflow: "hidden", minHeight: 0 } : { position: "relative", zIndex: bottomZ, ...widgetStyle("bottom") }}>
         {extras && !app && floating.bottom && <FloatHandles id="bottom" rect={floating.bottom} label="Bottom panel" />}
@@ -1631,7 +1657,7 @@ function AppLayout() {
       )}
 
       {redesign && (
-        <LayoutEditor rects={redesign} visible={widgetsShown} W={viewW} H={viewH}
+        <LayoutEditor rects={redesign} visible={widgetsShown} W={viewW} H={viewH} onRemove={id => setWidgetRemoved(id, true)}
           onChange={(id, r) => setRedesign(cur => (cur ? { ...cur, [id]: r } : cur))}
           onDone={() => finishRedesign(true)} onCancel={() => finishRedesign(false)}
           onReset={() => setRedesign(defaultRects(viewW, viewH))}

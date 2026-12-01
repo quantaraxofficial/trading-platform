@@ -297,6 +297,21 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // Page components removed / brought back (premium with live replay)
+  {
+    id: "premium-page-components",
+    title: "Remove any part of the page",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="settings-page-components"]', title: "Page components",
+        body: "Untick a component to remove it from the page (the chart takes its room), tick it to bring it back. In Redesign each one has a red ✕ too. Or say \"remove the top bar\".",
+        before: openSettings("canvas") },
+    ],
+    after: closeSettings,
+  },
   // Order flow tools for crypto (premium with live replay)
   {
     id: "premium-order-flow",

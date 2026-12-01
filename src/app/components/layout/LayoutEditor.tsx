@@ -11,10 +11,11 @@ import { createPortal } from "react-dom";
 import { useEscapeClose } from "../../lib/useEscapeClose";
 import { snapEdge, snapMove, WIDGETS, type Guide, type Rect, type WidgetId } from "../../lib/widgetLayout";
 
-export default function LayoutEditor({ rects, visible, W, H, onChange, onDone, onCancel, onReset, onSaveTemplate }: {
+export default function LayoutEditor({ rects, visible, W, H, onChange, onDone, onCancel, onReset, onSaveTemplate, onRemove }: {
   rects: Record<WidgetId, Rect>; visible: Record<WidgetId, boolean>; W: number; H: number;
   onChange: (id: WidgetId, r: Rect) => void; onDone: () => void; onCancel: () => void; onReset: () => void;
   onSaveTemplate: (name: string) => void;
+  onRemove?: (id: WidgetId) => void;   // ✕: the component leaves the page (Settings → Canvas brings it back)
 }) {
   const [guides, setGuides] = useState<Guide[]>([]);
   const [active, setActive] = useState<WidgetId | null>(null);
@@ -109,6 +110,11 @@ export default function LayoutEditor({ rects, visible, W, H, onChange, onDone, o
               <span>{w.label}{on ? "" : " (hidden)"}</span>
               {active === w.id && <span style={{ fontWeight: 400, opacity: .85 }}>{Math.round(r.w)} × {Math.round(r.h)}</span>}
             </div>
+            {onRemove && w.id !== "chart" && on && (
+              <button type="button" data-name={`layout-remove-${w.id}`} title={`Remove ${w.label} from the page (Settings → Canvas → Page components brings it back)`}
+                onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onRemove(w.id); }}
+                style={{ position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: 11, border: "2px solid #fff", background: "#f23645", color: "#fff", fontSize: 12, lineHeight: "16px", cursor: "pointer", padding: 0, zIndex: 2 }}>✕</button>
+            )}
             {w.resizeW && <div data-resize="w" onPointerDown={begin(w.id, "w")} title="Drag to resize"
               style={{ position: "absolute", top: 0, right: -5, width: 10, height: "100%", cursor: "ew-resize", touchAction: "none" }}>
               <div style={{ position: "absolute", top: "50%", left: 3, width: 4, height: 28, marginTop: -14, borderRadius: 2, background: "#82a5ff" }} />

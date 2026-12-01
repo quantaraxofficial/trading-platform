@@ -30,6 +30,7 @@ import {
   VISIBILITY3, DATE_FORMATS, PRECISIONS, FONT_SIZES, WHEEL_SPEED_MIN, WHEEL_SPEED_MAX, DEFAULT_CHART_SETTINGS, type ChartSettings, type ColorLine, type ChartSettingsSnapshot,
 } from '../lib/chartSettings';
 import { hasExtras } from '@/lib/access';
+import { REMOVABLE, setWidgetRemoved } from '../lib/widgetLayout';
 import { chartBgImage, readImageFile, BG_IMAGE_FITS } from '../lib/chartBackgroundImage';
 import { FONTS, FONT_KEYS } from '../lib/fonts';
 import { downloadSettings, readSettingsFile, applySettingsFile, type SettingsFile } from '../lib/settingsTransfer';
@@ -590,6 +591,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
       multi={{ checked: wm as any, toggle: k => set({ watermark: { ...wm, [k]: !(wm as any)[k] } }) }} />,
       <Swatch key="wmc" c={c} label="Watermark color" color={s.watermarkColor} onChange={col => set({ watermarkColor: col })} />)}
     {row(173, 'Volume', <VolumeColorControls key="vol" c={c} up={s.candle?.upColor} down={s.candle?.downColor} />)}
+    {extras && <PageComponents c={c} />}
     {extras && <>
     {section('Font')}
     {row(173, 'Site font', <Dropdown key="sf" c={c} label="Site font" value={s.siteFont || 'default'} width={180}
@@ -1016,4 +1018,22 @@ function SaveTemplateDialog({ c, names, onClose, onSave, title = 'Save template 
         </div>
       </div>
     </div>, document.body);
+}
+
+// The page's components (lib/widgetLayout): untick to remove one from the page, tick to bring it back
+function PageComponents({ c }: { c: any }) {
+  const lay = widgetLayout.useValue();
+  return (
+    <div data-name="settings-page-components" style={{ margin: '16px 0 8px' }}>
+      <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '.4px', textTransform: 'uppercase', color: c.muted, marginBottom: 8 }}>Page components</div>
+      {REMOVABLE.map(id => {
+        const w = WIDGETS.find(x => x.id === id)!;
+        return (
+          <div key={id} style={{ margin: '6px 0' }}>
+            <Check c={c} label={`${w.label} — ${w.hint}`} checked={!lay.removed?.[id]} onChange={v => setWidgetRemoved(id, !v)} />
+          </div>
+        );
+      })}
+    </div>
+  );
 }

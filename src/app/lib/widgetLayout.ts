@@ -27,12 +27,21 @@ export interface WidgetLayout {
   viewport: { w: number; h: number };
   colors: Partial<Record<WidgetId, string>>;    // backgrounds ("" / missing: the theme's)
   chartPlaced?: boolean;                        // the chart was moved by hand in Redesign (else it fills what the others leave)
+  // components removed from the page (Redesign's ✕, or Settings → Canvas → Page components brings them back)
+  removed?: Partial<Record<WidgetId, boolean>>;
 }
 export const DEFAULT_WIDGET_LAYOUT: WidgetLayout = { custom: false, rects: {}, viewport: { w: 0, h: 0 }, colors: {} };
 export const widgetLayout = makeStore<WidgetLayout>("tv:widgetLayout", DEFAULT_WIDGET_LAYOUT);
 
 export interface LayoutTemplate { id: string; name: string; layout: WidgetLayout; createdAt: number }
 export const widgetLayoutTemplates = makeStore<{ items: LayoutTemplate[] }>("tv:widgetLayoutTemplates", { items: [] });
+
+// Removing a component from the page / bringing it back (not the chart itself)
+export const REMOVABLE: WidgetId[] = ["topbar", "left", "panel", "sidebar", "bottom"];
+export function setWidgetRemoved(id: WidgetId, removed: boolean) {
+  if (id === "chart") return;
+  widgetLayout.set(l => ({ removed: { ...(l.removed || {}), [id]: removed } }));
+}
 
 // Redesign mode is the page's own state; anything else starts it with this event
 export const startRedesign = () => window.dispatchEvent(new CustomEvent("tv:redesign"));

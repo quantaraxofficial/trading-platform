@@ -42,6 +42,8 @@ to the AI as before: a second instruction, a question, a date, other wording, or
 - Settings: "open chart settings" (each tab).
 - Weekend candles (premium): "colour weekend candles", "weekend candles purple and yellow",
   "turn off weekend colours" (Saturday's and Sunday's candles in their own up / down colours).
+- Page components (premium): "remove the top bar", "hide the drawing toolbar", "bring back the right panel",
+  "show the bottom panel" (Settings → Canvas → Page components does the same).
 - Order flow on crypto (premium): "show delta", "show CVD", "show big trades", "show icebergs",
   "speed of tape on", "open the order flow panel", "turn on all order flow", "hide big trades".
 
