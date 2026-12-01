@@ -37,6 +37,7 @@ import StrategyReportPanel from "./StrategyReportPanel";
 import { Footprint } from "./chartPrimitives/Footprint";
 import OrderFlowTools from "./orderflow/OrderFlowTools";
 import PaneControls from "./PaneControls";
+import LiveNewsMarker from "./LiveNewsMarker";
 import { hasExtras } from "@/lib/access";
 import { expectEffect, installErrorWatch } from "@/lib/actionWatch";
 import { strategyDock } from "./strategy/strategyStore";
@@ -4940,6 +4941,8 @@ export default function ChartContainer({
             if (!any) setTimeout(() => { try { const j = chart.panes().indexOf(panes[i]); if (j > 0) chart.removePane(j); } catch { /* gone */ } }, 0);
           }} />;
       })()}
+      {/* TradingView's news flash at the live candle (LiveNewsMarker) */}
+      <LiveNewsMarker chart={chart} symbol={symbol} bars={orderFlowBars} dark={theme === "dark"} />
       <OrderFlowTools chart={chart} series={series} symbol={symbol} barSec={cryptoInterval(interval)?.secs ?? 0} bars={orderFlowBars} dark={theme === "dark"} />
 
       {/* Settings → Scales: the currency label at the top of the price scale and the A (auto)
@@ -5510,12 +5513,8 @@ export default function ChartContainer({
           boxShadow: "0 1px 4px rgba(0,0,0,0.15)",
         }}
       >
-        <Zap size={13} color="#a855f7" fill="#a855f7" />
-        <div style={{
-          position: "absolute", top: "-2px", right: "-2px",
-          width: "8px", height: "8px", borderRadius: "50%",
-          backgroundColor: "#f23645", border: "1.5px solid var(--tv-color-pane-bg)"
-        }} />
+        {/* (the news flash ⚡ is LiveNewsMarker, at the live candle) */}
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#a855f7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m6 17 5-5-5-5M13 17l5-5-5-5" /></svg>
       </button>
 
       {/* The time zone menu opens from the bottom bar's clock, as on TradingView */}
