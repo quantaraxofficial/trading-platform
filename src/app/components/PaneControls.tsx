@@ -42,9 +42,11 @@ export default function PaneControls({ chart, host, dark, visibility, scaleW, sc
       setHover(h => (h === idx ? h : idx));
     };
     const leave = () => setHover(-1);
-    host.addEventListener("mousemove", move);
-    host.addEventListener("mouseleave", leave);
-    return () => { host.removeEventListener("mousemove", move); host.removeEventListener("mouseleave", leave); };
+    // (on the chart's parent, which holds these buttons too: moving onto them doesn't hide them)
+    const root = host.parentElement || host;
+    root.addEventListener("mousemove", move);
+    root.addEventListener("mouseleave", leave);
+    return () => { root.removeEventListener("mousemove", move); root.removeEventListener("mouseleave", leave); };
   }, [host, chart]);
   useEffect(() => {
     if (menu < 0) return;

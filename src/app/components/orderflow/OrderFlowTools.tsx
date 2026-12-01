@@ -197,10 +197,15 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
   useEffect(() => {
     if (!available || !tools.panel) return;
     const iv = setInterval(() => setTick(x => x + 1), 1000);
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setTools({ ...toolsRef.current, panel: false }); };
+    // the candles' trade counts for the Trades row (Binance's klines), now and every 30 s
+    const counts = () => { const all = bars(); if (all.length) void tradeCounts(pair, barSec, all[Math.max(0, all.length - 300)].time, all[all.length - 1].time).then(m => { countsRef.current = m; }); };
+    counts();
+    const civ = setInterval(counts, 30_000);
+    // (Esc closes the menu or a settings dialog first, when one is open: the panel on the next press)
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector('[data-name="order-flow-menu"],[data-name="order-flow-settings"]')) setTools({ ...toolsRef.current, panel: false }); };
     window.addEventListener("keydown", esc);
-    return () => { clearInterval(iv); window.removeEventListener("keydown", esc); };
-  }, [available, tools.panel]);
+    return () => { clearInterval(iv); clearInterval(civ); window.removeEventListener("keydown", esc); };
+  }, [available, tools.panel, pair, barSec]);
   useEffect(() => {
     if (!menu) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
@@ -277,7 +282,7 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
       </div>);
     };
     return (
-      <div data-name="order-flow-panel" style={{ position: "absolute", left: 8, bottom: 36, zIndex: 20, width: "min(760px, calc(100% - 90px))", maxHeight: "48%", display: "flex", flexDirection: "column", background: bg, color: fg, border: `1px solid ${line}`, borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,0.25)", fontSize: 12 }}
+      <div data-name="order-flow-panel" style={{ position: "absolute", left: 8, bottom: 36, zIndex: 20, width: "min(760px, calc(100% - 90px))", height: "min(300px, 48%)", display: "flex", flexDirection: "column", background: bg, color: fg, border: `1px solid ${line}`, borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,0.25)", fontSize: 12 }}
         onMouseDown={e => e.stopPropagation()} onWheel={e => e.stopPropagation()}>
         <div style={{ display: "flex", alignItems: "center", borderBottom: `1px solid ${line}`, padding: "0 4px" }}>
           {([["stats", "Cluster statistics"], ["tape", "Smart tape"], ["pressure", "Pressure & speed"], ["ice", "Icebergs"]] as const).map(([k, l]) => (

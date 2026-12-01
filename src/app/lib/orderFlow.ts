@@ -1,4 +1,5 @@
 "use client";
+import { binanceGet } from "./binanceRest";
 
 // Crypto order flow (ATAS-style tools), from Binance's real trades and order book, shared by everything
 // that shows it (components/orderflow): one connection per pair, the liquidity heatmap's (lib/liquidityBook).
@@ -16,7 +17,6 @@
 
 import { acquireBook, releaseBook, type Recorder } from "./liquidityBook";
 
-const REST = "https://data-api.binance.vision/api/v3";
 const KEEP_MS = 2 * 3600_000;
 
 export type Print = { t: number; p: number; q: number; buy: boolean; n: number };
@@ -52,12 +52,12 @@ export class OrderFlowHub {
   private async history() {
     try {
       const end = Date.now(), from = end - 30 * 60_000;
-      const r = await fetch(`${REST}/aggTrades?symbol=${this.pair}&startTime=${from}&endTime=${end}&limit=1000`, { cache: "no-store" });
+      const r = await binanceGet(`aggTrades?symbol=${this.pair}&startTime=${from}&endTime=${end}&limit=1000`);
       if (!r.ok) return;
       let rows: any[] = await r.json();
       // (a busy pair has far more than 1,000 trades in half an hour: the newest ones are what's wanted)
       if (rows.length === 1000) {
-        const r2 = await fetch(`${REST}/aggTrades?symbol=${this.pair}&limit=1000`, { cache: "no-store" });
+        const r2 = await binanceGet(`aggTrades?symbol=${this.pair}&limit=1000`);
         if (r2.ok) rows = await r2.json();
       }
       const firstLive = this.tape.length ? this.tape[0].t : Infinity;
@@ -201,7 +201,7 @@ export async function tradeCounts(pair: string, barSec: number, from: number, to
     const missing = (() => { for (let t = Math.floor(end / 1000 / barSec) * barSec; t >= Math.max(from, end / 1000 - barSec * 1000); t -= barSec) if (!m!.has(t)) return true; return false; })();
     if (!missing) { end -= barSec * 1000 * 1000; continue; }
     try {
-      const r = await fetch(`${REST}/klines?symbol=${pair}&interval=${iv}&endTime=${Math.floor(end)}&limit=1000`, { cache: "no-store" });
+      const r = await binanceGet(`klines?symbol=${pair}&interval=${iv}&endTime=${Math.floor(end)}&limit=1000`);
       if (!r.ok) break;
       const rows: any[] = await r.json();
       if (!rows.length) break;

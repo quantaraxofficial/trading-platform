@@ -281,7 +281,8 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
     applySnapshot(snapRef.current!.snap);
     onTimezone(snapRef.current!.tz);
     if (chartBgImage.get().data !== snapRef.current!.bg.data) chartBgImage.set(snapRef.current!.bg);
-    if (widgetLayout.get() !== snapRef.current!.layout) widgetLayout.set(snapRef.current!.layout);
+    // (set over what's there: a field the old layout didn't have, like removed components, is put back too)
+    if (widgetLayout.get() !== snapRef.current!.layout) widgetLayout.set({ ...snapRef.current!.layout, removed: snapRef.current!.layout.removed || {} });
     onClose();
   };
   const ok = () => { onCommit?.(); onClose(); };

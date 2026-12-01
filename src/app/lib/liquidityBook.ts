@@ -1,4 +1,5 @@
 "use client";
+import { binanceGet } from "./binanceRest";
 
 // Binance's order book, live, recorded for the liquidity heatmap (chartPrimitives/LiquidityHeatmap).
 // The book: a REST snapshot plus the 100 ms diff stream, kept in step as Binance documents it (events
@@ -8,7 +9,6 @@
 // Columns are kept for two hours, in memory: the history starts when the heatmap is opened.
 
 const WS = "wss://data-stream.binance.vision/stream?streams=";
-const REST = "https://data-api.binance.vision/api/v3/depth";
 const RANGE = 0.015;                // recorded around the price: ±1.5%
 const KEEP_S = 2 * 3600;            // seconds of columns kept
 
@@ -73,7 +73,7 @@ class Recorder {
 
   private async snapshot() {
     try {
-      const r = await fetch(`${REST}?symbol=${this.pair}&limit=5000`, { cache: "no-store" });
+      const r = await binanceGet(`depth?symbol=${this.pair}&limit=5000`);
       if (!r.ok) throw new Error(String(r.status));
       const s = await r.json();
       this.bids.clear(); this.asks.clear();

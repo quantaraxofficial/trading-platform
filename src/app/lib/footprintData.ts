@@ -1,4 +1,5 @@
 "use client";
+import { binanceGet } from "./binanceRest";
 
 // Crypto footprint data: each candle's traded volume per price, split into what takers bought and sold,
 // from Binance's trades (aggTrade: price, quantity, and whether the buyer was the resting order).
@@ -6,7 +7,6 @@
 // fetched once each (at most MAX_FETCH_BARS of them, intervals up to an hour, gently paced).
 
 const WS = "wss://data-stream.binance.vision/stream?streams=";
-const REST = "https://data-api.binance.vision/api/v3/aggTrades";
 export const TICK = 0;              // (price levels are kept at the trade price; rows are grouped when drawn)
 const MAX_FETCH_BARS = 40;
 const MAX_BAR_S = 3600;
@@ -85,7 +85,7 @@ class Feed {
         const got: [number, number, boolean][] = [];
         // (a page is up to 1,000 trades: a busy candle takes a few)
         for (let page = 0; page < 30 && from <= end; page++) {
-          const r = await fetch(`${REST}?symbol=${this.pair}&startTime=${from}&endTime=${end}&limit=1000`, { cache: "no-store" });
+          const r = await binanceGet(`aggTrades?symbol=${this.pair}&startTime=${from}&endTime=${end}&limit=1000`);
           if (r.status === 429 || r.status === 418) { await new Promise(res => setTimeout(res, 30000)); page--; continue; }
           if (!r.ok) break;
           const rows: any[] = await r.json();
