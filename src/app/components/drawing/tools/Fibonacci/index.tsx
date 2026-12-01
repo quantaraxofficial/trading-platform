@@ -181,11 +181,9 @@ export function FibonacciTool({
         let align: 'left' | 'center' | 'right';
         if (fibLabelHAlign === 'Right') { textX = lineEndX + 5; align = 'left'; }
         else if (fibLabelHAlign === 'Center') {
-          // Center on the line, but keep the label fully on-canvas — a narrow fib (or
-          // one drawn near the chart's edge) would otherwise center the label right off
-          // the visible area, showing only its tail end instead of the whole thing.
+          // Centred on the fib, as on TradingView: it scrolls with the fib (held on screen, it
+          // followed the view along when the chart was panned past the fib)
           textX = (lineStartX + lineEndX) / 2 - labelWidth / 2;
-          textX = Math.max(0, Math.min(textX, stageWidth - labelWidth));
           align = 'center';
         }
         else { textX = lineStartX - labelWidth - 5; align = 'right'; }
