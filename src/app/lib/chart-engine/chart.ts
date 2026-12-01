@@ -760,7 +760,7 @@ export class ChartModel {
   }
 
   // ---- input
-  private dragging: null | { kind: "pan" | "price" | "time" | "sep"; pane?: Pane; side?: string; x: number; y: number; startOffset: number; startSpacing?: number; moved: boolean; scale?: PriceScaleModel; samples: { x: number; t: number }[]; priceScroll?: PriceScaleModel | null; sep?: { above: Pane; below: Pane; ha: number; hb: number } } = null;
+  private dragging: null | { kind: "pan" | "price" | "time" | "sep"; pane?: Pane; side?: string; x: number; y: number; startOffset: number; startSpacing?: number; moved: boolean; scale?: PriceScaleModel; samples: { x: number; t: number }[]; priceScroll?: PriceScaleModel | null; sep?: { above: Pane; below: Pane; ha: number; hb: number }; click?: (e: MouseEvent) => void } = null;
   private kinetic = 0;
   private attachInput() {
     // the time axis: drag to zoom the bars, double-click to reset
@@ -808,14 +808,12 @@ export class ChartModel {
       if (e.button !== 0) return;
       this.stopKinetic();
       const sc = this.mainScale(p);
-      this.dragging = { kind: "pan", pane: p, x: e.clientX, y: e.clientY, startOffset: this.timeScale.rightOffset, moved: false, samples: [{ x: e.clientX, t: performance.now() }], priceScroll: sc && !sc.options.autoScale ? sc : null };
+      // (the click is reported from the release without movement, as lightweight-charts does, not from the
+      // browser's "click": a press handed over from a layer above, the drawings', never makes one here)
+      const click = (ev: MouseEvent) => { const { x, y } = local(ev); this.clicked.fire(this.paramsFor(this.timeScale.coordinateToIndex(x), { x, y }, p, ev)); };
+      this.dragging = { kind: "pan", pane: p, x: e.clientX, y: e.clientY, startOffset: this.timeScale.rightOffset, moved: false, samples: [{ x: e.clientX, t: performance.now() }], priceScroll: sc && !sc.options.autoScale ? sc : null, click };
       sc && !sc.options.autoScale && sc.startScroll(e.clientY);
       this.captureDocument();
-    });
-    td.addEventListener("click", e => {
-      if (this.suppressClick) { this.suppressClick = false; return; }
-      const { x, y } = local(e);
-      this.clicked.fire(this.paramsFor(this.timeScale.coordinateToIndex(x), { x, y }, p, e));
     });
     td.addEventListener("dblclick", e => {
       const { x, y } = local(e);
@@ -842,13 +840,12 @@ export class ChartModel {
     }
     this.attachTouch(p, td, local);
   }
-  private suppressClick = false;
   private captureDocument() {
     const move = (e: MouseEvent) => this.onDrag(e.clientX, e.clientY, e);
-    const up = () => {
+    const up = (e: MouseEvent) => {
       document.removeEventListener("mousemove", move);
       document.removeEventListener("mouseup", up);
-      this.endDrag();
+      this.endDrag(e);
     };
     document.addEventListener("mousemove", move);
     document.addEventListener("mouseup", up);
@@ -888,12 +885,12 @@ export class ChartModel {
       this.layout();
     }
   }
-  private endDrag() {
+  private endDrag(e?: MouseEvent) {
     const d = this.dragging;
     this.dragging = null;
     this.timeCells.main.td.style.cursor = "default";
     if (!d) return;
-    if (d.moved) this.suppressClick = true;
+    if (!d.moved && d.click && e && e.button === 0) d.click(e);
     d.scale?.endScale();
     d.priceScroll?.endScroll();
     if (d.kind === "pan" && d.moved && this.options.kineticScroll.mouse && d.samples.length >= 2) {
