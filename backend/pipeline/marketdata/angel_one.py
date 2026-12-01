@@ -37,6 +37,14 @@ INDICES = {"NIFTY50": ("NSE", "99926000"), "BANKNIFTY": ("NSE", "99926009"), "FI
 EXCHANGE_TYPE = {"NSE": 1}
 
 
+def in_session(t_ms: int) -> bool:
+    """NSE's cash session: Monday to Friday, 09:15 to 15:30 IST (as TradingView's NSE charts: no
+    pre-open bars, nothing after the close)"""
+    t = datetime.fromtimestamp(t_ms / 1000, IST)
+    m = t.hour * 60 + t.minute
+    return t.weekday() < 5 and 9 * 60 + 15 <= m < 15 * 60 + 30
+
+
 def _env(k):
     v = os.environ.get(k, "").strip()
     if not v:
@@ -81,6 +89,8 @@ def live(args):
                     return
                 price = px / 100.0                                   # (paise)
                 t_ms = int(msg.get("exchange_timestamp") or time.time() * 1000)
+                if not in_session(t_ms):
+                    return                                           # (pre-open auction, or the last price repeated after the close)
                 with lock:
                     feeds[sym].add_tick(t_ms, price, price)
             except Exception as e:

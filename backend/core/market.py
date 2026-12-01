@@ -264,6 +264,9 @@ def query_bars(symbol: str, kind: str, n: int, end: int | None, start: int | Non
         source = f"{MD_DB}.{'bars_1s' if kind == 'intraday' and n % 60 else 'bars_1m'} FINAL"
         where = [f"source = 'dukascopy'", f"symbol = '{symbol[:-len(DUKAS_SUFFIX)]}'"]
         ticks = "trades AS ticks"
+    if symbol in IST_SYMBOLS:
+        # only NSE's session (09:15-15:30 IST: the clock's first 6 h 15 min), as on TradingView
+        where.append(f"(toUnixTimestamp(ts) + {NSE_SHIFT}) % 86400 < {(6 * 60 + 15) * 60}")
     if end is not None:
         where.append(f"ts < toDateTime64({end + span + 86400}, 3, 'UTC')")
         having.append(f"k <= {end}")
