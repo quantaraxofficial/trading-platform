@@ -1387,7 +1387,11 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
       setPendingPoints([]);
       setPreviewPoint(null);
       setActivelyDrawingId(null);
+      return;
     }
+    // A right-click on empty chart deselects the drawing, as on TradingView (the chart menu still opens)
+    const stage = e.target?.getStage?.();
+    if (stage && e.target === stage) clearSelection();
   };
 
   // (no size yet: nothing to draw — returned at the end, after every hook, so each render calls
