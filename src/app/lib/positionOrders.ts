@@ -84,35 +84,50 @@ export function positionDrawingAdded(d: PositionDrawing): Partial<PositionDrawin
   return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType, orderId: r.orderId, orderSymbol: symbol };
 }
 
-// a drawing moved or resized: its order follows (debounced: drags send many updates)
-const timers = new Map<string, ReturnType<typeof setTimeout>>();
+// a drawing moved or resized: its new levels wait for the Book button beside it (PositionBookButtons);
+// Book places them — the pending order moves (entry, quantity, take profit, stop loss), or a filled
+// position's take profit / stop loss move
+const pendingBook = new Map<string, PositionDrawing>();
+const bookSubs = new Set<() => void>();
+const bookPing = () => bookSubs.forEach(f => f());
+export const subscribePendingBooks = (f: () => void) => { bookSubs.add(f); return () => { bookSubs.delete(f); }; };
+export const pendingBooks = () => Array.from(pendingBook.values());
 export function positionDrawingChanged(d: PositionDrawing) {
   if (!isPosition(d) || !d.orderId || !positionsAsOrdersOn()) return;
-  clearTimeout(timers.get(d.id));
-  timers.set(d.id, setTimeout(() => {
-    timers.delete(d.id);
-    const symbol = d.orderSymbol || chartSymbol();
-    const p = plan(d, symbol);
-    if (!p || !(p.qty > 0)) return;
-    const book = activeBook(engine.getState());
-    const pending = book.orders.find(o => o.id === d.orderId);
-    if (pending) {
-      if (pending.type === "market") return;
-      const price = engine.getState().quotes[symbol]?.price ?? 0;
-      const t = orderType(p.side, p.entry, price);
-      engine.modifyOrder(d.orderId!, { price: p.entry, qty: p.qty, type: t === "market" ? (pending.type as "limit" | "stop") : t, levels: [{ qty: p.qty, tp: p.tp, sl: p.sl }] });
-      return;
-    }
-    // filled: the position's exits follow the drawing's lines
-    const pos = book.positions.find(x => x.symbol === symbol);
-    if (pos && pos.side === p.side) engine.setPositionExits(symbol, [{ qty: pos.qty, tp: p.tp, sl: p.sl }]);
-  }, 350));
+  pendingBook.set(d.id, d);
+  bookPing();
+}
+export function discardPendingBook(id: string) { if (pendingBook.delete(id)) bookPing(); }
+export function bookPositionDrawing(id: string) {
+  const d = pendingBook.get(id);
+  if (!d) return;
+  pendingBook.delete(id);
+  bookPing();
+  const symbol = d.orderSymbol || chartSymbol();
+  const p = plan(d, symbol);
+  if (!p || !(p.qty > 0)) { notify("The position is too small to book: widen the stop or raise the risk"); return; }
+  const book = activeBook(engine.getState());
+  const pending = book.orders.find(o => o.id === d.orderId);
+  if (pending) {
+    if (pending.type === "market") return;
+    const price = engine.getState().quotes[symbol]?.price ?? 0;
+    const t = orderType(p.side, p.entry, price);
+    const r = engine.modifyOrder(d.orderId!, { price: p.entry, qty: p.qty, type: t === "market" ? (pending.type as "limit" | "stop") : t, levels: [{ qty: p.qty, tp: p.tp, sl: p.sl }] });
+    notify((r as any)?.ok === false ? `Not booked: ${(r as any).error || "the account refused it"}` : "Booked: the order has the drawing's new entry, take profit and stop loss");
+    return;
+  }
+  // filled: the position's exits take the drawing's lines
+  const pos = book.positions.find(x => x.symbol === symbol);
+  if (pos && pos.side === p.side) {
+    const r = engine.setPositionExits(symbol, [{ qty: pos.qty, tp: p.tp, sl: p.sl }]);
+    notify((r as any)?.ok === false ? `Not booked: ${(r as any).error || "the account refused it"}` : "Booked: the position's take profit and stop loss moved to the drawing's");
+  } else notify("The drawing's trade is closed: nothing to book");
 }
 
 // a drawing deleted: its order goes too while it hasn't filled (a filled position stays open)
 export function positionDrawingDeleted(d: PositionDrawing | undefined) {
   if (!d || !isPosition(d) || !d.orderId) return;
-  clearTimeout(timers.get(d.id));
+  discardPendingBook(d.id);
   const book = activeBook(engine.getState());
   if (book.orders.some(o => o.id === d.orderId)) { engine.cancelOrder(d.orderId); notify("The drawing's order was cancelled"); }
 }

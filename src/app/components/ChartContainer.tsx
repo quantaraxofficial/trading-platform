@@ -38,6 +38,7 @@ import { Footprint } from "./chartPrimitives/Footprint";
 import OrderFlowTools from "./orderflow/OrderFlowTools";
 import PaneControls from "./PaneControls";
 import LiveNewsMarker from "./LiveNewsMarker";
+import PositionBookButtons from "./drawing/PositionBookButtons";
 import { hasExtras } from "@/lib/access";
 import { expectEffect, installErrorWatch } from "@/lib/actionWatch";
 import { strategyDock } from "./strategy/strategyStore";
@@ -4942,6 +4943,8 @@ export default function ChartContainer({
           }} />;
       })()}
       {/* TradingView's news flash at the live candle (LiveNewsMarker) */}
+      {/* Book beside a moved / resized Long / Short that places orders (drawing/PositionBookButtons) */}
+      <PositionBookButtons chart={chart} series={series} />
       <LiveNewsMarker chart={chart} symbol={symbol} bars={orderFlowBars} dark={theme === "dark"} />
       <OrderFlowTools chart={chart} series={series} symbol={symbol} barSec={cryptoInterval(interval)?.secs ?? 0} bars={orderFlowBars} dark={theme === "dark"} />
 
