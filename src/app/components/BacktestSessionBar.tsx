@@ -1,4 +1,5 @@
 "use client";
+import { SessionRecorder } from "../analytics/sessionRecorder";
 
 // A backtest session on the chart (analytics/sessions.ts). Opening one (/?session=<id>, Analytics'
 // "Resume", or the replay menu) switches to its symbol and timeframe, then starts bar replay on the
@@ -44,6 +45,14 @@ export default function BacktestSessionBar({ symbol, interval, intervalLabel, on
   live.current = { symbol, interval, intervalLabel };
 
   useEffect(() => { setActiveSession(session && phase === "running" ? session.id : null); }, [session, phase]);
+  // The session's video (asked for on creating it): recorded while it runs, one video per run
+  const recordId = session && phase === "running" && uid && (session.account as any)?.recordVideo ? session.id : null;
+  useEffect(() => {
+    if (!recordId || !uid) return;
+    const r = new SessionRecorder(uid, recordId, () => document.querySelector("[data-active-chart]") as HTMLElement | null);
+    void r.start();
+    return () => r.stop();
+  }, [recordId, uid]);
   // The chart shows (and draws into) the session's own drawings from the moment it opens
   useEffect(() => { setDrawingSession(session && phase !== "idle" ? session.id : null); }, [session, phase]);
   useEffect(() => () => { setActiveSession(null); setDrawingSession(null); }, []);

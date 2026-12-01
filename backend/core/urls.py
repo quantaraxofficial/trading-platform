@@ -106,6 +106,10 @@ urlpatterns = [
     path('analytics/<str:uid>/replays/', analytics.saved_replays, name='analytics_saved_replays'),
     path('analytics/<str:uid>/sessions/<int:sid>/', analytics.session, name='analytics_session'),
     path('analytics/<str:uid>/sessions/<int:sid>/drawings/', analytics.session_drawings, name='analytics_session_drawings'),
+    path('analytics/<str:uid>/sessions/<int:sid>/recordings/', analytics.session_recordings, name='analytics_session_recordings'),
+    path('analytics/<str:uid>/sessions/<int:sid>/recordings/<int:vid>/', analytics.session_recording, name='analytics_session_recording'),
+    path('analytics/<str:uid>/sessions/<int:sid>/recordings/<int:vid>/piece/', analytics.session_recording_piece, name='analytics_session_recording_piece'),
+    path('staff/recordings/<int:vid>/', analytics.staff_recording, name='staff_recording'),
     # GitHub: push / pull scripts (core/github.py)
     path('github/<str:uid>/account/', github.github_account, name='github_account'),
     path('github/<str:uid>/repos/', github.github_repos, name='github_repos'),

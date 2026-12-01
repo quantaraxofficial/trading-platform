@@ -5,10 +5,11 @@ from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path
 from django.utils import timezone
+import json
 from django.utils.html import format_html, format_html_join
 from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
 from .models import LockedFeature, PlanSettings, Subscription, Earning, Reseller
-from .models import BacktestRun, TradeJournal, ReplaySession, SavedReplay
+from .models import BacktestRun, TradeJournal, ReplaySession, SavedReplay, SessionRecording
 from . import access
 from .models import GitHubLink, Follow, PublishedScript, Notification, TraderSource
 
@@ -625,13 +626,116 @@ def _duration(seconds):
     return f"{m} min" if m else f"{seconds} s"
 
 
+def _session_stats(obj):
+    """A backtest session's results from its account's trades (closed ones)"""
+    book = obj.book if isinstance(obj.book, dict) else {}
+    trades = [t for t in (book.get("trades") or []) if isinstance(t, dict) and t.get("exitTime") is not None]
+    pnls = [float(t.get("pnl") or 0) for t in trades]
+    wins = [p for p in pnls if p > 0]
+    losses = [p for p in pnls if p < 0]
+    eq = peak = float(obj.initial_balance or 0)
+    max_dd = 0.0
+    for p in pnls:
+        eq += p
+        peak = max(peak, eq)
+        max_dd = max(max_dd, peak - eq)
+    acc = obj.account if isinstance(obj.account, dict) else {}
+    return {
+        "trades": len(trades), "wins": len(wins), "losses": len(losses),
+        "win_rate": (100.0 * len(wins) / len(trades)) if trades else 0.0,
+        "net": sum(pnls), "gross_profit": sum(wins), "gross_loss": -sum(losses),
+        "profit_factor": (sum(wins) / -sum(losses)) if losses else None,
+        "avg_win": (sum(wins) / len(wins)) if wins else 0.0, "avg_loss": (sum(losses) / len(losses)) if losses else 0.0,
+        "max_dd": max_dd, "balance": acc.get("balance"), "risk_pct": acc.get("riskPct"),
+        "open_positions": len(book.get("positions") or []), "working_orders": len([o for o in (book.get("orders") or []) if isinstance(o, dict) and o.get("status") == "working"]),
+    }
+
+
+class SessionRecordingInline(admin.TabularInline):
+    """The session's videos: watch in place, or download"""
+    model = SessionRecording
+    extra = 0
+    can_delete = True
+    fields = ("created_at", "length", "megabytes", "player")
+    readonly_fields = ("created_at", "length", "megabytes", "player")
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description="Length")
+    def length(self, v):
+        return _duration(v.seconds)
+
+    @admin.display(description="Size")
+    def megabytes(self, v):
+        return f"{v.size / 1048576:.1f} MB"
+
+    @admin.display(description="Video")
+    def player(self, v):
+        if not v.size:
+            return "—"
+        url = f"/api/users/staff/recordings/{v.id}/"
+        return format_html('<video src="{}?inline=1" controls preload="none" style="max-width:420px;max-height:240px"></video><br><a href="{}">Download</a>', url, url)
+
+
 @admin.register(ReplaySession)
 class ReplaySessionAdmin(admin.ModelAdmin):
     form = ReplaySessionForm
-    list_display = ("owner", "name", "symbol", "interval", "status", "spent", "at_bar", "updated_at")
+    list_display = ("owner", "name", "symbol", "interval", "status", "spent", "at_bar", "trades_n", "net_pnl", "win_rate", "videos", "updated_at")
     list_filter = ("status",)
     search_fields = ("owner__name", "name", "symbol")
     exclude = ("account", "book")
+    readonly_fields = ("analytics", "trades_table", "account_data", "book_data")
+    inlines = [SessionRecordingInline]
+
+    @admin.display(description="Trades")
+    def trades_n(self, obj):
+        return _session_stats(obj)["trades"]
+
+    @admin.display(description="Net P&L")
+    def net_pnl(self, obj):
+        return f"{_session_stats(obj)['net']:,.2f}"
+
+    @admin.display(description="Win rate")
+    def win_rate(self, obj):
+        st = _session_stats(obj)
+        return f"{st['win_rate']:.0f}%" if st["trades"] else "—"
+
+    @admin.display(description="Videos")
+    def videos(self, obj):
+        return obj.recordings.count()
+
+    @admin.display(description="Analytics")
+    def analytics(self, obj):
+        st = _session_stats(obj)
+        pf = "—" if st["profit_factor"] is None else f"{st['profit_factor']:.2f}"
+        rows = [("Closed trades", st["trades"]), ("Wins / losses", f"{st['wins']} / {st['losses']}"), ("Win rate", f"{st['win_rate']:.1f}%"),
+                ("Net P&L", f"{st['net']:,.2f}"), ("Gross profit / loss", f"{st['gross_profit']:,.2f} / {st['gross_loss']:,.2f}"), ("Profit factor", pf),
+                ("Average win / loss", f"{st['avg_win']:,.2f} / {st['avg_loss']:,.2f}"), ("Max drawdown (closed trades)", f"{st['max_dd']:,.2f}"),
+                ("Starting balance", f"{obj.initial_balance:,.2f}"), ("Balance now", st["balance"] if st["balance"] is not None else "—"),
+                ("Risk per trade", f"{st['risk_pct']}%" if st["risk_pct"] else "—"), ("Open positions / working orders", f"{st['open_positions']} / {st['working_orders']}"),
+                ("Time spent", _duration(obj.time_spent))]
+        return format_html_join("", "<div><b>{}</b>: {}</div>", rows)
+
+    @admin.display(description="Trades")
+    def trades_table(self, obj):
+        book = obj.book if isinstance(obj.book, dict) else {}
+        trades = [t for t in (book.get("trades") or []) if isinstance(t, dict)]
+        if not trades:
+            return "—"
+        rows = [(t.get("symbol", ""), t.get("side", ""), t.get("qty", ""), _india(int((t.get("entryTime") or 0) / (1000 if (t.get("entryTime") or 0) > 1e11 else 1))), t.get("entryPrice", ""),
+                 _india(int((t.get("exitTime") or 0) / (1000 if (t.get("exitTime") or 0) > 1e11 else 1))) if t.get("exitTime") else "open", t.get("exitPrice", "—"),
+                 f"{float(t.get('pnl') or 0):,.2f}") for t in trades[-500:]]
+        head = "<table><tr><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Entry price</th><th>Exit</th><th>Exit price</th><th>P&amp;L</th></tr>"
+        return format_html(head + "{}</table>", format_html_join("", "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>", rows))
+
+    @admin.display(description="Account (all its data)")
+    def account_data(self, obj):
+        return format_html("<pre style='max-height:300px;overflow:auto'>{}</pre>", json.dumps(obj.account, indent=1, default=str)[:200000])
+
+    @admin.display(description="Positions, orders, trades, activity (all its data)")
+    def book_data(self, obj):
+        return format_html("<pre style='max-height:400px;overflow:auto'>{}</pre>", json.dumps(obj.book, indent=1, default=str)[:500000])
 
     @admin.display(description="Time spent", ordering="time_spent")
     def spent(self, obj):

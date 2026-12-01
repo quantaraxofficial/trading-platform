@@ -588,6 +588,26 @@ class ReplaySession(models.Model):
         return f"{self.name or self.symbol} ({self.owner.name or self.owner.email})"
 
 
+class SessionRecording(models.Model):
+    """A video of a backtest session being traded (the site records the chart while the session runs,
+    when the user asked for it on creating the session): one per run, sent in pieces as it records
+    (a WebM file). The user downloads it from the session's card; staff watch it in the admin."""
+    session = models.ForeignKey(ReplaySession, on_delete=models.CASCADE, related_name='recordings')
+    file = models.FileField(upload_to='backtest_videos/')
+    mime = models.CharField(max_length=60, default='video/webm')
+    size = models.BigIntegerField(default=0)
+    seconds = models.IntegerField(default=0)              # how long it records
+    pieces = models.IntegerField(default=0)               # pieces received (in order)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.session.name} · {self.created_at:%d %b %Y %H:%M}"
+
+
 class SavedReplay(models.Model):
     """Bar replay's "Save this replay" (when leaving one): per symbol, the bar it was on and the
     timeframe, so it can be continued later from the replay's starting-point menu"""

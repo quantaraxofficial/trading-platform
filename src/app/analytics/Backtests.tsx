@@ -1,5 +1,6 @@
 "use client";
 import { createPortal } from "react-dom";
+import { deleteSessionVideo, listSessionVideos, sessionVideoUrl, type SessionVideo } from "./sessionRecorder";
 
 // Backtesting in Analytics:
 // - backtest sessions: bar replays you come back to, each with its own account. Start a new one
@@ -229,6 +230,7 @@ export default function Backtests({ uid, journals, onJournal, openSessionId }: {
                   <Trophy size={13} />{s.on_leaderboard ? "On the leaderboard · remove" : "Show on the leaderboard"}
                 </button>
                 )}
+                {(s.account as any)?.recordVideo && <SessionVideos uid={uid} sid={s.id} />}
                 <a href={chartUrlFor(s)} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} data-testid="session-card-resume"
                   className="mt-4 flex items-center justify-center gap-1.5 text-sm py-2 rounded-lg border border-purple-600/50 text-purple-100 hover:bg-purple-700/30">
                   <Play size={14} />{s.status === "completed" ? "Open on chart" : "Resume on chart"}</a>
@@ -358,6 +360,7 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
   const [lengthUnit, setLengthUnit] = useState<LengthUnit>("months");
   // or an end date (and time)
   const [riskPct, setRiskPct] = useState("");
+  const [recordVideo, setRecordVideo] = useState(false);
   const [endMode, setEndMode] = useState<"length" | "date">("length");
   const [endDate, setEndDate] = useState("");
   const [endTime, setEndTime] = useState("");
@@ -398,6 +401,7 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
     try {
       const account: any = freshAccount(`Backtest · ${name.trim() || sym}`, bal);
       if (risk) account.riskPct = risk;
+      if (recordVideo) account.recordVideo = true;
       if (prop) startChallenge(account.id, prop.id, propPhase, bal, start, bal);
       const s = await createSession(uid, {
         name: name.trim() || `${sym} ${label} backtest`, symbol: sym, interval, interval_label: label, start_time: start, initial_balance: bal,
@@ -518,6 +522,11 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
           <label className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Risk per trade, % of the balance (optional)</span>
             <input className={field} value={riskPct} onChange={e => setRiskPct(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="e.g. 1" data-testid="ns-risk" />
             <span className="block text-purple-400/70 text-xs mt-1">New Long / Short Positions and order tickets in this session risk this much of the balance.</span></label>
+          <label className="col-span-2 flex items-start gap-3 cursor-pointer rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-record-video">
+            <input type="checkbox" checked={recordVideo} onChange={e => setRecordVideo(e.target.checked)} className="mt-0.5 w-4 h-4 accent-purple-600" />
+            <span><span className="block text-sm text-white font-medium">Record a video of this session (optional)</span>
+              <span className="block text-xs text-purple-300/80">The chart is recorded while you backtest; download the videos from the session's card.</span></span>
+          </label>
           <label className="col-span-2 flex items-start gap-3 cursor-pointer rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-position-orders">
             <input type="checkbox" checked={positionOrders} onChange={e => setPositionOrders(e.target.checked)} className="mt-0.5 w-4 h-4 accent-purple-600" />
             <span><span className="block text-purple-100 text-sm font-medium">Long / Short Position drawings place orders</span>
@@ -549,5 +558,32 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
       </div>
     </div>,
     document.body,
+  );
+}
+
+// A session's videos (recorded while it ran, analytics/sessionRecorder): download or delete
+function SessionVideos({ uid, sid }: { uid: string; sid: number }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<SessionVideo[] | null>(null);
+  useEffect(() => { if (open && !list) listSessionVideos(uid, sid).then(setList); }, [open, list, uid, sid]);
+  const len = (n: number) => (n >= 3600 ? `${Math.floor(n / 3600)} h ${Math.floor((n % 3600) / 60)} min` : n >= 60 ? `${Math.floor(n / 60)} min` : `${n} s`);
+  return (
+    <div className="mt-3" onClick={e => e.stopPropagation()} data-testid="session-videos">
+      <button type="button" onClick={() => setOpen(o => !o)} className="w-full text-xs px-3 py-1.5 rounded-lg border border-purple-700/50 text-purple-300 hover:bg-purple-800/30">
+        {open ? "Hide videos" : "Videos of this session"}</button>
+      {open && (
+        <div className="mt-2 space-y-1.5">
+          {list === null ? <div className="text-xs text-purple-300/70">Loading…</div>
+            : list.length === 0 ? <div className="text-xs text-purple-300/70">No video yet: one is recorded each time you run the session.</div>
+            : list.map(v => (
+              <div key={v.id} className="flex items-center gap-2 text-xs text-purple-200">
+                <span className="flex-1">{new Date(v.created_at * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} · {len(v.seconds)} · {(v.size / 1048576).toFixed(1)} MB</span>
+                <a href={sessionVideoUrl(uid, sid, v.id)} download className="px-2 py-0.5 rounded border border-purple-600/50 hover:bg-purple-700/30">Download</a>
+                <button type="button" onClick={() => deleteSessionVideo(uid, sid, v.id).then(() => setList(l => (l || []).filter(x => x.id !== v.id)))} className="px-2 py-0.5 rounded text-rose-300 hover:bg-rose-500/10">Delete</button>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
   );
 }

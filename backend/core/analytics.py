@@ -14,7 +14,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .auth import require_session
-from .models import BacktestRun, ReplaySession, SavedReplay, TradeJournal
+from .models import BacktestRun, ReplaySession, SavedReplay, SessionRecording, TradeJournal
 
 MAX_TRADES = 20000
 TRADE_FIELDS = {   # what's kept of each backtest trade (the report's own names)
@@ -385,3 +385,100 @@ def saved_replays(request, uid):
         return Response({"replay": _replay_json(r)})
     r, _ = SavedReplay.objects.update_or_create(owner=me, symbol=symbol, defaults={"interval": interval, "time": t, "saved_at": saved_at})
     return Response({"replay": _replay_json(r)})
+
+
+# ---- Session videos (SessionRecording) ----
+MAX_PIECE = 4 * 1024 * 1024          # a piece: about 30 s of video
+MAX_VIDEO = 2 * 1024 * 1024 * 1024   # a recording stops growing at 2 GB
+
+
+def _recording_json(v):
+    return {"id": v.id, "size": v.size, "seconds": v.seconds, "mime": v.mime,
+            "created_at": int(v.created_at.timestamp()), "updated_at": int(v.updated_at.timestamp())}
+
+
+@api_view(['GET', 'POST'])
+def session_recordings(request, uid, sid):
+    """GET: the session's videos. POST {mime}: starts a new one (its pieces follow)."""
+    me, denied = require_session(request, uid)
+    if denied:
+        return denied
+    r = ReplaySession.objects.filter(owner=me, id=sid).first()
+    if not r:
+        return Response({"error": "That backtest session isn't there any more"}, status=status.HTTP_404_NOT_FOUND)
+    if request.method == 'POST':
+        from django.core.files.base import ContentFile
+        mime = str(request.data.get("mime") or "video/webm")[:60]
+        if not mime.startswith("video/"):
+            return Response({"error": "Not a video"}, status=status.HTTP_400_BAD_REQUEST)
+        v = SessionRecording(session=r, mime=mime)
+        v.file.save(f"session{r.id}_{int(timezone.now().timestamp())}.webm", ContentFile(b""), save=False)
+        v.save()
+        return Response({"recording": _recording_json(v)}, status=status.HTTP_201_CREATED)
+    return Response({"recordings": [_recording_json(v) for v in r.recordings.all()]})
+
+
+@api_view(['POST'])
+def session_recording_piece(request, uid, sid, vid):
+    """The next piece of a video (the raw bytes, in order: ?seq=n from 0; ?seconds= recorded so far)"""
+    me, denied = require_session(request, uid)
+    if denied:
+        return denied
+    v = SessionRecording.objects.filter(session__owner=me, session_id=sid, id=vid).first()
+    if not v:
+        return Response({"error": "That video isn't there"}, status=status.HTTP_404_NOT_FOUND)
+    try:
+        seq = int(request.query_params.get("seq", "-1"))
+    except ValueError:
+        seq = -1
+    if seq != v.pieces:
+        # (a piece sent twice is already in; one ahead of the rest can't go in yet)
+        return Response({"pieces": v.pieces, "size": v.size}, status=status.HTTP_200_OK if seq < v.pieces else status.HTTP_409_CONFLICT)
+    body = request.body
+    if not body or len(body) > MAX_PIECE:
+        return Response({"error": "A piece is 1 byte to 4 MB"}, status=status.HTTP_400_BAD_REQUEST)
+    if v.size + len(body) > MAX_VIDEO:
+        return Response({"error": "The video has reached 2 GB"}, status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+    with open(v.file.path, "ab") as f:
+        f.write(body)
+    try:
+        v.seconds = max(v.seconds, int(float(request.query_params.get("seconds", "0"))))
+    except ValueError:
+        pass
+    v.size += len(body)
+    v.pieces += 1
+    v.save(update_fields=["size", "pieces", "seconds", "updated_at"])
+    return Response({"pieces": v.pieces, "size": v.size})
+
+
+@api_view(['GET', 'DELETE'])
+def session_recording(request, uid, sid, vid):
+    """GET: the video file (a download). DELETE: removes it."""
+    me, denied = require_session(request, uid)
+    if denied:
+        return denied
+    v = SessionRecording.objects.filter(session__owner=me, session_id=sid, id=vid).first()
+    if not v:
+        return Response({"error": "That video isn't there"}, status=status.HTTP_404_NOT_FOUND)
+    if request.method == 'DELETE':
+        v.file.delete(save=False)
+        v.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    return _video_file(v)
+
+
+def _video_file(v, inline=False):
+    from django.http import FileResponse
+    name = f"{v.session.name or 'backtest'}-{v.created_at:%Y%m%d-%H%M}.webm".replace("/", "-")
+    return FileResponse(open(v.file.path, "rb"), content_type=v.mime, as_attachment=not inline, filename=name)
+
+
+def staff_recording(request, vid):
+    """A session video for staff (the admin's player and its download link): signed in to the admin"""
+    from django.http import Http404, HttpResponseForbidden
+    if not (request.user.is_authenticated and request.user.is_staff):
+        return HttpResponseForbidden("Staff only")
+    v = SessionRecording.objects.filter(id=vid).first()
+    if not v:
+        raise Http404
+    return _video_file(v, inline=bool(request.GET.get("inline")))
