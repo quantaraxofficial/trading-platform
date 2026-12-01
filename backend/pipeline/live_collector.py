@@ -51,7 +51,7 @@ class Bars:
         self.closed: deque = deque(maxlen=200_000)
         self.bar: list | None = None                  # [t_ms, o, h, l, c, n]
 
-    def add(self, t_ms: int, bid: float) -> bool:
+    def add(self, t_ms: int, bid: float, n: int = 1) -> bool:
         b = t_ms // self.bar_ms * self.bar_ms
         if self.bar and b != self.bar[0]:
             if b < self.bar[0]:
@@ -59,12 +59,12 @@ class Bars:
             self.closed.append(self.bar)
             self.bar = None
         if self.bar is None:
-            self.bar = [b, bid, bid, bid, bid, 1]
+            self.bar = [b, bid, bid, bid, bid, n]
         else:
             self.bar[2] = max(self.bar[2], bid)
             self.bar[3] = min(self.bar[3], bid)
             self.bar[4] = bid
-            self.bar[5] += 1
+            self.bar[5] += n
         return True
 
 
@@ -92,13 +92,22 @@ class Feed:
         r.raise_for_status()
         return int(r.json().get("last_ts") or 0)
 
-    def add_tick(self, t_ms: int, bid: float, ask: float) -> None:
+    def add_tick(self, t_ms: int, bid: float, ask: float, count: int = 1) -> None:
+        """A price; `count` is what it adds to the bars' volume (1: tick volume; 0 for an index, whose
+        volume is its stocks' traded volume, add_volume)"""
         if bid <= 0:
             return
-        self.b15.add(t_ms, bid)
-        self.b1.add(t_ms, bid)
-        if self.b30.add(t_ms, bid):
+        self.b15.add(t_ms, bid, count)
+        self.b1.add(t_ms, bid, count)
+        if self.b30.add(t_ms, bid, count):
             self.ticks.append([t_ms, bid, ask])
+
+    def add_volume(self, v: int) -> None:
+        """Traded volume (an index's stocks') into the bars being built"""
+        if v > 0:
+            for b in (self.b30, self.b15, self.b1):
+                if b.bar:
+                    b.bar[5] += v
 
     def post(self, force: bool = False) -> None:
         if not (self.ticks or self.pending() or force):

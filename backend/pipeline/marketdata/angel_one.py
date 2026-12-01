@@ -16,9 +16,18 @@ The account's details come from the environment and are never printed:
   python -m pipeline.marketdata.angel_one live --url https://34-93-138-162.sslip.io
   python -m pipeline.marketdata.angel_one backfill --url … --back-to 2015-01-01
 
+Volume: an index has none of its own (Angel One gives 0), so its bars carry its stocks' traded volume
+added up, as TradingView's do: NSE's current list of the index's stocks (archives.nseindia.com), each
+stock's day volume from its live quotes (the increase since the last quote goes into the bar being
+built), and for the history each stock's 1-minute candles summed minute by minute. It comes to about
+2/3 of TradingView's figure (which counts more than these NSE trades), moving with it.
+
 Read-only on the account: market data only, never an order.
 """
 import argparse
+import csv
+import io
+import json
 import logging
 import os
 import sys
@@ -35,6 +44,54 @@ IST = timezone(timedelta(hours=5, minutes=30))
 # Our symbol -> (exchange, SmartAPI token): NSE's index tokens
 INDICES = {"NIFTY50": ("NSE", "99926000"), "BANKNIFTY": ("NSE", "99926009"), "FINNIFTY": ("NSE", "99926037")}
 EXCHANGE_TYPE = {"NSE": 1}
+# NSE's list of each index's stocks
+INDEX_LISTS = {"NIFTY50": "ind_nifty50list.csv", "BANKNIFTY": "ind_niftybanklist.csv", "FINNIFTY": "ind_niftyfinancelist.csv"}
+NSE_LISTS = "https://archives.nseindia.com/content/indices/"
+SCRIP_MASTER = "https://margincalculator.angelbroking.com/OpenAPI_File/files/OpenAPIScripMaster.json"
+CACHE = os.path.expanduser(os.environ.get("ANGEL_CACHE", "~/.cache/tp-angel"))
+UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+
+
+def _cached(name: str, url: str, max_age_s: float = 86400) -> bytes:
+    """A public file, fetched at most once a day (kept in CACHE)"""
+    os.makedirs(CACHE, exist_ok=True)
+    path = os.path.join(CACHE, name)
+    if not os.path.exists(path) or time.time() - os.path.getmtime(path) > max_age_s:
+        r = requests.get(url, headers={"User-Agent": UA}, timeout=120)
+        r.raise_for_status()
+        with open(path, "wb") as f:
+            f.write(r.content)
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def constituents(indices) -> dict:
+    """index -> [(stock symbol, its SmartAPI token)], from NSE's current lists"""
+    master = json.loads(_cached("scripmaster.json", SCRIP_MASTER))
+    tok = {m["symbol"][:-3]: m["token"] for m in master if m.get("exch_seg") == "NSE" and str(m.get("symbol", "")).endswith("-EQ")}
+    out = {}
+    for idx in indices:
+        if idx not in INDEX_LISTS:
+            continue
+        rows = csv.DictReader(io.StringIO(_cached(INDEX_LISTS[idx], NSE_LISTS + INDEX_LISTS[idx]).decode("utf-8", "replace")))
+        stocks = [r["Symbol"].strip() for r in rows if r.get("Symbol")]
+        missing = [x for x in stocks if x not in tok]
+        if missing:
+            log.warning("%s: no SmartAPI token for %s (left out of its volume)", idx, ", ".join(missing))
+        out[idx] = [(x, tok[x]) for x in stocks if x in tok]
+    return out
+
+
+def candles(api, req: dict) -> list:
+    """getCandleData, waiting and asking again while SmartAPI's rate limit refuses"""
+    for attempt in range(12):
+        try:
+            return (api.getCandleData(req) or {}).get("data") or []
+        except Exception as e:
+            if "rate" not in str(e).lower() or attempt == 11:
+                raise
+            time.sleep(min(60, 2 * (attempt + 1)))
+    return []
 
 
 STALE_MS = 120_000
@@ -83,6 +140,12 @@ def live(args):
         feeds[sym] = Feed(args.url, token, sym)
         by_token[INDICES[sym][1]] = sym
     lock = threading.Lock()
+    # each stock -> the indices it's in (its traded volume goes into their bars)
+    stock_of = {}
+    for idx, stocks in constituents(feeds).items():
+        for _, tok in stocks:
+            stock_of.setdefault(tok, []).append(idx)
+    log.info("volume from %d stocks", len(stock_of))
 
     while True:
         api, jwt, feed_token = login()
@@ -90,9 +153,23 @@ def live(args):
         ws = SmartWebSocketV2(jwt, _env("ANGEL_API_KEY"), _env("ANGEL_CLIENT_CODE"), feed_token, max_retry_attempt=5)
         done = threading.Event()
 
+        day_vol = {}                                            # stock token -> its day volume so far
+
         def on_data(_, msg):
             try:
-                sym = by_token.get(str(msg.get("token")))
+                tk = str(msg.get("token"))
+                if tk in stock_of:
+                    v = int(msg.get("volume_trade_for_the_day") or 0)
+                    t_ms = int(msg.get("exchange_timestamp") or 0)
+                    prev = day_vol.get(tk)
+                    day_vol[tk] = v
+                    # (the first quote only sets where the day stands; a new day starts lower)
+                    if prev is not None and v > prev and live_tick(t_ms, int(time.time() * 1000)):
+                        with lock:
+                            for idx in stock_of[tk]:
+                                feeds[idx].add_volume(v - prev)
+                    return
+                sym = by_token.get(tk)
                 px = msg.get("last_traded_price")
                 if not sym or not px:
                     return
@@ -101,7 +178,7 @@ def live(args):
                 if not live_tick(t_ms, int(time.time() * 1000)):
                     return                                           # (pre-open auction, or a stale repeat: a dead candle)
                 with lock:
-                    feeds[sym].add_tick(t_ms, price, price)
+                    feeds[sym].add_tick(t_ms, price, price, count=0)     # (volume: its stocks', above)
             except Exception as e:
                 log.warning("bad tick: %s", e)
 
@@ -110,6 +187,8 @@ def live(args):
             for tok, sym in by_token.items():
                 groups.setdefault(EXCHANGE_TYPE[INDICES[sym][0]], []).append(tok)
             ws.subscribe("tp-indices", 1, [{"exchangeType": k, "tokens": v} for k, v in groups.items()])   # mode 1: last price
+            if stock_of:
+                ws.subscribe("tp-stocks", 2, [{"exchangeType": EXCHANGE_TYPE["NSE"], "tokens": list(stock_of)}])  # mode 2: quote (day volume)
 
         def on_close(*_):
             done.set()
@@ -131,29 +210,22 @@ def live(args):
 
 
 def backfill(args):
+    """Each index's 1-minute candles with its stocks' volume added up, newest first, back to --back-to"""
     token = _env("LIVE_INGEST_TOKEN")
     api, _, _ = login()
     back_to = datetime.strptime(args.back_to, "%Y-%m-%d").replace(tzinfo=IST)
-    for sym in args.symbols.split(","):
-        sym = sym.strip().upper()
+    syms = [x.strip().upper() for x in args.symbols.split(",") if x.strip()]
+    members = constituents(syms)
+    fmt = "%Y-%m-%d %H:%M"
+    for sym in syms:
         exch, tok = INDICES[sym]
         feed = Feed(args.url, token, sym)
         end = datetime.now(IST)
         empty = 0
         while end > back_to:
             start = max(back_to, end - timedelta(days=29))
-            req = {"exchange": exch, "symboltoken": tok, "interval": "ONE_MINUTE",
-                   "fromdate": start.strftime("%Y-%m-%d %H:%M"), "todate": end.strftime("%Y-%m-%d %H:%M")}
-            for attempt in range(8):
-                try:
-                    r = api.getCandleData(req)
-                    break
-                except Exception as e:                               # (over the rate limit: wait and ask again)
-                    if "rate" not in str(e).lower() or attempt == 7:
-                        raise
-                    log.info("%s: rate limit, waiting %d s", sym, 30 * (attempt + 1))
-                    time.sleep(30 * (attempt + 1))
-            rows = (r or {}).get("data") or []
+            span = {"interval": "ONE_MINUTE", "fromdate": start.strftime(fmt), "todate": end.strftime(fmt)}
+            rows = candles(api, {"exchange": exch, "symboltoken": tok, **span})
             if not rows:
                 empty += 1
                 if empty >= 6:                                       # (half a year with nothing: history ends)
@@ -161,16 +233,23 @@ def backfill(args):
                     break
             else:
                 empty = 0
+                vol = {}
+                for name, stok in members.get(sym, []):
+                    for row in candles(api, {"exchange": "NSE", "symboltoken": stok, **span}):
+                        k = int(datetime.fromisoformat(row[0]).timestamp() * 1000)
+                        vol[k] = vol.get(k, 0) + int(row[5] or 0)
+                    time.sleep(args.pause)
                 bars = []
                 for ts, o, h, l, c, *_ in rows:
                     t = int(datetime.fromisoformat(ts).timestamp() * 1000)
-                    bars.append([t, float(o), float(h), float(l), float(c), 1])
+                    if in_session(t):
+                        bars.append([t, float(o), float(h), float(l), float(c), vol.get(t, 0)])
                 for i in range(0, len(bars), 5000):
                     body = {"symbol": sym, "ticks": [], "bar": None, "closed": bars[i:i + 5000], "bar15": None, "closed15": []}
                     feed.s.post(feed.url, json=body, timeout=30).raise_for_status()
-                log.info("%s %s .. %s: %d candles", sym, start.date(), end.date(), len(bars))
+                log.info("%s %s .. %s: %d candles, volume from %d stocks", sym, start.date(), end.date(), len(bars), len(members.get(sym, [])))
             end = start - timedelta(minutes=1)
-            time.sleep(args.pause)                                   # (SmartAPI's rate limit)
+            time.sleep(args.pause)
 
 
 def main():
