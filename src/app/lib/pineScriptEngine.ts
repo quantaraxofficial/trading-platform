@@ -1112,6 +1112,15 @@ function mergeIndentContinuations(lines: Line[]): Line[] {
         continue;
       }
     }
+    // A one-line function / method whose expression wraps (`f(a) => a ? x :` / ` y`, the next line's
+    // indent not a multiple of 4): the wrapped part is its expression, not a body
+    if (startsBlock(cur.text) && /=>\s*\S/.test(cur.text) && /(\band|\bor|\bnot|[-+*\/%?:,(])\s*$/.test(text)) {
+      while (j < lines.length && /(\band|\bor|\bnot|[-+*\/%?:,=<>(])\s*$/.test(text) && lines[j].indent % 4 !== 0 && lines[j].indent > cur.indent) {
+        text += " " + lines[j].text;
+        j++;
+      }
+      if (j > i + 1) { out.push({ indent: cur.indent, text, lineNo: cur.lineNo }); i = j; continue; }
+    }
     if (!startsBlock(cur.text)) {
       // Pine's own wrapping: a line ending in an operator goes on to the next line when that one's
       // indent isn't a multiple of 4 (a continuation), however deep (`m > 0 ?` / 3 spaces in, or a
@@ -1146,7 +1155,7 @@ function withLine<T>(lineNo: number, fn: () => T): T {
 // name/op/rhs match. The lookahead keeps it from ever eating a variable
 // that's merely named after a type keyword (nothing follows "color" in
 // `color = get_color()` but whitespace then '=', which the lookahead rejects).
-const TYPE_PREFIX_RE = /^(int|float|bool|string|color|line|label|box|table|linefill|polyline|footprint|volume_row|array<[a-zA-Z_][a-zA-Z0-9_.]*>|matrix<[a-zA-Z_][a-zA-Z0-9_.]*>|map<[a-zA-Z_][\w.]*\s*,\s*[a-zA-Z_][\w.<>]*>|[a-zA-Z_][\w.]*\[\])\s+(?=[a-zA-Z_])/;
+const TYPE_PREFIX_RE = /^(int|float|bool|string|color|line|label|box|table|linefill|polyline|footprint|volume_row|array<[a-zA-Z_][a-zA-Z0-9_.]*>|matrix<[a-zA-Z_][a-zA-Z0-9_.]*>|map<[a-zA-Z_][\w.]*\s*,\s*[a-zA-Z_][\w.<>]*>|[a-zA-Z_][\w.]*\[\])(?:\s+|(?<=>))(?=[a-zA-Z_])/;
 
 // The script's own type names (`type pivotGraphic`), so `pivotGraphic g = …` reads as a declaration
 let udtNames = new Set<string>();
@@ -1155,7 +1164,7 @@ let udtNames = new Set<string>();
 function stripTypePrefix(text: string): string {
   let t = text.replace(/^(?:simple|series|const)\s+/, "");
   t = t.replace(TYPE_PREFIX_RE, "");
-  const m = t.match(/^([a-zA-Z_][\w.]*(?:<[\w.<>, ]*>)?)\s+(?=[a-zA-Z_]\w*\s*(?::=|=|$))/);
+  const m = t.match(/^([a-zA-Z_][\w.]*(?:<[\w.<>, ]*>)?)(?:\s+|(?<=>))(?=[a-zA-Z_]\w*\s*(?::=|=|$))/);
   if (m && (udtNames.has(m[1]) || /^(chart\.point|map<.*>|array<.*>|matrix<.*>)$/.test(m[1]))) t = t.slice(m[0].length);
   return t;
 }
@@ -3430,6 +3439,8 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
         const segs = name.split(".");
         const head = varOf(ctx, segs[0]);
         if (head.found) return evalMethod(walkFields(head.value, segs.slice(1, -1)), segs[segs.length - 1], node, ctx);
+        // a method on a literal: true.puts(…) / false.puts(…)
+        if (segs.length === 2 && (segs[0] === "true" || segs[0] === "false")) return evalMethod(segs[0] === "true", segs[1], node, ctx);
         // a method on a built-in value: label.all.first(), syminfo.tickerid.contains(…)
         if (segs.length >= 3 && /^(label|line|box|table|polyline|linefill|syminfo|timeframe|chart|barstate|session)$/.test(segs[0]))
           return evalMethod(resolveIdent(segs.slice(0, -1).join("."), ctx), segs[segs.length - 1], node, ctx);
@@ -3945,6 +3956,19 @@ function collectFunctions(stmts: Stmt[], out: Record<string, FunctionDef>, types
 let PINE_LIBRARIES: Record<string, string> = {};
 export function registerPineLibraries(libs: Record<string, string>) { PINE_LIBRARIES = { ...PINE_LIBRARIES, ...libs }; }
 
+// A version of a library this editor doesn't carry runs on the closest one it does (the next newer,
+// else the newest older): libraries keep their functions from version to version
+export function closestLibrary(key: string, have: string[]): string | null {
+  const m = /^(.*)\/(\d+)$/.exec(key);
+  if (!m) return null;
+  const want = +m[2];
+  const vs = have.map(k => /^(.*)\/(\d+)$/.exec(k)).filter((x): x is RegExpExecArray => !!x && x[1] === m[1]).map(x => +x[2]).sort((a, b) => a - b);
+  if (!vs.length) return null;
+  const v = vs.find(x => x >= want) ?? vs[vs.length - 1];
+  return `${m[1]}/${v}`;
+}
+let libIndex: Promise<string[]> | null = null;
+
 // Fetches (once) the libraries a script imports, and theirs, from the site's /pine-libs/ folder
 // (User/Name/version.pine, each the published source with its licence notice). One that isn't
 // there is left out; the run then says the library isn't available.
@@ -3957,7 +3981,13 @@ export async function loadPineLibraries(code: string, base = "/pine-libs/"): Pro
     if (!p) {
       p = (async () => {
         try {
-          const r = await fetch(base + key.split("/").map(encodeURIComponent).join("/") + ".pine");
+          let r = await fetch(base + key.split("/").map(encodeURIComponent).join("/") + ".pine");
+          if (!r.ok) {
+            // (not this version: the closest one there is, from the folder's index.json)
+            libIndex = libIndex || fetch(base + "index.json").then(x => (x.ok ? x.json() : []), () => []);
+            const alt = closestLibrary(key, await libIndex);
+            if (alt) r = await fetch(base + alt.split("/").map(encodeURIComponent).join("/") + ".pine");
+          }
           if (!r.ok) { libLoads.delete(key); return; }
           const src = await r.text();
           PINE_LIBRARIES = { ...PINE_LIBRARIES, [key]: src };
@@ -4093,7 +4123,7 @@ function parseProgram(code: string, libs: Record<string, string> = PINE_LIBRARIE
     const key = `${im[1]}/${im[2]}/${im[3]}`;
     let lib = cache.get(key);
     if (!lib) {
-      const src = libs[key];
+      const src = libs[key] ?? libs[closestLibrary(key, Object.keys(libs)) ?? ""];
       if (src === undefined || depth > 8) {
         const e = new PineError(`The library '${key}' isn't available in this editor`, "CE10040");
         e.line = ln + 1;
