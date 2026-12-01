@@ -230,7 +230,8 @@ export default function Backtests({ uid, journals, onJournal, openSessionId }: {
                   <Trophy size={13} />{s.on_leaderboard ? "On the leaderboard · remove" : "Show on the leaderboard"}
                 </button>
                 )}
-                {(s.account as any)?.recordVideo && <SessionVideos uid={uid} sid={s.id} />}
+                {/* (always: the sessions list doesn't carry the account, where the record choice is) */}
+                <SessionVideos uid={uid} sid={s.id} />
                 <a href={chartUrlFor(s)} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} data-testid="session-card-resume"
                   className="mt-4 flex items-center justify-center gap-1.5 text-sm py-2 rounded-lg border border-purple-600/50 text-purple-100 hover:bg-purple-700/30">
                   <Play size={14} />{s.status === "completed" ? "Open on chart" : "Resume on chart"}</a>

@@ -7,6 +7,9 @@
 // onto the chart, where dragging those lines edits the ticket.
 
 import { sessionRisk } from "@/app/lib/positionOrders";
+import { sessionBalance } from "@/app/analytics/sessions";
+// (the ticket's risk % is of equity: a session's "of initial capital" risk is turned into the same amount)
+const sessionTicketRiskPct = () => { const r = sessionRisk(); if (!r) return null; const eq = sessionBalance(); return eq > 0 && r.base > 0 ? Math.round(r.pct * r.base / eq * 100) / 100 : r.pct; };
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeClose } from "../lib/useEscapeClose";
@@ -92,7 +95,7 @@ function TicketBody({ placement }: { placement: "floating" | "docked" }) {
     return child ? { on: true, price: orderPrice(child) ?? null } : { on: false, price: null };
   };
   const [tp, setTp] = useState<ExitDraft>(() => initialExit("tp"));
-  const startRiskPct = !modifying && req.qty === undefined ? (sessionRisk()?.pct ?? prefs.defaultRiskPct ?? null) : null;
+  const startRiskPct = !modifying && req.qty === undefined ? (sessionTicketRiskPct() ?? prefs.defaultRiskPct ?? null) : null;
   const startMode: QtyMode = modifying || req.qty !== undefined ? "units" : startRiskPct !== null ? "riskPct" : prefs.qtyMode;
   // Sizing by risk needs a stop loss, so a ticket that starts in a risk mode starts with one
   const [sl, setSl] = useState<ExitDraft>(() => (!modifying && isRiskMode(startMode) ? { on: true, price: null } : initialExit("sl")));

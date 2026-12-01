@@ -56,7 +56,11 @@ export default function BacktestSessionBar({ symbol, interval, intervalLabel, on
   }, [layoutId]);
   useEffect(() => { if (!new URLSearchParams(window.location.search).has("session")) restoreStrandedLiveLayout(); }, []);
   // The session's video (asked for on creating it): recorded while it runs, one video per run
-  const recordId = session && phase === "running" && uid && (session.account as any)?.recordVideo ? session.id : null;
+  // (the session's "record a video" choice, read once per session: its account is replaced by the
+  // trading engine's on every save, which doesn't carry it — recording used to stop at the first save)
+  const recordAsked = useRef<Map<number, boolean>>(new Map());
+  if (session && (session.account as any)?.recordVideo) recordAsked.current.set(session.id, true);
+  const recordId = session && phase === "running" && uid && recordAsked.current.get(session.id) ? session.id : null;
   useEffect(() => {
     if (!recordId || !uid) return;
     const r = new SessionRecorder(uid, recordId, () => document.querySelector("[data-active-chart]") as HTMLElement | null);

@@ -34,9 +34,12 @@ export default function PositionBookButtons({ chart, series }: { chart: IChartAp
       const y = series.priceToCoordinate(entry.price);
       if (x == null || y == null) return null;
       const long = d.type === "long_position";
+      // (beside its right edge; inside it when the chart has no room there — a position drawn up to the price scale)
+      const paneW = chart.timeScale().width();
+      const left = x + 8 + 96 <= paneW ? x + leftScale + 8 : Math.max(leftScale + 4, x + leftScale - 104);
       return (
         <div key={d.id} data-name="position-book" onMouseDown={e => e.stopPropagation()}
-          style={{ position: "absolute", left: x + leftScale + 8, top: y - 13, zIndex: 30, display: "flex", gap: 4 }}>
+          style={{ position: "absolute", left, top: y - 13, zIndex: 30, display: "flex", gap: 4 }}>
           <button type="button" onClick={() => bookPositionDrawing(d.id)} title="Book the trade at the drawing's new entry, take profit and stop loss"
             style={{ height: 26, padding: "0 12px", borderRadius: 4, border: "none", background: long ? "#089981" : "#F23645", color: "#fff", fontWeight: 700, fontSize: 12, cursor: "pointer", boxShadow: "0 2px 6px rgba(0,0,0,.25)" }}>Book</button>
           <button type="button" aria-label="Keep the booked levels" title="Keep the booked levels" onClick={() => discardPendingBook(d.id)}
