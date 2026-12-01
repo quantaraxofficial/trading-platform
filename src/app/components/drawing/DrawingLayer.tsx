@@ -958,7 +958,11 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
       window.removeEventListener('mouseup', up, true);
       const dx = ev.clientX - down.clientX, dy = ev.clientY - down.clientY;
       if (Math.abs(dx) + Math.abs(dy) < 3) {
-        if (hadSelection) expectEffect("Left click on empty chart", () => !selectedIdRef.current, "the selected drawing stayed selected");
+        if (hadSelection) {
+          // (the chart's click deselects; should it not come — seen on a Mac — the click still does)
+          window.setTimeout(() => { if (selectedIdRef.current && ev.button === 0) clearSelection(); }, 120);
+          expectEffect("Left click on empty chart", () => !selectedIdRef.current, "the selected drawing stayed selected");
+        }
       } else if (Math.abs(dx) > 20 && range0) {
         expectEffect("Dragging the chart", () => { const r = ts.getVisibleLogicalRange(); return !r || Math.abs(r.from - range0.from) > 0.01; }, "the chart didn't move", 250);
       }

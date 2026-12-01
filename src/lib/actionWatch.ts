@@ -75,6 +75,10 @@ function installRequestWatch() {
     }
   };
   // Live connections (prices, order books…): one that can't open, or drops without being closed by us
+  // (not while the page is being left or reloaded: the browser cuts its connections then)
+  let leaving = false;
+  window.addEventListener("pagehide", () => { leaving = true; });
+  window.addEventListener("beforeunload", () => { leaving = true; });
   const Orig = window.WebSocket;
   const Watched = function (this: any, url: string | URL, protocols?: string | string[]) {
     const ws: WebSocket = protocols === undefined ? new Orig(url) : new Orig(url, protocols);
@@ -83,7 +87,7 @@ function installRequestWatch() {
     ws.addEventListener("open", () => { opened = true; });
     ws.addEventListener("close", ev => {
       // (offline, or a hidden tab whose connections the browser cuts on purpose: not a failure)
-      if (navigator.onLine === false || document.visibilityState === "hidden") return;
+      if (leaving || navigator.onLine === false || document.visibilityState === "hidden") return;
       if (!opened) send("connection_failed", `WebSocket ${at}`, `couldn't connect (code ${ev.code})`);
       else if (ev.code === 1006 || ev.code >= 1011) send("connection_failed", `WebSocket ${at}`, `dropped (code ${ev.code}${ev.reason ? `, ${ev.reason}` : ""})`);
     });
