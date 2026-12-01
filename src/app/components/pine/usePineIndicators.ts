@@ -190,6 +190,8 @@ export function usePineIndicators(opts: {
           const main = optsRef.current.mainSeries();
           if (main) { l.vp = new VolumeProfileVR(optsRef.current.getBars, () => vpSettings(optsRef.current.indicators.find((i) => i.id === ind.id)?.inputs)); main.attachPrimitive(l.vp as any); l.vpOn = main; }
         } else run(ind.id);
+        // (one added hidden — a chart opened with it hidden — starts hidden: below only changes are applied)
+        if (!visible) l.vp?.setVisible(false);
       } else if (l.inputsKey !== key) {
         l.inputsKey = key;
         if (l.vp) chart.timeScale().applyOptions({}); else run(ind.id);
