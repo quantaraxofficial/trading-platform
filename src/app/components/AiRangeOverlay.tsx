@@ -110,11 +110,20 @@ function Answer() {
   );
 }
 
+// (as on TradingView, the hint goes with the pointer, just above it)
 function Hint() {
   const { armed } = useAiRange();
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  React.useEffect(() => {
+    if (!armed) return;
+    const mv = (e: PointerEvent) => setAt({ x: e.clientX, y: e.clientY });
+    window.addEventListener("pointermove", mv);
+    return () => window.removeEventListener("pointermove", mv);
+  }, [armed]);
   if (!armed) return null;
+  const pos: React.CSSProperties = at ? { left: Math.min(window.innerWidth - 340, at.x - 60), top: Math.max(8, at.y + 24) } : { left: "50%", bottom: 90, transform: "translateX(-50%)" };
   return (
-    <div role="status" style={{ position: "fixed", left: "50%", bottom: 90, transform: "translateX(-50%)", zIndex: 3500, padding: "8px 14px", borderRadius: 8,
+    <div role="status" style={{ position: "fixed", ...pos, pointerEvents: "auto", zIndex: 3500, padding: "8px 14px", borderRadius: 8,
       background: "rgba(30,34,45,.92)", color: "#fff", fontSize: 13, fontWeight: 600, display: "flex", alignItems: "center", gap: 10 }}>
       Click to set the start and the end of the range
       <button type="button" onClick={disarmAiRange} style={{ border: 0, background: "none", color: "#fff", opacity: .7, cursor: "pointer", fontSize: 13 }}>Cancel</button>
@@ -125,6 +134,19 @@ function Hint() {
 export default function AiRangeOverlay() {
   const [mounted, setMounted] = useState(false);
   React.useEffect(() => setMounted(true), []);
+  // A click anywhere outside the menu / answer closes the whole AI range (the range, the menu, the answer)
+  const { picked, result } = useAiRange();
+  React.useEffect(() => {
+    if (!picked && !result) return;
+    const down = (e: PointerEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('[data-testid="ai-range-menu"],[data-testid="ai-range-answer"]')) return;
+      closeAiRange();
+    };
+    // (after the click that finished the range)
+    const id = window.setTimeout(() => window.addEventListener("pointerdown", down, true), 0);
+    return () => { clearTimeout(id); window.removeEventListener("pointerdown", down, true); };
+  }, [!!picked || !!result]);
   if (!mounted) return null;
   return createPortal(<><Hint /><Menu /><Answer /></>, document.body);
 }

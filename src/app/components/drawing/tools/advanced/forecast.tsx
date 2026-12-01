@@ -72,7 +72,21 @@ function rangeTool(c: RenderCtx, showPrice: boolean, showDate: boolean) {
   );
 }
 export const renderPriceRange = (c: RenderCtx) => rangeTool(c, true, false);
-export const renderDateRange = (c: RenderCtx) => rangeTool(c, false, true);
+// AI range (lib/aiRange), as on TradingView: the whole height of the pane, shaded purple at the top to
+// blue at the bottom, the start line purple into blue, the end line blue; no label
+function aiRangeBand(c: RenderCtx) {
+  const [A, B] = c.p;
+  const L = Math.min(A.x, B.x), R = Math.max(A.x, B.x), H = c.H;
+  const grad = { fillLinearGradientStartPoint: { x: 0, y: 0 }, fillLinearGradientEndPoint: { x: 0, y: H } };
+  return (
+    <Group listening={false}>
+      <Rect x={L} y={0} width={Math.max(1, R - L)} height={H} {...grad} fillLinearGradientColorStops={[0, 'rgba(224, 64, 251, 0.16)', 1, 'rgba(41, 98, 255, 0.14)']} />
+      <Line points={[A.x, 0, A.x, H]} strokeWidth={2} strokeLinearGradientStartPoint={{ x: 0, y: 0 }} strokeLinearGradientEndPoint={{ x: 0, y: H }} strokeLinearGradientColorStops={[0, '#9c27b0', 1, '#2962FF']} />
+      <Line points={[B.x, 0, B.x, H]} strokeWidth={2} stroke="#2962FF" />
+    </Group>
+  );
+}
+export const renderDateRange = (c: RenderCtx) => (c.d.aiRange || (typeof window !== 'undefined' && (window as any).__aiRangeArmed) ? aiRangeBand(c) : rangeTool(c, false, true));
 export const renderDateAndPriceRange = (c: RenderCtx) => rangeTool(c, true, true);
 
 // Position forecast: a curve from the source to the target, labelled with both, and whether price

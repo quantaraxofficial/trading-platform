@@ -33,7 +33,7 @@ export const SUGGESTIONS = ["Explain this price move", "Find events behind this 
 
 let state: State = { armed: false, busy: false, picked: null, result: null, history: [] };
 const subs = new Set<() => void>();
-const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach(f => f()); };
+const set = (p: Partial<State>) => { state = { ...state, ...p }; if (typeof window !== "undefined") (window as any).__aiRangeArmed = state.armed; subs.forEach(f => f()); };
 const NONE: State = { armed: false, busy: false, picked: null, result: null, history: [] };
 export const useAiRange = (): State => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => NONE);
 export const closeAiRange = () => { set({ result: null, armed: false, picked: null, history: [] }); clearRange(); };
@@ -48,7 +48,7 @@ export function showRange(from: number, to: number) {
   const i0 = idx(from), i1 = idx(to);
   const hi = Math.max(...bars.slice(i0, i1 + 1).map(b => b.high)), lo = Math.min(...bars.slice(i0, i1 + 1).map(b => b.low));
   const drawing = { id: `${RANGE_GROUP}-${Date.now().toString(36)}`, type: "date_range", visible: true, locked: false, group: { id: RANGE_GROUP, name: "AI range" },
-    stroke: "#9c27b0", fill: "rgba(156, 39, 176, 0.15)", backgroundVisible: true,
+    stroke: "#2962FF", aiRange: true, backgroundVisible: true,
     points: [{ logical: i0, price: hi, time: bars[i0].time }, { logical: i1, price: lo, time: bars[i1].time }] };
   window.dispatchEvent(new CustomEvent("tv:add-drawings", { detail: { drawings: [drawing], replaceGroup: RANGE_GROUP } }));
 }
