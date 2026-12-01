@@ -48,18 +48,22 @@ export function expectEffect(action: string, ok: () => boolean, failure: string,
 // request that never got an answer (offline, timeout, unreachable) is recorded whatever it went to, and
 // so is any other site's (Binance…) failure. Addresses are kept without their query (no keys, no ids).
 const where = (u: string) => { try { const x = new URL(u, location.href); return x.origin === location.origin ? x.pathname : `${x.host}${x.pathname}`; } catch { return String(u).split("?")[0].slice(0, 120); } };
+// analytics / ads beacons (Google Analytics' /g/collect…): their failures, often an ad blocker's, aren't ours
+const IGNORED_HOSTS = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|facebook\.(com|net)|clarity\.ms|hotjar\.com|sentry\.io)$/i;
+const ignored = (u: string) => { try { return IGNORED_HOSTS.test(new URL(u, location.href).hostname); } catch { return false; } };
 const recordedElsewhere = (u: string) => { try { const x = new URL(u, location.href); return /\/api\/users\//.test(x.pathname) || (x.origin === location.origin && x.pathname.startsWith("/api/")); } catch { return false; } };
 
 function installRequestWatch() {
   const orig = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (/track-failure/.test(url)) return orig(input, init);           // (the reports themselves)
+    if (/track-failure/.test(url) || ignored(url)) return orig(input, init);   // (the reports themselves; analytics beacons)
     const method = (init?.method || (typeof input === "object" && "method" in input ? (input as Request).method : "GET") || "GET").toUpperCase();
     const t0 = performance.now();
     try {
       const r = await orig(input, init);
-      if (!r.ok && r.status !== 304 && !recordedElsewhere(url)) {
+      // (an opaque answer — a no-cors request — has status 0 and can't be read: not a failure)
+      if (!r.ok && r.status !== 304 && r.type !== "opaque" && r.status !== 0 && !recordedElsewhere(url)) {
         send("request_failed", `${method} ${where(url)}`, `HTTP ${r.status} after ${Math.round(performance.now() - t0)} ms`);
       }
       return r;
