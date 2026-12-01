@@ -17,7 +17,7 @@ export const SYNCED_KEYS = [
   "tv:tradingSettings", "tv:indicatorTemplates", "tv:emaDefaults", "tv:favoriteIndicators", "tv:favoriteIntervals",
   "tv_favorite_tools", "tv:customColors", "tv:savedReplays", "tv:theme", "tv:chartTimezone", "tv:pineEditorSettings",
   "tv:alert-notify", "tv:indicators", "tv:customIntervals", "tv:intervalMenuSections", "tv:chartBgImage", "tv:collabChatThemes",
-  "tv:widgetLayout", "tv:widgetLayoutTemplates", "tv:floatingPanels", "tv:panelWidths", "tv:layoutLocked", "tv:newsGuard", "tv:propGuards", "tv:volumeColors", "tv:sessionRiskPct", "tv:voiceChats", "tv:scriptTemplates", "tv:toursSeen",
+  "tv:widgetLayout", "tv:widgetLayoutTemplates", "tv:floatingPanels", "tv:panelWidths", "tv:layoutLocked", "tv:newsGuard", "tv:propGuards", "tv:volumeColors", "tv:sessionRiskPct", "tv:sessionRiskBase", "tv:voiceChats", "tv:scriptTemplates", "tv:toursSeen",
 ];
 const SYNCED = new Set(SYNCED_KEYS);
 const META_KEY = "tv:syncMeta"; // key -> time of its last change here (ms)

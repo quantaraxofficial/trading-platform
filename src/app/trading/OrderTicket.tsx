@@ -6,7 +6,7 @@
 // force, order presets, and docking to the right panel. It also projects limit/stop orders
 // onto the chart, where dragging those lines edits the ticket.
 
-import { sessionRiskPct } from "@/app/analytics/sessions";
+import { sessionRisk } from "@/app/lib/positionOrders";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeClose } from "../lib/useEscapeClose";
@@ -92,7 +92,7 @@ function TicketBody({ placement }: { placement: "floating" | "docked" }) {
     return child ? { on: true, price: orderPrice(child) ?? null } : { on: false, price: null };
   };
   const [tp, setTp] = useState<ExitDraft>(() => initialExit("tp"));
-  const startRiskPct = !modifying && req.qty === undefined ? (sessionRiskPct() ?? prefs.defaultRiskPct ?? null) : null;
+  const startRiskPct = !modifying && req.qty === undefined ? (sessionRisk()?.pct ?? prefs.defaultRiskPct ?? null) : null;
   const startMode: QtyMode = modifying || req.qty !== undefined ? "units" : startRiskPct !== null ? "riskPct" : prefs.qtyMode;
   // Sizing by risk needs a stop loss, so a ticket that starts in a risk mode starts with one
   const [sl, setSl] = useState<ExitDraft>(() => (!modifying && isRiskMode(startMode) ? { on: true, price: null } : initialExit("sl")));

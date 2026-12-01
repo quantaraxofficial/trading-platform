@@ -1,6 +1,7 @@
 "use client";
 
-import { sessionRiskPct, setSessionRiskPct } from "../lib/positionOrders";
+import { sessionRiskPct, setSessionRiskPct, sessionRiskBase, setSessionRiskBase, type RiskBase } from "../lib/positionOrders";
+import { sessionInitialBalance } from "../analytics/sessions";
 import React, { useSyncExternalStore, useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useReplay, LIVE_SPEEDS, type ReplayStartMode } from "./ReplayContext";
@@ -217,7 +218,7 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
           </span>
           <span data-testid="bt-session-saved" style={{ color: sessionUi.error ? "#f23645" : "var(--tv-legend-args)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{sessionUi.error || sessionUi.saved}</span>
           {/* The risk per trade for positions drawn in this session (% of its balance): the lot is sized from the stop */}
-          {sessionUi.positionOrders && <SessionRiskBox />}
+          <SessionRiskBox />
           {/* Long / Short Position drawings place orders in this session: on / off */}
           <button type="button" className="tv-bb-btn" data-testid="bt-session-position-orders" aria-pressed={sessionUi.positionOrders} onClick={sessionUi.togglePositionOrders}
             title={sessionUi.positionOrders ? "Long / Short Position drawings place orders: on (click to turn off)" : "Make Long / Short Position drawings place orders"}
@@ -543,10 +544,13 @@ function LiveChoice({ onPick }: { onPick: (live: boolean) => void }) {
   );
 }
 
-// Risk % per trade (lib/positionOrders): a position drawn is sized so its stop loses this much of the balance
+// Risk % per trade (lib/positionOrders): a position drawn (and a new order ticket) is sized so its stop
+// loses this much — of the equity now, or of the initial capital (the choice beside it)
 function SessionRiskBox() {
   const [v, setV] = React.useState(() => String(sessionRiskPct()));
+  const [base, setBase] = React.useState<RiskBase>(() => sessionRiskBase());
   React.useEffect(() => { const on = (e: Event) => setV(String((e as CustomEvent).detail)); window.addEventListener("tv:session-risk", on); return () => window.removeEventListener("tv:session-risk", on); }, []);
+  const initial = sessionInitialBalance();
   const commit = () => { const n = parseFloat(v); if (n > 0 && n <= 100) setSessionRiskPct(n); else setV(String(sessionRiskPct())); };
   return (
     <label title="Risk per trade: positions you draw are sized so the stop loses this % of the balance" data-testid="bt-session-risk"
@@ -556,6 +560,11 @@ function SessionRiskBox() {
         onKeyDown={e => { e.stopPropagation(); if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
         style={{ width: 38, height: 22, padding: "0 4px", border: "1px solid var(--tv-color-border)", borderRadius: 4, background: "transparent", color: "var(--tv-color-text)", fontSize: 12, textAlign: "right" }} />
       %
+      <select value={base} aria-label="Risk of" data-testid="bt-session-risk-base" onChange={e => { const b = e.target.value as RiskBase; setBase(b); setSessionRiskBase(b); }}
+        style={{ height: 22, marginLeft: 2, border: "1px solid var(--tv-color-border)", borderRadius: 4, background: "var(--tv-color-pane-bg)", color: "var(--tv-color-text)", fontSize: 12 }}>
+        <option value="equity">of equity</option>
+        <option value="initial">of initial capital{initial ? ` (${initial.toLocaleString()})` : ""}</option>
+      </select>
     </label>
   );
 }

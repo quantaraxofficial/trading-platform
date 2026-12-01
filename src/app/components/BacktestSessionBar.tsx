@@ -1,5 +1,6 @@
 "use client";
 import { SessionRecorder } from "../analytics/sessionRecorder";
+import { setSessionRiskPct } from "../lib/positionOrders";
 
 // A backtest session on the chart (analytics/sessions.ts). Opening one (/?session=<id>, Analytics'
 // "Resume", or the replay menu) switches to its symbol and timeframe, then starts bar replay on the
@@ -15,7 +16,7 @@ import { useReplay } from "./ReplayContext";
 import { engine, useEngineState } from "@/app/trading/store";
 import { accountMetrics } from "@/app/trading/engine";
 import {
-  createSession, currentDrawings, setSessionRisk, freshAccount, getSession, updateSession, OPEN_SESSION_EVENT, setActiveSession, setDrawingSession, setSessionUi, getSessionUi, setSessionTrading, spent,
+  createSession, currentDrawings, freshAccount, getSession, updateSession, OPEN_SESSION_EVENT, setActiveSession, setDrawingSession, setSessionUi, getSessionUi, setSessionTrading, spent,
   type BacktestSession, type SessionProgress,
 } from "@/app/analytics/sessions";
 
@@ -236,8 +237,10 @@ export default function BacktestSessionBar({ symbol, interval, intervalLabel, on
   }, [phase, session, runM?.equity, savedText, error, save, stopReplay]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setSessionUi(null), []);
   // (Long / Short Position drawings place orders in it, when the session says so: lib/positionOrders)
-  useEffect(() => { setSessionRisk(phase === "running" ? Number((session?.account as any)?.riskPct) || null : null); }, [session, phase]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setSessionTrading(!!session?.positions_as_orders && phase === "running", runM?.equity ?? session?.balance ?? 0); }, [session, phase, runM?.equity]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // (a risk % set on creating the session is the replay bar's Risk % when it starts)
+  const startRisk = phase === "running" ? Number((session?.account as any)?.riskPct) || 0 : 0;
+  useEffect(() => { if (startRisk > 0) setSessionRiskPct(startRisk); }, [startRisk, session?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSessionTrading(!!session?.positions_as_orders && phase === "running", runM?.equity ?? session?.balance ?? 0, session?.initial_balance ?? 0); }, [session, phase, runM?.equity]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setSessionTrading(false, 0), []);
   // Voice: "make position drawings place orders" / "stop placing orders from drawings" (a running session)
   useEffect(() => {

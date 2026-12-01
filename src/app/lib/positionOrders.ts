@@ -7,7 +7,7 @@
 import { engine } from "../trading/store";
 import { activeBook } from "../trading/engine";
 import { qtyStepOf } from "../trading/instruments";
-import { positionsAsOrdersOn, sessionBalance } from "../analytics/sessions";
+import { inBacktestSession, positionsAsOrdersOn, sessionBalance, sessionInitialBalance } from "../analytics/sessions";
 
 type Pt = { logical: number; price: number };
 interface PositionDrawing {
@@ -47,6 +47,18 @@ const RISK_KEY = "tv:sessionRiskPct";
 export function sessionRiskPct(): number {
   try { const v = parseFloat(localStorage.getItem(RISK_KEY) || ""); return v > 0 && v <= 100 ? v : 1; } catch { return 1; }
 }
+// What the risk % is of: the session's equity now, or its initial capital (10,000…) — "tv:sessionRiskBase"
+const BASE_KEY = "tv:sessionRiskBase";
+export type RiskBase = "equity" | "initial";
+export function sessionRiskBase(): RiskBase { try { return localStorage.getItem(BASE_KEY) === "initial" ? "initial" : "equity"; } catch { return "equity"; } }
+export function setSessionRiskBase(b: RiskBase) {
+  try { localStorage.setItem(BASE_KEY, b); } catch { /* storage off */ }
+  window.dispatchEvent(new CustomEvent("tv:session-risk-base", { detail: b }));
+}
+/** the amount the risk % is taken of: equity or the starting capital */
+export const sessionRiskAmountBase = () => (sessionRiskBase() === "initial" && sessionInitialBalance() > 0 ? sessionInitialBalance() : sessionBalance());
+/** in a backtest session: its risk % and the amount it's of (for new Long / Short Positions and tickets) */
+export const sessionRisk = () => (inBacktestSession() ? { pct: sessionRiskPct(), base: sessionRiskAmountBase() } : null);
 export function setSessionRiskPct(v: number) {
   if (!(v > 0 && v <= 100)) return;
   try { localStorage.setItem(RISK_KEY, String(v)); } catch { /* storage off */ }
@@ -61,7 +73,7 @@ export function positionDrawingAdded(d: PositionDrawing): Partial<PositionDrawin
   if (!symbol) return null;
   const sized: PositionDrawing = { ...d };
   // (sized from the session: its balance, at the risk per trade set on the replay bar — sessionRiskPct)
-  sized.accountSize = Math.round(sessionBalance() || 10000); sized.risk = sessionRiskPct(); sized.riskType = "%";
+  sized.accountSize = Math.round(sessionRiskAmountBase() || 10000); sized.risk = sessionRiskPct(); sized.riskType = "%";
   const p = plan(sized, symbol);
   if (!p || !(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
   const price = engine.getState().quotes[symbol]?.price ?? 0;

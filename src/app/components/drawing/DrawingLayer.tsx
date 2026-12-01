@@ -1,6 +1,6 @@
 "use client";
 
-import { sessionRiskPct, sessionBalance } from "@/app/analytics/sessions";
+import { sessionRisk } from "@/app/lib/positionOrders";
 import { expectEffect } from '@/lib/actionWatch';
 import React, { useRef, useState, useEffect, useCallback, useMemo } from 'react';
 import { useCollab, useCollabChartActive } from '../../lib/collab/session';
@@ -1626,8 +1626,8 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
         riskType: '%',
       };
       // (in a backtest session with a risk %: that risk of the session's balance)
-      const sr = sessionRiskPct();
-      if (sr) Object.assign(additionalProps, { risk: sr, riskType: '%', accountSize: Math.round(sessionBalance()) || 1000 });
+      const sr = sessionRisk();
+      if (sr) Object.assign(additionalProps, { risk: sr.pct, riskType: '%', accountSize: Math.round(sr.base) || 1000 });
     }
 
 

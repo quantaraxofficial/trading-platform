@@ -137,15 +137,13 @@ export function subscribeActiveSession(f: () => void) { activeSubs.add(f); retur
 // The running session's "Long / Short Position drawings place orders", and its balance (the size a
 // new position drawing starts from): BacktestSessionBar sets them (lib/positionOrders reads them)
 let positionOrders = false;
-let balanceNow = 0;
-export function setSessionTrading(on: boolean, balance: number) { positionOrders = on; balanceNow = balance; }
+let balanceNow = 0, initialNow = 0;
+export function setSessionTrading(on: boolean, balance: number, initial = 0) { positionOrders = on; balanceNow = balance; initialNow = initial; }
+export const sessionInitialBalance = () => initialNow;
+export const inBacktestSession = () => activeId != null;
 export const positionsAsOrdersOn = () => positionOrders && activeId != null;
 export const sessionBalance = () => balanceNow;
-// The running session's risk per trade (% of its balance), set when it was created: new Long / Short
-// Positions and order tickets start from it
-let riskNow: number | null = null;
-export function setSessionRisk(pct: number | null) { riskNow = pct && pct > 0 ? pct : null; }
-export const sessionRiskPct = () => (activeId != null ? riskNow : null);
+
 
 // What the replay bar shows of the running session, and its buttons (BacktestSessionBar publishes it)
 export interface SessionUi {
