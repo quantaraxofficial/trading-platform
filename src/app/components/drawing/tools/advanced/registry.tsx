@@ -13,7 +13,7 @@ import {
   renderForecast, renderBarsPattern, captureBarsPattern, renderGhostFeed, renderSector, constrainSector,
   renderPriceRange, renderDateRange, renderDateAndPriceRange,
 } from './forecast';
-import { renderAnchoredVWAP, anchorOnVWAP, renderFixedRangeVP, renderAnchoredVP, clampToBars } from './volume';
+import { renderAnchoredVWAP, anchorOnVWAP, renderFixedRangeVP, renderAnchoredVP } from './volume';
 import {
   renderParallelChannel, renderRegressionTrend, renderFlatBottom, renderDisjointChannel,
   renderPitchfork, renderSchiffPitchfork, renderModifiedSchiffPitchfork, renderInsidePitchfork,
@@ -112,8 +112,8 @@ export const ADVANCED_TOOLS: Record<string, AdvancedTool> = {
   projection: { label: 'Sector', tvIcon: 'LineToolProjection', points: 3, stroke: '#9C9C9C', render: renderSector, constrain: constrainSector },
   // Volume-based
   anchored_vwap: { label: 'Anchored VWAP', tvIcon: 'LineToolAnchoredVWAP', points: 1, stroke: '#2962FF', render: renderAnchoredVWAP, onCreate: anchorOnVWAP },
-  fixed_range_volume_profile: { label: 'Fixed range volume profile', tvIcon: 'LineToolFixedRangeVolumeProfile', points: 2, stroke: '#2962FF', render: renderFixedRangeVP,
-    onCreate: (pts) => ({ points: clampToBars(pts) }), constrain: (pts) => clampToBars(pts) },
+  fixed_range_volume_profile: { label: 'Fixed range volume profile', tvIcon: 'LineToolFixedRangeVolumeProfile', points: 2, stroke: '#2962FF', render: renderFixedRangeVP },
+  // (as on TradingView it may reach past the last candle; the profile counts the candles there are)
   anchored_volume_profile: { label: 'Anchored volume profile', tvIcon: 'LineToolAnchoredVolumeProfile', points: 1, stroke: '#2962FF', render: renderAnchoredVP },
   // Measurers
   price_range: { label: 'Price range', tvIcon: 'LineToolPriceRange', points: 2, stroke: '#2962FF', render: renderPriceRange },

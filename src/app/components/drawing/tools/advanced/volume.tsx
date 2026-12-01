@@ -246,6 +246,8 @@ export function renderFixedRangeVP(c: RenderCtx) {
     <Group>
       {edges && <Line points={[A.x, -FAR, A.x, FAR]} stroke="#9598a1" strokeWidth={1} hitStrokeWidth={8} />}
       {edges && <Line points={[B.x, -FAR, B.x, FAR]} stroke="#9598a1" strokeWidth={1} hitStrokeWidth={8} />}
+      {/* while it's placed: the first dot joined to the second, as TradingView previews it */}
+      {!c.complete && <Line points={[A.x, A.y, B.x, B.y]} stroke={c.d.stroke || '#2962FF'} strokeWidth={1} listening={false} />}
       {profile(c, i0, i1, Math.min(A.x, B.x), Math.max(A.x, B.x), vpOf(c.d, 'fixed_range_volume_profile'))}
     </Group>
   );
