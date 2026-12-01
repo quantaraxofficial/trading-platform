@@ -208,6 +208,16 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
     return () => window.removeEventListener("keydown", esc);
   }, [menu]);
 
+  // a tool's own shortcut (lib/shortcuts): on / off
+  useEffect(() => {
+    const onT = (e: Event) => {
+      const k = (e as CustomEvent).detail?.tool as keyof typeof ORDER_FLOW_TOOLS;
+      if (!available || !(k in ORDER_FLOW_TOOLS)) return;
+      setTools({ ...toolsRef.current, [k]: !toolsRef.current[k] });
+    };
+    window.addEventListener("tv:order-flow-toggle", onT);
+    return () => window.removeEventListener("tv:order-flow-toggle", onT);
+  }, [available]);
   // voice
   useEffect(() => {
     registerVoiceFunctions("order-flow", [{

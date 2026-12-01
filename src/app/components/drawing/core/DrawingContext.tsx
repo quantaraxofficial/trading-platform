@@ -750,6 +750,12 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
     ]);
     registerToolPicker(t => setActiveTool(t as DrawingType));
   });
+  // (a drawing tool's own shortcut, lib/shortcuts)
+  useEffect(() => {
+    const onPick = (e: Event) => { const t = (e as CustomEvent).detail?.type; if (typeof t === 'string') setActiveTool(t as DrawingType); };
+    window.addEventListener('tv:select-tool', onPick);
+    return () => window.removeEventListener('tv:select-tool', onPick);
+  }, []);
   useEffect(() => () => { registerVoiceCommands("drawings", null); registerToolPicker(null); }, []);
 
   const shiftDrawings = (shift: number) => {

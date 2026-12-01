@@ -58,6 +58,7 @@ import FloatingPanel from "./components/FloatingPanel";
 import FloatHandles, { floatBox } from "./components/FloatHandles";
 import ChartEdges from "./components/ChartEdges";
 import { installFeatureShortcuts } from "./lib/appShortcuts";
+import { installShortcutRemapper } from "./lib/shortcuts";
 import { raisePanel, usePanelZ } from "./lib/panelStack";
 import NewsGuardDialog from "./components/NewsGuardDialog";
 import AiRangeOverlay from "./components/AiRangeOverlay";
@@ -673,6 +674,8 @@ function AppLayout() {
   // Alt / Option + Shift shortcuts for TradePilot's own features (lib/appShortcuts)
   const shortcutCtx = useRef({ uid: null as string | null, extras: false });
   shortcutCtx.current = { uid: user?.uid || null, extras };
+  // (the user's own keys first: lib/shortcuts sends a rebound shortcut's original keys on to its handler)
+  useEffect(() => installShortcutRemapper(() => shortcutCtx.current), []);
   useEffect(() => installFeatureShortcuts(() => shortcutCtx.current), []);
   // voice: "open the screener", "open the Pine screener"
   useEffect(() => {
