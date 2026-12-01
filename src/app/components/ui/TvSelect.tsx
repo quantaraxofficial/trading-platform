@@ -69,7 +69,9 @@ function coloursOf(el: HTMLElement) {
     const parts = rgbaOf(b || "");
     if (!parts) continue;
     const a = parts[3];
-    if (a >= 0.95) return { color, bg: `rgb(${parts[0]}, ${parts[1]}, ${parts[2]})` };
+    // (the nearest colour that shows, made solid: a see-through dark field on a dark dialog is dark,
+    // not the page's white far behind)
+    if (a >= 0.3) return { color, bg: `rgb(${parts[0]}, ${parts[1]}, ${parts[2]})` };
     if (a > 0 && !firstTint) firstTint = `rgb(${parts[0]}, ${parts[1]}, ${parts[2]})`;
   }
   // (nothing solid behind: a background that the text shows on — dark for light text)
