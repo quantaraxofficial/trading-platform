@@ -1,5 +1,6 @@
 "use client";
 import { SessionRecorder } from "../analytics/sessionRecorder";
+import { enterSessionLayout, leaveSessionLayout, restoreStrandedLiveLayout } from "../analytics/sessionLayout";
 import { setSessionRiskPct } from "../lib/positionOrders";
 
 // A backtest session on the chart (analytics/sessions.ts). Opening one (/?session=<id>, Analytics'
@@ -46,6 +47,14 @@ export default function BacktestSessionBar({ symbol, interval, intervalLabel, on
   live.current = { symbol, interval, intervalLabel };
 
   useEffect(() => { setActiveSession(session && phase === "running" ? session.id : null); }, [session, phase]);
+  // The session's own layout (panels, chart grid) while it runs; the live one back after (analytics/sessionLayout)
+  const layoutId = session && phase === "running" ? session.id : null;
+  useEffect(() => {
+    if (layoutId == null) return;
+    enterSessionLayout(layoutId);
+    return () => leaveSessionLayout();
+  }, [layoutId]);
+  useEffect(() => { if (!new URLSearchParams(window.location.search).has("session")) restoreStrandedLiveLayout(); }, []);
   // The session's video (asked for on creating it): recorded while it runs, one video per run
   const recordId = session && phase === "running" && uid && (session.account as any)?.recordVideo ? session.id : null;
   useEffect(() => {
