@@ -159,7 +159,8 @@ export class OrderFlowHub {
       if (L!.exec >= this.iceRatio * L!.shown && L!.exec >= 10 * typical) {
         L!.reported = true;
         this.icebergs.push({ t: L!.t0, p, buy, executed: L!.exec, shown: L!.shown });
-        pushFlowEvent({ t: L!.t0, sym: this.pair, kind: "iceberg", buy, usd: L!.exec * p, price: p, text: `Iceberg: ${usdText(L!.exec * p)} filled at ${p} where the book showed ${usdText(L!.shown * p)} (hidden ${buy ? "seller" : "buyer"})` });
+        // (to the event feed from $25K: smaller ones are everyday noise; the Icebergs tab lists all)
+        if (L!.exec * p >= 25_000) pushFlowEvent({ t: L!.t0, sym: this.pair, kind: "iceberg", buy, usd: L!.exec * p, price: p, text: `Iceberg: ${usdText(L!.exec * p)} filled at ${p} where the book showed ${usdText(L!.shown * p)} (hidden ${buy ? "seller" : "buyer"})` });
         if (this.icebergs.length > 300) this.icebergs.shift();
         this.ping();
       }
