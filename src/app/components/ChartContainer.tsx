@@ -1356,6 +1356,15 @@ export default function ChartContainer({
     try {
       chart.applyOptions({ crosshair: { mode: crosshairMode } });
     } catch(e) {}
+    // Demonstration: holding Alt shows the crosshair lines through the spot, as on TradingView
+    let altOn = false;
+    const onAlt = (e: KeyboardEvent) => {
+      if (activeTool !== 'demonstration' || e.altKey === altOn) return;
+      altOn = e.altKey;
+      try { chart.applyOptions({ crosshair: { mode: altOn ? 0 : crosshairMode } }); } catch { /* chart gone */ }
+    };
+    window.addEventListener('keydown', onAlt);
+    window.addEventListener('keyup', onAlt);
 
     const panes = chartContainerRef.current.querySelectorAll('.tv-lightweight-charts table tr td');
     panes.forEach(pane => {
@@ -1414,6 +1423,8 @@ export default function ChartContainer({
       container.removeEventListener('click', onClick);
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('keydown', onAlt);
+      window.removeEventListener('keyup', onAlt);
     };
   }, [activeTool, chart, theme]);
 

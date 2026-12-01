@@ -2496,10 +2496,9 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
               y={Math.min(selectionRect.startY, selectionRect.endY)}
               width={Math.abs(selectionRect.endX - selectionRect.startX)}
               height={Math.abs(selectionRect.endY - selectionRect.startY)}
-              fill="rgba(41, 98, 255, 0.08)"
-              stroke="#7c3aed"
+              fill="rgba(41, 98, 255, 0.1)"
+              stroke="#2962FF"
               strokeWidth={1}
-              dash={[4, 4]}
               listening={false}
             />
           )}

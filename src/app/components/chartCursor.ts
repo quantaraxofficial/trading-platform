@@ -11,6 +11,13 @@ export const CROSSHAIR_CURSOR = `url('data:image/svg+xml;utf8,${encodeURICompone
   + '<path d="M10.5 0v21M0 10.5h21" stroke="#000000" stroke-width="1"/></svg>',
 )}') 10 10, crosshair`;
 
+export const DEMO_CURSOR = `url('data:image/svg+xml;utf8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">'
+  + '<circle cx="20" cy="20" r="18" fill="#F23645" fill-opacity="0.28"/>'
+  + '<path d="M20 14v12M14 20h12" stroke="#ffffff" stroke-width="3" shape-rendering="crispEdges"/>'
+  + '<path d="M20 14v12M14 20h12" stroke="#000000" stroke-width="1" shape-rendering="crispEdges"/></svg>',
+)}') 20 20, crosshair`;
+
 export function chartModeCursor(activeTool: string | null, theme: string): { cursor: string; crosshairMode: number } {
   const ink = theme === 'dark' ? '#d1d4dc' : '#131722';
   const svg = (body: string, attrs = `fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`) =>
@@ -23,7 +30,9 @@ export function chartModeCursor(activeTool: string | null, theme: string): { cur
     case 'magic':
       return { cursor: `${svg('<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/>')} 0 0, auto`, crosshairMode: 0 };
     case 'demonstration':
-      return { cursor: `${svg('<circle cx="12" cy="12" r="4"/>', 'fill="red"')} 12 12, auto`, crosshairMode: 2 };
+      // TradingView's: a translucent red spot with the pointer (a small cross) at its centre; the
+      // crosshair lines show while Alt is held (ChartContainer)
+      return { cursor: DEMO_CURSOR, crosshairMode: 2 };
     case 'dot':
       return { cursor: `${svg('<circle cx="12" cy="12" r="2"/>', `fill="${ink}"`)} 12 12, crosshair`, crosshairMode: 0 };
     case 'zoom_in':
