@@ -83,12 +83,13 @@ def constituents(indices) -> dict:
 
 
 def candles(api, req: dict) -> list:
-    """getCandleData, waiting and asking again while SmartAPI's rate limit refuses"""
+    """getCandleData, waiting and asking again while SmartAPI's rate limit refuses or the network fails"""
     for attempt in range(12):
         try:
             return (api.getCandleData(req) or {}).get("data") or []
         except Exception as e:
-            if "rate" not in str(e).lower() or attempt == 11:
+            transient = "rate" in str(e).lower() or isinstance(e, requests.exceptions.RequestException)
+            if not transient or attempt == 11:
                 raise
             time.sleep(min(60, 2 * (attempt + 1)))
     return []
