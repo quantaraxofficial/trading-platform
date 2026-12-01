@@ -198,6 +198,8 @@ LENGTH_MAX = {"hours": 24 * 365 * 5, "days": 365 * 30, "weeks": 52 * 30, "months
 def end_of(start, value, unit):
     """The bar `value` hours / days / weeks / months / years after `start` (seconds, UTC; a month
     later is the same day of the month, or its last day when that month is shorter)"""
+    if unit == "until":
+        return value
     if LENGTH_UNITS[unit]:
         return start + value * LENGTH_UNITS[unit]
     d = datetime.fromtimestamp(start, dt_timezone.utc)
@@ -260,9 +262,13 @@ def _apply(r, d, creating=False):
                 value = int(float((ln or {}).get("value")))
             except (TypeError, ValueError, AttributeError):
                 return "The backtest length isn't a number"
-            if unit not in LENGTH_UNITS:
-                return "The backtest length is in hours, days, weeks, months or years"
-            if not (1 <= value <= LENGTH_MAX[unit]):
+            if unit == "until":
+                # (an end date: value is that moment, unix seconds)
+                if value <= r.start_time:
+                    return "The end date must be after the start"
+            elif unit not in LENGTH_UNITS:
+                return "The backtest length is in hours, days, weeks, months or years, or until an end date"
+            elif not (1 <= value <= LENGTH_MAX[unit]):
                 return f"The backtest length is 1 to {LENGTH_MAX[unit]} {unit}"
             r.length_value, r.length_unit = value, unit
     r.end_time = end_of(r.start_time, r.length_value, r.length_unit) if r.length_value else None

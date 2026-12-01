@@ -356,6 +356,11 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
   // How much to backtest (optional): e.g. 3 months from the start
   const [lengthValue, setLengthValue] = useState("");
   const [lengthUnit, setLengthUnit] = useState<LengthUnit>("months");
+  // or an end date (and time)
+  const [riskPct, setRiskPct] = useState("");
+  const [endMode, setEndMode] = useState<"length" | "date">("length");
+  const [endDate, setEndDate] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [strategy, setStrategy] = useState("");
   const [description, setDescription] = useState("");
   const [rules, setRules] = useState<string[]>([]);
@@ -376,15 +381,23 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
     if (!(start > 0) || start * 1000 > Date.now()) { setError("Pick a start date in the past"); return; }
     if (!(bal > 0)) { setError("The starting balance must be above 0"); return; }
     let length: SessionLength | null = null;
-    if (lengthValue.trim()) {
+    if (endMode === "date" && endDate) {
+      const end = Math.floor(new Date(daily ? `${endDate}T23:59:59Z` : `${endDate}T${endTime || "23:59"}`).getTime() / 1000);
+      if (!(end > start)) { setError("The end date must be after the start"); return; }
+      if (end * 1000 > Date.now()) { setError("Pick an end date in the past (or leave it empty)"); return; }
+      length = { value: end, unit: "until" };
+    } else if (endMode === "length" && lengthValue.trim()) {
       const n = Number(lengthValue);
       if (!Number.isInteger(n) || n < 1) { setError("How much to backtest: a whole number of hours, days, weeks, months or years (or leave it empty)"); return; }
       length = { value: n, unit: lengthUnit };
       if (endOf(start, length) * 1000 > Date.now()) { setError(`${lengthText(length)} from the start date runs past today: start earlier or test less`); return; }
     }
+    const risk = riskPct.trim() ? Number(riskPct) : null;
+    if (risk !== null && !(risk > 0 && risk <= 100)) { setError("Risk per trade: a % above 0 and up to 100 (or leave it empty)"); return; }
     setBusy(true);
     try {
-      const account = freshAccount(`Backtest · ${name.trim() || sym}`, bal);
+      const account: any = freshAccount(`Backtest · ${name.trim() || sym}`, bal);
+      if (risk) account.riskPct = risk;
       if (prop) startChallenge(account.id, prop.id, propPhase, bal, start, bal);
       const s = await createSession(uid, {
         name: name.trim() || `${sym} ${label} backtest`, symbol: sym, interval, interval_label: label, start_time: start, initial_balance: bal,
@@ -437,7 +450,7 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
                 <option value={OTHER_SYMBOL} className="bg-gray-900">Other symbol…</option>
               </TvSelect>
             )}</label>
-          <label><span className="block text-purple-300 text-sm font-medium mb-1.5">Timeframe</span>
+          <label><span className="block text-purple-300 text-sm font-medium mb-1.5">Timeframe (optional, 15m if not changed)</span>
             <TvSelect className={field} value={interval} onChange={e => setInterval(e.target.value)} data-testid="ns-interval">
               {INTERVALS.map(([id, l]) => <option key={id} value={id} className="bg-gray-900">{l}</option>)}
             </TvSelect></label>
@@ -445,7 +458,19 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
             <input type="date" className={field} value={date} onChange={e => setDate(e.target.value)} data-testid="ns-date" style={{ colorScheme: "dark" }} /></label>
           <label><span className="block text-purple-300 text-sm font-medium mb-1.5">Start time {daily ? "(daily bars)" : ""}</span>
             <input type="time" className={field} value={time} disabled={daily} onChange={e => setTime(e.target.value)} style={{ colorScheme: "dark" }} /></label>
-          <div className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">How much to backtest (optional)</span>
+          <div className="col-span-2"><span className="flex items-center gap-2 text-purple-300 text-sm font-medium mb-1.5">
+              {(["length", "date"] as const).map(m => (
+                <button key={m} type="button" onClick={() => setEndMode(m)} data-testid={`ns-end-${m}`}
+                  className={`px-2.5 h-7 rounded-lg ${endMode === m ? "bg-purple-600 text-white" : "border border-purple-700/50 text-purple-300"}`}>{m === "length" ? "How much to backtest" : "End date"}</button>
+              ))}
+              <span className="text-purple-400/70 text-xs">(optional)</span></span>
+            {endMode === "date" ? (<>
+              <div className="flex gap-2">
+                <input type="date" className={field} style={{ flex: 1, colorScheme: "dark" }} value={endDate} min={date} onChange={e => setEndDate(e.target.value)} aria-label="End date" data-testid="ns-end-date" />
+                <input type="time" className={field} style={{ flex: 1, colorScheme: "dark" }} value={endTime} disabled={daily} onChange={e => setEndTime(e.target.value)} aria-label="End time" />
+              </div>
+              <span className="block text-purple-400/70 text-xs mt-1">{endDate ? "The session ends at this date; the side panel shows what's left." : "Leave empty to backtest as long as you like."}</span>
+            </>) : (<>
             <div className="flex gap-2">
               <input className={field} style={{ flex: 1 }} value={lengthValue} onChange={e => setLengthValue(e.target.value.replace(/[^0-9]/g, ""))} inputMode="numeric"
                 placeholder="e.g. 3" aria-label="How much to backtest" data-testid="ns-length" />
@@ -454,6 +479,7 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
               </TvSelect>
             </div>
             <span className="block text-purple-400/70 text-xs mt-1">{lengthValue ? `The session covers ${lengthText({ value: Number(lengthValue) || 1, unit: lengthUnit })} of market time from the start; the side panel shows what's left.` : "Leave empty to backtest as long as you like."}</span>
+            </>)}
           </div>
           {extras && <div className="col-span-2 rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-prop">
             <span className="block text-purple-300 text-sm font-medium mb-1.5">Prop firm challenge (optional)</span>
@@ -489,6 +515,9 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
             ) : (
               <input className={field} value={balance} onChange={e => setBalance(e.target.value)} inputMode="decimal" data-testid="ns-balance" />
             )}</label>
+          <label className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Risk per trade, % of the balance (optional)</span>
+            <input className={field} value={riskPct} onChange={e => setRiskPct(e.target.value.replace(/[^0-9.]/g, ""))} inputMode="decimal" placeholder="e.g. 1" data-testid="ns-risk" />
+            <span className="block text-purple-400/70 text-xs mt-1">New Long / Short Positions and order tickets in this session risk this much of the balance.</span></label>
           <label className="col-span-2 flex items-start gap-3 cursor-pointer rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-position-orders">
             <input type="checkbox" checked={positionOrders} onChange={e => setPositionOrders(e.target.checked)} className="mt-0.5 w-4 h-4 accent-purple-600" />
             <span><span className="block text-purple-100 text-sm font-medium">Long / Short Position drawings place orders</span>
@@ -498,12 +527,12 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
             <input className={field} value={strategy} onChange={e => setStrategy(e.target.value)} placeholder="e.g. London breakout" /></label>
           <label className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">What are you testing? (optional)</span>
             <textarea className={field} rows={2} value={description} onChange={e => setDescription(e.target.value)} placeholder="The idea, the conditions, what would prove it wrong…" /></label>
-          <div className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Rules</span>
+          <div className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Rules (optional)</span>
             <div className="flex flex-wrap gap-1.5 items-center">{chips(rules, setRules)}
               <input className="flex-1 min-w-[160px] bg-transparent border-b border-purple-700/50 px-1 py-1 text-sm text-white placeholder-purple-500/70 focus:outline-none" value={ruleDraft}
                 onChange={e => setRuleDraft(e.target.value)} placeholder="Type rule + Enter"
                 onKeyDown={e => { if (e.key === "Enter" && ruleDraft.trim()) { e.preventDefault(); setRules(r => [...r, ruleDraft.trim()]); setRuleDraft(""); } }} /></div></div>
-          <div className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Tags</span>
+          <div className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Tags (optional)</span>
             <div className="flex flex-wrap gap-1.5 items-center">{chips(tags, setTags)}
               <input className="flex-1 min-w-[160px] bg-transparent border-b border-purple-700/50 px-1 py-1 text-sm text-white placeholder-purple-500/70 focus:outline-none" value={tagDraft}
                 onChange={e => setTagDraft(e.target.value)} placeholder="Type tag + Enter"

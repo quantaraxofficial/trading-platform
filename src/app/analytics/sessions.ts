@@ -10,8 +10,10 @@ import type { Account, Book } from "../trading/engine";
 import type { ATrade } from "./data";
 
 export type SessionStatus = "active" | "paused" | "completed";
-export type LengthUnit = "hours" | "days" | "weeks" | "months" | "years";
+// ("until": an end date; its value is that moment, unix seconds)
+export type LengthUnit = "hours" | "days" | "weeks" | "months" | "years" | "until";
 export const LENGTH_UNITS: LengthUnit[] = ["hours", "days", "weeks", "months", "years"];
+const dateText = (t: number) => new Date(t * 1000).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 export interface SessionLength { value: number; unit: LengthUnit }
 export interface BacktestSession {
   id: number; name: string; symbol: string; interval: string; interval_label: string;
@@ -86,6 +88,7 @@ export function chartUrlFor(s: Pick<BacktestSession, "id" | "symbol">) {
 // The bar `length` after `start` (seconds, UTC), as the server works it out (core/analytics.py
 // end_of): a month later is the same day, or the month's last day
 export function endOf(start: number, length: SessionLength): number {
+  if (length.unit === "until") return length.value;
   const span: Record<string, number> = { hours: 3600, days: 86400, weeks: 7 * 86400 };
   if (span[length.unit]) return start + length.value * span[length.unit];
   const d = new Date(start * 1000);
@@ -97,7 +100,7 @@ export function endOf(start: number, length: SessionLength): number {
 }
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
-export const lengthText = (l: SessionLength) => plural(l.value, l.unit.replace(/s$/, ""));
+export const lengthText = (l: SessionLength) => (l.unit === "until" ? `until ${dateText(l.value)}` : plural(l.value, l.unit.replace(/s$/, "")));
 
 // What's left of a session with a length: market time from the bar it's on to its end, in
 // words ("2 months 5 days left"), how far through it is (0..1), and whether it's done
@@ -106,7 +109,7 @@ export function timeLeft(s: Pick<BacktestSession, "start_time" | "current_time" 
   const total = Math.max(1, s.end_time - s.start_time);
   const left = s.end_time - s.current_time;
   const progress = Math.min(1, Math.max(0, (s.current_time - s.start_time) / total));
-  if (left <= 0) return { text: `Done: all ${lengthText(s.length)} covered`, done: true, progress: 1 };
+  if (left <= 0) return { text: s.length.unit === "until" ? `Done: reached ${dateText(s.end_time)}` : `Done: all ${lengthText(s.length)} covered`, done: true, progress: 1 };
   const DAY = 86400, MONTH = 30.44 * DAY, YEAR = 365.25 * DAY;
   let words: string;
   if (left >= YEAR) { const y = Math.floor(left / YEAR), mo = Math.floor((left - y * YEAR) / MONTH); words = plural(y, "year") + (mo ? ` ${plural(mo, "month")}` : ""); }
@@ -138,6 +141,11 @@ let balanceNow = 0;
 export function setSessionTrading(on: boolean, balance: number) { positionOrders = on; balanceNow = balance; }
 export const positionsAsOrdersOn = () => positionOrders && activeId != null;
 export const sessionBalance = () => balanceNow;
+// The running session's risk per trade (% of its balance), set when it was created: new Long / Short
+// Positions and order tickets start from it
+let riskNow: number | null = null;
+export function setSessionRisk(pct: number | null) { riskNow = pct && pct > 0 ? pct : null; }
+export const sessionRiskPct = () => (activeId != null ? riskNow : null);
 
 // What the replay bar shows of the running session, and its buttons (BacktestSessionBar publishes it)
 export interface SessionUi {

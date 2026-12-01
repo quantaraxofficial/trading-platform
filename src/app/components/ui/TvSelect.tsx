@@ -46,19 +46,36 @@ function optionsOf(children: React.ReactNode, group?: string): Opt[] {
 // The colours the box shows (a transparent box takes them from what's behind it)
 // (a see-through one too, e.g. bg-gray-900/50 on the analytics pages: the first solid colour behind
 // it, else its own colour made solid, so the menu isn't washed out over the page)
+// Any CSS colour (rgb, oklab / oklch from newer stylesheets, color-mix…) as [r, g, b, a], read back
+// from a 1-pixel canvas; null when transparent or unreadable
+let px: CanvasRenderingContext2D | null = null;
+function rgbaOf(c: string): number[] | null {
+  if (!c || c === "transparent") return null;
+  const m = /^rgba?\(([^)]+)\)$/.exec(c);
+  if (m) { const p = m[1].split(/[ ,/]+/).filter(Boolean).map(x => parseFloat(x)); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+  try {
+    px = px || document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    if (!px) return null;
+    px.clearRect(0, 0, 1, 1); px.fillStyle = "rgba(0,0,0,0)"; px.fillStyle = c; px.fillRect(0, 0, 1, 1);
+    const d = px.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  } catch { return null; }
+}
 function coloursOf(el: HTMLElement) {
   const color = getComputedStyle(el).color;
   let firstTint = "";
   for (let e: HTMLElement | null = el; e; e = e.parentElement) {
     const b = getComputedStyle(e).backgroundColor;
-    const m = /rgba?\(([^)]+)\)/.exec(b || "");
-    if (!m) continue;
-    const parts = m[1].split(",").map(x => parseFloat(x));
-    const a = parts.length > 3 ? parts[3] : 1;
-    if (a >= 0.95) return { color, bg: b };
+    const parts = rgbaOf(b || "");
+    if (!parts) continue;
+    const a = parts[3];
+    if (a >= 0.95) return { color, bg: `rgb(${parts[0]}, ${parts[1]}, ${parts[2]})` };
     if (a > 0 && !firstTint) firstTint = `rgb(${parts[0]}, ${parts[1]}, ${parts[2]})`;
   }
-  return { color, bg: firstTint || "#ffffff" };
+  // (nothing solid behind: a background that the text shows on — dark for light text)
+  const t = rgbaOf(color);
+  const light = t ? (t[0] * 299 + t[1] * 587 + t[2] * 114) / 1000 > 140 : false;
+  return { color, bg: firstTint || (light ? "#1e222d" : "#ffffff") };
 }
 
 export default function TvSelect({ value, onChange, children, className, style, disabled, ...rest }: Props) {
