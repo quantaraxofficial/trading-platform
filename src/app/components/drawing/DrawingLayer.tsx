@@ -776,8 +776,18 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
     const x2 = logicalToPixel(chart, end.logical);
     const y2 = priceToPixel(series, end.price);
     if (x1 === null || y1 === null || x2 === null || y2 === null) return null;
+    // As on TradingView: drawn above the candles it arches up (∩), below them it sags (U) — the
+    // candles' middle between the two ends against the curve's own middle
+    let up = true;
+    try {
+      const lo = Math.max(0, Math.floor(Math.min(start.logical, end.logical))), hi = Math.ceil(Math.max(start.logical, end.logical));
+      let sum = 0, n = 0;
+      for (let i = lo; i <= hi; i++) { const b = series.dataByIndex(i); if (b && typeof b.high === 'number') { sum += (b.high + b.low) / 2; n++; } }
+      if (n) up = (start.price + end.price) / 2 >= sum / n;
+    } catch { /* no candles: up */ }
+    const bulge = Math.max(20, Math.hypot(x2 - x1, y2 - y1) * 0.2);
     const mLogical = pixelToLogical(chart, (x1 + x2) / 2);
-    const mPrice = pixelToPrice(series, (y1 + y2) / 2 - 20); // default bulge
+    const mPrice = pixelToPrice(series, (y1 + y2) / 2 + (up ? -bulge : bulge));
     if (mLogical === null || mPrice === null) return null;
     return [start, end, { logical: mLogical, price: mPrice }];
   };
@@ -1102,6 +1112,8 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
             text: '',
             initialBarWidth
           });
+          // (selected at once: its sub-toolbar shows while the text is typed, as on TradingView)
+          setSelectedShapeId(newId);
           setEditingTextId(newId);
         } else if (activeTool === 'emoji') {
           const newId = `emoji-${Date.now()}`;
