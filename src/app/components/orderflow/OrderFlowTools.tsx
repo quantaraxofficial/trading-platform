@@ -17,12 +17,30 @@ import { acquireOrderFlow, releaseOrderFlow, tradeCounts, type OrderFlowHub } fr
 import { registerVoiceFunctions, VoiceQuestion } from "@/app/lib/voice/registry";
 
 type Bar = { time: number; open: number; high: number; low: number; close: number; volume?: number; buyVolume?: number };
-type Tools = { delta: boolean; cvd: boolean; speed: boolean; big: boolean; iceberg: boolean; panel: boolean; bigMin: number };
-const DEFAULT: Tools = { delta: false, cvd: false, speed: false, big: false, iceberg: false, panel: false, bigMin: 0 };
+// Each tool's look, set in its settings (the gear in the Order flow menu)
+export type FlowStyle = {
+  deltaUp: string; deltaDown: string;
+  cvdColor: string; cvdWidth: number;
+  speedColor: string; speedBurst: string; burstX: number;
+  bigBuy: string; bigSell: string; bigOpacity: number; bigScale: number; bigMaxR: number; bigLabels: boolean;
+  iceColor: string; iceSize: number; iceLabels: boolean; iceRatio: number;
+  panelBars: number;
+};
+export const DEFAULT_STYLE: FlowStyle = {
+  deltaUp: "#089981", deltaDown: "#F23645",
+  cvdColor: "#2962FF", cvdWidth: 2,
+  speedColor: "#787B86", speedBurst: "#FFD400", burstX: 2,
+  bigBuy: "#089981", bigSell: "#F23645", bigOpacity: 45, bigScale: 1, bigMaxR: 26, bigLabels: true,
+  iceColor: "#00BCD4", iceSize: 7, iceLabels: true, iceRatio: 2,
+  panelBars: 12,
+};
+type Tools = { delta: boolean; cvd: boolean; speed: boolean; big: boolean; iceberg: boolean; panel: boolean; bigMin: number; style: FlowStyle };
+const DEFAULT: Tools = { delta: false, cvd: false, speed: false, big: false, iceberg: false, panel: false, bigMin: 0, style: DEFAULT_STYLE };
 const KEY = "tp-orderflow";
-const load = (): Tools => { try { return { ...DEFAULT, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { return DEFAULT; } };
+const load = (): Tools => { try { const v = JSON.parse(localStorage.getItem(KEY) || "{}"); return { ...DEFAULT, ...v, style: { ...DEFAULT_STYLE, ...(v.style || {}) } }; } catch { return DEFAULT; } };
+const alpha = (hex: string, a: number) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); if (!m) return hex; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 const save = (t: Tools) => { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch { /* fine */ } };
-export const ORDER_FLOW_TOOLS: Record<keyof Omit<Tools, "bigMin">, string> = {
+export const ORDER_FLOW_TOOLS: Record<keyof Omit<Tools, "bigMin" | "style">, string> = {
   delta: "Delta", cvd: "Cumulative delta (CVD)", speed: "Speed of tape", big: "Big trades", iceberg: "Icebergs", panel: "Order flow panel (cluster statistics, smart tape, pressure)",
 };
 
@@ -36,13 +54,13 @@ class FlowMarks {
   private chart: IChartApi | null = null;
   private series: any = null;
   req: (() => void) | null = null;
-  constructor(private get: () => { hub: OrderFlowHub | null; big: boolean; ice: boolean; barTime: (ms: number) => number }) {}
+  constructor(private get: () => { hub: OrderFlowHub | null; big: boolean; ice: boolean; st: FlowStyle; barTime: (ms: number) => number }) {}
   attached(p: any) { this.chart = p.chart; this.series = p.series; this.req = p.requestUpdate; }
   detached() { this.chart = null; this.series = null; this.req = null; }
   updateAllViews() { /* drawn from the hub each time */ }
   paneViews() { return [{ zOrder: () => "top" as const, renderer: () => ({ draw: (t: any) => this.draw(t) }) }]; }
   private draw(target: any) {
-    const { hub, big, ice, barTime } = this.get();
+    const { hub, big, ice, st, barTime } = this.get();
     const chart = this.chart, series = this.series;
     if (!hub || !chart || !series) return;
     const ts = chart.timeScale();
@@ -55,20 +73,22 @@ class FlowMarks {
         for (const p of hub.big) {
           const x = ts.timeToCoordinate(barTime(p.t) as any), y = series.priceToCoordinate(p.p);
           if (x == null || y == null || x < -20 || x > mediaSize.width + 20) continue;
-          const r = Math.min(26, 4 + 5 * Math.sqrt(p.q / th));
+          const r = Math.min(st.bigMaxR, (4 + 5 * Math.sqrt(p.q / th)) * st.bigScale);
+          const col = p.buy ? st.bigBuy : st.bigSell;
           c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2);
-          c.fillStyle = p.buy ? "rgba(8,153,129,0.45)" : "rgba(242,54,69,0.45)"; c.fill();
-          c.lineWidth = 1; c.strokeStyle = p.buy ? UP : DN; c.stroke();
-          if (r >= 11) { c.fillStyle = "#fff"; c.fillText(fmt(p.q), x, y); }
+          c.fillStyle = alpha(col, st.bigOpacity / 100); c.fill();
+          c.lineWidth = 1; c.strokeStyle = col; c.stroke();
+          if (st.bigLabels && r >= 11) { c.fillStyle = "#fff"; c.fillText(fmt(p.q), x, y); }
         }
       }
       if (ice) {
         for (const k of hub.icebergs) {
           const x = ts.timeToCoordinate(barTime(k.t) as any), y = series.priceToCoordinate(k.p);
           if (x == null || y == null) continue;
-          c.beginPath(); c.moveTo(x, y - 7); c.lineTo(x + 7, y); c.lineTo(x, y + 7); c.lineTo(x - 7, y); c.closePath();
-          c.fillStyle = "rgba(0,188,212,0.85)"; c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1; c.stroke();
-          c.fillStyle = "#00bcd4"; c.fillText(`ICE ${fmt(k.executed)}`, x, y - 14);
+          const z = st.iceSize;
+          c.beginPath(); c.moveTo(x, y - z); c.lineTo(x + z, y); c.lineTo(x, y + z); c.lineTo(x - z, y); c.closePath();
+          c.fillStyle = alpha(st.iceColor, 0.85); c.fill(); c.strokeStyle = "#fff"; c.lineWidth = 1; c.stroke();
+          if (st.iceLabels) { c.fillStyle = st.iceColor; c.fillText(`ICE ${fmt(k.executed)}`, x, y - z - 7); }
         }
       }
       c.restore();
@@ -86,6 +106,9 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
   const hubRef = useRef<OrderFlowHub | null>(null);
   const toolsRef = useRef(tools); toolsRef.current = tools;
   const countsRef = useRef<Map<number, number>>(new Map());
+  const restyleRef = useRef<(() => void) | null>(null);
+  const [editing, setEditing] = useState<keyof typeof ORDER_FLOW_TOOLS | null>(null);
+  useEffect(() => { restyleRef.current?.(); }, [tools.style]);
   const available = !!symbol && isCryptoSymbol(symbol) && hasExtras() && barSec > 0;
   const pair = available ? cryptoNorm(symbol) : "";
   const setTools = (t: Tools) => { setToolsState(t); save(t); };
@@ -101,13 +124,13 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
     h.listeners.add(on);
     return () => { h.listeners.delete(on); releaseOrderFlow(pair); hubRef.current = null; };
   }, [needHub, pair]);
-  useEffect(() => { if (hubRef.current) hubRef.current.bigMin = tools.bigMin; }, [tools.bigMin, needHub, pair]);
+  useEffect(() => { const h = hubRef.current; if (h) { h.bigMin = tools.bigMin; h.iceRatio = tools.style.iceRatio; } marksRef.current?.req?.(); }, [tools.bigMin, tools.style, needHub, pair]);
 
   // big trades / icebergs on the candles
   const marksRef = useRef<FlowMarks | null>(null);
   useEffect(() => {
     if (!series || !available || !(tools.big || tools.iceberg)) return;
-    const m = new FlowMarks(() => ({ hub: hubRef.current, big: toolsRef.current.big, ice: toolsRef.current.iceberg, barTime: ms => Math.floor(ms / 1000 / barSec) * barSec }));
+    const m = new FlowMarks(() => ({ hub: hubRef.current, big: toolsRef.current.big, ice: toolsRef.current.iceberg, st: toolsRef.current.style, barTime: ms => Math.floor(ms / 1000 / barSec) * barSec }));
     marksRef.current = m;
     try { series.attachPrimitive(m); } catch { return; }
     return () => { try { series.detachPrimitive(m); } catch { /* gone */ } marksRef.current = null; };
@@ -119,11 +142,21 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
     const made: any[] = [];
     const add = (def: any, opts: any) => { const s = chart.addSeries(def, { priceLineVisible: false, lastValueVisible: true, ...opts }, chart.panes().length); made.push(s); return s; };
     const dS = tools.delta ? add(HistogramSeries, { title: "Delta", priceFormat: { type: "volume" } }) : null;
-    const cS = tools.cvd ? add(LineSeries, { title: "CVD", color: "#2962FF", lineWidth: 2, priceFormat: { type: "volume" } }) : null;
+    const cS = tools.cvd ? add(LineSeries, { title: "CVD", color: toolsRef.current.style.cvdColor, lineWidth: toolsRef.current.style.cvdWidth, priceFormat: { type: "volume" } }) : null;
     const sS = tools.speed ? add(HistogramSeries, { title: "Speed of tape", priceFormat: { type: "volume" } }) : null;
     let sig = "", stop = false, fetching = false;
+    restyleRef.current = () => { sig = ""; try { cS?.applyOptions({ color: toolsRef.current.style.cvdColor, lineWidth: toolsRef.current.style.cvdWidth }); } catch { /* gone */ } run(); };
+    // Delete pane (PaneControls): the tool in that pane turns off
+    const onDel = (e: Event) => {
+      const pane = (e as CustomEvent).detail?.pane;
+      const off: Record<string, boolean> = {};
+      ([[dS, "delta"], [cS, "cvd"], [sS, "speed"]] as const).forEach(([sr, k]) => { try { if (sr && sr.getPane() === pane) off[k] = false; } catch { /* gone */ } });
+      if (Object.keys(off).length) setTools({ ...toolsRef.current, ...off });
+    };
+    window.addEventListener("tv:pane-delete", onDel);
     const run = () => {
       if (stop) return;
+      const st = toolsRef.current.style;
       const all = bars();
       if (!all.length) return;
       const last = all[all.length - 1];
@@ -138,7 +171,7 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
       sig = s;
       const rows = whole ? all : all.slice(-1);
       if (dS) {
-        const d = rows.filter(b => typeof b.buyVolume === "number").map(b => { const v = 2 * (b.buyVolume as number) - (b.volume ?? 0); return { time: b.time, value: v, color: v >= 0 ? UP : DN }; });
+        const d = rows.filter(b => typeof b.buyVolume === "number").map(b => { const v = 2 * (b.buyVolume as number) - (b.volume ?? 0); return { time: b.time, value: v, color: v >= 0 ? st.deltaUp : st.deltaDown }; });
         if (whole) dS.setData(d); else if (d.length) dS.update(d[0]);
       }
       if (cS) {
@@ -151,13 +184,13 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
         const cnt = (b: Bar) => countsRef.current.get(b.time) ?? hubRef.current?.tradesIn(b.time, b.time + barSec) ?? null;
         const vals = all.slice(-200).map(cnt).filter((v): v is number => v != null);
         const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0;
-        const d = rows.map(b => { const v = cnt(b); return v == null ? null : { time: b.time, value: v, color: avg && v >= 2 * avg ? "#FFD400" : "rgba(120,123,134,0.7)" }; }).filter(Boolean) as any[];
+        const d = rows.map(b => { const v = cnt(b); return v == null ? null : { time: b.time, value: v, color: avg && v >= st.burstX * avg ? st.speedBurst : alpha(st.speedColor, 0.7) }; }).filter(Boolean) as any[];
         if (whole) sS.setData(d); else if (d.length) sS.update(d[0]);
       }
     };
     run();
     const iv = setInterval(run, 1000);
-    return () => { stop = true; clearInterval(iv); made.forEach(s => { try { chart.removeSeries(s); } catch { /* gone */ } }); };
+    return () => { stop = true; clearInterval(iv); window.removeEventListener("tv:pane-delete", onDel); restyleRef.current = null; made.forEach(s => { try { chart.removeSeries(s); } catch { /* gone */ } }); };
   }, [chart, available, tools.delta, tools.cvd, tools.speed, pair, barSec, bars]);
 
   // the panel refreshes once a second while open
@@ -203,7 +236,7 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
 
   const panel = () => {
     const all = bars();
-    const shown = all.slice(-12);
+    const shown = all.slice(-tools.style.panelBars);
     const day = (t: number) => Math.floor(t / 86400);
     const sess = new Map<number, { d: number; v: number }>();
     { let cd = 0, cv = 0, dd = -1;
@@ -285,7 +318,9 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
         <div data-name="order-flow-menu" style={{ position: "absolute", right: 0, top: 28, width: 290, background: bg, color: fg, border: `1px solid ${line}`, borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,0.25)", padding: 6, fontSize: 13 }}>
           {(Object.keys(ORDER_FLOW_TOOLS) as (keyof typeof ORDER_FLOW_TOOLS)[]).map(k => (
             <label key={k} style={{ display: "flex", gap: 8, alignItems: "center", padding: "5px 6px", cursor: "pointer" }}>
-              <input type="checkbox" checked={tools[k]} onChange={e => setTools({ ...tools, [k]: e.target.checked })} />{ORDER_FLOW_TOOLS[k]}
+              <input type="checkbox" checked={tools[k]} onChange={e => setTools({ ...tools, [k]: e.target.checked })} /><span style={{ flex: 1 }}>{ORDER_FLOW_TOOLS[k]}</span>
+              <button type="button" title="Settings" aria-label={`${ORDER_FLOW_TOOLS[k]} settings`} data-name={`order-flow-settings-${k}`} onClick={e => { e.preventDefault(); setMenu(false); setEditing(k); }}
+                style={{ background: "none", border: "none", color: sub, cursor: "pointer", fontSize: 15, padding: "0 2px" }}>⚙</button>
             </label>
           ))}
           <div style={{ color: sub, fontSize: 11, padding: "4px 6px", borderTop: `1px solid ${line}`, marginTop: 4 }}>Footprint: chart type → Volume footprint. Liquidity heatmap and DOM: the trading panel.</div>
@@ -293,7 +328,52 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
       )}
     </div>
     {tools.panel && panel()}
+    {editing && <FlowSettings tool={editing} tools={tools} dark={dark} onChange={setTools} onClose={() => setEditing(null)} />}
   </>);
 }
 
 function FragmentCell({ children }: { children: React.ReactNode }) { return <>{children}</>; }
+
+// A tool's settings: changes show at once; Ok keeps them, Cancel / Escape / ✕ put them back
+function FlowSettings({ tool, tools, dark, onChange, onClose }: { tool: keyof typeof ORDER_FLOW_TOOLS; tools: Tools; dark: boolean; onChange: (t: Tools) => void; onClose: () => void }) {
+  const start = useRef(tools);
+  const cancel = () => { onChange(start.current); onClose(); };
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); cancel(); } };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
+  });
+  const st = tools.style;
+  const set = (p: Partial<FlowStyle>) => onChange({ ...tools, style: { ...st, ...p } });
+  const bg = dark ? "#1e222d" : "#ffffff", fg = dark ? "#d1d4dc" : "#131722", line = dark ? "#363a45" : "#e0e3eb";
+  const row = (label: string, el: React.ReactNode) => <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0", gap: 12 }}><span>{label}</span>{el}</div>;
+  const color = (k: keyof FlowStyle) => <input type="color" value={String(st[k])} onChange={e => set({ [k]: e.target.value } as Partial<FlowStyle>)} style={{ width: 40, height: 24, border: `1px solid ${line}`, background: "none", padding: 0 }} />;
+  const num = (k: keyof FlowStyle, min: number, max: number, step = 1) => <input type="number" min={min} max={max} step={step} value={Number(st[k])} onChange={e => { const v = Number(e.target.value); if (Number.isFinite(v)) set({ [k]: Math.min(max, Math.max(min, v)) } as Partial<FlowStyle>); }} style={{ width: 80, background: "transparent", color: fg, border: `1px solid ${line}`, borderRadius: 4, padding: "2px 6px" }} />;
+  const check = (k: keyof FlowStyle) => <input type="checkbox" checked={!!st[k]} onChange={e => set({ [k]: e.target.checked } as Partial<FlowStyle>)} />;
+  const body: Record<string, React.ReactNode> = {
+    delta: <>{row("Positive delta", color("deltaUp"))}{row("Negative delta", color("deltaDown"))}</>,
+    cvd: <>{row("Line colour", color("cvdColor"))}{row("Line width", num("cvdWidth", 1, 4))}</>,
+    speed: <>{row("Bars", color("speedColor"))}{row("Burst colour", color("speedBurst"))}{row("Burst at × average", num("burstX", 1.2, 10, 0.1))}</>,
+    big: <>{row("Buy colour", color("bigBuy"))}{row("Sell colour", color("bigSell"))}{row("Fill opacity %", num("bigOpacity", 5, 100))}{row("Bubble size ×", num("bigScale", 0.3, 4, 0.1))}{row("Largest bubble (px)", num("bigMaxR", 8, 60))}{row("Show sizes", check("bigLabels"))}
+      {row("Minimum size (0 = adaptive)", <input type="number" min={0} step="any" value={tools.bigMin} onChange={e => onChange({ ...tools, bigMin: Math.max(0, Number(e.target.value) || 0) })} style={{ width: 80, background: "transparent", color: fg, border: `1px solid ${line}`, borderRadius: 4, padding: "2px 6px" }} />)}</>,
+    iceberg: <>{row("Colour", color("iceColor"))}{row("Diamond size (px)", num("iceSize", 3, 20))}{row("Show filled size", check("iceLabels"))}{row("Filled ≥ × shown", num("iceRatio", 1.2, 20, 0.1))}</>,
+    panel: <>{row("Candles in cluster statistics", num("panelBars", 4, 40))}</>,
+  };
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.25)" }} onMouseDown={e => { if (e.target === e.currentTarget) cancel(); }}>
+      <div role="dialog" aria-label={`${ORDER_FLOW_TOOLS[tool]} settings`} data-name="order-flow-settings" style={{ width: 340, background: bg, color: fg, border: `1px solid ${line}`, borderRadius: 6, boxShadow: "0 8px 24px rgba(0,0,0,0.3)", fontSize: 13 }}>
+        <div style={{ display: "flex", alignItems: "center", padding: "12px 16px", borderBottom: `1px solid ${line}`, fontSize: 16 }}>
+          <span style={{ flex: 1 }}>{ORDER_FLOW_TOOLS[tool].replace(/ \(.*/, "")}</span>
+          <button type="button" aria-label="Close" onClick={cancel} style={{ background: "none", border: "none", color: fg, cursor: "pointer", fontSize: 16 }}>✕</button>
+        </div>
+        <div style={{ padding: "8px 16px" }}>{body[tool]}</div>
+        <div style={{ display: "flex", gap: 8, padding: "12px 16px", borderTop: `1px solid ${line}` }}>
+          <button type="button" onClick={() => onChange({ ...tools, style: { ...DEFAULT_STYLE }, bigMin: tool === "big" ? 0 : tools.bigMin })} style={{ background: "none", border: `1px solid ${line}`, color: fg, borderRadius: 4, padding: "6px 12px", cursor: "pointer" }}>Defaults</button>
+          <span style={{ flex: 1 }} />
+          <button type="button" onClick={cancel} style={{ background: "none", border: `1px solid ${line}`, color: fg, borderRadius: 4, padding: "6px 14px", cursor: "pointer" }}>Cancel</button>
+          <button type="button" onClick={onClose} style={{ background: fg, color: bg, border: "none", borderRadius: 4, padding: "6px 18px", cursor: "pointer" }}>Ok</button>
+        </div>
+      </div>
+    </div>
+  );
+}

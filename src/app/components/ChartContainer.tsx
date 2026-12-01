@@ -36,6 +36,7 @@ import CreateAlertModal from "./CreateAlertModal";
 import StrategyReportPanel from "./StrategyReportPanel";
 import { Footprint } from "./chartPrimitives/Footprint";
 import OrderFlowTools from "./orderflow/OrderFlowTools";
+import PaneControls from "./PaneControls";
 import { hasExtras } from "@/lib/access";
 import { expectEffect, installErrorWatch } from "@/lib/actionWatch";
 import { strategyDock } from "./strategy/strategyStore";
@@ -4912,6 +4913,22 @@ export default function ChartContainer({
 
       {/* Order flow tools for crypto (premium with live replay): Delta, CVD, speed of tape, big trades,
           icebergs, cluster statistics, smart tape, pressure (orderflow/OrderFlowTools) */}
+      {/* TradingView's pane buttons: move up / down, delete, collapse, maximize, manage (PaneControls) */}
+      {chart && (() => {
+        const { scaleW: psW, side } = paneGeometry(chart);
+        return <PaneControls chart={chart} host={chartContainerRef.current} dark={theme === "dark"} visibility={cs.paneButtons} scaleW={psW} scaleSide={side === "left" ? "left" : "right"}
+          onDelete={i => {
+            const panes = chart.panes();
+            let top = 0; for (let k = 0; k < i; k++) top += panes[k].getHeight() + 1;
+            const near = (t?: number) => t != null && Math.abs(t - top) <= 2;
+            let any = false;
+            pineIndicators.instances.forEach(inst => { if (!inst.overlay && near(inst.paneTop)) { onRemoveIndicator?.(inst.id); any = true; } });
+            if (near(pineViewRef.current?.paneTop())) { removePineScript(); any = true; }
+            // (anything else in the pane, the order flow panes say: its owner lets go of it)
+            window.dispatchEvent(new CustomEvent("tv:pane-delete", { detail: { pane: panes[i] } }));
+            if (!any) setTimeout(() => { try { const j = chart.panes().indexOf(panes[i]); if (j > 0) chart.removePane(j); } catch { /* gone */ } }, 0);
+          }} />;
+      })()}
       <OrderFlowTools chart={chart} series={series} symbol={symbol} barSec={cryptoInterval(interval)?.secs ?? 0} bars={orderFlowBars} dark={theme === "dark"} />
 
       {/* Settings → Scales: the currency label at the top of the price scale and the A (auto)

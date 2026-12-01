@@ -30,7 +30,8 @@ export class OrderFlowHub {
   tape: Print[] = [];                       // newest last, the last 2 hours
   big: Print[] = [];
   icebergs: Iceberg[] = [];
-  bigMin = 0;                               // user's minimum size for a big trade (0: adaptive only)
+  bigMin = 0;
+  iceRatio = 2;                             // an iceberg: filled >= this x the most the level showed                               // user's minimum size for a big trade (0: adaptive only)
   private sizes: number[] = [];             // recent print sizes, for the adaptive threshold
   private threshold = Infinity;
   private perSec = new Map<number, number>();      // second -> trades
@@ -118,7 +119,7 @@ export class OrderFlowHub {
     setTimeout(() => {
       const still = (buy ? this.book.asks : this.book.bids).get(p) ?? 0;
       if (L!.reported || still <= 0 || L!.shown <= 0) return;
-      if (L!.exec >= 2 * L!.shown && L!.exec >= 10 * typical) {
+      if (L!.exec >= this.iceRatio * L!.shown && L!.exec >= 10 * typical) {
         L!.reported = true;
         this.icebergs.push({ t: L!.t0, p, buy, executed: L!.exec, shown: L!.shown });
         if (this.icebergs.length > 300) this.icebergs.shift();

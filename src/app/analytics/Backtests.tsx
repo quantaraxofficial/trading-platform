@@ -1,4 +1,5 @@
 "use client";
+import { createPortal } from "react-dom";
 
 // Backtesting in Analytics:
 // - backtest sessions: bar replays you come back to, each with its own account. Start a new one
@@ -398,15 +399,18 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
     <span key={x} className="flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-purple-700/30 border border-purple-600/40 text-purple-100">
       {x}<button aria-label={`Remove ${x}`} onClick={() => set(items.filter(i => i !== x))}><X size={11} /></button></span>
   ));
-  return (
+  // (on the page itself: inside a blurred card a "fixed" box is placed against the card, off screen;
+  // the heading and the buttons stay in view, the fields scroll between them)
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-label="New backtest session" data-testid="new-session-dialog"
-        className="w-full max-w-xl max-h-[92vh] overflow-y-auto bg-black/80 backdrop-blur-xl border border-purple-800/60 rounded-2xl p-6 shadow-2xl shadow-purple-900/40" onKeyDown={e => e.stopPropagation()}>
-        <div className="flex items-center gap-3 mb-5">
+        className="w-full max-w-xl max-h-[calc(100dvh-2rem)] flex flex-col bg-black/80 backdrop-blur-xl border border-purple-800/60 rounded-2xl p-6 shadow-2xl shadow-purple-900/40" onKeyDown={e => e.stopPropagation()}>
+        <div className="flex items-center gap-3 mb-5 shrink-0">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 flex items-center justify-center"><FlaskConical size={18} /></div>
           <div className="flex-1"><h2 className="text-xl font-bold">New backtest session</h2><p className="text-purple-300 text-sm">Replay a market from a date and trade it with its own balance</p></div>
           <button aria-label="Close" onClick={onClose} className="text-purple-300 hover:text-white"><X size={20} /></button>
         </div>
+        <div className="flex-1 min-h-0 overflow-y-auto -mx-2 px-2">
         <div className="grid grid-cols-2 gap-3">
           <label className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Name</span>
             <input className={field} value={name} onChange={e => setName(e.target.value)} placeholder={`${symbol || "XAU/USD"} ${label} backtest`} data-testid="ns-name" /></label>
@@ -506,13 +510,15 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
                 onKeyDown={e => { if (e.key === "Enter" && tagDraft.trim()) { e.preventDefault(); setTags(t => Array.from(new Set([...t, tagDraft.trim()]))); setTagDraft(""); } }} /></div></div>
         </div>
         {error && <div role="alert" className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>}
-        <div className="flex justify-end gap-3 mt-6">
+        </div>
+        <div className="flex justify-end gap-3 mt-6 shrink-0">
           <button onClick={onClose} className="px-4 py-2 rounded-lg border border-purple-700/50 text-purple-200 hover:bg-purple-800/30">Cancel</button>
           <button onClick={create} disabled={busy} data-testid="ns-create"
             className="px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-semibold disabled:opacity-60 flex items-center gap-2">
             <Play size={15} />{busy ? "Creating…" : "Create & open on chart"}</button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -307,6 +307,8 @@ function AppLayout() {
 
   // Initialize symbol from URL or default to AAPL
   const [symbol, setSymbol] = useState(() => searchParams.get("symbol") || "AAPL");
+  // the symbol the page was opened for (?symbol=…): it wins over the saved chart's on opening
+  const urlSymbolAtOpen = useRef(searchParams.get("symbol") || "");
   const { mode, enterSelectMode, hasStarted, getReplayTime } = useReplay();
   const [leaveReplayOpen, setLeaveReplayOpen] = useState(false);
 
@@ -343,7 +345,10 @@ function AppLayout() {
     if (!workingLayout) return;
     const key = `${workingLayout.id}:${workingLayout.active}`;
     if (followedKey.current === key) return;
+    const first = followedKey.current === "";
     followedKey.current = key;
+    // (a page opened for a symbol, from the screener say, shows that symbol, not the saved chart's)
+    if (first && urlSymbolAtOpen.current) return;
     const cell = workingLayout.cells[workingLayout.active] || workingLayout.cells[0];
     if (!cell) return;
     if (cell.symbol !== symbolRef.current) setSymbol(cell.symbol);
@@ -848,7 +853,7 @@ function AppLayout() {
           const params = new URLSearchParams(window.location.search);
           const openingCollab = params.has("collab");
           const openingSession = params.has("session") || openingCollab;
-          if (data.symbol && !openingSession) setSymbol(data.symbol);
+          if (data.symbol && !openingSession && !urlSymbolAtOpen.current) setSymbol(data.symbol);
           // Only an interval the app knows ("15min", not the label "15m" older saves can hold)
           const label = data.interval ? intervalToLabel(data.interval) : undefined;
           if (label && !openingSession) {
