@@ -14,6 +14,7 @@ export interface TradingSettings {
   executionSoundVolume: number;
   executionSoundName: string;
   onlyRejectionNotifications: boolean;
+  exitFx: boolean;                   // the take profit / stop loss animation (ExitHitFx)
   positionsAndOrders: boolean;
   reversePositionButton: boolean;
   projectOrderForMarket: boolean;
@@ -69,6 +70,7 @@ export const DEFAULT_SETTINGS: TradingSettings = {
   executionSoundVolume: 60,
   executionSoundName: "Alarm Clock",
   onlyRejectionNotifications: false,
+  exitFx: true,
   positionsAndOrders: true,
   reversePositionButton: true,
   projectOrderForMarket: true,

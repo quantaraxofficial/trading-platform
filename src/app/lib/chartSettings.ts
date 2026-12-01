@@ -145,7 +145,7 @@ export type ChartSettingsSnapshot = {
   // Set on a template made from an imported settings file: whose settings, and when they were saved
   imported?: { from: string; at: string };
 };
-const TRADING_KEYS: (keyof TradingSettings)[] = ["buySellButtons", "oneClickTrading", "executionSound", "executionSoundVolume", "executionSoundName", "onlyRejectionNotifications",
+const TRADING_KEYS: (keyof TradingSettings)[] = ["buySellButtons", "oneClickTrading", "executionSound", "executionSoundVolume", "executionSoundName", "onlyRejectionNotifications", "exitFx",
   "positionsAndOrders", "reversePositionButton", "projectOrderForMarket", "pnlValue", "pnlPositions", "pnlPositionsMode", "pnlBrackets", "pnlBracketsMode",
   "executionMarks", "executionLabels", "extendedPriceLines", "alignment", "tradesInSnapshots"] as any;
 export function takeSnapshot(): ChartSettingsSnapshot {

@@ -45,6 +45,7 @@ import type { IndicatorTemplate } from "./utils/indicatorTemplates";
 import { resolveScriptCode } from "./lib/scriptTemplates";
 import MobileMenuDrawer, { MobilePanel, MobilePanelSheet } from "./components/MobileMenuDrawer";
 import KeyboardShortcutsDialog from "./components/KeyboardShortcutsDialog";
+import ExitHitFx from "./trading/ExitHitFx";
 import ReplayLeaveDialog from "./components/ReplayLeaveDialog";
 import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
@@ -1682,6 +1683,7 @@ function AppLayout() {
       <OrderTicket placement="floating" />
       <TradingDialogs />
       <TradingNotifications />
+      <ExitHitFx />
       <AlertToasts theme={theme} />
       <NewsGuardDialog />
       {extras && <PropGuardTracker />}

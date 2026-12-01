@@ -643,6 +643,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
       </div>
     </div>
     {line(<Check c={c} label="Show only rejection notifications" checked={tr.onlyRejectionNotifications} onChange={v => setTr({ onlyRejectionNotifications: v })} />)}
+    {hasExtras() && line(<Check c={c} label="Animate take profit / stop loss hits" checked={tr.exitFx !== false} onChange={v => setTr({ exitFx: v })} />)}
     {section('Appearance')}
     {line(<Check c={c} label="Positions and orders" checked={tr.positionsAndOrders} onChange={v => setTr({ positionsAndOrders: v })} after={<Help c={c} mark="i" text="Shows your positions and orders on the chart" />} />, 0, 42)}
     {line(<Check c={c} label="Reverse position button" checked={tr.reversePositionButton} disabled={!tr.positionsAndOrders} onChange={v => setTr({ reversePositionButton: v })} />, 26, 42)}
