@@ -1336,6 +1336,13 @@ export default function ChartContainer({
     prevCloseColorSeen.current = cs.colorBarsOnPrevClose;
     recolorCandlesRef.current();
   }, [cs.colorBarsOnPrevClose]);
+  const weekendKey = JSON.stringify(cs.weekendCandles ?? null);
+  const weekendSeen = useRef(weekendKey);
+  useEffect(() => {
+    if (weekendSeen.current === weekendKey) return;
+    weekendSeen.current = weekendKey;
+    recolorCandlesRef.current();
+  }, [weekendKey]);
 
   // Sync Price Lines for Positions and Orders
   useEffect(() => {
@@ -1653,6 +1660,22 @@ export default function ChartContainer({
       run: a => voiceIndicatorRef.current(a),
     }]);
     return () => registerVoiceFunctions("indicator-settings", null);
+  }, []);
+  // Voice: weekend candles on / off and their colours (Settings → Symbol; premium with live replay)
+  useEffect(() => {
+    registerVoiceFunctions("weekend-candles", [{
+      name: "weekend_candles",
+      signature: "weekend_candles(on?, up_color?, down_color?) colours Saturday's and Sunday's candles (UTC) in their own colours, as in Settings → Symbol → Weekend: on true / false, colours as CSS colours (\"#2962FF\", \"purple\")",
+      run: a => {
+        if (!hasExtras()) throw new VoiceQuestion("Weekend candle colours come with premium with live replay.");
+        const w = chartSettings.get().weekendCandles ?? { enabled: false, upColor: "#2962FF", downColor: "#FF9800" };
+        const on = a.on === undefined ? true : a.on === true || /^(true|on|yes|1)$/i.test(String(a.on));
+        const next = { ...w, enabled: on, ...(a.up_color ? { upColor: String(a.up_color) } : {}), ...(a.down_color ? { downColor: String(a.down_color) } : {}) };
+        chartSettings.set({ weekendCandles: next });
+        return on ? `Weekend candles are coloured: up ${next.upColor}, down ${next.downColor}.` : "Weekend candles are back to the normal colours.";
+      },
+    }]);
+    return () => registerVoiceFunctions("weekend-candles", null);
   }, []);
 
   const pineVisibleRef = useRef(true);
@@ -3176,7 +3199,18 @@ export default function ChartContainer({
       };
       // …and the chart type (lib/chartType): each bar reshaped for the type (chartPrimitives/
       // ChartStyles), the type's extra series (line, area, bars…) given the same bars
-      const candleColor = (b: any, prevClose: number | null) => (csRef.current.colorBarsOnPrevClose ? colorOf(b, prevClose) : b);
+      // Weekend candles (Settings → Symbol): Saturday's and Sunday's bars (UTC days) in their own up / down
+      // colours, body, border and wick alike (a part switched off stays hidden); premium with live replay
+      const weekendOf = (bar: any, prevClose: number | null) => {
+        const w = csRef.current.weekendCandles;
+        if (!w?.enabled || !hasExtras() || typeof bar.time !== 'number') return null;
+        const day = new Date(bar.time * 1000).getUTCDay();
+        if (day !== 0 && day !== 6) return null;
+        const c = candleColorsRef.current;
+        const col = bar.close >= ((csRef.current.colorBarsOnPrevClose ? prevClose : null) ?? bar.open) ? w.upColor : w.downColor;
+        return { ...bar, color: c.bodyVisible ? col : 'transparent', borderColor: c.borderVisible ? col : 'transparent', wickColor: c.wickVisible ? col : 'transparent' };
+      };
+      const candleColor = (b: any, prevClose: number | null) => weekendOf(b, prevClose) ?? (csRef.current.colorBarsOnPrevClose ? colorOf(b, prevClose) : b);
       (candleSeries as any).setData = (input: any[]) => {
         const data = shownOf(input);
         styleRawRef.current = data.slice();

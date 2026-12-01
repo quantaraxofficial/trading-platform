@@ -27,8 +27,9 @@ import { PRICE_SOURCES, BOX_METHODS } from '../lib/seriesStyles';
 import { styleOf } from './chartPrimitives/ChartStyles';
 import {
   chartSettings, themeCanvas, takeSnapshot, applySnapshot, defaultSnapshot, chartTemplates, saveTemplate, removeTemplate, renameTemplate, syncTemplatesFromAccount, applyTemplate,
-  VISIBILITY3, DATE_FORMATS, PRECISIONS, FONT_SIZES, WHEEL_SPEED_MIN, WHEEL_SPEED_MAX, type ChartSettings, type ColorLine, type ChartSettingsSnapshot,
+  VISIBILITY3, DATE_FORMATS, PRECISIONS, FONT_SIZES, WHEEL_SPEED_MIN, WHEEL_SPEED_MAX, DEFAULT_CHART_SETTINGS, type ChartSettings, type ColorLine, type ChartSettingsSnapshot,
 } from '../lib/chartSettings';
+import { hasExtras } from '@/lib/access';
 import { chartBgImage, readImageFile, BG_IMAGE_FITS } from '../lib/chartBackgroundImage';
 import { FONTS, FONT_KEYS } from '../lib/fonts';
 import { downloadSettings, readSettingsFile, applySettingsFile, type SettingsFile } from '../lib/settingsTransfer';
@@ -321,6 +322,17 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
       <Swatch c={c} label={`${label} down color`} color={s.candle[down]} onChange={col => set({ candle: { ...s.candle, [down]: col } })} />
     </>);
 
+  // Weekend candles: Saturday's and Sunday's bars in their own up / down colours (premium with live replay)
+  const wk = s.weekendCandles ?? DEFAULT_CHART_SETTINGS.weekendCandles;
+  const weekendRow = hasExtras() ? <div data-name="settings-weekend-candles">
+    {line(<>
+      <div style={{ width: 85 }}><Check c={c} label="Weekend" checked={wk.enabled} onChange={v => set({ weekendCandles: { ...wk, enabled: v } })} /></div>
+      <Swatch c={c} label="Weekend up color" disabled={!wk.enabled} color={wk.upColor} onChange={col => set({ weekendCandles: { ...wk, upColor: col } })} />
+      <Swatch c={c} label="Weekend down color" disabled={!wk.enabled} color={wk.downColor} onChange={col => set({ weekendCandles: { ...wk, downColor: col } })} />
+    </>)}
+    {desc("Saturday's and Sunday's candles (UTC) in their own colors: when mostly crypto trades")}
+  </div> : null;
+
   const titleModes: { value: LegendTitleMode; label: string }[] = [{ value: 'Description', label: 'Name' }, { value: 'Ticker', label: 'Symbol' }, { value: 'Ticker and description', label: 'Symbol and name' }];
   const pnlModes: { value: PnlMode; label: string }[] = [{ value: 'Money', label: 'Money' }, { value: 'Ticks', label: 'Ticks' }, { value: 'Percentage', label: '%' }];
 
@@ -432,6 +444,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
         {candleRow('Body', 'bodyVisible', 'upColor', 'downColor')}
         {candleRow('Borders', 'borderVisible', 'borderUpColor', 'borderDownColor')}
         {candleRow('Wick', 'wickVisible', 'wickUpColor', 'wickDownColor')}
+        {weekendRow}
       </>;
     }
   })();

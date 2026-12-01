@@ -297,6 +297,21 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // Weekend candles (premium with live replay)
+  {
+    id: "premium-weekend-candles",
+    title: "Weekend candles in their own colours",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="settings-weekend-candles"]', title: "Weekend candles",
+        body: "Tick Weekend to colour Saturday's and Sunday's candles in their own up and down colours, so crypto's weekend trading stands out. Or say \"colour weekend candles\".",
+        before: openSettings("symbol") },
+    ],
+    after: closeSettings,
+  },
   // Community strategies and crypto (everyone)
   {
     id: "community-strategies-crypto",

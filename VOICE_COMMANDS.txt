@@ -40,6 +40,8 @@ to the AI as before: a second instruction, a question, a date, other wording, or
 - Prop firm rule guard: "open the prop guard", "show my prop challenge" (pick a firm, challenge, phase and size; its rules are tracked as you trade).
 - Layout lock (premium): "lock the layout", "unlock the layout" (stops / allows resizing panels, bars and the chart).
 - Settings: "open chart settings" (each tab).
+- Weekend candles (premium): "colour weekend candles", "weekend candles purple and yellow",
+  "turn off weekend colours" (Saturday's and Sunday's candles in their own up / down colours).
 
 
 1b. WHAT A MARKET DID (ANY SYMBOL)

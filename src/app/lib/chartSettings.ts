@@ -22,6 +22,8 @@ export interface ChartSettings {
     upColor: string; downColor: string; borderUpColor: string; borderDownColor: string; wickUpColor: string; wickDownColor: string;
     borderVisible: boolean; wickVisible: boolean; bodyVisible: boolean;
   };
+  // Saturday's and Sunday's candles (UTC days: when mostly crypto trades) in their own up / down colours
+  weekendCandles: { enabled: boolean; upColor: string; downColor: string };
   precision: string;            // "Default" | "Integer" | "N decimals" | "1/2" …
   // Every other chart type's style (lib/seriesStyles), only what's been changed from the defaults
   series: Partial<SeriesStyles>;
@@ -95,6 +97,7 @@ export function themeCanvas(dark: boolean) {
 export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   colorBarsOnPrevClose: false,
   candle: { upColor: "#089981", downColor: "#f23645", borderUpColor: "#089981", borderDownColor: "#f23645", wickUpColor: "#089981", wickDownColor: "#f23645", borderVisible: true, wickVisible: true, bodyVisible: true },
+  weekendCandles: { enabled: false, upColor: "#2962FF", downColor: "#FF9800" },
   precision: "Default",
   series: {},
   currencyUnit: "Visible on mouse over", scaleModes: "Visible on mouse over",
