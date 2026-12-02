@@ -248,8 +248,33 @@ class ResellerAdmin(admin.ModelAdmin):
         return f"{reseller_summary(obj)['mine_commission']:.2f}" if obj.pk else "—"
 
 
+class TraderProfileForm(forms.ModelForm):
+    """A trader's page: their fields, and their latest payment's amount / note, editable (saved to that
+    subscription; the Subscriptions table below has every payment)"""
+    payment_amount = forms.CharField(max_length=40, required=False, label="Amount paid (latest payment)",
+                                     help_text="What they paid for their latest subscription, e.g. ₹1,500 UPI. Earlier payments: the Subscriptions table below.")
+    payment_note = forms.CharField(max_length=300, required=False, label="Payment note")
+
+    class Meta:
+        model = TraderProfile
+        fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        latest = self.instance.subscriptions.order_by('-starts_at', '-id').first() if self.instance and self.instance.pk else None
+        self._latest = latest
+        if latest:
+            self.fields['payment_amount'].initial = latest.amount
+            self.fields['payment_note'].initial = latest.note
+        else:
+            for f in ('payment_amount', 'payment_note'):
+                self.fields[f].disabled = True
+                self.fields[f].help_text = "No subscription yet: extend their access first, then the amount can be entered here."
+
+
 @admin.register(TraderProfile)
 class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
+    form = TraderProfileForm
     list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'paid_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
     list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', 'categories', 'created_at')
     filter_horizontal = ('categories',)
@@ -258,8 +283,19 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
     # What they paid: the amounts entered on their subscriptions (on creating the account, or added later)
     def get_fields(self, request, obj=None):
         fields = [f for f in super().get_fields(request, obj) if f != 'payment']
+        fields = [f for f in fields if f not in ('payment_amount', 'payment_note')]
         at = fields.index('name') + 1 if 'name' in fields else 0
-        return fields[:at] + ['payment'] + fields[at:]
+        return fields[:at] + ['payment', 'payment_amount', 'payment_note'] + fields[at:]
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        latest = getattr(form, '_latest', None)
+        if latest and not form.fields['payment_amount'].disabled:
+            amount = (form.cleaned_data.get('payment_amount') or '').strip()
+            note = (form.cleaned_data.get('payment_note') or '').strip()
+            if amount != (latest.amount or '') or note != (latest.note or ''):
+                latest.amount, latest.note = amount, note
+                latest.save(update_fields=['amount', 'note'])
 
     @staticmethod
     def _paid(obj):
