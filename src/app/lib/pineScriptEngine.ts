@@ -4110,6 +4110,16 @@ function qualifyNames(stmts: Stmt[], own: { prefix: string; funcs: Set<string>; 
 function parseProgram(code: string, libs: Record<string, string> = PINE_LIBRARIES, depth = 0, cache: Map<string, ParsedLib> = new Map()): { stmts: Stmt[]; meta: PineRunResult["meta"]; libs: ParsedLib[]; imports?: Map<string, ParsedLib> } {
   const meta: PineRunResult["meta"] = { title: "Untitled script", isStrategy: false, overlay: true, initialCapital: 100000 };
   if (depth === 0) nodeIdSeq = 0;
+  // Two scripts in one (a script pasted under the editor's starter one): a second //@version line —
+  // said plainly, as the first one's version would otherwise be used for both
+  if (depth === 0) {
+    const vers = Array.from(code.replace(/\r\n?/g, "\n").split("\n").entries()).filter(([, l]) => /^\s*\/\/\s*@version\s*=/.test(l));
+    if (vers.length > 1) {
+      const e = new PineError(`This editor holds two scripts: a second //@version is on line ${vers[1][0] + 1}. Select all (Ctrl + A), delete, and paste the script alone so its //@version is on line 1.`, "CE10050");
+      e.line = vers[1][0] + 1;
+      throw e;
+    }
+  }
   // Old Pine (v4 and before) read with today's names (lib/pineLegacy)
   if (depth === 0) code = modernizePine(code);
   // Windows line endings (code pasted from a Windows editor) read as plain newlines

@@ -201,6 +201,7 @@ class FailedRequest(models.Model):
     status_code = models.PositiveIntegerField(default=0)
     reason_code = models.CharField(max_length=60, default="")    # stable code, e.g. session_expired
     reason_message = models.CharField(max_length=500, blank=True)  # the human-readable "why"
+    details = models.TextField(blank=True)                         # longer text: a failed Pine script's whole code
     user_agent = models.CharField(max_length=300, blank=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

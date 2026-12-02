@@ -530,6 +530,7 @@ def track_failure(request):
         status_code=status_code,
         reason_code=reason_code,
         reason_message=reason_message,
+        details=str(data.get("details") or "")[:100_000],
         user_agent=str(request.headers.get("User-Agent", ""))[:300],
         ip=get_client_ip(request),
     )

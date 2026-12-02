@@ -180,7 +180,7 @@ function flush() {
     sockets.get(feed)?.names.forEach(symbol => {
       engine.setQuote(symbol, q.p, q.t);
       window.dispatchEvent(new CustomEvent("tv:live-price", {
-        detail: { symbol, price: q.p, open: q.o, high: q.h, low: q.l, ticks: q.n, time: q.t, marketOpen: true, source: "vantage", ask: q.a },
+        detail: { symbol, price: q.p, open: q.o, high: q.h, low: q.l, ticks: q.n, time: q.t, marketOpen: true, source: "vantage", ask: q.a, seed: !!(q as any).seed },
       }));
     });
   });
@@ -251,7 +251,7 @@ export function watchVantageSymbols(symbols: string[], owner = "main") {
     // paper trading kept whatever price it last had — an old replay's, say)
     void fetchVantageCandles(s, "1min").then(bars => {
       const b = bars && bars[bars.length - 1];
-      if (b && sockets.has(s) && !pending.has(s)) onTick(s, { s, t: (b.time + 59) * 1000, p: b.close, a: b.close, h: b.close, l: b.close, n: 0 } as Tick);
+      if (b && sockets.has(s) && !pending.has(s)) { onTick(s, { s, t: (b.time + 59) * 1000, p: b.close, a: b.close, h: b.close, l: b.close, n: 0 } as Tick); const q = pending.get(s); if (q) (q as any).seed = true; }
     }, () => { /* the stream brings it */ });
   });
 }

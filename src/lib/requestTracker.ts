@@ -22,6 +22,7 @@ function sessionKeyOf(): string {
 }
 
 export interface FailureReport {
+  details?: string;   // longer text kept with the record (a Pine script's code)
   path: string;          // e.g. /api/stock-data
   method?: string;       // GET / POST
   status_code?: number;  // the HTTP status the user saw

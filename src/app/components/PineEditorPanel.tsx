@@ -49,6 +49,7 @@ import GitHubDialog, { GitHubIcon } from "./pine/GitHubDialog";
 import OptimizerDialog from "./pine/OptimizerDialog";
 import { useOptimizer } from "../lib/optimizer/manager";
 import PublishDialog from "./pine/PublishDialog";
+import { reportPineError } from "@/lib/actionWatch";
 import { github, githubUrl, languageOfPath, scriptNameOfPath, shortLink, type GitHubAccount, type GitHubLink, type PulledFile, type PushResult } from "../lib/github";
 
 // The optimizer's button: sliders being tuned
@@ -355,6 +356,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
           const line = Math.min(Math.max(1, e.line), model.length);
           const col = (model[line - 1]?.search(/\S/) ?? 0) + 1;
           log(`Error at ${line}:${col} ${e.message}`, "error");
+          reportPineError(scriptName, line, e.message, model[line - 1] || "", (/\/\/\s*@version\s*=\s*(\d+)/.exec(code) || [])[1] || "", code);
         }
         setUnseenError(true);
         setConsoleOpen(true);

@@ -6,6 +6,7 @@ import { useAuth } from './AuthContext';
 import { db } from '@/lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { DEFAULT_SOUND } from '@/app/lib/alertSounds';
+import { reportAlertFired } from '@/lib/actionWatch';
 import { setAlertWatchSymbols } from '@/app/trading/quoteFeed';
 import { featureLimit, requireRoom, useAccess } from '@/lib/access';
 
@@ -227,11 +228,13 @@ export const AlertsProvider = ({ children }: { children: ReactNode }) => {
   const clearLog = useCallback(() => setLog([]), []);
   const removeLogEntry = useCallback((id: string) => setLog(prev => prev.filter(e => e.id !== id)), []);
 
-  const checkAlerts = useCallback((symbol: string, price: number) => {
+  // (the previous price is kept per source: two feeds for one symbol — our stream and the polled
+  // quotes, a little apart — alternating made a "cross" that never happened)
+  const checkAlerts = useCallback((symbol: string, price: number, source = "poll") => {
     if (!isFinite(price)) return;
     const key = alertSymbolKey(symbol);
-    const prev = lastPrices.current[key];
-    lastPrices.current[key] = price;
+    const prev = lastPrices.current[`${key}|${source}`];
+    lastPrices.current[`${key}|${source}`] = price;
     const now = Date.now();
     const fired: Alert[] = [];
     for (const a of alertsRef.current) {
@@ -249,6 +252,8 @@ export const AlertsProvider = ({ children }: { children: ReactNode }) => {
     setLog(l => [...entries.reverse(), ...l].slice(0, LOG_LIMIT));
 
     fired.forEach((a, i) => {
+      // every firing in the error log (Failed requests → alert_fired): the price, the one before it, the level
+      reportAlertFired(a.symbol, `${a.condition} ${a.value}`, price, prev, source);
       const notify = a.notify ?? DEFAULT_NOTIFY;
       const message = a.message || `${a.symbol} ${a.condition} ${a.value}`;
       if (notify.app) desktopNotify(`Alert on ${a.symbol}`, message);
@@ -263,7 +268,8 @@ export const AlertsProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onPrice = (e: Event) => {
       const d = (e as CustomEvent).detail;
-      if (d?.symbol && typeof d.price === 'number') checkAlerts(d.symbol, d.price);
+      // (a starting price — the last candle's, shown at once — is no trade: it never triggers)
+      if (d?.symbol && typeof d.price === 'number' && !d.seed) checkAlerts(d.symbol, d.price, String(d.source || 'poll'));
     };
     window.addEventListener('tv:live-price', onPrice);
     return () => window.removeEventListener('tv:live-price', onPrice);

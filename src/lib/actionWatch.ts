@@ -14,7 +14,7 @@ const MAX_PER_MIN = 6;
 const sent = new Map<string, number>();
 let windowStart = 0, inWindow = 0;
 
-function send(reason_code: string, what: string, detail: string) {
+function send(reason_code: string, what: string, detail: string, details?: string) {
   const now = Date.now();
   const key = `${reason_code}|${what}|${detail}`;
   if (now - (sent.get(key) ?? 0) < SAME_MS) return;
@@ -29,7 +29,20 @@ function send(reason_code: string, what: string, detail: string) {
     status_code: 0,
     reason_code,
     reason_message: `${what}: ${detail}${sym ? ` (${sym})` : ""}`.slice(0, 480),
+    ...(details ? { details: details.slice(0, 100_000) } : {}),
   });
+}
+
+/** A Pine script that failed to compile or run (the Pine Editor): its name, the line, the error and that
+ *  line's code — Django admin → Failed requests, reason pine_error */
+export function reportPineError(script: string, line: number, message: string, codeLine: string, version: string, code = "") {
+  send("pine_error", `${script || "Untitled script"} (Pine ${version || "?"})`, `line ${line}: ${message} | ${codeLine.trim().slice(0, 140)}`, code);
+}
+
+/** An alert that fired (Django admin → Failed requests, reason alert_fired): its condition, the price that
+ *  fired it, the one before it and their feed — to check an alert that seemed to sound early */
+export function reportAlertFired(symbol: string, condition: string, price: number, prev: number | undefined, source: string) {
+  send("alert_fired", `Alert ${symbol} ${condition}`, `fired at ${price} (before: ${prev ?? "none"}, feed: ${source}, ${new Date().toISOString().slice(11, 19)} UTC)`);
 }
 
 /** After `ms`, `ok()` must hold, or the action is recorded as not having taken effect */

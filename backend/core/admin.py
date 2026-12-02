@@ -72,9 +72,18 @@ class FailedRequestAdmin(admin.ModelAdmin):
     date_hierarchy = "created_at"  # day/week/month drill-down (change_list block; the default admin index template doesn't render list_filter)
     search_fields = ("path", "reason_message", "user__name", "user__email", "session_key")
     readonly_fields = ("created_at", "user", "session_key", "source", "path", "symbol",
-                       "method", "status_code", "reason_code", "reason_message",
+                       "method", "status_code", "reason_code", "reason_message", "details_code",
                        "user_agent", "ip")
+    exclude = ("details",)
     ordering = ("-created_at",)
+
+    @admin.display(description="Details (a failed Pine script's whole code: copy it to try it on TradingView)")
+    def details_code(self, obj):
+        if not obj.details:
+            return "-"
+        return format_html(
+            '<div><button type="button" class="button" onclick="navigator.clipboard.writeText(this.parentNode.querySelector(\'pre\').innerText);this.textContent=\'Copied\'">Copy</button>'
+            '<pre style="max-height:420px;overflow:auto;white-space:pre;margin-top:6px;padding:8px;border:1px solid var(--hairline-color,#ddd);border-radius:4px">{}</pre></div>', obj.details)
 
     @admin.display(description="Symbol")
     def symbol(self, obj):
