@@ -34,6 +34,10 @@
 </style>
 {% endblock %}
 
+{# Payments first: every subscription they paid for (6 months, then 1 month…), each editable, under the name #}
+{% block field_sets %}{% for inline_admin_formset in inline_admin_formsets %}{% include inline_admin_formset.opts.template %}{% endfor %}{{ block.super }}{% endblock %}
+{% block inline_field_sets %}{% endblock %}
+
 {% block after_related_objects %}{{ block.super }}
 {% if activity %}
 <div class="tp-act" id="trader-activity">
