@@ -20,6 +20,11 @@ for (const n of MATH) RENAME[n] = `math.${n}`;
 RENAME.sum = "math.sum";
 // v3's colour names
 const COLORS = ["red", "green", "blue", "black", "white", "gray", "silver", "orange", "yellow", "purple", "fuchsia", "lime", "maroon", "navy", "olive", "teal", "aqua"];
+// input(…, type=…): the v5 function for each type
+const INPUT_TYPES: Record<string, string> = {
+  integer: "input.int", int: "input.int", float: "input.float", bool: "input.bool", string: "input.string", symbol: "input.symbol",
+  resolution: "input.timeframe", session: "input.session", source: "input.source", color: "input.color", time: "input.time", price: "input.price",
+};
 // Bare variables that moved into a namespace
 const VARS: Record<string, string> = { tr: "ta.tr", vwap: "ta.vwap", obv: "ta.obv", accdist: "ta.accdist", iii: "ta.iii", nvi: "ta.nvi", pvi: "ta.pvi", pvt: "ta.pvt", wad: "ta.wad", wvad: "ta.wvad" };
 
@@ -52,6 +57,14 @@ export function modernizePine(code: string): string {
   const v3 = v === null || v <= 3;
   const lines = code.replace(/\r\n?/g, "\n").split("\n").map(line => {
     if (/^\s*\/\/\s*@version/.test(line)) return "//@version=5";
+    // input(x, type=source …) (v3's bare type names, v4's input.xxx ones) → input.source(x, …), as
+    // TradingView's converter writes it (on the whole line: the call's arguments hold strings)
+    if (!/^\s*\/\//.test(line)) line = line.replace(/(?<![.\w"'])input\s*\(((?:[^()"']|"[^"]*"|'[^']*'|\([^()]*\))*)\)/g, (all, args: string) => {
+      const m = /(^|,)\s*type\s*=\s*(?:input\.)?(integer|int|float|bool|string|symbol|resolution|session|source|color|time|price)\s*(?=,|$)/.exec(args);
+      if (!m) return all;
+      const rest = (args.slice(0, m.index) + args.slice(m.index + m[0].length)).replace(/^\s*,\s*/, "").replace(/,\s*$/, "");
+      return `${INPUT_TYPES[m[2]]}(${rest})`;
+    });
     return mapCode(line, s => {
       // calls: name( not after a dot (input.integer( stays)
       // (a lookbehind, so nested calls — sma(stoch(…)) — are both found)
