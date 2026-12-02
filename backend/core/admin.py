@@ -6,6 +6,7 @@ from django.template.response import TemplateResponse
 from django.urls import path
 from django.utils import timezone
 import json
+from decimal import Decimal
 from django.utils.html import format_html, format_html_join
 from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
 from .models import LockedFeature, PlanSettings, Subscription, Earning, Reseller
@@ -249,10 +250,52 @@ class ResellerAdmin(admin.ModelAdmin):
 
 @admin.register(TraderProfile)
 class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
-    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
+    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'paid_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
     list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', 'categories', 'created_at')
     filter_horizontal = ('categories',)
-    readonly_fields = ('extend_access', 'arrival_details',)
+    readonly_fields = ('payment', 'extend_access', 'arrival_details',)
+
+    # What they paid: the amounts entered on their subscriptions (on creating the account, or added later)
+    def get_fields(self, request, obj=None):
+        fields = [f for f in super().get_fields(request, obj) if f != 'payment']
+        at = fields.index('name') + 1 if 'name' in fields else 0
+        return fields[:at] + ['payment'] + fields[at:]
+
+    @staticmethod
+    def _paid(obj):
+        from .earnings import parse_amount
+        subs = list(obj.subscriptions.order_by('starts_at'))
+        total, cur = Decimal(0), ""
+        for s in subs:
+            got = parse_amount(s.amount) if s.amount else None
+            if got:
+                total += got[0]
+                cur = cur or got[1]
+        return subs, total, cur
+
+    @admin.display(description='Payment')
+    def payment(self, obj):
+        if not obj or not obj.pk:
+            return '—'
+        subs, total, cur = self._paid(obj)
+        rows = [(f"{s.starts_at:%d %b %Y}", s.amount or 'no amount entered', s.note or '') for s in subs]
+        if not rows:
+            return 'No payment recorded'
+        amt = lambda v: f"{cur} {v:,.2f}".rstrip('0').rstrip('.').strip()
+        # earned through them, all time: what they paid; less their reseller's commission when one brought them
+        r = getattr(obj, 'referred_by', None)
+        if r and total:
+            fee = total * Decimal(r.commission_percent) / 100
+            head = format_html('<div style="font-size:15px;margin-bottom:4px">Earned through them (all time): <b>{}</b> · {}% commission to {}: {} · <b>net {}</b></div>',
+                               amt(total), r.commission_percent, r.name, amt(fee), amt(total - fee))
+        else:
+            head = format_html('<div style="font-size:15px;margin-bottom:4px">Earned through them (all time): <b>{}</b></div>', amt(total) if total else '0')
+        return format_html('{}{}', head, format_html_join('', '<div>{} · <b>{}</b> <span style="opacity:.7">{}</span></div>', rows))
+
+    @admin.display(description='Paid')
+    def paid_col(self, obj):
+        _subs, total, cur = self._paid(obj)
+        return f"{cur} {total:,.0f}".strip() if total else '—'
 
     # On a trader's page: buttons that add time to their subscription (after what's left, or from today)
     EXTEND_CHOICES = (('7d', 7, 0, '+7 days'), ('1m', 0, 1, '+1 month'), ('3m', 0, 3, '+3 months'), ('6m', 0, 6, '+6 months'), ('12m', 0, 12, '+1 year'))
