@@ -2889,9 +2889,10 @@ export default function ChartContainer({
         const lastTime = bars.length ? (bars[bars.length - 1].time as number) * 1000 : Date.now();
         engine.setQuote(symbol, price, lastTime);
       }
-      // Replayed bars aren't live prices: alerts only check real ones (as in TradingView)
+      // (alerts are checked by every live price itself, per feed — AlertsContext. Checking the chart's
+      // price here too, which follows whichever feed spoke last and starts from the loaded candles'
+      // close, made alerts sound before the price got there)
       if (mode === 'idle') {
-        checkAlerts(symbol, price);
         // A collab's shared alerts check the chart's live price too
         window.dispatchEvent(new CustomEvent('tv:chart-price', { detail: { symbol, price } }));
       }
