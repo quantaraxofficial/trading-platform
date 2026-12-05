@@ -353,6 +353,19 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // Risk limits and kill switch (premium with live replay)
+  {
+    id: "premium-risk-limits",
+    title: "Risk limits and kill switch",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="open-risk-limits"]', title: "Risk limits",
+        body: "Set a daily loss limit, a maximum number of open positions and a maximum order size for paper trading. The kill switch closes everything and stops trading until tomorrow. Or say \"kill switch\" or \"daily loss limit 500\"." },
+    ],
+  },
   // Community strategies and crypto (everyone)
   {
     id: "community-strategies-crypto",

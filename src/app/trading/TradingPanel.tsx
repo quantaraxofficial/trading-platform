@@ -7,6 +7,7 @@
 
 import React, { useRef, useState } from "react";
 import AccountManager from "./AccountManager";
+import { hasExtras } from "@/lib/access";
 import { BrokerMenu } from "./TradeButton";
 import { Tip, MinimizeIcon, MaximizeIcon, RestoreIcon, BrandMark } from "./ui";
 
@@ -73,6 +74,13 @@ export default function TradingPanel({ open, maximized, onToggleOpen, onToggleMa
         <BrokerMenu anchor={chevronRef.current} open={menuOpen} onClose={() => setMenuOpen(false)} />
 
         <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+          {hasExtras() && (
+            <Tip text="Risk limits and kill switch">
+              <button type="button" className="tv-bb-btn" aria-label="Risk limits" data-name="open-risk-limits" onClick={() => window.dispatchEvent(new Event("tv:risk-limits"))} style={{ width: 34, height: 34, padding: 0 }}>
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M9 1.8 3 4v4.6c0 3.6 2.6 6.4 6 7.6 3.4-1.2 6-4 6-7.6V4L9 1.8Z" /><path d="M9 5.5v4M9 11.8v.4" strokeLinecap="round" /></svg>
+              </button>
+            </Tip>
+          )}
           <Tip text={open ? "Collapse panel" : "Open panel"}>
             <button type="button" className="tv-bb-btn" aria-label={open ? "Collapse panel" : "Open panel"} onClick={onToggleOpen} style={{ width: 34, height: 34, padding: 0 }}>
               {open ? <MinimizeIcon size={28} /> : <PanelUpIcon />}

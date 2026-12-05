@@ -85,6 +85,9 @@ export interface OrderRequest {
   levels?: ExitLevel[];       // exits; quantities add up to qty
   tif?: TimeInForce; expiresAt?: number;
 }
+// Risk limits / kill switch (trading/riskLimits): why an order that opens or adds is refused, or null
+let riskGuard: ((s: EngineState, accId: string, req: OrderRequest) => string | null) | null = null;
+export function setRiskGuard(g: typeof riskGuard) { riskGuard = g; }
 export interface OrderResult { ok: boolean; orderId?: string; error?: string }
 
 const MAX_LOG = 1000;
@@ -713,6 +716,10 @@ function placeOrderIn(d: Draft, accId: string, req: OrderRequest): OrderResult {
   for (const lv of levels) {
     if (lv.tp !== undefined && !isValidExit(req.side, "tp", lv.tp, ref)) return rejectOrder(d, accId, req, "Take profit price isn't valid");
     if (lv.sl !== undefined && !isValidExit(req.side, "sl", lv.sl, ref)) return rejectOrder(d, accId, req, "Stop loss price isn't valid");
+  }
+  if (riskGuard && exposureIncrease(b, req.symbol, req.side, req.qty) > EPS) {
+    const why = riskGuard(d.s, accId, req);
+    if (why) return rejectOrder(d, accId, req, why);
   }
   const leverage = leverageFor(acc, req.symbol);
   const needed = exposureIncrease(b, req.symbol, req.side, req.qty) * ref / leverage;

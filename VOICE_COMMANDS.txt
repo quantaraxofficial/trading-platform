@@ -250,3 +250,5 @@ Knowledge:
 - "Send feedback: the alerts panel is slow" (can attach a chart screenshot).
 - "Stop listening".
 - Answers are spoken with subtitles as they're said. The speaker button switches to subtitles only.
+- Risk limits (premium): "open risk limits", "daily loss limit 500", "max 3 positions", "max order size 10",
+  "kill switch" (asks first: closes all, cancels orders, no trading until tomorrow), "turn off kill switch".

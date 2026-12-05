@@ -47,6 +47,7 @@ import MobileMenuDrawer, { MobilePanel, MobilePanelSheet } from "./components/Mo
 import KeyboardShortcutsDialog from "./components/KeyboardShortcutsDialog";
 import ExitHitFx from "./trading/ExitHitFx";
 import ReplayResultsCard from "./trading/ReplayResultsCard";
+import RiskLimitsDialog from "./trading/RiskLimitsDialog";
 import ReplayLeaveDialog from "./components/ReplayLeaveDialog";
 import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
@@ -1712,6 +1713,7 @@ function AppLayout() {
       <TradingNotifications />
       <ExitHitFx />
       <ReplayResultsCard />
+      <RiskLimitsDialog />
       <AlertToasts theme={theme} />
       <NewsGuardDialog />
       {extras && <PropGuardTracker />}
