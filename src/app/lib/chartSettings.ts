@@ -24,6 +24,7 @@ export interface ChartSettings {
   };
   // Saturday's and Sunday's candles (UTC days: when mostly crypto trades) in their own up / down colours
   weekendCandles: { enabled: boolean; upColor: string; downColor: string };
+  eventMarks?: boolean;   // earnings (E) and dividends (D) on stock charts (premium with live replay)
   precision: string;            // "Default" | "Integer" | "N decimals" | "1/2" …
   // Every other chart type's style (lib/seriesStyles), only what's been changed from the defaults
   series: Partial<SeriesStyles>;

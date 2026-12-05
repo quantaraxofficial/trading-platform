@@ -256,3 +256,4 @@ Knowledge:
 - JavaScript / TypeScript indicators (premium, in the Pine Editor): "new JavaScript indicator", "switch to TypeScript".
 - Flow Radar (premium): "open flow radar", "scan for order blocks on the 1 hour", "which market is near an FVG",
   "turn on flow radar alerts", "turn off flow radar alerts".
+- Earnings and dividend marks (premium, stocks): "show earnings", "hide earnings and dividends".

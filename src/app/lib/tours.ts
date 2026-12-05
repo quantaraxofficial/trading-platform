@@ -353,6 +353,21 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // Earnings and dividend marks (premium with live replay)
+  {
+    id: "premium-event-marks",
+    title: "Earnings and dividends on the chart",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="settings-event-marks"]', title: "Earnings and dividends",
+        body: "A stock's chart shows E under the bar of each earnings report (green when it beat the estimate, red when it missed) and D on each ex-dividend day; hover one for the numbers. Turn them off here, or say \"hide earnings\".",
+        before: openSettings("symbol") },
+    ],
+    after: closeSettings,
+  },
   // Flow Radar (premium with live replay)
   {
     id: "premium-flow-radar",

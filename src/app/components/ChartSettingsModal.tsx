@@ -334,6 +334,10 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
     </>)}
     {desc("Saturday's and Sunday's candles (UTC) in their own colors: when mostly crypto trades")}
   </div> : null;
+  const eventsRow = hasExtras() ? <div data-name="settings-event-marks">
+    {line(<Check c={c} label="Earnings and dividends" checked={s.eventMarks !== false} onChange={v => set({ eventMarks: v })} />)}
+    {desc("E and D marks under a stock's bars: E green when earnings beat the estimate, red when they missed")}
+  </div> : null;
 
   const titleModes: { value: LegendTitleMode; label: string }[] = [{ value: 'Description', label: 'Name' }, { value: 'Ticker', label: 'Symbol' }, { value: 'Ticker and description', label: 'Symbol and name' }];
   const pnlModes: { value: PnlMode; label: string }[] = [{ value: 'Money', label: 'Money' }, { value: 'Ticks', label: 'Ticks' }, { value: 'Percentage', label: '%' }];
@@ -447,6 +451,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
         {candleRow('Borders', 'borderVisible', 'borderUpColor', 'borderDownColor')}
         {candleRow('Wick', 'wickVisible', 'wickUpColor', 'wickDownColor')}
         {weekendRow}
+        {eventsRow}
       </>;
     }
   })();

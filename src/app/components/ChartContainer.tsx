@@ -1,5 +1,6 @@
 "use client";
 
+import { corporateEvents, eventMarkers, hasCorporateEvents, type CorporateEvents } from "@/app/lib/corporateEvents";
 import { useVolumeColors, volumeColors } from "../lib/volumeColors";
 import { withAlpha } from "../lib/chartBackgroundImage";
 import { barEnd as blockBarEnd } from "../lib/barBlocks";
@@ -40,7 +41,7 @@ import PaneControls from "./PaneControls";
 import LiveNewsMarker from "./LiveNewsMarker";
 import OptionChainPanel from "./OptionChainPanel";
 import PositionBookButtons from "./drawing/PositionBookButtons";
-import { hasExtras } from "@/lib/access";
+import { hasExtras, usePremiumExtras } from "@/lib/access";
 import { expectEffect, installErrorWatch } from "@/lib/actionWatch";
 import { strategyDock } from "./strategy/strategyStore";
 import { fetchPineTimeframeData } from "../lib/pineDataFetch";
@@ -1571,7 +1572,8 @@ export default function ChartContainer({
   function applyAllMarkers() {
     if (!series) return;
     const trades = snapshotHideTradesRef.current ? [] : tradeMarkersRef.current;
-    const merged = [...trades, ...(pineVisibleRef.current ? pineMarkersRef.current : []), ...pineIndMarkersRef.current()].sort((a, b) => a.time - b.time);
+    const evs = eventsRef.current && eventsRef.current.symbol === symbolRef.current ? eventMarkers(eventsRef.current.ev, fullDataRef.current || []) : [];
+    const merged = [...trades, ...evs, ...(pineVisibleRef.current ? pineMarkersRef.current : []), ...pineIndMarkersRef.current()].sort((a, b) => a.time - b.time);
     try {
       if (!seriesMarkersRef.current || seriesMarkersRef.current.series !== series) {
         seriesMarkersRef.current = { series, api: createSeriesMarkers(series, []) };
@@ -1583,6 +1585,16 @@ export default function ChartContainer({
   }
 
   const applyAllMarkersRef = useRef(applyAllMarkers);
+  // Earnings / dividends under a stock's bars (lib/corporateEvents; premium with live replay)
+  const eventsRef = useRef<{ symbol: string; ev: CorporateEvents } | null>(null);
+  const extrasOn = usePremiumExtras();
+  useEffect(() => {
+    eventsRef.current = null;
+    if (!extrasOn || cs.eventMarks === false || !hasCorporateEvents(symbol)) { applyAllMarkersRef.current(); return; }
+    let gone = false;
+    void corporateEvents(symbol).then(ev => { if (gone || !ev) return; eventsRef.current = { symbol, ev }; applyAllMarkersRef.current(); });
+    return () => { gone = true; };
+  }, [symbol, series, cs.eventMarks, extrasOn]);
   applyAllMarkersRef.current = applyAllMarkers;
 
   // Pine-based built-in indicators (VWAP, Ichimoku, Pivot Points, RSI…) and the visible-range
@@ -1749,7 +1761,18 @@ export default function ChartContainer({
         return on ? `Weekend candles are coloured: up ${next.upColor}, down ${next.downColor}.` : "Weekend candles are back to the normal colours.";
       },
     }]);
-    return () => registerVoiceFunctions("weekend-candles", null);
+    registerVoiceFunctions("event-marks", [{
+      name: "earnings_marks",
+      signature: "earnings_marks(on) shows or hides the earnings (E) and dividend (D) marks under a stock's bars",
+      run: a => {
+        if (!hasExtras()) throw new VoiceQuestion("Earnings and dividend marks come with premium with live replay.");
+        const on = a.on === undefined ? true : a.on === true || /^(true|on|yes|show|1)$/i.test(String(a.on));
+        chartSettings.set({ eventMarks: on });
+        const ev = eventsRef.current?.ev;
+        return on ? (ev?.limited ? "Earnings marks are on, but our data plan doesn't include earnings and dividends, so none can be shown." : "Earnings and dividend marks are on (stocks only).") : "Earnings and dividend marks are off.";
+      },
+    }]);
+    return () => { registerVoiceFunctions("weekend-candles", null); registerVoiceFunctions("event-marks", null); };
   }, []);
 
   const pineVisibleRef = useRef(true);
