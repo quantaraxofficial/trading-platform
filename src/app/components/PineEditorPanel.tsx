@@ -622,6 +622,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
       { id: "pine-new-strategy", run: keyActions.newStrategy },
       { id: "pine-optimize-strategy", run: () => { if (uid && extras) setShowOptimizer(true); } },
       { id: "pine-publish", run: () => publish() },
+      { id: "pine-language-javascript", run: () => { if (extras) chooseLanguage("javascript"); } },
     ]);
   });
   useEffect(() => () => registerVoiceCommands("pine-editor", null), []);
@@ -688,9 +689,9 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   const langLocked = sharedDoc && !doc.canEdit;
   const langItems: MenuItem[] = [
     { kind: "header", label: "Script language" },
-    ...SCRIPT_LANGUAGES.map((l): MenuItem => ({
+    ...SCRIPT_LANGUAGES.filter(l => l.id !== "javascript" || extras || language === "javascript").map((l): MenuItem => ({
       label: l.label, hint: langLocked ? "The owner hasn't let you edit this script" : l.hint, testId: `pine-lang-${l.id}`, disabled: langLocked && l.id !== language,
-      icon: <span style={{ display: "flex", width: 28, justifyContent: "center", fontSize: 11, fontWeight: 700, letterSpacing: 0.3, color: p.muted }}>{l.id === "pine" ? "PINE" : l.id === "python" ? "PY" : "MQL5"}</span>,
+      icon: <span style={{ display: "flex", width: 28, justifyContent: "center", fontSize: 11, fontWeight: 700, letterSpacing: 0.3, color: p.muted }}>{l.id === "pine" ? "PINE" : l.id === "python" ? "PY" : l.id === "javascript" ? "JS/TS" : "MQL5"}</span>,
       right: l.id === language ? <span style={{ display: "flex", color: p.blue }}><svg width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 9.5l3.2 3L14 5.5" stroke="currentColor" strokeWidth="1.6" /></svg></span> : undefined,
       onClick: () => chooseLanguage(l.id),
     })),
@@ -1044,7 +1045,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
               <Ic.SplitViewIcon style={split ? { transform: "scaleX(-1)" } : undefined} />
             </button>
           </Tip>
-          <span style={{ fontSize: 14, marginRight: 6, whiteSpace: "nowrap" }}>{language === "python" ? "Python Editor" : language === "mql5" ? "MQL5 Editor" : "Pine Editor"}</span>
+          <span style={{ fontSize: 14, marginRight: 6, whiteSpace: "nowrap" }}>{language === "python" ? "Python Editor" : language === "mql5" ? "MQL5 Editor" : language === "javascript" ? "JS / TS Editor" : "Pine Editor"}</span>
           {extras && languageButton}
           <span style={{ flex: 1 }} />
           {split && (

@@ -401,7 +401,7 @@ def publish(request, uid):
         return Response({"error": "The script is too long to publish"}, status=status.HTTP_400_BAD_REQUEST)
     visibility = d.get('visibility') if d.get('visibility') in ('public', 'private') else 'public'
     kind = d.get('kind') if d.get('kind') in ('indicator', 'strategy') else 'indicator'
-    language = d.get('language') if d.get('language') in ('pine', 'python', 'mql5') else 'pine'
+    language = d.get('language') if d.get('language') in ('pine', 'python', 'mql5', 'javascript') else 'pine'
     code_access = d.get('code_access') if d.get('code_access') in CODE_ACCESS else 'open'
     compiled, err = _compiled_of(d.get('compiled'), language)
     if err:

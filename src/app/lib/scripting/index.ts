@@ -6,15 +6,17 @@
 import { runPineScriptAsync, getPineInputsMeta, type Bar, type MtfFetcher, type PineInputMeta, type PineRunResult } from "../pineScriptEngine";
 import { runMql5, getMql5InputsMeta } from "./mql5Runtime";
 import { runPython, getPythonInputsMeta } from "./pythonEngine";
+import { runJs, getJsInputsMeta } from "./jsEngine";
 
-export type ScriptLanguage = "pine" | "python" | "mql5";
+export type ScriptLanguage = "pine" | "python" | "mql5" | "javascript";
 export const SCRIPT_LANGUAGES: { id: ScriptLanguage; label: string; hint: string }[] = [
   { id: "pine", label: "Pine Script", hint: "TradingView's language" },
   { id: "python", label: "Python", hint: "NumPy, whole series at once" },
   { id: "mql5", label: "MQL5", hint: "MetaTrader 5 indicators and Expert Advisors" },
+  { id: "javascript", label: "JavaScript / TypeScript", hint: "Whole series as arrays, types optional (premium)" },
 ];
 export const languageLabel = (l: ScriptLanguage) => SCRIPT_LANGUAGES.find(x => x.id === l)?.label ?? "Pine Script";
-export const isScriptLanguage = (v: unknown): v is ScriptLanguage => v === "pine" || v === "python" || v === "mql5";
+export const isScriptLanguage = (v: unknown): v is ScriptLanguage => v === "pine" || v === "python" || v === "mql5" || v === "javascript";
 export const asLanguage = (v: unknown): ScriptLanguage => (isScriptLanguage(v) ? v : "pine");
 
 export interface ScriptRunOpts {
@@ -25,6 +27,7 @@ export interface ScriptRunOpts {
 export async function runScriptAsync(language: ScriptLanguage, code: string, bars: Bar[], opts: ScriptRunOpts): Promise<PineRunResult> {
   if (language === "python") return runPython(code, bars, opts);
   if (language === "mql5") return runMql5(code, bars, opts);
+  if (language === "javascript") return runJs(code, bars, opts);
   return runPineScriptAsync(code, bars, opts);
 }
 
@@ -32,6 +35,7 @@ export function getScriptInputsMeta(language: ScriptLanguage, code: string): Pin
   try {
     if (language === "python") return getPythonInputsMeta(code);
     if (language === "mql5") return getMql5InputsMeta(code);
+    if (language === "javascript") return getJsInputsMeta(code);
     return getPineInputsMeta(code);
   } catch {
     return [];
@@ -41,10 +45,12 @@ export function getScriptInputsMeta(language: ScriptLanguage, code: string): Pin
 export type ScriptKind = "indicator" | "strategy" | "library";
 export function detectScriptKind(language: ScriptLanguage, code: string): ScriptKind {
   if (language === "python") return /^\s*strategy\s*\(/m.test(code) ? "strategy" : "indicator";
+  if (language === "javascript") return "indicator";
   if (language === "mql5") return /\bvoid\s+OnTick\s*\(/.test(code) ? "strategy" : "indicator";
   return /^\s*strategy\s*\(/m.test(code) ? "strategy" : /^\s*library\s*\(/m.test(code) ? "library" : "indicator";
 }
 export function declaredScriptTitle(language: ScriptLanguage, code: string): string {
+  if (language === "javascript") return (code.match(/^\s*indicator\s*\(\s*["'`]([^"'`]*)["'`]/m) || [])[1] || "";
   if (language === "mql5") return (code.match(/IndicatorSetString\s*\(\s*INDICATOR_SHORTNAME\s*,\s*"([^"]*)"/) || code.match(/#property\s+description\s+"([^"]*)"/) || [])[1] || "";
   return (code.match(/^\s*(?:indicator|strategy|library)\s*\(\s*(?:title\s*=\s*)?["']([^"']*)["']/m) || [])[1] || "";
 }
@@ -81,6 +87,24 @@ plot(slow, "Slow", color=color.orange)
 
 strategy.entry("My Long Entry Id", strategy.long, when=ta.crossover(fast, slow))
 strategy.entry("My Short Entry Id", strategy.short, when=ta.crossunder(fast, slow))
+`;
+
+const JS_INDICATOR = (u: string | null) => `// JavaScript / TypeScript indicator${u ? ` · © ${u}` : ""}
+// The chart's bars are arrays (oldest first): open, high, low, close, volume, time, hl2, hlc3, ohlc4.
+// ta.* works on whole arrays; plot() draws one. Type annotations are optional (TypeScript).
+
+indicator("My script", { overlay: true })
+
+const length: number = input.int(20, "Length")
+const source = input.source(close, "Source")
+
+const basis = ta.sma(source, length)
+const dev = ta.stdev(source, length)
+plot(basis, "Basis", { color: color.blue, linewidth: 2 })
+const up = plot(basis.map((v, i) => v + 2 * dev[i]), "Upper", { color: color.teal })
+const dn = plot(basis.map((v, i) => v - 2 * dev[i]), "Lower", { color: color.teal })
+fill(up, dn, { color: color.new(color.teal, 90) })
+plotshape(ta.crossover(close, basis), "Cross up", { location: "belowbar", style: "arrowup", color: color.green })
 `;
 
 const MQL_INDICATOR = (u: string | null) => `//+------------------------------------------------------------------+
@@ -176,6 +200,7 @@ export const SCRIPT_TEMPLATES: Record<ScriptLanguage, Partial<Record<ScriptKind,
   },
   python: { indicator: PY_INDICATOR, strategy: PY_STRATEGY },
   mql5: { indicator: MQL_INDICATOR, strategy: MQL_EA },
+  javascript: { indicator: JS_INDICATOR },
 };
 export const templateFor = (language: ScriptLanguage, kind: ScriptKind, user: string | null) =>
   (SCRIPT_TEMPLATES[language][kind] ?? SCRIPT_TEMPLATES[language].indicator!)(user);
@@ -186,4 +211,5 @@ export const LANGUAGE_DOCS: Record<ScriptLanguage, { label: string; url: string;
   pine: { label: "Pine Script® v6", url: "https://www.tradingview.com/pine-script-reference/v6/", title: "Open Pine Reference" },
   python: { label: "Python 3 · NumPy", url: "https://numpy.org/doc/stable/reference/", title: "Python with NumPy: indicator(), strategy(), input.*, ta.*, plot(), hline(), fill(), plotshape()" },
   mql5: { label: "MQL5", url: "https://www.mql5.com/en/docs", title: "Open the MQL5 reference" },
+  javascript: { label: "JavaScript / TypeScript", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference", title: "indicator(), input.*, ta.*, plot(), hline(), fill(), plotshape(), log() on whole arrays" },
 };

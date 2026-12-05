@@ -353,6 +353,33 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // JavaScript / TypeScript indicators (premium with live replay)
+  {
+    id: "premium-js-indicators",
+    title: "JavaScript and TypeScript indicators",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="pine-language"]', title: "Write indicators in JavaScript",
+        body: "Pick JavaScript / TypeScript here to write an indicator in JS or TS: the bars are arrays, ta.* works on whole series, plot() draws them, with completion as you type. Or say \"new JavaScript indicator\".",
+        before: () => window.dispatchEvent(new CustomEvent("tv:open-pine-editor")) },
+    ],
+  },
+  // Chart tabs (premium with live replay)
+  {
+    id: "premium-chart-tabs",
+    title: "Chart tabs",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="chart-tabs"]', title: "Chart tabs",
+        body: "Keep several charts as tabs: + opens a new tab, a click switches the chart to that tab's symbol and timeframe, ✕ or a middle click closes it. Ctrl+Alt+← / → move between tabs, or say \"new tab\", \"next tab\", \"tab 2\"." },
+    ],
+  },
   // Risk limits and kill switch (premium with live replay)
   {
     id: "premium-risk-limits",

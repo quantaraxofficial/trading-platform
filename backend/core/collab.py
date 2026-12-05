@@ -182,7 +182,7 @@ def display_name(profile):
 
 
 MAX_PINE_CODE = 200_000
-SCRIPT_LANGUAGES = ('pine', 'python', 'mql5')
+SCRIPT_LANGUAGES = ('pine', 'python', 'mql5', 'javascript')
 
 
 def clean_language(lang):

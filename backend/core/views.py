@@ -196,7 +196,7 @@ def delete_template(request, template_id):
     return Response({"success": True})
 
 
-SCRIPT_LANGUAGES = ('pine', 'python', 'mql5')
+SCRIPT_LANGUAGES = ('pine', 'python', 'mql5', 'javascript')
 
 
 @api_view(['GET', 'POST'])

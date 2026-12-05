@@ -147,7 +147,7 @@ def runs(request, uid):
         return Response({"error": "You have 200 optimizations: delete some old ones first"}, status=status.HTTP_400_BAD_REQUEST)
     run = OptimizerRun.objects.create(
         owner=me, script_key=str(d.get('script_key') or 'untitled')[:120], script_name=str(d.get('script_name') or 'Strategy')[:200],
-        language=d.get('language') if d.get('language') in ('pine', 'python', 'mql5') else 'pine', code=code,
+        language=d.get('language') if d.get('language') in ('pine', 'python', 'mql5', 'javascript') else 'pine', code=code,
         name=str(d.get('name') or '')[:120], config=d['config'], ranking=d.get('ranking') if isinstance(d.get('ranking'), dict) else {}, total=total)
     return Response({"run": _run_json(run)}, status=status.HTTP_201_CREATED)
 
@@ -186,7 +186,7 @@ def run(request, uid, rid):
                 if len(str(d['code'])) > MAX_CODE:
                     return Response({"error": "The code is too long"}, status=status.HTTP_400_BAD_REQUEST)
                 r.code = str(d['code'])
-                if d.get('language') in ('pine', 'python', 'mql5'):
+                if d.get('language') in ('pine', 'python', 'mql5', 'javascript'):
                     r.language = d['language']
             r.config, r.total, r.cursor, r.elapsed_ms, r.status, r.runner = d['config'], total, 0, 0, 'ready', ''
             r.results.all().delete()

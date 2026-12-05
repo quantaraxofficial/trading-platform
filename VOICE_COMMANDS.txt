@@ -252,3 +252,5 @@ Knowledge:
 - Answers are spoken with subtitles as they're said. The speaker button switches to subtitles only.
 - Risk limits (premium): "open risk limits", "daily loss limit 500", "max 3 positions", "max order size 10",
   "kill switch" (asks first: closes all, cancels orders, no trading until tomorrow), "turn off kill switch".
+- Chart tabs (premium): "new tab", "next tab", "previous tab", "close tab", "tab 2".
+- JavaScript / TypeScript indicators (premium, in the Pine Editor): "new JavaScript indicator", "switch to TypeScript".

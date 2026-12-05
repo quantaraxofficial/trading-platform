@@ -7,7 +7,27 @@ import type { ScriptLanguage } from "../../lib/scripting";
 import { MQL5_BUILTIN_NAMES } from "../../lib/scripting/mql5Runtime";
 
 export const monacoLanguageFor = (language: ScriptLanguage, pineLang: string) =>
-  language === "python" ? "python" : language === "mql5" ? "cpp" : pineLang;
+  language === "python" ? "python" : language === "mql5" ? "cpp" : language === "javascript" ? "typescript" : pineLang;
+
+// What a JavaScript / TypeScript indicator can use (lib/scripting/jsWorker): Monaco's TypeScript
+// checks and completes against it
+const JS_API = `
+type Series = number[];
+type PlotRef = { kind: "plot" | "hline"; index: number };
+declare function indicator(title: string, opts?: { overlay?: boolean; shortTitle?: string }): void;
+declare const input: ((defval: any, title?: string) => any) & { int(defval: number, title?: string): number; float(defval: number, title?: string): number; bool(defval: boolean, title?: string): boolean; string(defval: string, title?: string): string; color(defval: string, title?: string): string; source(defval: Series, title?: string): Series };
+declare const ta: { sma(s: Series, l: number): Series; ema(s: Series, l: number): Series; rma(s: Series, l: number): Series; wma(s: Series, l: number): Series; rsi(s: Series, l: number): Series; stdev(s: Series, l: number): Series; highest(s: Series, l: number): Series; lowest(s: Series, l: number): Series; cci(s: Series, l: number): Series; tr(): Series; atr(l: number): Series; change(s: Series, l?: number): Series; crossover(a: Series | number, b: Series | number): boolean[]; crossunder(a: Series | number, b: Series | number): boolean[]; cross(a: Series | number, b: Series | number): boolean[]; macd(s: Series, fast?: number, slow?: number, signal?: number): { macd: Series; signal: Series; hist: Series }; bb(s: Series, length?: number, mult?: number): { basis: Series; upper: Series; lower: Series }; vwap(): Series };
+declare function plot(s: Series | number, title?: string, opts?: { color?: string; linewidth?: number; style?: "line" | "stepline" | "histogram" | "columns" | "circles" | "cross" | "area" }): PlotRef;
+declare function hline(price: number, title?: string, opts?: { color?: string; linestyle?: "solid" | "dashed" | "dotted"; linewidth?: number }): PlotRef;
+declare function fill(a: PlotRef, b: PlotRef, opts?: { color?: string; title?: string }): void;
+declare function plotshape(cond: boolean[] | Series, title?: string, opts?: { location?: "abovebar" | "belowbar" | "absolute"; color?: string; style?: "arrowup" | "arrowdown" | "triangleup" | "triangledown" | "circle" | "square" | "labelup" | "labeldown"; text?: string; textcolor?: string }): void;
+declare function log(...values: any[]): void;
+declare function nz(s: Series, replacement?: number): Series;
+declare const na: number;
+declare const color: { [name: string]: string } & { rgb(r: number, g: number, b: number, transp?: number): string; new(c: string, transp: number): string };
+declare const open: Series, high: Series, low: Series, close: Series, volume: Series, time: Series, hl2: Series, hlc3: Series, ohlc4: Series, bar_index: number[];
+declare const symbol: string, timeframe: string;
+`;
 
 const PY: Record<string, [string, string][]> = {
   "": [
@@ -51,6 +71,11 @@ let registered = false;
 export function setupScriptLanguages(monaco: typeof Monaco) {
   if (registered) return;
   registered = true;
+  try {
+    const ts = (monaco.languages as any).typescript;
+    ts?.typescriptDefaults.addExtraLib(JS_API, "ts:tradepilot-indicator.d.ts");
+    ts?.typescriptDefaults.setCompilerOptions({ target: 99, allowNonTsExtensions: true, noLib: false, lib: ["es2020"] });
+  } catch { /* the TypeScript worker isn't there */ }
   const K = monaco.languages.CompletionItemKind;
   monaco.languages.registerCompletionItemProvider("python", {
     triggerCharacters: ["."],
