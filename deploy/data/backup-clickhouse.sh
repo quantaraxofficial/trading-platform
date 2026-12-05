@@ -22,15 +22,18 @@ done
 last=$(for d in "$DIR"/full-* "$DIR"/incr-*; do [ -f "$d/.backup" ] && basename "$d"; done 2>/dev/null | sort | tail -1 || true)
 # (this run's folder goes if the backup fails)
 trap '[ -f "$DIR/full-$now/.backup" ] || rm -rf -- "$DIR/full-$now"; [ -f "$DIR/incr-$now/.backup" ] || rm -rf -- "$DIR/incr-$now"' ERR
+# One thread, at most 40 MB/s: at full speed the 5-8 GB hourly backup starved the charts' queries (they
+# timed out at :15-:19 on 3 Dec 2026, "candles unavailable")
+GENTLE="backup_threads = 1, max_backup_bandwidth = 40000000"
 dbs=$(ch "SELECT arrayStringConcat(groupArray('DATABASE ' || name), ', ') FROM system.databases WHERE name NOT IN ('system', 'default', 'INFORMATION_SCHEMA', 'information_schema')")
 if [ -z "$last" ] || { [ "$(date -u +%u)" = 7 ] && [ "$(date -u +%H)" = 00 ]; }; then
-  ch "BACKUP $dbs TO Disk('backups', 'full-$now')" >/dev/null
+  ch "BACKUP $dbs TO Disk('backups', 'full-$now') SETTINGS $GENTLE" >/dev/null
   echo "full backup full-$now"
 else
-  ch "BACKUP $dbs TO Disk('backups', 'incr-$now') SETTINGS base_backup = Disk('backups', '$last')" >/dev/null
+  ch "BACKUP $dbs TO Disk('backups', 'incr-$now') SETTINGS base_backup = Disk('backups', '$last'), $GENTLE" >/dev/null
   echo "incremental backup incr-$now (on $last)"
 fi
-gcloud storage rsync --recursive --quiet "$DIR" "$BUCKET"
+nice -n 19 ionice -c3 gcloud storage rsync --recursive --quiet "$DIR" "$BUCKET"
 # (set -e: reached only when the upload worked) every local backup but the newest goes: the bucket has
 # them all, and the newest is the next incremental's base
 newest=$(ls -1 "$DIR" | sort | tail -1)

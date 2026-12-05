@@ -62,7 +62,7 @@ export function expectEffect(action: string, ok: () => boolean, failure: string,
 // so is any other site's (Binance…) failure. Addresses are kept without their query (no keys, no ids).
 const where = (u: string) => { try { const x = new URL(u, location.href); return x.origin === location.origin ? x.pathname : `${x.host}${x.pathname}`; } catch { return String(u).split("?")[0].slice(0, 120); } };
 // analytics / ads beacons (Google Analytics' /g/collect…): their failures, often an ad blocker's, aren't ours
-const IGNORED_HOSTS = /(^|\.)(google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|facebook\.(com|net)|clarity\.ms|hotjar\.com|sentry\.io)$/i;
+const IGNORED_HOSTS = /(^|\.)(identitytoolkit\.googleapis\.com|securetoken\.googleapis\.com|google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|googleadservices\.com|facebook\.(com|net)|clarity\.ms|hotjar\.com|sentry\.io)$/i;
 const ignored = (u: string) => { try { return IGNORED_HOSTS.test(new URL(u, location.href).hostname); } catch { return false; } };
 const recordedElsewhere = (u: string) => { try { const x = new URL(u, location.href); return /\/api\/users\//.test(x.pathname) || (x.origin === location.origin && x.pathname.startsWith("/api/")); } catch { return false; } };
 
@@ -121,6 +121,8 @@ export function installErrorWatch() {
   window.addEventListener("error", e => {
     // (a resource that failed to load, an image say, isn't a script error)
     if (!(e instanceof ErrorEvent) || !e.message) return;
+    // (the browser's harmless "ResizeObserver loop completed with undelivered notifications" warning)
+    if (/ResizeObserver loop/i.test(e.message)) return;
     const where = e.filename ? `${e.filename.split("/").pop()}:${e.lineno}:${e.colno}` : "";
     const frame = String(e.error?.stack || "").split("\n").slice(1, 3).map(s => s.trim()).join(" | ");
     send("js_error", e.message, [where, frame].filter(Boolean).join(" | ") || "no location");

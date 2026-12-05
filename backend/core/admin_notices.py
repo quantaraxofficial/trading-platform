@@ -44,9 +44,20 @@ def _seen(user, kind):
     return row
 
 
+def _notifiable(kind, qs):
+    """Errors worth a notification. Kept in Failed requests but not notified: a user's own network
+    going away (live connections that couldn't connect or dropped, requests with no answer — sleep,
+    Wi-Fi changes, VPNs), and alert firings (information, not errors)."""
+    if kind != "errors":
+        return qs
+    from django.db.models import Q
+    return qs.exclude(Q(reason_code__in=("connection_failed", "alert_fired"))
+                      | Q(reason_code="request_failed", reason_message__contains=": no answer ("))
+
+
 def _unseen(user, kind, k):
     row = _seen(user, kind)
-    qs = k["model"].objects.filter(created_at__gt=row.seen_until).exclude(pk__in=row.seen_ids or [])
+    qs = _notifiable(kind, k["model"].objects.filter(created_at__gt=row.seen_until).exclude(pk__in=row.seen_ids or []))
     return row, qs
 
 
