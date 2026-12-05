@@ -48,6 +48,7 @@ import KeyboardShortcutsDialog from "./components/KeyboardShortcutsDialog";
 import ExitHitFx from "./trading/ExitHitFx";
 import ReplayResultsCard from "./trading/ReplayResultsCard";
 import RiskLimitsDialog from "./trading/RiskLimitsDialog";
+import ChartTabs from "./components/ChartTabs";
 import ReplayLeaveDialog from "./components/ReplayLeaveDialog";
 import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
@@ -1493,6 +1494,7 @@ function AppLayout() {
             onRedesignClick={extras ? beginRedesign : undefined}
             redesigning={!!redesign}
           />
+          {extras && !app && <ChartTabs symbol={symbol} interval={selectedInterval} />}
         </header>
       )}
 
