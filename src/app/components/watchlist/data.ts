@@ -80,7 +80,9 @@ export async function fetchQuote(sym: string): Promise<Quote | null> {
     // (NSE indices and Dukascopy gold are ours only: TwelveData doesn't know them by these names)
     const own = !!NSE_INDICES.find(i => i.symbol === sym.toUpperCase().replace(/[^A-Z0-9]/g, "")) || /\.DUKAS$/i.test(sym);
     if (!own && Date.now() >= limitedUntil) {
-      try { const d = await (await fetch(`/api/quote?symbol=${encodeURIComponent(sym)}`)).json(); if (!d.error) meta = d; } catch { /* name only */ }
+      // (TwelveData names pairs with a slash: "XAUUSD" is "XAU/USD" there)
+      const td = /^[A-Z]{6}$/i.test(sym) ? `${sym.slice(0, 3)}/${sym.slice(3)}`.toUpperCase() : sym;
+      try { const d = await (await fetch(`/api/quote?symbol=${encodeURIComponent(td)}`)).json(); if (!d.error) meta = d; } catch { /* name only */ }
     }
     const q = await vantageQuote(sym, meta);
     if (q) { cache(sym, q); if (meta) rememberFromQuote(sym, meta, q.isMarketOpen); }

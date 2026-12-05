@@ -59,6 +59,9 @@ def bucket_sql(unit: str, n: int, span: int) -> str:
     return f"intDiv({u}, {span}) * {span}"
 
 
+_LONG_CACHE: dict = {}
+
+
 def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int | None, limit: int) -> list:
     upto = end if end is not None else int(time.time())
     lo = start - span if start is not None else upto - limit * span - span
@@ -77,14 +80,33 @@ def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int
         f"FROM {MD_DB}.{table} FINAL WHERE {' AND '.join(where)} GROUP BY k "
         f"{'HAVING ' + ' AND '.join(having) if having else ''} ORDER BY k DESC LIMIT {limit} FORMAT JSONCompact"
     )
+    # Daily and longer bars add up years of minutes (several seconds): the latest answer is kept two
+    # minutes, so the chart's requests at the same moment (and other visitors') share one query
+    key = sql if end is None and span >= 86400 else None
+    if key is not None:
+        hit = _LONG_CACHE.get(key)
+        if hit and time.time() - hit[0] < 120:
+            return hit[1]
     ch = _ch()
-    r = ch._session.post(f"{ch._base}/", data=sql.encode(), timeout=30)
+    for attempt in (1, 2):   # (one retry: a busy moment, such as a backup or the minute rollup, passes)
+        r = ch._session.post(f"{ch._base}/", data=sql.encode(), timeout=30)
+        if r.status_code < 500 or attempt == 2:
+            break
+        log.warning("crypto candles: ClickHouse %s for %s (retrying): %s", r.status_code, symbol, r.text[:300])
+        time.sleep(0.5)
+    if r.status_code >= 400:
+        log.warning("crypto candles: ClickHouse %s for %s: %s", r.status_code, symbol, r.text[:300])
     r.raise_for_status()
     rows = json.loads(r.text)["data"]
     rows.reverse()
     # (a bar none of whose seconds recorded a buy is unknown — stored before buy_volume was kept — not
     # "nobody bought": None, and the chart estimates it)
-    return [[int(k), float(o), float(h), float(l), float(c), float(v), float(bv) if int(nb) else None] for k, o, h, l, c, v, bv, nb in rows]
+    out = [[int(k), float(o), float(h), float(l), float(c), float(v), float(bv) if int(nb) else None] for k, o, h, l, c, v, bv, nb in rows]
+    if key is not None:
+        if len(_LONG_CACHE) > 200:
+            _LONG_CACHE.clear()
+        _LONG_CACHE[key] = (time.time(), out)
+    return out
 
 
 @api_view(["GET"])
