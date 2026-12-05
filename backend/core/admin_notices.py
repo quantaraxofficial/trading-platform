@@ -3,7 +3,7 @@ in the admin's header shows how many each admin hasn't seen yet and lists them; 
 (and when more arrive) they pop up as toasts (core/admin_theme/admin/base_site.html). Clicking one
 opens it (and counts it seen); "open all" opens the list of a kind's new ones (and counts them all
 seen). What each admin has seen is theirs (models.AdminSeen): a time up to which everything is seen,
-and the ones seen one by one after it."""
+and the ones seen one by one after it. Marking the errors all seen deletes them (every error up to then)."""
 from datetime import timedelta
 
 from django.http import HttpResponseRedirect, JsonResponse
@@ -122,8 +122,13 @@ def open_item(request, kind, obj_id):
 @require_POST
 def mark_all_seen(request):
     kinds = [request.POST.get("kind")] if request.POST.get("kind") in _kinds() else list(_kinds())
+    now = timezone.now()
     for kind in kinds:
         row = _seen(request.user, kind)
-        row.seen_until, row.seen_ids = timezone.now(), []
+        row.seen_until, row.seen_ids = now, []
         row.save(update_fields=["seen_until", "seen_ids"])
+        # Errors marked seen are deleted (to free the space): every one up to now, the noise kept out of
+        # the notifications too (it's in the same table)
+        if kind == "errors":
+            _kinds()["errors"]["model"].objects.filter(created_at__lte=now).delete()
     return JsonResponse(state(request.user))
