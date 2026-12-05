@@ -11,6 +11,10 @@ set -a; . ./.env; set +a
 DIR=/srv/ch-backups
 BUCKET=gs://tradepilot-backups-8dcc304c/clickhouse
 ch() { docker compose exec -T clickhouse clickhouse-client --user tradepilot --password "$CLICKHOUSE_PASSWORD" -q "$1"; }
+# (the backup itself: one thread, at most 40 MB/s — session settings, not BACKUP ... SETTINGS, which
+# takes only the backup's own; at full speed the 5-8 GB hourly backup starved the charts' queries, which
+# timed out at :15-:19 on 3 Dec 2026, "candles unavailable")
+ch_gentle() { docker compose exec -T clickhouse clickhouse-client --user tradepilot --password "$CLICKHOUSE_PASSWORD" --backup_threads 1 --max_backup_bandwidth 40000000 -q "$1"; }
 
 now=$(date -u +%Y%m%dT%H%M)
 # A backup is complete once ClickHouse wrote its .backup file; an attempt that failed (e.g. a full disk)
@@ -22,15 +26,12 @@ done
 last=$(for d in "$DIR"/full-* "$DIR"/incr-*; do [ -f "$d/.backup" ] && basename "$d"; done 2>/dev/null | sort | tail -1 || true)
 # (this run's folder goes if the backup fails)
 trap '[ -f "$DIR/full-$now/.backup" ] || rm -rf -- "$DIR/full-$now"; [ -f "$DIR/incr-$now/.backup" ] || rm -rf -- "$DIR/incr-$now"' ERR
-# One thread, at most 40 MB/s: at full speed the 5-8 GB hourly backup starved the charts' queries (they
-# timed out at :15-:19 on 3 Dec 2026, "candles unavailable")
-GENTLE="backup_threads = 1, max_backup_bandwidth = 40000000"
 dbs=$(ch "SELECT arrayStringConcat(groupArray('DATABASE ' || name), ', ') FROM system.databases WHERE name NOT IN ('system', 'default', 'INFORMATION_SCHEMA', 'information_schema')")
 if [ -z "$last" ] || { [ "$(date -u +%u)" = 7 ] && [ "$(date -u +%H)" = 00 ]; }; then
-  ch "BACKUP $dbs TO Disk('backups', 'full-$now') SETTINGS $GENTLE" >/dev/null
+  ch_gentle "BACKUP $dbs TO Disk('backups', 'full-$now')" >/dev/null
   echo "full backup full-$now"
 else
-  ch "BACKUP $dbs TO Disk('backups', 'incr-$now') SETTINGS base_backup = Disk('backups', '$last'), $GENTLE" >/dev/null
+  ch_gentle "BACKUP $dbs TO Disk('backups', 'incr-$now') SETTINGS base_backup = Disk('backups', '$last')" >/dev/null
   echo "incremental backup incr-$now (on $last)"
 fi
 nice -n 19 ionice -c3 gcloud storage rsync --recursive --quiet "$DIR" "$BUCKET"
