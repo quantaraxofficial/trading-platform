@@ -644,7 +644,7 @@ export default function ChartContainer({
   const overlayRef = useRef<HTMLDivElement>(null);
   const { activeTool, shiftDrawings, setSymbol: setDrawingSymbol, setDrawings, selectedShapeId } = useDrawing();
   const { mode, replayIndex, startReplayAt, getReplayTime, getReplayEnd, getPlayed, stopReplay, togglePlay, stepBack, stepForward, setHoverX, hoverX, updateReplayData, cancelSelect } = useReplay();
-  const { checkAlerts, alerts } = useAlerts();
+  const { checkAlerts, alerts, updateAlert } = useAlerts();
   // A collab's shared alerts: drawn too, in the colour of whoever set them
   const sharedAlerts = useCollabAlerts();
   const tradingState = useEngineState();
@@ -1325,8 +1325,65 @@ export default function ChartContainer({
     const lines = mine.map(a => sr.createPriceLine({ price: a.value, color: cs.alertLineColor, lineWidth: 1, lineStyle: LineStyle.Solid, axisLabelVisible: true, title: '' }));
     const shared = sharedAlerts.filter(a => norm(a.symbol) === norm(symbol) && (!cs.onlyActiveAlerts || a.status === 'active'));
     shared.forEach(a => lines.push(sr.createPriceLine({ price: a.value, color: a.color, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: `🔔 ${a.created_by_name}` })));
-    return () => { lines.forEach(l => { try { sr.removePriceLine(l); } catch { /* chart gone */ } }); };
-  }, [series, alerts, sharedAlerts, symbol, cs.alertLines, cs.alertLineColor, cs.onlyActiveAlerts]);
+    // Your alert lines can be dragged to a new level (as on TradingView): over one the pointer turns to ↕,
+    // a press there moves it, the release saves the alert at the new price (its message too, when it's
+    // the automatic "SYMBOL Crossing 123" one). Collab alerts' lines stay where they are.
+    const host = chartContainerRef.current;
+    const step = Math.pow(10, -(pricePrecisionRef.current ?? 2));
+    const near = (y: number) => {
+      for (let i = 0; i < mine.length; i++) {
+        const ly = sr.priceToCoordinate(mine[i].value);
+        if (ly != null && Math.abs(ly - y) <= 5) return i;
+      }
+      return -1;
+    };
+    const rel = (e: MouseEvent) => { const r = host!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width }; };
+    let drag: { i: number; price: number } | null = null;
+    const onHover = (e: MouseEvent) => {
+      if (drag || e.buttons) return;
+      const { x, y, w } = rel(e);
+      const hit = x < w - 60 ? near(y) : -1;
+      const t = e.target as HTMLElement;
+      if (hit >= 0) { t.dataset.alertCursor = t.style.cursor || ' '; t.style.cursor = 'ns-resize'; }
+      else if (t.dataset.alertCursor) { t.style.cursor = t.dataset.alertCursor.trim(); delete t.dataset.alertCursor; }
+    };
+    const onMove = (e: MouseEvent) => {
+      if (!drag) return;
+      const p = sr.coordinateToPrice(rel(e).y);
+      if (p == null) return;
+      drag.price = Math.round(p / step) * step;
+      try { lines[drag.i].applyOptions({ price: drag.price }); } catch { /* gone */ }
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove, true);
+      window.removeEventListener('mouseup', onUp, true);
+      const d = drag; drag = null;
+      if (!d) return;
+      const a = mine[d.i];
+      if (Math.abs(d.price - a.value) < step / 2) return;
+      const auto = !a.message || a.message === `${a.symbol} ${a.condition} ${a.value}`;
+      updateAlert(a.id, { value: d.price, ...(auto ? { message: `${a.symbol} ${a.condition} ${d.price}` } : {}) } as any);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (e.button !== 0 || !host) return;
+      const { x, y, w } = rel(e);
+      const i = x < w - 60 ? near(y) : -1;
+      if (i < 0) return;
+      e.preventDefault(); e.stopPropagation();
+      drag = { i, price: mine[i].value };
+      window.addEventListener('mousemove', onMove, true);
+      window.addEventListener('mouseup', onUp, true);
+    };
+    host?.addEventListener('mousemove', onHover);
+    host?.addEventListener('mousedown', onDown, true);
+    return () => {
+      host?.removeEventListener('mousemove', onHover);
+      host?.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('mousemove', onMove, true);
+      window.removeEventListener('mouseup', onUp, true);
+      lines.forEach(l => { try { sr.removePriceLine(l); } catch { /* chart gone */ } });
+    };
+  }, [series, alerts, sharedAlerts, symbol, cs.alertLines, cs.alertLineColor, cs.onlyActiveAlerts, updateAlert]);
 
   // ── Symbol → Color bars based on previous close: each bar coloured by its close against
   // the previous bar's close, not its own open ──
