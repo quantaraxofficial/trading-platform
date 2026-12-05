@@ -254,3 +254,5 @@ Knowledge:
   "kill switch" (asks first: closes all, cancels orders, no trading until tomorrow), "turn off kill switch".
 - Chart tabs (premium): "new tab", "next tab", "previous tab", "close tab", "tab 2".
 - JavaScript / TypeScript indicators (premium, in the Pine Editor): "new JavaScript indicator", "switch to TypeScript".
+- Flow Radar (premium): "open flow radar", "scan for order blocks on the 1 hour", "which market is near an FVG",
+  "turn on flow radar alerts", "turn off flow radar alerts".

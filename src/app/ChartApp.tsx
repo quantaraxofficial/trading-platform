@@ -49,6 +49,7 @@ import ExitHitFx from "./trading/ExitHitFx";
 import ReplayResultsCard from "./trading/ReplayResultsCard";
 import RiskLimitsDialog from "./trading/RiskLimitsDialog";
 import ChartTabs from "./components/ChartTabs";
+import FlowRadar from "./components/FlowRadar";
 import ReplayLeaveDialog from "./components/ReplayLeaveDialog";
 import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
@@ -1716,6 +1717,7 @@ function AppLayout() {
       <ExitHitFx />
       <ReplayResultsCard />
       <RiskLimitsDialog />
+      <FlowRadar />
       <AlertToasts theme={theme} />
       <NewsGuardDialog />
       {extras && <PropGuardTracker />}

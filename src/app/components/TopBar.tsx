@@ -36,6 +36,19 @@ import { registerVoiceCommands } from "../lib/voice/registry";
 import { newsGuard, useNewsGuard } from "../lib/newsGuard";
 
 // News guard (lib/newsGuard): on, Buy / Sell during high-impact news first shows a warning
+// Flow Radar (components/FlowRadar): markets near an order block or FVG — premium with live replay
+function FlowRadarButton() {
+  const extras = usePremiumExtras();
+  if (!extras) return null;
+  return (
+    <Tip text="Flow Radar: markets near an order block or FVG" placement="bottom">
+      <button type="button" className="tv-hdr-btn" aria-label="Flow Radar" data-name="open-flow-radar" onClick={() => window.dispatchEvent(new Event("tv:flow-radar"))}>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.3"><circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="10" r="4.5" /><path d="M10 10 15.3 4.7" strokeLinecap="round" /><circle cx="13" cy="8" r="1" fill="currentColor" stroke="none" /></svg>
+      </button>
+    </Tip>
+  );
+}
+
 function NewsGuardButton() {
   const g = useNewsGuard();
   useEffect(() => {
@@ -444,6 +457,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
           <LayoutMenu />
           <LayoutLockButton />
           <NewsGuardButton />
+          <FlowRadarButton />
         </span>
 
         <div className="tv-hdr-sep" />

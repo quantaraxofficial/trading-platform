@@ -353,6 +353,19 @@ export const TOURS: Tour[] = [
     ],
     after: closeSettings,
   },
+  // Flow Radar (premium with live replay)
+  {
+    id: "premium-flow-radar",
+    title: "Flow Radar",
+    label: "Premium",
+    page: "chart",
+    signedIn: true,
+    premium: true,
+    steps: [
+      { target: '[data-name="open-flow-radar"]', title: "Flow Radar",
+        body: "Scans gold, forex, indices and crypto for price near a live order block or fair value gap, closest first. Show opens the market with its zones marked; Alerts tells you when one comes within a quarter ATR. Or say \"flow radar on the 4 hour\"." },
+    ],
+  },
   // JavaScript / TypeScript indicators (premium with live replay)
   {
     id: "premium-js-indicators",
