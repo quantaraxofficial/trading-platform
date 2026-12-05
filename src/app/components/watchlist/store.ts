@@ -24,7 +24,7 @@ export interface WatchlistState {
   activeId: string;
   flags: Record<string, FlagColor>;
   lastFlag: FlagColor;
-  columns: { last: boolean; change: boolean; changePct: boolean; volume: boolean };
+  columns: { last: boolean; change: boolean; changePct: boolean; volume: boolean; spark?: boolean };
   display: { logo: boolean; label: "symbol" | "name" };
   sort: { col: SortCol; dir: 1 | -1 } | null;
   details: Record<DetailsSection, boolean>;
@@ -65,7 +65,7 @@ const DEFAULTS: WatchlistState = {
   activeId: "default",
   flags: {},
   lastFlag: "red",
-  columns: { last: true, change: true, changePct: true, volume: false },
+  columns: { last: true, change: true, changePct: true, volume: false, spark: true },
   display: { logo: true, label: "symbol" },
   sort: null,
   details: { priceRanges: false, notes: true, keyStats: true, performance: true, seasonals: true, technicals: true },

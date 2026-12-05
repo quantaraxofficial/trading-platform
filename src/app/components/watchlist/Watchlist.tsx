@@ -4,6 +4,7 @@
 // new list, upload, open), Add symbol, and the columns / symbol-display menu; sortable column
 // headers; sections; rows with colour flags, a right-click menu, drag to reorder, arrow keys.
 
+import Sparkline from "./Sparkline";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import SymbolSearch from "../SymbolSearch";
@@ -117,7 +118,7 @@ export default function Watchlist({ symbol, onSymbolChange, quotes }: { symbol: 
   };
 
   const cols = state.columns;
-  const grid = `10px minmax(0, 1.6fr)${cols.last ? " minmax(0, 1.1fr)" : ""}${cols.change ? " minmax(0, 0.9fr)" : ""}${cols.changePct ? " minmax(0, 0.9fr)" : ""}${cols.volume ? " minmax(0, 0.9fr)" : ""}`;
+  const grid = `10px minmax(0, 1.6fr)${cols.spark !== false ? " 56px" : ""}${cols.last ? " minmax(0, 1.1fr)" : ""}${cols.change ? " minmax(0, 0.9fr)" : ""}${cols.changePct ? " minmax(0, 0.9fr)" : ""}${cols.volume ? " minmax(0, 0.9fr)" : ""}`;
   const header = (col: SortCol, label: string, right = true) => {
     const on = state.sort?.col === col;
     return (
@@ -175,6 +176,7 @@ export default function Watchlist({ symbol, onSymbolChange, quotes }: { symbol: 
       {/* Columns and symbol display */}
       <Popover anchor={moreBtn.current} open={moreMenu} onClose={() => setMoreMenu(false)} align="right" width={230}>
         <MenuHeading>Customize columns</MenuHeading>
+        <CheckRow label="Trend (24 h)" on={cols.spark !== false} onToggle={() => wl.setColumns({ spark: cols.spark === false })} />
         <CheckRow label="Last" on={cols.last} onToggle={() => wl.setColumns({ last: !cols.last })} />
         <CheckRow label="Change" on={cols.change} onToggle={() => wl.setColumns({ change: !cols.change })} />
         <CheckRow label="Change %" on={cols.changePct} onToggle={() => wl.setColumns({ changePct: !cols.changePct })} />
@@ -190,6 +192,7 @@ export default function Watchlist({ symbol, onSymbolChange, quotes }: { symbol: 
       <div style={{ display: "grid", gridTemplateColumns: grid, gap: 6, alignItems: "center", height: 30, padding: "0 10px 0 0", borderBottom: "1px solid var(--tv-active-neutral)", flexShrink: 0 }}>
         <span aria-hidden />
         {header("symbol", "Symbol", false)}
+        {cols.spark !== false && <span aria-hidden />}
         {cols.last && header("last", "Last")}
         {cols.change && header("change", "Chg")}
         {cols.changePct && header("changePct", "Chg%")}
@@ -301,7 +304,7 @@ export default function Watchlist({ symbol, onSymbolChange, quotes }: { symbol: 
 // --- Rows ---
 
 function SymbolRow({ sym, quote, grid, cols, display, flag, active, selected, dropBefore, onSelect, onRemove, onContext, canDrag, onDragStart, onDragOverRow, onDragEnd }: {
-  sym: string; quote?: Quote; grid: string; cols: { last: boolean; change: boolean; changePct: boolean; volume: boolean };
+  sym: string; quote?: Quote; grid: string; cols: { last: boolean; change: boolean; changePct: boolean; volume: boolean; spark?: boolean };
   display: { logo: boolean; label: "symbol" | "name" }; flag?: FlagColor; active: boolean; selected: boolean; dropBefore: boolean;
   onSelect: () => void; onRemove: () => void; onContext: (e: React.MouseEvent) => void; canDrag: boolean; onDragStart: () => void; onDragOverRow: () => void; onDragEnd: () => void;
 }) {
@@ -330,6 +333,7 @@ function SymbolRow({ sym, quote, grid, cols, display, flag, active, selected, dr
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>{label}</span>
         {quote && <span title={quote.isMarketOpen ? "Market open" : "Market closed"} style={{ width: 5, height: 5, borderRadius: "50%", flexShrink: 0, background: quote.isMarketOpen ? "#089981" : "var(--tv-legend-args)" }} />}
       </span>
+      {cols.spark !== false && <Sparkline symbol={sym} />}
       {cols.last && (
         <span style={{ textAlign: "right", whiteSpace: "nowrap", overflow: "hidden" }}>
           {decimals >= 3 ? <>{last.slice(0, -1)}<sup style={{ fontSize: 9 }}>{last.slice(-1)}</sup></> : last}
