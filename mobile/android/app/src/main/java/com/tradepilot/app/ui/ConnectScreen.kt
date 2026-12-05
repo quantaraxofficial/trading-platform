@@ -48,13 +48,14 @@ import com.tradepilot.app.data.Connection
 import com.tradepilot.app.data.Net
 import kotlinx.coroutines.launch
 
-// Which PC to connect to: the merge site runs on the user's PC (TradePilot's merge app, with
-// "Use TradePilot on your phone" on), and the phone reaches it over the same Wi-Fi
+// Where the app connects: TradePilot online (the live site, the default), or — for testing the merge
+// edition — the merge site on the user's PC (TradePilot's merge app, with "Use TradePilot on your
+// phone" on), reached over the same Wi-Fi
 @Composable
 fun ConnectScreen(initial: Connection?, onDone: (Connection) -> Unit, onBack: (() -> Unit)?) {
     val tp = LocalTp.current
     val scope = rememberCoroutineScope()
-    var host by remember { mutableStateOf(initial?.host ?: "") }
+    var host by remember { mutableStateOf(if (initial?.live == false) initial.host else "") }
     var sitePort by remember { mutableStateOf((initial?.sitePort ?: 3007).toString()) }
     var backendPort by remember { mutableStateOf((initial?.backendPort ?: 8000).toString()) }
     var advanced by remember { mutableStateOf(false) }
@@ -82,10 +83,18 @@ fun ConnectScreen(initial: Connection?, onDone: (Connection) -> Unit, onBack: ((
                 Text("TP", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
             }
             Spacer(Modifier.height(20.dp))
-            Text("Connect to your PC", color = tp.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("TradePilot on your phone runs from TradePilot on your PC.", color = tp.muted, fontSize = 15.sp)
-            Spacer(Modifier.height(20.dp))
+            Text("Connection", color = tp.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = { onDone(Connection.LIVE) }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Tp.purple)) {
+                Text(if (initial?.live != false) "TradePilot online ✓" else "Use TradePilot online", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            }
+            Text("The normal TradePilot: anywhere, on Wi-Fi or mobile data.", color = tp.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Spacer(Modifier.height(28.dp))
+            Text("Advanced: your PC", color = tp.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            Text("For testing the merge edition, which runs from TradePilot on your PC.", color = tp.muted, fontSize = 14.sp)
+            Spacer(Modifier.height(12.dp))
             Step(1, "On your PC, open TradePilot (the merge edition).")
             Step(2, "Menu → Settings → Phone app: turn on \"Use TradePilot on your phone\" and restart it. Allow it on Private networks when Windows asks.")
             Step(3, "Keep your phone on the same Wi-Fi, and enter the address Settings shows (like 192.168.0.104).")
@@ -108,9 +117,9 @@ fun ConnectScreen(initial: Connection?, onDone: (Connection) -> Unit, onBack: ((
                 Spacer(Modifier.height(10.dp))
             }
             Button(onClick = { connect() }, enabled = host.isNotBlank() && !checking, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Tp.purple)) {
+                colors = ButtonDefaults.buttonColors(containerColor = tp.chip)) {
                 if (checking) CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                else Text("Connect", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                else Text("Connect to my PC", color = tp.text, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
             Spacer(Modifier.height(32.dp))
         }

@@ -5,10 +5,15 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-// Where the merge site runs (the user's PC on their Wi-Fi) and the app's own choices
-data class Connection(val host: String, val sitePort: Int = 3007, val backendPort: Int = 8000) {
-    val site get() = "http://$host:$sitePort"
-    val backend get() = "http://$host:$backendPort"
+// Where the app's site is: TradePilot online (the live site, the default), or the merge site on the
+// user's PC over their Wi-Fi (Menu → Connection → Your PC, for testing the merge edition)
+data class Connection(val host: String, val sitePort: Int = 3007, val backendPort: Int = 8000, val live: Boolean = false) {
+    val site get() = if (live) LIVE_SITE else "http://$host:$sitePort"
+    val backend get() = if (live) LIVE_SITE else "http://$host:$backendPort"
+    companion object {
+        const val LIVE_SITE = "https://34-93-138-162.sslip.io"
+        val LIVE = Connection("34-93-138-162.sslip.io", 443, 443, live = true)
+    }
 }
 
 object Prefs {
@@ -19,12 +24,13 @@ object Prefs {
     fun init(context: Context) {
         sp = context.getSharedPreferences("tradepilot", Context.MODE_PRIVATE)
         val host = sp.getString("host", "") ?: ""
-        _connection.value = if (host.isBlank()) null
+        _connection.value = if (sp.getString("mode", "live") == "live" || host.isBlank()) Connection.LIVE
         else Connection(host, sp.getInt("sitePort", 3007), sp.getInt("backendPort", 8000))
     }
 
     fun saveConnection(c: Connection) {
-        sp.edit().putString("host", c.host).putInt("sitePort", c.sitePort).putInt("backendPort", c.backendPort).apply()
+        if (c.live) sp.edit().putString("mode", "live").apply()
+        else sp.edit().putString("mode", "pc").putString("host", c.host).putInt("sitePort", c.sitePort).putInt("backendPort", c.backendPort).apply()
         _connection.value = c
     }
 

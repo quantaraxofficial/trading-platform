@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 const INSTALLER = '/desktop/TradePilot-Setup.exe';
 const APPIMAGE = '/desktop/TradePilot.AppImage';
 const DEB = '/desktop/tradepilot.deb';
+const APK = '/desktop/TradePilot.apk';
 const grad = { background: 'linear-gradient(to right, #a78bfa, #818cf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' } as const;
 
 const WinIcon = () => (
@@ -105,7 +106,9 @@ export default function DownloadPage() {
             <a href={INSTALLER} download className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl font-semibold" style={{ background: '#fff', color: '#0f172a' }}><WinIcon /> Windows</a>
             <a href={APPIMAGE} download className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl font-semibold" style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Linux</a>
             <a href="/chart" className="inline-flex items-center px-6 py-3 rounded-xl font-semibold text-slate-200" style={{ border: '1px solid rgba(255,255,255,.18)' }}>Browser</a>
-            <a href="/m" className="inline-flex items-center px-6 py-3 rounded-xl font-semibold text-slate-200" style={{ border: '1px solid rgba(255,255,255,.18)' }}>Phone</a>
+            <a href={APK} download data-name="download-android" className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl font-semibold" style={{ background: '#fff', color: '#0f172a' }}>
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden><path d="M5.5 7.5h9v7.2c0 .6-.4 1-1 1h-.8v2.3a1 1 0 1 1-2 0v-2.3H9.3v2.3a1 1 0 1 1-2 0v-2.3h-.8c-.6 0-1-.4-1-1V7.5Zm-2 0a1 1 0 0 1 1 1v4a1 1 0 1 1-2 0v-4a1 1 0 0 1 1-1Zm13 0a1 1 0 0 1 1 1v4a1 1 0 1 1-2 0v-4a1 1 0 0 1 1-1ZM13 2.2l1-1.4M7 2.2 6 .8M5.6 6.7C5.9 4.6 7.8 3 10 3s4.1 1.6 4.4 3.7H5.6Zm2.6-1.8a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Zm3.6 0a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2Z" /></svg> Android
+            </a>
           </div>
         </section>
 
@@ -114,6 +117,8 @@ export default function DownloadPage() {
           <p>Run <b>TradePilot-Setup.exe</b>: it installs for your Windows user in a few seconds (no admin rights) and opens the app, with a desktop and Start menu shortcut.</p>
           <p>Windows SmartScreen may say it doesn&apos;t recognise the app while our installer isn&apos;t code-signed yet: choose <b>More info → Run anyway</b>.</p>
           <p>Uninstall it any time from Settings → Apps.</p>
+          <h3 className="text-base font-semibold text-slate-200 pt-4">Android</h3>
+          <p>Open <b>TradePilot.apk</b> on your phone and allow installing from your browser when Android asks (it isn&apos;t on Google Play yet). It connects to TradePilot online: sign in with your email and password.</p>
           <h3 className="text-base font-semibold text-slate-200 pt-4">Linux</h3>
           <p><b>AppImage</b> (any distribution): make it runnable — right-click → Properties → Allow executing as program, or <code>chmod +x TradePilot.AppImage</code> — then open it. It updates itself. Some distributions need <code>libfuse2</code> first (<code>sudo apt install libfuse2</code>).</p>
           <p><b>.deb</b> (Ubuntu, Debian, Mint): <code>sudo apt install ./tradepilot.deb</code>, then open TradePilot from your apps.</p>
