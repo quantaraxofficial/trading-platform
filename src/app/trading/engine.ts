@@ -50,6 +50,10 @@ export interface Trade {
   runUp: number; drawdown: number;
 }
 export interface Execution { id: string; symbol: string; side: Side; qty: number; price: number; time: number; orderId: string }
+export interface ReplayResults {
+  trades: number; wins: number; losses: number; net: number; grossWin: number; grossLoss: number;
+  best: number; worst: number; maxDrawdown: number; startBalance: number; endBalance: number; symbols: string[];
+}
 export interface Account {
   id: string; name: string; currency: "USD"; initialBalance: number; balance: number;
   leverage: Record<AssetClass, number>; createdAt: number;
@@ -338,7 +342,29 @@ export class PaperTradingEngine {
     // (connected: a replay's account is the simulator's own — Buy / Sell work at once, with no
     // "Trade with your broker" prompt, which left a backtest session's orders unplaced)
     this.state = { ...live, connected: true, accounts: [acc], activeAccountId: acc.id, books: { [acc.id]: seed ? { ...createBook(), ...structuredClone(seed.book) } : createBook() }, quotes: {} };
+    // (the trades already closed when it starts — a resumed session's — aren't this replay's results)
+    this.replayStart = { closed: new Set(this.state.books[acc.id].trades.filter(t => t.exitTime !== undefined).map(t => t.id)), balance: acc.balance };
     this.listeners.forEach(l => l());
+  }
+  private replayStart: { closed: Set<string>; balance: number } | null = null;
+
+  // The replay's results as it ends (components/ReplayResultsCard): the trades closed during it
+  private replayResults(): ReplayResults | null {
+    const st = this.replayStart;
+    const acc = this.state.accounts.find(a => a.id === this.state.activeAccountId);
+    if (!st || !acc) return null;
+    const trades = this.state.books[acc.id].trades.filter(t => t.exitTime !== undefined && !st.closed.has(t.id)).sort((a, b) => (a.exitTime ?? 0) - (b.exitTime ?? 0));
+    if (!trades.length) return null;
+    const pnls = trades.map(t => t.pnl ?? 0);
+    const wins = pnls.filter(p => p > 0), losses = pnls.filter(p => p < 0);
+    let eq = st.balance, peak = eq, maxDD = 0;
+    for (const p of pnls) { eq += p; peak = Math.max(peak, eq); maxDD = Math.max(maxDD, peak - eq); }
+    return {
+      trades: trades.length, wins: wins.length, losses: losses.length, net: pnls.reduce((a, b) => a + b, 0),
+      grossWin: wins.reduce((a, b) => a + b, 0), grossLoss: -losses.reduce((a, b) => a + b, 0),
+      best: Math.max(...pnls), worst: Math.min(...pnls), maxDrawdown: maxDD,
+      startBalance: st.balance, endBalance: acc.balance, symbols: Array.from(new Set(trades.map(t => t.symbol))),
+    };
   }
 
   // Backtest sessions (analytics/sessions.ts): the account the next replay starts with (a saved
@@ -354,6 +380,9 @@ export class PaperTradingEngine {
 
   endReplaySession() {
     if (!this.live) return;
+    const results = this.replayResults();
+    this.replayStart = null;
+    if (results && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("tv:replay-results", { detail: results }));
     this.state = this.live;
     this.live = null;
     this.clock = null;

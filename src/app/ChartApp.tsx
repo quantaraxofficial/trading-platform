@@ -46,6 +46,7 @@ import { resolveScriptCode } from "./lib/scriptTemplates";
 import MobileMenuDrawer, { MobilePanel, MobilePanelSheet } from "./components/MobileMenuDrawer";
 import KeyboardShortcutsDialog from "./components/KeyboardShortcutsDialog";
 import ExitHitFx from "./trading/ExitHitFx";
+import ReplayResultsCard from "./trading/ReplayResultsCard";
 import ReplayLeaveDialog from "./components/ReplayLeaveDialog";
 import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
@@ -1710,6 +1711,7 @@ function AppLayout() {
       <TradingDialogs />
       <TradingNotifications />
       <ExitHitFx />
+      <ReplayResultsCard />
       <AlertToasts theme={theme} />
       <NewsGuardDialog />
       {extras && <PropGuardTracker />}
