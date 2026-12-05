@@ -13,10 +13,16 @@ export const metadata: Metadata = {
 };
 
 const INSTALLER = '/desktop/TradePilot-Setup.exe';
+const APPIMAGE = '/desktop/TradePilot.AppImage';
+const DEB = '/desktop/tradepilot.deb';
 const grad = { background: 'linear-gradient(to right, #a78bfa, #818cf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' } as const;
 
 const WinIcon = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden><path d="M1 3.2 8.2 2.2v7.1H1V3.2Zm8.1-1.1L19 .7v8.6H9.1V2.1ZM1 10.4h7.2v7.1L1 16.5v-6.1Zm8.1 0H19V19l-9.9-1.4v-7.2Z" /></svg>
+);
+
+const LinuxIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden><path d="M10 1.5c-2 0-3.2 1.7-3.2 4 0 1.3.3 2.1-.4 3.3-.9 1.4-2.6 3.5-2.6 5.9 0 .7.2 1.2.5 1.6-.7.4-1.3.9-1.1 1.6.3.9 2 .6 3.4 1 1.1.3 1.8.6 2.4.1.4.2.7.2 1 .2s.6 0 1-.2c.6.5 1.3.2 2.4-.1 1.4-.4 3.1-.1 3.4-1 .2-.7-.4-1.2-1.1-1.6.3-.4.5-.9.5-1.6 0-2.4-1.7-4.5-2.6-5.9-.7-1.2-.4-2-.4-3.3 0-2.3-1.2-4-3.2-4Zm-1.3 3.3c.4 0 .7.5.7 1.1s-.3 1-.7 1-.7-.4-.7-1 .3-1.1.7-1.1Zm2.6 0c.4 0 .7.5.7 1.1s-.3 1-.7 1-.7-.4-.7-1 .3-1.1.7-1.1ZM10 7.6c.8 0 1.8.5 1.8.9 0 .3-1 1-1.8 1s-1.8-.7-1.8-1c0-.4 1-.9 1.8-.9Z" /></svg>
 );
 
 const FEATURES: { title: string; body: string; art: React.ReactNode }[] = [
@@ -73,9 +79,12 @@ export default function DownloadPage() {
           <a href={INSTALLER} download data-name="download-windows" className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl font-semibold text-white" style={{ background: 'linear-gradient(to right, #7c3aed, #6366f1)', boxShadow: '0 10px 30px rgba(99,102,241,.35)' }}>
             <WinIcon /> Download for Windows
           </a>
+          <a href={APPIMAGE} download data-name="download-linux" className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl font-semibold" style={{ background: '#fff', color: '#0f172a' }}>
+            <LinuxIcon /> Download for Linux
+          </a>
           <a href="/chart" className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-slate-200" style={{ border: '1px solid rgba(255,255,255,.18)' }}>Launch in browser</a>
         </div>
-        <p className="mt-4 text-sm text-slate-400">Windows 10 or 11, 64-bit · about 120 MB · macOS and Linux coming later</p>
+        <p className="mt-4 text-sm text-slate-400">Windows 10 or 11, 64-bit · Linux 64-bit (AppImage, or <a href={DEB} download className="underline hover:text-white">.deb for Ubuntu / Debian</a>) · macOS coming later</p>
       </header>
 
       <main className="relative mx-auto max-w-5xl px-6 pb-20 space-y-6" style={{ zIndex: 10 }}>
@@ -94,6 +103,7 @@ export default function DownloadPage() {
           <p className="mt-3 text-slate-300 max-w-xl mx-auto">Your layouts, watchlists, drawings and settings follow your account: the desktop app, the site and your phone show the same charts.</p>
           <div className="mt-8 flex flex-wrap gap-3 justify-center">
             <a href={INSTALLER} download className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl font-semibold" style={{ background: '#fff', color: '#0f172a' }}><WinIcon /> Windows</a>
+            <a href={APPIMAGE} download className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl font-semibold" style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Linux</a>
             <a href="/chart" className="inline-flex items-center px-6 py-3 rounded-xl font-semibold text-slate-200" style={{ border: '1px solid rgba(255,255,255,.18)' }}>Browser</a>
             <a href="/m" className="inline-flex items-center px-6 py-3 rounded-xl font-semibold text-slate-200" style={{ border: '1px solid rgba(255,255,255,.18)' }}>Phone</a>
           </div>
@@ -104,6 +114,9 @@ export default function DownloadPage() {
           <p>Run <b>TradePilot-Setup.exe</b>: it installs for your Windows user in a few seconds (no admin rights) and opens the app, with a desktop and Start menu shortcut.</p>
           <p>Windows SmartScreen may say it doesn&apos;t recognise the app while our installer isn&apos;t code-signed yet: choose <b>More info → Run anyway</b>.</p>
           <p>Uninstall it any time from Settings → Apps.</p>
+          <h3 className="text-base font-semibold text-slate-200 pt-4">Linux</h3>
+          <p><b>AppImage</b> (any distribution): make it runnable — right-click → Properties → Allow executing as program, or <code>chmod +x TradePilot.AppImage</code> — then open it. It updates itself. Some distributions need <code>libfuse2</code> first (<code>sudo apt install libfuse2</code>).</p>
+          <p><b>.deb</b> (Ubuntu, Debian, Mint): <code>sudo apt install ./tradepilot.deb</code>, then open TradePilot from your apps.</p>
         </section>
       </main>
       <SiteFooter />

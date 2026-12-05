@@ -2,7 +2,7 @@
   "name": "tradepilot-desktop",
   "productName": "TradePilot",
   "version": "1.0.0",
-  "description": "TradePilot for Windows: the TradePilot site in its own app window, with chart tabs, multiple windows and desktop settings",
+  "description": "TradePilot Desktop: the TradePilot site in its own app window, with chart tabs, multiple windows and desktop settings",
   "main": "src/main.js",
   "author": "TradePilot",
   "license": "UNLICENSED",
@@ -11,7 +11,8 @@
     "start": "electron .",
     "icon": "node scripts/make-icon.cjs",
     "dist": "electron-builder --win nsis --x64",
-    "dist:dir": "electron-builder --win dir --x64"
+    "dist:dir": "electron-builder --win dir --x64",
+    "dist:linux": "electron-builder --linux AppImage deb --x64"
   },
   "dependencies": {
     "electron-updater": "^6.6.2"
@@ -24,12 +25,32 @@
     "appId": "io.tradepilot.desktop",
     "productName": "TradePilot",
     "copyright": "© 2026 TradePilot",
-    "directories": { "output": "dist", "buildResources": "build" },
-    "files": ["src/**/*", "package.json"],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
     "asar": true,
-    "protocols": [{ "name": "TradePilot", "schemes": ["tradepilot"] }],
+    "protocols": [
+      {
+        "name": "TradePilot",
+        "schemes": [
+          "tradepilot"
+        ]
+      }
+    ],
     "win": {
-      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "build/icon.png",
       "artifactName": "TradePilot-Setup-${version}.${ext}"
     },
@@ -42,6 +63,32 @@
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true
     },
-    "publish": [{ "provider": "generic", "url": "https://34-93-138-162.sslip.io/desktop/" }]
-  }
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://34-93-138-162.sslip.io/desktop/"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Finance",
+      "synopsis": "Trading charts, replay and paper trading",
+      "maintainer": "TradePilot",
+      "artifactName": "TradePilot-${version}.${ext}",
+      "executableName": "tradepilot",
+      "desktop": {
+        "entry": {
+          "StartupWMClass": "TradePilot"
+        }
+      }
+    },
+    "deb": {
+      "packageName": "tradepilot"
+    }
+  },
+  "homepage": "https://34-93-138-162.sslip.io/download"
 }
