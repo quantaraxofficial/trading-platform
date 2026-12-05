@@ -156,6 +156,21 @@ export default function PineMonaco({ value, language = "pine", onChange, onCurso
     const editor = editorRef.current, monaco = monacoRef.current;
     const model = editor?.getModel();
     if (!editor || !monaco || !model) return;
+    // Out of JavaScript / TypeScript: the TypeScript checker's marks on the code it last saw go (one
+    // that finishes after the switch would otherwise flag a Pine script as JavaScript)
+    if (language !== "javascript") {
+      const clear = () => { for (const owner of ["typescript", "javascript"]) monaco.editor.setModelMarkers(model, owner, []); };
+      clear();
+      // (and the problems panel a failed JavaScript run opened, still showing its message)
+      if (!errors.length) editor.trigger("language", "closeMarkersNavigation", null);
+      const t = setTimeout(clear, 1500);
+      return () => clearTimeout(t);
+    }
+  }, [errors, value, language]);
+  useEffect(() => {
+    const editor = editorRef.current, monaco = monacoRef.current;
+    const model = editor?.getModel();
+    if (!editor || !monaco || !model) return;
     monaco.editor.setModelMarkers(model, "pine", errors.map(e => {
       const line = Math.min(Math.max(1, e.line), model.getLineCount());
       const first = model.getLineFirstNonWhitespaceColumn(line) || 1;
