@@ -4110,13 +4110,13 @@ function qualifyNames(stmts: Stmt[], own: { prefix: string; funcs: Set<string>; 
 function parseProgram(code: string, libs: Record<string, string> = PINE_LIBRARIES, depth = 0, cache: Map<string, ParsedLib> = new Map()): { stmts: Stmt[]; meta: PineRunResult["meta"]; libs: ParsedLib[]; imports?: Map<string, ParsedLib> } {
   const meta: PineRunResult["meta"] = { title: "Untitled script", isStrategy: false, overlay: true, initialCapital: 100000 };
   if (depth === 0) nodeIdSeq = 0;
-  // Two scripts in one (a script pasted under the editor's starter one): a second //@version line —
-  // said plainly, as the first one's version would otherwise be used for both
+  // Two scripts in one (a script pasted under the editor's starter one): a second declaration
+  // statement, as TradingView says it (CE10243). A repeated //@version line alone runs there, so here too.
   if (depth === 0) {
-    const vers = Array.from(code.replace(/\r\n?/g, "\n").split("\n").entries()).filter(([, l]) => /^\s*\/\/\s*@version\s*=/.test(l));
-    if (vers.length > 1) {
-      const e = new PineError(`This editor holds two scripts: a second //@version is on line ${vers[1][0] + 1}. Select all (Ctrl + A), delete, and paste the script alone so its //@version is on line 1.`, "CE10050");
-      e.line = vers[1][0] + 1;
+    const decls = Array.from(code.replace(/\r\n?/g, "\n").split("\n").entries()).filter(([, l]) => /^(indicator|strategy|library|study)\s*\(/.test(l));
+    if (decls.length > 1) {
+      const e = new PineError(`Scripts must contain one declaration statement: "indicator()", "strategy()" or "library()". Your script has ${decls.length} (the second on line ${decls[1][0] + 1}): two scripts pasted together? Select all (Ctrl + A), delete, and paste the script alone.`, "CE10243");
+      e.line = decls[1][0] + 1;
       throw e;
     }
   }
