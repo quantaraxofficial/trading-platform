@@ -11,6 +11,12 @@
 		root * /srv
 		file_server
 	}
+	# The desktop app's installer and its auto-update files (latest.yml, blockmap)
+	handle /desktop/* {
+		root * /srv
+		header /desktop/latest.yml Cache-Control "no-cache"
+		file_server
+	}
 	@backend path /api/users/* /ws/* /admin /admin/*
 	handle @backend {
 		reverse_proxy backend:8000

@@ -23,6 +23,7 @@ services:
       - /srv/caddy/config:/config
       - /srv/static:/srv/static:ro
       - /srv/media:/srv/media:ro
+      - /srv/desktop:/srv/desktop:ro
     depends_on: [backend]
 
   backend:

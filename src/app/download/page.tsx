@@ -1,0 +1,112 @@
+import { Metadata } from 'next';
+import SiteNav from '../components/external/SiteNav';
+import SiteFooter from '../components/external/SiteFooter';
+
+// TradePilot Desktop: where people get the Windows app (laid out like TradingView's /desktop/ page:
+// hero with the downloads, then what the app adds, then "on any device"). The installer and its
+// auto-update files are served from /desktop/ (deploy/data/caddy/Caddyfile, files in /srv/desktop).
+
+export const metadata: Metadata = {
+  title: 'TradePilot Desktop',
+  description: 'TradePilot for Windows: chart tabs in the title bar, several windows across your monitors, your workspace restored as you left it, and automatic updates.',
+  alternates: { canonical: '/download' },
+};
+
+const INSTALLER = '/desktop/TradePilot-Setup.exe';
+const grad = { background: 'linear-gradient(to right, #a78bfa, #818cf8)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' } as const;
+
+const WinIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden><path d="M1 3.2 8.2 2.2v7.1H1V3.2Zm8.1-1.1L19 .7v8.6H9.1V2.1ZM1 10.4h7.2v7.1L1 16.5v-6.1Zm8.1 0H19V19l-9.9-1.4v-7.2Z" /></svg>
+);
+
+const FEATURES: { title: string; body: string; art: React.ReactNode }[] = [
+  {
+    title: 'Chart tabs in the title bar',
+    body: 'Every chart is a tab showing its symbol, price and change. Drag tabs to reorder them, Ctrl+1…9 to jump, Ctrl+T for a new one, Ctrl+Shift+T to bring back the one you just closed.',
+    art: (
+      <div className="flex gap-1.5 p-2 rounded-lg" style={{ background: '#131722', border: '1px solid #2a2e39' }}>
+        {[['XAU/USD', '+0.42%', '#089981'], ['EUR/USD', '−0.18%', '#f23645'], ['BTCUSDT', '+1.95%', '#089981']].map(([s, c, col], i) => (
+          <div key={s} className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs" style={{ background: i === 0 ? '#2a2e39' : 'transparent', color: '#d1d4dc' }}>
+            <b>{s}</b><span style={{ color: col }}>{c}</span>
+          </div>
+        ))}
+        <div className="px-2 py-1.5 text-xs" style={{ color: '#787b86' }}>+</div>
+      </div>
+    ),
+  },
+  {
+    title: 'Native multi-monitor workspaces',
+    body: 'Open as many windows as you have screens, move a tab into its own window, and spread your charts across monitors without browser limits.',
+    art: (
+      <div className="flex gap-3 items-end">
+        {[1, 2].map(n => (
+          <div key={n} className="rounded-md" style={{ width: 130, height: 84, background: '#131722', border: '1px solid #2a2e39', padding: 8 }}>
+            <svg viewBox="0 0 110 60" width="100%" height="100%"><polyline fill="none" stroke={n === 1 ? '#089981' : '#818cf8'} strokeWidth="2" points={n === 1 ? '0,50 15,42 30,46 45,30 60,34 75,18 90,22 110,8' : '0,20 15,28 30,22 45,38 60,30 75,44 90,36 110,48'} /></svg>
+          </div>
+        ))}
+      </div>
+    ),
+  },
+  {
+    title: 'Your workspace, restored',
+    body: 'Tabs and windows come back exactly where they were, at the same size and place. Start with Windows if you like, and open tradepilot:// links straight in the app.',
+    art: <div className="text-5xl" aria-hidden>↺</div>,
+  },
+  {
+    title: 'Light on your PC, always up to date',
+    body: 'Charts in background tabs are throttled so many charts stay light. New versions download and install themselves; the voice assistant, alerts and notifications work as on the site.',
+    art: <div className="text-5xl" aria-hidden>⚡</div>,
+  },
+];
+
+export default function DownloadPage() {
+  return (
+    <div data-site-page className="min-h-screen relative text-white" style={{ backgroundColor: '#0f172a', overflow: 'clip', fontFamily: 'Inter, sans-serif' }}>
+      <div style={{ position: 'absolute', top: '-10%', left: '-10%', width: '40%', height: '40%', backgroundColor: 'rgba(139, 92, 246, 0.3)', filter: 'blur(120px)', borderRadius: '50%', pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', top: '30%', right: '-10%', width: '40%', height: '40%', backgroundColor: 'rgba(99, 102, 241, 0.22)', filter: 'blur(120px)', borderRadius: '50%', pointerEvents: 'none' }} />
+      <SiteNav />
+
+      <header className="relative mx-auto max-w-4xl px-6 pt-20 pb-16 text-center" style={{ zIndex: 10 }}>
+        <h1 className="text-5xl sm:text-6xl font-extrabold tracking-tight">TradePilot <span style={grad}>Desktop</span></h1>
+        <p className="mt-5 text-lg text-slate-300 max-w-2xl mx-auto">Everything you use on the site, in its own fast app: chart tabs, several windows across your monitors, and your workspace just as you left it.</p>
+        <div className="mt-10 flex flex-wrap gap-3 justify-center">
+          <a href={INSTALLER} download data-name="download-windows" className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl font-semibold text-white" style={{ background: 'linear-gradient(to right, #7c3aed, #6366f1)', boxShadow: '0 10px 30px rgba(99,102,241,.35)' }}>
+            <WinIcon /> Download for Windows
+          </a>
+          <a href="/chart" className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-slate-200" style={{ border: '1px solid rgba(255,255,255,.18)' }}>Launch in browser</a>
+        </div>
+        <p className="mt-4 text-sm text-slate-400">Windows 10 or 11, 64-bit · about 120 MB · macOS and Linux coming later</p>
+      </header>
+
+      <main className="relative mx-auto max-w-5xl px-6 pb-20 space-y-6" style={{ zIndex: 10 }}>
+        {FEATURES.map((f, i) => (
+          <section key={f.title} className={`flex flex-col ${i % 2 ? 'md:flex-row-reverse' : 'md:flex-row'} items-center gap-8 p-8 rounded-2xl`} style={{ background: 'rgba(30,41,59,.55)', border: '1px solid rgba(255,255,255,.07)' }}>
+            <div className="flex-1">
+              <h2 className="text-2xl font-bold">{f.title}</h2>
+              <p className="mt-3 text-slate-300 leading-relaxed">{f.body}</p>
+            </div>
+            <div className="flex-1 flex justify-center">{f.art}</div>
+          </section>
+        ))}
+
+        <section className="text-center pt-10">
+          <h2 className="text-3xl font-bold">On <span style={grad}>any device</span></h2>
+          <p className="mt-3 text-slate-300 max-w-xl mx-auto">Your layouts, watchlists, drawings and settings follow your account: the desktop app, the site and your phone show the same charts.</p>
+          <div className="mt-8 flex flex-wrap gap-3 justify-center">
+            <a href={INSTALLER} download className="inline-flex items-center gap-2.5 px-6 py-3 rounded-xl font-semibold" style={{ background: '#fff', color: '#0f172a' }}><WinIcon /> Windows</a>
+            <a href="/chart" className="inline-flex items-center px-6 py-3 rounded-xl font-semibold text-slate-200" style={{ border: '1px solid rgba(255,255,255,.18)' }}>Browser</a>
+            <a href="/m" className="inline-flex items-center px-6 py-3 rounded-xl font-semibold text-slate-200" style={{ border: '1px solid rgba(255,255,255,.18)' }}>Phone</a>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-2xl pt-12 text-sm text-slate-400 space-y-2">
+          <h3 className="text-base font-semibold text-slate-200">Installing</h3>
+          <p>Run <b>TradePilot-Setup.exe</b>: it installs for your Windows user in a few seconds (no admin rights) and opens the app, with a desktop and Start menu shortcut.</p>
+          <p>Windows SmartScreen may say it doesn&apos;t recognise the app while our installer isn&apos;t code-signed yet: choose <b>More info → Run anyway</b>.</p>
+          <p>Uninstall it any time from Settings → Apps.</p>
+        </section>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
