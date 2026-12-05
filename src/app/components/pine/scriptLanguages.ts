@@ -24,7 +24,7 @@ declare function plotshape(cond: boolean[] | Series, title?: string, opts?: { lo
 declare function log(...values: any[]): void;
 declare function nz(s: Series, replacement?: number): Series;
 declare const na: number;
-declare const color: { [name: string]: string } & { rgb(r: number, g: number, b: number, transp?: number): string; new(c: string, transp: number): string };
+declare const color: { red: string; green: string; blue: string; orange: string; purple: string; yellow: string; lime: string; aqua: string; fuchsia: string; gray: string; white: string; black: string; teal: string; maroon: string; navy: string; olive: string; silver: string; rgb(r: number, g: number, b: number, transp?: number): string; "new"(c: string, transp?: number): string };
 declare const open: Series, high: Series, low: Series, close: Series, volume: Series, time: Series, hl2: Series, hlc3: Series, ohlc4: Series, bar_index: number[];
 declare const symbol: string, timeframe: string;
 `;
