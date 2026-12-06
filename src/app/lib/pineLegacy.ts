@@ -13,7 +13,7 @@ const MATH = ["abs", "max", "min", "round", "floor", "ceil", "sqrt", "pow", "log
 const RENAME: Record<string, string> = {
   study: "indicator", security: "request.security", tostring: "str.tostring", tonumber: "str.tonumber",
   iff: "__iff", nz: "nz", na: "na", fixnan: "fixnan", "heikinashi": "ticker.heikinashi", tickerid: "ticker.new",
-  financial: "request.financial", quandl: "request.quandl", splits: "request.splits", dividends: "request.dividends", earnings: "request.earnings",
+  offset: "__offset", financial: "request.financial", quandl: "request.quandl", splits: "request.splits", dividends: "request.dividends", earnings: "request.earnings",
 };
 for (const n of TA) RENAME[n] = `ta.${n}`;
 for (const n of MATH) RENAME[n] = `math.${n}`;
@@ -32,6 +32,8 @@ const VARS: Record<string, string> = {
   isdwm: "timeframe.isdwm", isseconds: "timeframe.isseconds", isminutes: "timeframe.isminutes", n: "bar_index",
   circles: "plot.style_circles", histogram: "plot.style_histogram", columns: "plot.style_columns", cross: "plot.style_cross",
   area: "plot.style_area", linebr: "plot.style_linebr", stepline: "plot.style_stepline", areabr: "plot.style_areabr",
+  sunday: "dayofweek.sunday", monday: "dayofweek.monday", tuesday: "dayofweek.tuesday", wednesday: "dayofweek.wednesday",
+  thursday: "dayofweek.thursday", friday: "dayofweek.friday", saturday: "dayofweek.saturday",
   dashed: "hline.style_dashed", dotted: "hline.style_dotted", solid: "hline.style_solid",
   tr: "ta.tr", vwap: "ta.vwap", obv: "ta.obv", accdist: "ta.accdist", iii: "ta.iii", nvi: "ta.nvi", pvi: "ta.pvi", pvt: "ta.pvt", wad: "ta.wad", wvad: "ta.wvad" };
 const LEGACY_RE = new RegExp(`(?<![.\\w])(${Object.keys(VARS).filter(k => !/^(tr|vwap|obv|accdist|iii|nvi|pvi|pvt|wad|wvad)$/.test(k)).join("|")})\\b(?!\\s*[(.])`, "g");
@@ -66,13 +68,15 @@ export function modernizePine(code: string): string {
   for (const m of Array.from(code.matchAll(/^\s*[A-Za-z_]\w*\s*\(([^)]*)\)\s*=>/gm))) for (const p of m[1].split(",")) { const q = p.trim().split(/\s+/).pop(); if (q) ownVars.add(q.replace(/=.*/, "")); }
   const v3 = v === null || v <= 3;
   // `switch = input(true, …)`: before v4 `switch` was free for a variable's name; it's a keyword now
-  if (v3 && /^\s*switch\s*=(?![=>])/m.test(code)) code = code.replace(/\bswitch\b/g, "switch_");
+  if (/^\s*switch\s*=(?![=>])/m.test(code)) code = code.replace(/\bswitch\b/g, "switch_");
   const lines = code.replace(/\r\n?/g, "\n").split("\n").map(line => {
     if (/^\s*\/\/\s*@version/.test(line)) return "//@version=5";
     // input(x, type=source …) (v3's bare type names, v4's input.xxx ones) → input.source(x, …), as
     // TradingView's converter writes it (on the whole line: the call's arguments hold strings)
     if (!/^\s*\/\//.test(line)) line = line.replace(/(?<![.\w"'])input\s*\(((?:[^()"']|"[^"]*"|'[^']*'|\([^()]*\))*)\)/g, (all, args: string) => {
-      const m = /(^|,)\s*type\s*=\s*(?:input\.)?(integer|int|float|bool|string|symbol|resolution|session|source|color|time|price)\s*(?=,|$)/.exec(args);
+      const m = /(^|,)\s*type\s*=\s*(?:input\.)?(integer|int|float|bool|string|symbol|resolution|session|source|color|time|price)\s*(?=,|$)/.exec(args)
+        // v1-v3: the type as a bare argument after the default and title (input(20, "Length", integer))
+        || (v3 ? /(,)\s*(integer|float|bool|string|symbol|resolution|session|source)\s*(?=,|$)/.exec(args) : null);
       if (!m) return all;
       const rest = (args.slice(0, m.index) + args.slice(m.index + m[0].length)).replace(/^\s*,\s*/, "").replace(/,\s*$/, "");
       return `${INPUT_TYPES[m[2]]}(${rest})`;
@@ -99,6 +103,8 @@ export function modernizePine(code: string): string {
   });
   // iff(cond, a, b): v5 dropped it — a ternary helper defined once at the top
   let out = lines.join("\n");
+  // offset(x, n) (v1-v3): x n bars back
+  if (/__offset\s*\(/.test(out)) out = out.replace(/^(\/\/@version=5\n)?/, m => `${m}__offset(s, n) => s[n]\n`);
   if (/__iff\s*\(/.test(out)) out = out.replace(/^(\/\/@version=5\n)?/, m => `${m}__iff(c, a, b) => c ? a : b\n`);
   return out;
 }

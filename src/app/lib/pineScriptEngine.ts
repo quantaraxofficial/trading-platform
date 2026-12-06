@@ -911,6 +911,8 @@ function mergeContinuationLines(rawLines: string[]): { text: string; indentRaw: 
       if (c === "<" && /\b(array|matrix|map)\s+$/.test(code)) code = code.trimEnd();
       // `buy_line. set_x2(…)`, `lines.    push(…)`: a space after a name's dot is allowed
       if ((c === " " || c === "\t") && /[A-Za-z_]\w*\.$/.test(code) && !/\b\d+\.$/.test(code) && /^[ \t]*[A-Za-z_]/.test(line.slice(i))) continue;
+      // `map   .new<int, float>()`: spaces before the dot too
+      if ((c === " " || c === "\t") && /[A-Za-z_]\w*$/.test(code) && !/\b(and|or|not)$/.test(code) && /^[ \t]*\.[A-Za-z_]/.test(line.slice(i))) continue;
       if (c === "(" || c === "[") depth++;
       else if (c === ")" || c === "]") depth--;
       code += c;
@@ -970,7 +972,8 @@ function matchFuncDecl(text: string): { name: string; paramsText: string; rest: 
 
 function parseParams(paramsText: string, nextId: () => number): FuncParam[] {
   // (the comma inside a `map<string, float>` type isn't a parameter break)
-  const trimmed = paramsText.trim().replace(/\b(map|array|matrix)\s*<([^<>]*(?:<[^<>]*>[^<>]*)*)>/g, (_m, k, inner) => `${k}<${inner.replace(/\s*,\s*/g, "\u0001")}>`);
+  // (`array<ZZ>arrZZ`: no space between the type and the name)
+  const trimmed = paramsText.trim().replace(/<\s+/g, "<").replace(/\s+>/g, ">").replace(/>(?=[A-Za-z_])/g, "> ").replace(/\b(map|array|matrix)\s*<([^<>]*(?:<[^<>]*>[^<>]*)*)>/g, (_m, k, inner) => `${k}<${inner.replace(/\s*,\s*/g, "\u0001")}>`);
   if (!trimmed) return [];
   return splitTopLevel(trimmed).map((c0) => {
     const chunk = c0.replace(/\u0001/g, ",");
@@ -1037,7 +1040,11 @@ function splitForHeader(text: string): { varName: string; fromText: string; toTe
 function startsBlock(text: string): boolean {
   return /^if\b/.test(text) || /^else\b/.test(text) || /^while\b/.test(text) || splitForHeader(text) !== null || matchFuncDecl(text) !== null
     || switchHead(text) !== null || ifValueHead(text) !== null || armSplit(text) !== null
-    || /^(export\s+)?(type|method|enum)\s/.test(text) || /^for\s.*\sin\s/.test(text);
+    || /^(export\s+)?(type|method|enum)\s+[A-Za-z_]/.test(text) || /^for\s.*\sin\s/.test(text)
+    // `r = for i = 0 to n`: a loop used as a value
+    || (/^[\w\s.<>\[\],]+?(?::=|=)\s*for\s/.test(text) && splitForHeader(text.replace(/^[\w\s.<>\[\],]+?(?::=|=)\s*(?=for\s)/, "")) !== null)
+    // `x = 0.0, for i = 0 to n` / `int d = na, d := switch`: statements on one line, the last opening a block
+    || (/^[A-Za-z_]/.test(text) && text.includes(",") && (() => { const p = commaParts(text); return p.length > 1 && ASSIGN_START.test(p[0]) && /^(for|while|if|switch)\b|(?::=|=)\s*(switch|if|for)\b/.test(p[p.length - 1]) && startsBlock(p[p.length - 1]); })());
 }
 
 // `switch x`, `y = switch x`, `var float y = switch`: the text before `switch`, and its subject
@@ -1099,7 +1106,8 @@ function mergeIndentContinuations(lines: Line[]): Line[] {
     // that start with, or follow a line ending in, an operator are part of the condition
     // (any line, a switch arm's `false => a` / `  and b` too, goes on into deeper lines that start
     // with a binary operator: no statement starts with one)
-    const OP_START = /^(and|or|\?|:|[+*\/%]|==|!=|<=|>=|<|>)(\s|$|\()/;
+    // (and a line starting with a comma: `'Forex' => a := 1, b := 2` / `   , c := 3`)
+    const OP_START = /^,|^(and|or|\?|:|[+*\/%]|==|!=|<=|>=|<|>)(\s|$|\()/;
     const isCond = /^(if|while|else\s+if)\b/.test(cur.text);
     if (isCond || (startsBlock(cur.text) && j < lines.length && lines[j].indent > cur.indent && OP_START.test(lines[j].text))) {
       const OP_END = /(\band|\bor|\bnot|[-+*\/%?:,=<>(])\s*$/;
@@ -1146,25 +1154,39 @@ function mergeIndentContinuations(lines: Line[]): Line[] {
 // `a := 1, b := 2` (and a switch arm's `"x" => a := 1, b := 2`): Pine's several statements on one
 // line, separated by commas: one line each (an arm's become its block)
 const ASSIGN_START = /^(?:var(?:ip)?\s+)?(?:[a-zA-Z_][\w.<>\[\]]*\s+)?[a-zA-Z_][\w.]*\s*(?::=|\+=|-=|\*=|\/=|=(?![=>]))/;
+// Splits on commas outside (), [] and strings only (`a > 1, b = 2` inside a call isn't two statements)
+function commaParts(body: string): string[] {
+  const parts: string[] = [];
+  let depth = 0, angle = 0, inStr: string | null = null, start = 0;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (inStr) { if (c === "\\") { i++; continue; } if (c === inStr) inStr = null; continue; }
+    if (c === '"' || c === "'") inStr = c;
+    else if (c === "(" || c === "[") depth++;
+    else if (c === ")" || c === "]") depth--;
+    // a type's angle brackets (`map.new<string, float>()`, `map<int, box>`), not a comparison
+    else if (c === "<" && /\b(new|array|matrix|map)\s*$/.test(body.slice(0, i))) { angle++; depth++; }
+    else if (c === ">" && angle > 0) { angle--; depth--; }
+    else if (c === "," && depth === 0) { parts.push(body.slice(start, i).trim()); start = i + 1; }
+  }
+  parts.push(body.slice(start).trim());
+  return parts;
+}
+
 function splitCommaStatements(lines: Line[]): Line[] {
   const out: Line[] = [];
   for (const ln of lines) {
+    // `f(a) => if cond` with the if's body on the next lines: the function's block
+    const fd = /^(method\s+)?/.exec(ln.text)![0], fdm = matchFuncDecl(ln.text.slice(fd.length));
+    if (fdm && /^(if|for|while|switch)\b/.test(fdm.rest)) {
+      out.push({ ...ln, text: ln.text.slice(0, ln.text.length - fdm.rest.length).trimEnd() }, { indent: ln.indent + 1, text: fdm.rest, lineNo: ln.lineNo });
+      continue;
+    }
     if (!ln.text.includes(",")) { out.push(ln); continue; }
     const arm = /^(if|for|while|else)\b/.test(ln.text) || matchFuncDecl(ln.text) ? null : armSplit(ln.text, true);
-    const body = arm ? arm.body : ln.text;
-    // (split on commas outside (), [] and strings only: `a > 1, b = 2` inside a call isn't two statements)
-    const parts: string[] = [];
-    { let depth = 0, inStr: string | null = null, start = 0;
-      for (let i = 0; i < body.length; i++) {
-        const c = body[i];
-        if (inStr) { if (c === "\\") { i++; continue; } if (c === inStr) inStr = null; continue; }
-        if (c === '"' || c === "'") inStr = c;
-        else if (c === "(" || c === "[") depth++;
-        else if (c === ")" || c === "]") depth--;
-        else if (c === "," && depth === 0) { parts.push(body.slice(start, i).trim()); start = i + 1; }
-      }
-      parts.push(body.slice(start).trim()); }
-    if (parts.length < 2 || !parts.every((p) => ASSIGN_START.test(p))) { out.push(ln); continue; }
+    const parts = commaParts(arm ? arm.body : ln.text);
+    // (the last one may be a value — a function's or an arm's result — or open a block: `x = 0.0, for i = …`)
+    if (parts.length < 2 || !parts.slice(0, -1).every((p) => ASSIGN_START.test(p))) { out.push(ln); continue; }
     if (arm) { out.push({ ...ln, text: arm.cond + " =>" }); for (const p of parts) out.push({ indent: ln.indent + 4, text: p, lineNo: ln.lineNo }); }
     else for (const p of parts) out.push({ indent: ln.indent, text: p, lineNo: ln.lineNo });
   }
@@ -1345,6 +1367,23 @@ function parseBlock(lines: Line[], start: number, indent: number, nextId: () => 
         // `x = switch …`: an ordinary assignment whose value is the switch
         stmts.push(assignOf(sw.prefix, swExpr, line, nextId));
       } else stmts.push({ type: "expr", expr: swExpr, line: line.lineNo });
+      continue;
+    }
+    // `x = for i = 0 to n` / its body: the loop's value is its body's last value on the last pass
+    // (read as: a hidden variable set by the body's last statement, then `x = hidden`)
+    const fv = line.text.match(/^((?:var(?:ip)?\s+)?(?:(?:series|simple|const)\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.<>\[\]]*\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.]*|\[[\w\s,]+\])\s*(?::=|=|\+=|-=|\*=|\/=)\s*)(for\b.*)$/);
+    if (fv && (splitForHeader(fv[2]) || /^for\s.*\sin\s/.test(fv[2]))) {
+      let j = i + 1;
+      while (j < lines.length && lines[j].indent > line.indent) j++;
+      const loop = parseBlock([{ ...line, text: fv[2] }, ...lines.slice(i + 1, j)], 0, line.indent, nextId).stmts[0] as any;
+      const tmp = `__forv${nextId()}`;
+      const set = (e: Expr): Stmt => { const s = parseSimpleStatement({ indent: line.indent, text: `${tmp} := na`, lineNo: line.lineNo }, nextId) as any; s.expr = e; return s; };
+      const body: Stmt[] = loop.body, last = body[body.length - 1] as any;
+      if (last?.type === "expr") body[body.length - 1] = set(last.expr);
+      else if (last?.type === "assign") body.push(set({ type: "ident", name: last.name } as any));
+      stmts.push(parseSimpleStatement({ indent: line.indent, text: `${tmp} = na`, lineNo: line.lineNo }, nextId), loop);
+      stmts.push(assignOf(fv[1], { type: "ident", name: tmp } as any, line, nextId));
+      i = j;
       continue;
     }
     // `x = if cond …`: the if's branches give the value; read as a switch without a subject
@@ -1933,6 +1972,12 @@ function execFunctionBody(stmts: Stmt[], ctx: Ctx): any {
 }
 
 const SIDE_EFFECT_CALLS = new Set(["plotarrow", "fill", "bgcolor", "barcolor", "alert", "alertcondition", "table.cell", "table.clear", "strategy.entry", "strategy.exit", "strategy.close", "strategy.close_all", "strategy.cancel", "strategy.cancel_all", "strategy.order"]);
+// The script's function by this name (a method named like a built-in — `method float(int id) => float(id)` —
+// is only a method: a plain float(…) is the built-in)
+function userFn(ctx: Ctx, name: string): FunctionDef | undefined {
+  const fn = ctx.functions[name];
+  return fn && fn.isMethod && (PINE_FUNCTIONS.has(name) || /^(float|int|bool|string|color)$/.test(name)) ? undefined : fn;
+}
 function isSideEffectCall(name: string): boolean {
   return SIDE_EFFECT_CALLS.has(name) || name.startsWith("log.") || name.startsWith("label.") || name.startsWith("line.") || name.startsWith("box.");
 }
@@ -2048,6 +2093,10 @@ function evalRequestSecurity(node: Extract<Expr, { type: "call" }>, ctx: Ctx): a
   try { tfv = evalNode(node.args[1], ctx); tf = String(tfv); } catch { return NaN; }
   // an na timeframe (a script switching one off): na, quietly
   if (typeof tfv === "number" && isNaN(tfv)) return NaN;
+  // A Heikin Ashi / Renko / Point & Figure ticker: those bars, built from this timeframe's own
+  let symCode = "";
+  try { const s = evalNode(node.args[0], ctx); if (typeof s === "string" && s.includes("#")) symCode = s.slice(s.indexOf("#") + 1); } catch { /* the chart's symbol */ }
+  if (symCode) return securityOnChartType(node, ctx, tf, symCode);
   // "" (or the chart's own timeframe): the chart's bars, so the expression's value on this bar
   if (tf === "" || tf === ctx.pineTf) return evalNode(node.args[2], ctx);
   let otherBars = ctx.mtfData[tf];
@@ -2072,6 +2121,105 @@ function evalRequestSecurity(node: Extract<Expr, { type: "call" }>, ctx: Ctx): a
   while (cs.cursor + 1 < otherBars.length && otherBars[cs.cursor + 1].time <= t) cs.cursor++;
   if (otherBars[cs.cursor].time > t) return NaN;
   return series[cs.cursor].value;
+}
+
+type OHLCBar = { time: number; open: number; high: number; low: number; close: number; volume?: number };
+
+// Wilder's ATR of a bar list, its last value (Renko / Point & Figure "ATR" box sizes, set once from history)
+function lastAtr(bars: OHLCBar[], len: number): number {
+  let atr = NaN;
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i], pc = i > 0 ? bars[i - 1].close : b.close;
+    const tr = Math.max(b.high - b.low, Math.abs(b.high - pc), Math.abs(b.low - pc));
+    atr = i < len ? (isNaN(atr) ? tr : atr + (tr - atr) / (i + 1)) : atr + (tr - atr) / len;
+  }
+  return atr;
+}
+
+// Heikin Ashi candles: same times as the bars they come from
+function heikinAshiBars(bars: OHLCBar[]): OHLCBar[] {
+  const out: OHLCBar[] = [];
+  for (let i = 0; i < bars.length; i++) {
+    const b = bars[i], c = (b.open + b.high + b.low + b.close) / 4;
+    const o = i === 0 ? (b.open + b.close) / 2 : (out[i - 1].open + out[i - 1].close) / 2;
+    out.push({ time: b.time, open: o, high: Math.max(b.high, o, c), low: Math.min(b.low, o, c), close: c, volume: b.volume });
+  }
+  return out;
+}
+
+// Renko bricks on closes (Traditional: param is the box size; ATR: an ATR of `param` bars). A brick
+// goes on in its direction after one box, turns after two; each takes the time of the bar that made it
+function renkoBars(bars: OHLCBar[], style: string, param: number): OHLCBar[] {
+  if (!bars.length) return [];
+  const box = /atr/i.test(style) ? lastAtr(bars, Math.max(1, Math.round(param))) : /percent/i.test(style) ? bars[bars.length - 1].close * param / 100 : param;
+  if (!(box > 0)) return [];
+  const out: OHLCBar[] = [];
+  let top = bars[0].close, bot = bars[0].close, dir = 0, vol = 0;
+  for (const b of bars) {
+    vol += b.volume ?? 0;
+    for (;;) {
+      if (b.close >= top + box && dir >= 0) { out.push({ time: b.time, open: top, high: top + box, low: top, close: top + box, volume: vol }); bot = top; top += box; dir = 1; vol = 0; }
+      else if (b.close <= bot - box && dir <= 0) { out.push({ time: b.time, open: bot, high: bot, low: bot - box, close: bot - box, volume: vol }); top = bot; bot -= box; dir = -1; vol = 0; }
+      else if (dir > 0 && b.close <= bot - box) { out.push({ time: b.time, open: bot, high: bot, low: bot - box, close: bot - box, volume: vol }); top = bot; bot -= box; dir = -1; vol = 0; }
+      else if (dir < 0 && b.close >= top + box) { out.push({ time: b.time, open: top, high: top + box, low: top, close: top + box, volume: vol }); bot = top; top += box; dir = 1; vol = 0; }
+      else break;
+    }
+  }
+  return out;
+}
+
+// Point & Figure columns (X up, O down): boxes of `param` (or an ATR of it), a turn after `rev` boxes
+// the other way; source "hl" reads highs and lows, "close" closes. Each column: open = its first box,
+// close = its last, its time the bar that last moved it
+function pointFigureBars(bars: OHLCBar[], src: string, style: string, param: number, rev: number): OHLCBar[] {
+  if (!bars.length) return [];
+  const box = /atr/i.test(style) ? lastAtr(bars, Math.max(1, Math.round(param))) : /percent/i.test(style) ? bars[bars.length - 1].close * param / 100 : param;
+  if (!(box > 0)) return [];
+  const hl = !/close/i.test(src), r = Math.max(1, Math.round(rev) || 3);
+  const out: OHLCBar[] = [];
+  let colDir = 0, start = Math.floor(bars[0].close / box) * box, end = start;
+  for (const b of bars) {
+    const hi = hl ? b.high : b.close, lo = hl ? b.low : b.close;
+    if (colDir >= 0) {
+      const up = Math.floor((hi - end) / box);
+      if (up >= 1 && (colDir === 1 || colDir === 0)) { end += up * box; colDir = 1; }
+      else if (colDir === 1 && Math.floor((end - lo) / box) >= r) { start = end - box; end = end - Math.floor((end - lo) / box) * box; colDir = -1; out.push({ time: b.time, open: start, high: start, low: end, close: end }); continue; }
+      else if (colDir === 0 && Math.floor((end - lo) / box) >= 1) { end -= Math.floor((end - lo) / box) * box; colDir = -1; }
+    } else {
+      const dn = Math.floor((end - lo) / box);
+      if (dn >= 1) end -= dn * box;
+      else if (Math.floor((hi - end) / box) >= r) { start = end + box; end = end + Math.floor((hi - end) / box) * box; colDir = 1; out.push({ time: b.time, open: start, high: end, low: start, close: end }); continue; }
+    }
+    if (colDir !== 0) {
+      const last = out[out.length - 1], col = { time: b.time, open: start, high: Math.max(start, end), low: Math.min(start, end), close: end };
+      if (last && last.open === start && Math.sign(last.close - last.open || colDir) === colDir) out[out.length - 1] = col; else out.push(col);
+    }
+  }
+  return out;
+}
+
+// request.security on a chart-type ticker: the expression over those bars, each chart bar seeing the
+// last one made by its time
+function securityOnChartType(node: Extract<Expr, { type: "call" }>, ctx: Ctx, tf: string, code: string): any {
+  const g = ctx.globalCtx || ctx;
+  const cacheKey = `sec:${node.id}:${tf}:${code}`;
+  const cache = ctx.mtfSeriesCache as Map<string, any>;
+  let built = cache.get(cacheKey);
+  if (!built) {
+    let base: OHLCBar[] = g.bars;
+    if (tf && tf !== ctx.pineTf) base = (ctx.mtfData[tf] && ctx.mtfData[tf].length ? ctx.mtfData[tf] : aggregateBars(g.bars, tf)) as OHLCBar[];
+    const [kind, ...p] = code.split(":");
+    const bars = kind === "ha" ? heikinAshiBars(base) : kind === "renko" ? renkoBars(base, p[0], Number(p[1]))
+      : kind === "pnf" ? pointFigureBars(base, p[0], p[1], Number(p[2]), Number(p[3])) : base;
+    if (!bars.length) { warnOnce(ctx, `request.security(...): no ${kind === "renko" ? "Renko" : kind === "pnf" ? "Point & Figure" : "Heikin Ashi"} bars could be built (returns na).`); built = { bars: [], series: [] }; }
+    else built = { bars, series: evalSeriesOverBars(node.args[2], bars as any, tf || ctx.pineTf, ctx.functions, ctx.globalCtx, ctx) };
+    cache.set(cacheKey, built);
+  }
+  if (!built.bars.length) return NaN;
+  const cs = (ctx.callState[`${node.id}:${tf}:${code}`] = ctx.callState[`${node.id}:${tf}:${code}`] || { cursor: -1 });
+  const t = ctx.bar.time;
+  while (cs.cursor + 1 < built.bars.length && built.bars[cs.cursor + 1].time <= t) cs.cursor++;
+  return cs.cursor < 0 ? NaN : built.series[cs.cursor].value;
 }
 
 // request.security_lower_tf(): returns every finer-timeframe value whose bar
@@ -2423,6 +2571,8 @@ function evalDrawing(name: string, node: Extract<Expr, { type: "call" }>, ctx: C
     case "label.set_textcolor": return set((d) => { d.textColor = colorOr(A(1, "textcolor"), d.textColor); });
     case "label.set_style": return set((d) => { d.style = strOr(A(1, "style"), d.style); });
     case "label.set_size": return set((d) => { d.size = strOr(A(1, "size"), d.size); });
+    // (bold / italic aren't drawn here: kept on the label)
+    case "label.set_text_formatting": return set((d) => { (d as any).textFormatting = A(1, "text_formatting"); });
     case "label.set_textalign": return set((d) => { d.textAlign = strOr(A(1, "textalign"), d.textAlign); });
     case "label.set_tooltip": return set((d) => { d.tooltip = strOr(A(1, "tooltip"), ""); });
     case "label.set_yloc": return set((d) => { d.yloc = strOr(A(1, "yloc"), "price"); });
@@ -2542,6 +2692,9 @@ function evalMethod(recv: any, method: string, node: { args: Expr[]; namedArgs: 
     }
   }
   if (pick?.user) return callUserFunction(pick.user, node, ctx, { v: recv });
+  // the script's method on an enum value (held as its title, a string) or a number, when the built-in
+  // namespace has no function by that name: `maType.zlma(src, len)`, `close.two_pole_filter(…)`
+  if (pick?.any && (!ns || !PINE_FUNCTIONS.has(`${ns}.${method}`))) return callUserFunction(pick.any, node, ctx, { v: recv });
   if (ns) return evalCall({ ...synth(), name: `${ns}.${method}`, __builtin: true } as any, ctx);
   if (pick?.any) return callUserFunction(pick.any, node, ctx, { v: recv });
   // A method on na (a line not drawn yet, an empty array variable): Pine does nothing and gives na
@@ -2871,7 +3024,7 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
     else if (DRAW_HEADS.has(pn.head)) { const dr = evalDrawing(name, node, ctx); if (dr.handled) return dr.value; }
   }
   if (!pn.builtin) {
-    const fn = ctx.functions[name];
+    const fn = userFn(ctx, name);
     if (fn) return callUserFunction(fn, node, ctx);
     if (pn.dot > 0) {
       const g = ctx.globalCtx || ctx;
@@ -3238,7 +3391,20 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
     }
 
     // ---- symbols, time ----
-    case "ticker.modify": case "ticker.new": case "ticker.standard": case "ticker.heikinashi": return node.args[0] !== undefined ? argAt(0) : ctx.symbol;
+    case "ticker.modify": case "ticker.new": case "ticker.standard": return node.args[0] !== undefined ? argAt(0) : ctx.symbol;
+    // Chart-type tickers: the symbol with its bar type, built from the chart's bars when request.security
+    // asks for them (Heikin Ashi, Renko, Point & Figure)
+    case "ticker.heikinashi": case "heikinashi": return `${String(node.args[0] !== undefined ? argAt(0) : ctx.symbol).split("#")[0]}#ha`;
+    case "ticker.renko": case "renko": {
+      // ticker.renko(symbol, style, param) / v3's renko(symbol, source, style, param)
+      const v3 = name === "renko" && node.args.length >= 4;
+      const style = String(v3 ? argAt(2) : A(1, "style", "ATR")), param = Number(v3 ? argAt(3) : A(2, "param", 14));
+      return `${String(argAt(0) ?? ctx.symbol).split("#")[0]}#renko:${style}:${param}`;
+    }
+    case "ticker.pointfigure": {
+      const src = String(A(1, "source", "hl")), style = String(A(2, "style", "ATR")), param = Number(A(3, "param", 14)), rev = Number(A(4, "reversal", 3));
+      return `${String(argAt(0) ?? ctx.symbol).split("#")[0]}#pnf:${src}:${style}:${param}:${rev}`;
+    }
     case "time": case "time_close": {
       // time(timeframe, session, timezone, bars_back, timeframe_bars_back): a bar's open time (ms), or
       // na when a session is given and the bar doesn't open inside it (v6's form without the timezone,
@@ -3458,7 +3624,7 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
 
     default: {
       const g = ctx.globalCtx || ctx;
-      const fn = ctx.functions[name];
+      const fn = userFn(ctx, name);
       if (fn) return callUserFunction(fn, node, ctx);
       // MyType.new(…) / MyType.copy(obj)
       const dot = name.lastIndexOf(".");
@@ -3478,6 +3644,9 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
         // a method on a built-in value: label.all.first(), syminfo.tickerid.contains(…)
         if (segs.length >= 3 && /^(label|line|box|table|polyline|linefill|syminfo|timeframe|chart|barstate|session)$/.test(segs[0]))
           return evalMethod(resolveIdent(segs.slice(0, -1).join("."), ctx), segs[segs.length - 1], node, ctx);
+        // the script's method on a built-in series: close.two_pole_filter(…), hl2.smooth(…)
+        const g0 = ctx.globalCtx || ctx;
+        if (segs.length === 2 && g0.methods?.[segs[1]]) return evalMethod(resolveIdent(segs[0], ctx), segs[1], node, ctx);
       }
       const mx = evalMatrix(name, A);
       if (mx.handled) return mx.value;
@@ -4271,7 +4440,7 @@ function checkUndeclared(stmts: Stmt[]) {
   const declared = new Set<string>();
   const collect = (list: Stmt[]) => {
     for (const s of list) {
-      if ((s.type === "assign" || s.type === "expr") && s.expr.type === "switch") s.expr.arms.forEach(a => collect(a.body));
+      if ((s.type === "assign" || s.type === "expr" || s.type === "tupleAssign") && s.expr.type === "switch") s.expr.arms.forEach(a => collect(a.body));
       if (s.type === "assign") declared.add(s.name);
       else if (s.type === "tupleAssign") s.names.forEach(n => declared.add(n));
       else if (s.type === "funcdef") { declared.add(s.def.name); s.def.params.forEach(p => declared.add(p.name)); collect(s.def.body); }
