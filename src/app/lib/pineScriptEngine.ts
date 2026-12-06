@@ -303,7 +303,7 @@ type Expr =
   | { type: "value"; value: any };
 
 interface FuncParam { name: string; default: Expr | null; type?: string }
-interface FunctionDef { name: string; params: FuncParam[]; body: Stmt[]; isMethod?: boolean }
+interface FunctionDef { name: string; params: FuncParam[]; body: Stmt[]; isMethod?: boolean; overloads?: FunctionDef[] }
 // A user-defined type: `type Name` and its fields
 interface TypeDef { name: string; fields: { name: string; default: Expr | null }[] }
 
@@ -1974,8 +1974,10 @@ function execFunctionBody(stmts: Stmt[], ctx: Ctx): any {
 const SIDE_EFFECT_CALLS = new Set(["plotarrow", "fill", "bgcolor", "barcolor", "alert", "alertcondition", "table.cell", "table.clear", "strategy.entry", "strategy.exit", "strategy.close", "strategy.close_all", "strategy.cancel", "strategy.cancel_all", "strategy.order"]);
 // The script's function by this name (a method named like a built-in — `method float(int id) => float(id)` —
 // is only a method: a plain float(…) is the built-in)
-function userFn(ctx: Ctx, name: string): FunctionDef | undefined {
-  const fn = ctx.functions[name];
+function userFn(ctx: Ctx, name: string, node?: { args: Expr[]; namedArgs: Record<string, Expr> }): FunctionDef | undefined {
+  let fn = ctx.functions[name];
+  // an overloaded function: the one taking this many arguments
+  if (fn?.overloads && node) { const n = node.args.length + Object.keys(node.namedArgs).length; fn = fn.overloads.find((f) => n <= f.params.length && n >= f.params.filter((p) => !p.default).length) || fn; }
   return fn && fn.isMethod && (PINE_FUNCTIONS.has(name) || /^(float|int|bool|string|color)$/.test(name)) ? undefined : fn;
 }
 function isSideEffectCall(name: string): boolean {
@@ -3024,7 +3026,7 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
     else if (DRAW_HEADS.has(pn.head)) { const dr = evalDrawing(name, node, ctx); if (dr.handled) return dr.value; }
   }
   if (!pn.builtin) {
-    const fn = userFn(ctx, name);
+    const fn = userFn(ctx, name, node);
     if (fn) return callUserFunction(fn, node, ctx);
     if (pn.dot > 0) {
       const g = ctx.globalCtx || ctx;
@@ -3624,7 +3626,7 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
 
     default: {
       const g = ctx.globalCtx || ctx;
-      const fn = userFn(ctx, name);
+      const fn = userFn(ctx, name, node);
       if (fn) return callUserFunction(fn, node, ctx);
       // MyType.new(…) / MyType.copy(obj)
       const dot = name.lastIndexOf(".");
@@ -4174,7 +4176,10 @@ function collectFunctions(stmts: Stmt[], out: Record<string, FunctionDef>, types
   for (const s of stmts) {
     if (s.type === "funcdef") {
       if (s.def.isMethod && methods) (methods[s.def.name] = methods[s.def.name] || []).push(s.def);
-      if (!s.def.isMethod || !out[s.def.name]) out[s.def.name] = s.def;
+      // (overloads — `f(color c)` and `f(float r, float g, float b)` — are all kept; a call picks by its arguments)
+      const prev = out[s.def.name];
+      if (prev && !prev.isMethod && !s.def.isMethod) { const all = prev.overloads || [prev]; out[s.def.name] = { ...s.def, overloads: [...all, s.def] }; }
+      else if (!s.def.isMethod || !prev) out[s.def.name] = s.def;
     } else if (s.type === "typedef" && types) types[s.def.name] = s.def;
   }
 }
@@ -4274,8 +4279,9 @@ function qualifyNames(stmts: Stmt[], own: { prefix: string; funcs: Set<string>; 
     if (imp) return imp;
     if (!own) return name;
     const segs = name.split("."), head = segs[0];
-    if (local.has(head)) return name;
+    // (a call is the function even where a variable has its name: `hi = hi(c, n)`)
     if (isCall && segs.length === 1 && own.funcs.has(head)) return `${own.prefix}.${head}`;
+    if (local.has(head)) return name;
     if (own.types.has(head) && (segs.length > 1 || !isCall)) return `${own.prefix}.${name}`;
     if (own.consts.has(head) && (segs.length > 1 || !isCall)) return `${own.prefix}.${name}`;
     return name;
