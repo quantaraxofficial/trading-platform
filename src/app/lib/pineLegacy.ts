@@ -26,7 +26,15 @@ const INPUT_TYPES: Record<string, string> = {
   resolution: "input.timeframe", session: "input.session", source: "input.source", color: "input.color", time: "input.time", price: "input.price",
 };
 // Bare variables that moved into a namespace
-const VARS: Record<string, string> = { tr: "ta.tr", vwap: "ta.vwap", obv: "ta.obv", accdist: "ta.accdist", iii: "ta.iii", nvi: "ta.nvi", pvi: "ta.pvi", pvt: "ta.pvt", wad: "ta.wad", wvad: "ta.wvad" };
+const VARS: Record<string, string> = {
+  tickerid: "syminfo.tickerid", ticker: "syminfo.ticker", period: "timeframe.period", interval: "timeframe.multiplier",
+  isintraday: "timeframe.isintraday", isdaily: "timeframe.isdaily", isweekly: "timeframe.isweekly", ismonthly: "timeframe.ismonthly",
+  isdwm: "timeframe.isdwm", isseconds: "timeframe.isseconds", isminutes: "timeframe.isminutes", n: "bar_index",
+  circles: "plot.style_circles", histogram: "plot.style_histogram", columns: "plot.style_columns", cross: "plot.style_cross",
+  area: "plot.style_area", linebr: "plot.style_linebr", stepline: "plot.style_stepline", areabr: "plot.style_areabr",
+  dashed: "hline.style_dashed", dotted: "hline.style_dotted", solid: "hline.style_solid",
+  tr: "ta.tr", vwap: "ta.vwap", obv: "ta.obv", accdist: "ta.accdist", iii: "ta.iii", nvi: "ta.nvi", pvi: "ta.pvi", pvt: "ta.pvt", wad: "ta.wad", wvad: "ta.wvad" };
+const LEGACY_RE = new RegExp(`(?<![.\\w])(${Object.keys(VARS).filter(k => !/^(tr|vwap|obv|accdist|iii|nvi|pvi|pvt|wad|wvad)$/.test(k)).join("|")})\\b(?!\\s*[(.])`, "g");
 
 export function pineVersion(code: string): number | null {
   const m = /^\s*\/\/\s*@version\s*=\s*(\d+)/m.exec(code);
@@ -54,7 +62,11 @@ export function modernizePine(code: string): string {
   const ownFns = new Set<string>(), ownVars = new Set<string>();
   for (const m of Array.from(code.matchAll(/^\s*([A-Za-z_]\w*)\s*\([^)]*\)\s*=>/gm))) ownFns.add(m[1]);
   for (const m of Array.from(code.matchAll(/^\s*(?:var\s+)?(?:\w+\s+)?([A-Za-z_]\w*)\s*:?=(?!=)/gm))) ownVars.add(m[1]);
+  // (a function's parameters too: f(n, period) => … keeps them)
+  for (const m of Array.from(code.matchAll(/^\s*[A-Za-z_]\w*\s*\(([^)]*)\)\s*=>/gm))) for (const p of m[1].split(",")) { const q = p.trim().split(/\s+/).pop(); if (q) ownVars.add(q.replace(/=.*/, "")); }
   const v3 = v === null || v <= 3;
+  // `switch = input(true, …)`: before v4 `switch` was free for a variable's name; it's a keyword now
+  if (v3 && /^\s*switch\s*=(?![=>])/m.test(code)) code = code.replace(/\bswitch\b/g, "switch_");
   const lines = code.replace(/\r\n?/g, "\n").split("\n").map(line => {
     if (/^\s*\/\/\s*@version/.test(line)) return "//@version=5";
     // input(x, type=source …) (v3's bare type names, v4's input.xxx ones) → input.source(x, …), as
@@ -71,6 +83,13 @@ export function modernizePine(code: string): string {
       s = s.replace(/(?<![.\w])([A-Za-z_]\w*)(?=\s*\()/g, (all, name) => (RENAME[name] && !ownFns.has(name) ? RENAME[name] : all));
       // bare variables
       s = s.replace(/(?<![.\w])(tr|vwap|obv|accdist|iii|nvi|pvi|pvt|wad|wvad)\b(?!\s*[(=])/g, (all, name) => (ownVars.has(name) || ownFns.has(name) ? all : VARS[name]));
+      // v3 and before: bare tickerid / period / isintraday / n, the plot and hline style names, `style=line`
+      // (not a named argument's name — `period=14` — nor an assignment)
+      if (v3) {
+        s = s.replace(/\bstyle\s*=\s*line\b(?!\s*[.(])/g, "style=plot.style_line");
+        s = s.replace(LEGACY_RE, (all, name, off: number, str: string) =>
+          ownVars.has(name) || ownFns.has(name) || /^\s*=(?!=)/.test(str.slice(off + name.length)) ? all : VARS[name]);
+      }
       if (v3) s = s.replace(/(?<![.\w])(red|green|blue|black|white|gray|silver|orange|yellow|purple|fuchsia|lime|maroon|navy|olive|teal|aqua)\b(?!\s*[(=])/g,
         (all, name) => (ownVars.has(name) || !COLORS.includes(name) ? all : `color.${name}`));
       // v4's input types and transparency keep working under v5's names
@@ -80,6 +99,6 @@ export function modernizePine(code: string): string {
   });
   // iff(cond, a, b): v5 dropped it — a ternary helper defined once at the top
   let out = lines.join("\n");
-  if (/__iff\(/.test(out)) out = out.replace(/^(\/\/@version=5\n)?/, m => `${m}__iff(c, a, b) => c ? a : b\n`);
+  if (/__iff\s*\(/.test(out)) out = out.replace(/^(\/\/@version=5\n)?/, m => `${m}__iff(c, a, b) => c ? a : b\n`);
   return out;
 }

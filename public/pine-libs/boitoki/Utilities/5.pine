@@ -1,0 +1,178 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © boitoki
+
+//@version=5
+
+// @description TODO: add library description here
+library("Utilities")
+
+// @function Convert price to pips.
+// @param _v Price
+// @returns Pips
+export toPips (float _v) => _v / (syminfo.mintick * 10)
+
+// @param _v Price
+// @returns Pips
+export to_pips (float _v) => _v / (syminfo.mintick * 10)
+
+// @function Convert pips to price.
+// @param _v Pips
+// @returns Price
+export toPrice (float _p) => _p * (syminfo.mintick * 10)
+
+// @param _v Pips
+// @returns Price
+export to_price (float _p) => _p * (syminfo.mintick * 10)
+
+// @function The difference will be returned.
+// @param _a begin
+// @param _b end
+// @return Price as positive number
+export price_range (float _a = open, float _b = close) => math.abs(_a - _b)
+
+// @function Get the day of the week
+// @param _n Number of day of week
+// @param _lang en or ja
+export get_day (int _n, string _lang = 'en') =>
+	_day = _lang == 'ja' ? _n + 10 : _n
+
+    switch _day
+        1 => 'Sun'
+        2 => 'Mon'
+        3 => 'Tue'
+        4 => 'Wed'
+        5 => 'Thu'
+        6 => 'Fri'
+        7 => 'Sat'
+		11 => '日'
+		12 => '月'
+		13 => '火'
+		14 => '水'
+		15 => '木'
+		16 => '金'
+		17 => '土'
+
+// @function 
+// @return 
+export auto_htf () =>
+     timeframe.isintraday ? timeframe.multiplier <= 60 ? 'D' : timeframe.multiplier <= 240 ? 'W' : 'M' : timeframe.period == 'D' ? '6M' : '12M'
+
+
+f_heikinashi () =>
+	// Heikin-ashi
+	hclose = ohlc4
+    // Day1
+    hopen = nz(ohlc4[1])
+    // Day2
+    if (not na(hopen[1]))
+        hopen := math.avg(nz(hopen[1]), nz(hclose[1]))
+	
+	[hopen, hclose]
+
+
+// @function TODO: add function description here
+// @param x TODO: add parameter x description here
+// @returns TODO: add what function returns
+export source (string _name) =>
+	[hopen, hclose] = f_heikinashi()
+
+    switch _name
+		'ohlc4' => ohlc4
+		'hlc3' => hlc3
+        'oc2' => math.avg(open, close)
+        'hl2' => math.avg(high, low)
+		'open' => open
+		'close' => close
+		'heikinashi-open' => hopen
+		'heikinashi-close' => hclose
+		'heikinashi-oc2' => math.avg(hopen, hclose)
+		=> close
+
+// @function Deletes the lines included in the array.
+// @param _arr Array of lines
+// @param _min　Deletes the lines included in the array.
+export clear_lines (line[] _arr, int _min = 0) =>
+    if array.size(_arr) > _min
+        for i = (1 + _min) to array.size(_arr)
+            line.delete(array.shift(_arr))
+
+// @function Deletes the labels included in the array.
+// @param _arr Array of labels
+// @param _min　Deletes the labels included in the array.
+export clear_labels (label[] _arr, int _min = 0) =>
+    if array.size(_arr) > _min
+        for i = (1 + _min) to array.size(_arr)
+            label.delete(array.shift(_arr))
+
+// @function Deletes the boxes included in the array.
+// @param _arr Array of boxes
+// @param _min　Deletes the boxes included in the array.
+export clear_boxes (box[] _arr, int _min = 0) =>
+    if array.size(_arr) > _min
+        for i = (1 + _min) to array.size(_arr)
+            box.delete(array.shift(_arr))
+
+// @param _arr Array of line
+// @param _max Max
+// @param _start Start
+// @param _step Step number
+export remove_lines (line[] _arr, int _max, int _start, int _step) =>
+    if array.size(_arr) > (_max * _step)
+        for i = _start to array.size(_arr) - 1
+            line.delete(array.shift(_arr))
+
+// @param _arr Array of linefill
+// @param _max Max
+// @param _start Start
+// @param _step Step number
+export remove_linefills (linefill[] _arr, int _max, int _start, int _step) =>
+    if array.size(_arr) > (_max * _step)
+        for i = _start to array.size(_arr) - 1
+            linefill.delete(array.shift(_arr))
+
+// @param _arr Array of box
+// @param _max Max
+// @param _start Start
+// @param _step Step number
+export remove_boxes (box[] _arr, int _max, int _start, int _step) =>
+    if array.size(_arr) > (_max * _step)
+        for i = _start to array.size(_arr) - 1
+            box.delete(array.shift(_arr))
+
+// @param _arr Array of label
+// @param _max Max
+// @param _start Start
+// @param _step Step number
+export remove_labels (label[] _arr, int _max, int _start, int _step) =>
+    if array.size(_arr) > (_max * _step)
+        for i = _start to array.size(_arr) - 1
+            label.delete(array.shift(_arr))
+
+
+
+////////////////
+// Test suite //
+var testTable = table.new(position = position.top_right, columns = 2, rows = 10, bgcolor = color.yellow, border_width = 1)
+
+if barstate.islast
+    table.cell(table_id = testTable, column = 0, row = 0, text = "Open-Close is ")
+    table.cell(table_id = testTable, column = 1, row = 0, text = str.format('{0,number,#.#}', toPips(open - close)) + 'pips', bgcolor=color.white)
+	table.cell(table_id = testTable, column = 0, row = 1, text = "10pips is ")
+	table.cell(table_id = testTable, column = 1, row = 1, text = str.tostring(toPrice(10)) + ' ' + syminfo.currency, bgcolor=color.white)
+	table.cell(table_id = testTable, column = 0, row = 2, text = "Today is ")
+	table.cell(table_id = testTable, column = 1, row = 2, text = get_day(dayofweek), bgcolor=color.white)
+	table.cell(table_id = testTable, column = 0, row = 3, text = "今日は ")
+	table.cell(table_id = testTable, column = 1, row = 3, text = get_day(dayofweek, 'ja') + '曜日', bgcolor=color.white)
+	table.cell(table_id = testTable, column = 0, row = 4, text = "平均足 ")
+	table.cell(table_id = testTable, column = 1, row = 4, text = str.format('{0,number,#.##}', source('heikinashi-open')) + ', ' + str.format('{0,number,#.##}', source('heikinashi-close')), bgcolor=color.white)
+	table.cell(table_id = testTable, column = 0, row = 5, text = "HTF ")
+	table.cell(table_id = testTable, column = 1, row = 5, text = auto_htf(), bgcolor=color.white)
+
+var a = array.new<label>()
+var b = array.new<line>()
+
+array.push(a, label.new(bar_index, na, str.tostring(dayofweek), yloc=yloc.abovebar, size=size.tiny))
+array.push(b, line.new(bar_index, high + ta.sma(high - low, 10), bar_index, low - ta.sma(high - low, 10)))
+
+clear_labels(a, 3)
+clear_lines(b, 20)

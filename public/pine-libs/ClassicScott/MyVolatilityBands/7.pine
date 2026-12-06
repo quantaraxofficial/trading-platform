@@ -1,0 +1,64 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ClassicScott
+
+//@version=6
+
+// @description Just a lil' library of volatility bands that I use in some scripts
+library('MyVolatilityBands')
+
+// @function Bollinger Bands
+// @param src float
+// @param period int
+// @param mult float
+// @param basis float
+// @param width float
+// @returns Bollinger Bands with an outer band of varying thickness adjustable by the width input
+export bollingerbands(float src, int period, float mult, float basis, float width) =>
+    dev = mult * ta.stdev(src, period)
+
+    upper = basis + dev
+    lower = basis - dev
+
+    bandWidth = (upper - lower) / width
+
+    innerUpper = upper - bandWidth
+    innerLower = lower + bandWidth
+
+    [basis, upper, lower, innerUpper, innerLower]
+
+
+// @function Keltner Channel
+// @param atrPeriod int
+// @param mult float
+// @param basis float
+// @param width float
+// @returns Keltner Channels with an outer band of varying thickness adjustable by the width input
+export keltnerchannel(int atrPeriod, float mult, float basis, float width) =>
+    upper = basis + ta.atr(atrPeriod) * mult
+    lower = basis - ta.atr(atrPeriod) * mult
+
+    bandWidth = (upper - lower) / width
+
+    innerUpper = upper - bandWidth
+    innerLower = lower + bandWidth
+
+    [basis, upper, lower, innerUpper, innerLower]
+
+
+// @function Donchian Channel
+// @param src float
+// @param period int
+// @param width float
+// @returns Donchian Channels with an outer band of varying thickness adjustable by the width input
+export donchianchannel(float src, int period, float width) =>
+    upper = ta.highest(src, period)
+    lower = ta.lowest(src, period)
+
+    bandWidth = (upper - lower) / width
+
+    innerUpper = upper - bandWidth
+    innerLower = lower + bandWidth
+
+    basis = math.avg(upper, lower)
+
+    [basis, upper, lower, innerUpper, innerLower]

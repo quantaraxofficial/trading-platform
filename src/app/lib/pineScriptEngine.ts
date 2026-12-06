@@ -909,6 +909,8 @@ function mergeContinuationLines(rawLines: string[]): { text: string; indentRaw: 
       if (c === "[" && line[i + 1] === "]" && /[A-Za-z0-9_]\s+$/.test(code)) code = code.trimEnd();
       // `map <string, float>` / `array <float>`: the type's angle brackets written after a space
       if (c === "<" && /\b(array|matrix|map)\s+$/.test(code)) code = code.trimEnd();
+      // `buy_line. set_x2(…)`, `lines.    push(…)`: a space after a name's dot is allowed
+      if ((c === " " || c === "\t") && /[A-Za-z_]\w*\.$/.test(code) && !/\b\d+\.$/.test(code) && /^[ \t]*[A-Za-z_]/.test(line.slice(i))) continue;
       if (c === "(" || c === "[") depth++;
       else if (c === ")" || c === "]") depth--;
       code += c;
@@ -1040,14 +1042,14 @@ function startsBlock(text: string): boolean {
 
 // `switch x`, `y = switch x`, `var float y = switch`: the text before `switch`, and its subject
 function switchHead(text: string): { prefix: string; subject: string } | null {
-  const m = text.match(/^((?:var(?:ip)?\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.<>\[\]]*\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.]*|\[[\w\s,]+\])\s*(?::=|=|\+=|-=|\*=|\/=|%=)\s*)?switch\b\s*(.*)$/);
+  const m = text.match(/^((?:var(?:ip)?\s+)?(?:(?:series|simple|const)\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.<>\[\]]*\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.]*|\[[\w\s,]+\])\s*(?::=|=|\+=|-=|\*=|\/=|%=)\s*)?switch\b\s*(.*)$/);
   if (!m) return null;
   return { prefix: m[1] || "", subject: m[2].trim() };
 }
 
 // `x = if cond`, `x := if cond`, `var y = if …`: an if used as a value (its branches give it)
 function ifValueHead(text: string): { prefix: string; cond: string } | null {
-  const m = text.match(/^((?:var(?:ip)?\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.<>\[\]]*\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.]*|\[[\w\s,]+\])\s*(?::=|=|\+=|-=|\*=|\/=|%=)\s*)if\b\s*(.*)$/);
+  const m = text.match(/^((?:var(?:ip)?\s+)?(?:(?:series|simple|const)\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.<>\[\]]*\s+)?(?:[a-zA-Z_][a-zA-Z0-9_.]*|\[[\w\s,]+\])\s*(?::=|=|\+=|-=|\*=|\/=|%=)\s*)if\b\s*(.*)$/);
   return m ? { prefix: m[1], cond: m[2].trim() } : null;
 }
 
@@ -1125,7 +1127,8 @@ function mergeIndentContinuations(lines: Line[]): Line[] {
       // Pine's own wrapping: a line ending in an operator goes on to the next line when that one's
       // indent isn't a multiple of 4 (a continuation), however deep (`m > 0 ?` / 3 spaces in, or a
       // `+`-joined string run at the same 9 spaces)
-      while (j < lines.length && /(\band|\bor|\bnot|[-+*\/%?:,=<>(])\s*$/.test(text) && lines[j].indent % 4 !== 0 && lines[j].indent > 0) {
+      // (or the next line starts with `:` / `?` / `,` / and / or: `  : b == 2 ? …`)
+      while (j < lines.length && (/(\band|\bor|\bnot|[-+*\/%?:,=<>(])\s*$/.test(text) || /^(:|\?|,|and\b|or\b)/.test(lines[j].text)) && lines[j].indent % 4 !== 0 && lines[j].indent > 0) {
         text += " " + lines[j].text;
         j++;
       }
@@ -1136,6 +1139,34 @@ function mergeIndentContinuations(lines: Line[]): Line[] {
     }
     out.push({ indent: cur.indent, text, lineNo: cur.lineNo });
     i = j;
+  }
+  return out;
+}
+
+// `a := 1, b := 2` (and a switch arm's `"x" => a := 1, b := 2`): Pine's several statements on one
+// line, separated by commas: one line each (an arm's become its block)
+const ASSIGN_START = /^(?:var(?:ip)?\s+)?(?:[a-zA-Z_][\w.<>\[\]]*\s+)?[a-zA-Z_][\w.]*\s*(?::=|\+=|-=|\*=|\/=|=(?![=>]))/;
+function splitCommaStatements(lines: Line[]): Line[] {
+  const out: Line[] = [];
+  for (const ln of lines) {
+    if (!ln.text.includes(",")) { out.push(ln); continue; }
+    const arm = /^(if|for|while|else)\b/.test(ln.text) || matchFuncDecl(ln.text) ? null : armSplit(ln.text, true);
+    const body = arm ? arm.body : ln.text;
+    // (split on commas outside (), [] and strings only: `a > 1, b = 2` inside a call isn't two statements)
+    const parts: string[] = [];
+    { let depth = 0, inStr: string | null = null, start = 0;
+      for (let i = 0; i < body.length; i++) {
+        const c = body[i];
+        if (inStr) { if (c === "\\") { i++; continue; } if (c === inStr) inStr = null; continue; }
+        if (c === '"' || c === "'") inStr = c;
+        else if (c === "(" || c === "[") depth++;
+        else if (c === ")" || c === "]") depth--;
+        else if (c === "," && depth === 0) { parts.push(body.slice(start, i).trim()); start = i + 1; }
+      }
+      parts.push(body.slice(start).trim()); }
+    if (parts.length < 2 || !parts.every((p) => ASSIGN_START.test(p))) { out.push(ln); continue; }
+    if (arm) { out.push({ ...ln, text: arm.cond + " =>" }); for (const p of parts) out.push({ indent: ln.indent + 4, text: p, lineNo: ln.lineNo }); }
+    else for (const p of parts) out.push({ indent: ln.indent, text: p, lineNo: ln.lineNo });
   }
   return out;
 }
@@ -1892,6 +1923,7 @@ function execFunctionBody(stmts: Stmt[], ctx: Ctx): any {
     } catch (err) {
       if (err === LOOP_BREAK || err === LOOP_CONTINUE) throw err;   // (a loop's break / continue, on its way to the loop)
       if (err instanceof PineError) { if (err.line === undefined) err.line = s.line; throw err; }
+      if ((globalThis as any).__PINE_DEBUG) console.error(err instanceof Error ? err.stack : err);
       const wrapped = new PineError(err instanceof Error ? err.message : String(err), "CE90001");
       wrapped.line = s.line;
       throw wrapped;
@@ -1900,7 +1932,7 @@ function execFunctionBody(stmts: Stmt[], ctx: Ctx): any {
   return lastValue;
 }
 
-const SIDE_EFFECT_CALLS = new Set(["fill", "bgcolor", "barcolor", "alert", "alertcondition", "table.cell", "table.clear", "strategy.entry", "strategy.exit", "strategy.close", "strategy.close_all", "strategy.cancel", "strategy.cancel_all", "strategy.order"]);
+const SIDE_EFFECT_CALLS = new Set(["plotarrow", "fill", "bgcolor", "barcolor", "alert", "alertcondition", "table.cell", "table.clear", "strategy.entry", "strategy.exit", "strategy.close", "strategy.close_all", "strategy.cancel", "strategy.cancel_all", "strategy.order"]);
 function isSideEffectCall(name: string): boolean {
   return SIDE_EFFECT_CALLS.has(name) || name.startsWith("log.") || name.startsWith("label.") || name.startsWith("line.") || name.startsWith("box.");
 }
@@ -2034,7 +2066,7 @@ function evalRequestSecurity(node: Extract<Expr, { type: "call" }>, ctx: Ctx): a
     series = evalSeriesOverBars(node.args[2], otherBars, tf, ctx.functions, ctx.globalCtx, ctx);
     ctx.mtfSeriesCache.set(cacheKey, series);
   }
-  const cs = (ctx.callState[node.id] = ctx.callState[node.id] || {});
+  const cs = (ctx.callState[`${node.id}:${tf}`] = ctx.callState[`${node.id}:${tf}`] || {});
   if (cs.cursor === undefined) cs.cursor = 0;
   const t = ctx.bar.time;
   while (cs.cursor + 1 < otherBars.length && otherBars[cs.cursor + 1].time <= t) cs.cursor++;
@@ -2514,6 +2546,8 @@ function evalMethod(recv: any, method: string, node: { args: Expr[]; namedArgs: 
   if (pick?.any) return callUserFunction(pick.any, node, ctx, { v: recv });
   // A method on na (a line not drawn yet, an empty array variable): Pine does nothing and gives na
   if (recv === undefined || recv === null || (typeof recv === "number" && isNaN(recv))) return NaN;
+  // obj.copy() on an object of the script's own type: a shallow copy (its fields' objects shared)
+  if (udt && method === "copy" && node.args.length === 0) return { ...recv };
   throw new PineError(`Could not find method '${method}'`, "CE10003");
 }
 
@@ -3454,6 +3488,19 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
         warnOnce(ctx, `'${name}()' isn't supported by this editor yet and was skipped.`);
         return NaN;
       }
+      // max_bars_back(var, n) used as a value: only a memory hint on TradingView
+      if (name === "max_bars_back") return NaN;
+      // syminfo.ticker(symbol) / syminfo.prefix(symbol): a symbol's parts ("NASDAQ:AAPL" → "AAPL" / "NASDAQ")
+      if (name === "syminfo.ticker" || name === "syminfo.prefix") {
+        const sym = String(A(0, "symbol") ?? ""), i = sym.indexOf(":");
+        return name === "syminfo.ticker" ? (i < 0 ? sym : sym.slice(i + 1)) : (i < 0 ? "" : sym.slice(0, i));
+      }
+      // Company data (earnings, dividends, splits, financials) and economic series aren't loaded
+      // into scripts: na with a note, as TradingView gives for a symbol without them
+      if (/^request.(earnings|dividends|splits|financial|economic|quandl)$/.test(name)) {
+        warnOnce(ctx, `'${name}()' data isn't available in this editor: it returns na.`);
+        return NaN;
+      }
       // A function we don't have stops the script with a clear error instead of quietly giving na
       throw new PineError(PINE_FUNCTIONS.has(name) ? `'${name}()' isn't supported by this editor yet` : `Could not find function or function reference '${name}'`, "CE10003");
     }
@@ -3590,7 +3637,7 @@ function evalNodeSlow(node: Expr, ctx: Ctx): any {
     case "histref": {
       const offset = Math.round(evalNode(node.offset, ctx));
       const idx = ctx.barIndex - offset;
-      if (idx < 0) return NaN;
+      if (!(idx >= 0) || idx > ctx.barIndex) return NaN;   // (an na or negative offset: na)
       if (node.base.type === "ident") {
         const bn = node.base.name;
         if (["close", "open", "high", "low", "volume"].includes(bn)) return (ctx.bars[idx] as any)[bn] ?? NaN;
@@ -3749,6 +3796,19 @@ function execExprStatement(node: Expr, ctx: Ctx) {
         if (at !== null) (fill.colors = fill.colors || {})[at] = typeof c === "string" ? c : "rgba(0, 0, 0, 0)";
       }
     }
+    return;
+  }
+  // plotarrow(series, title, colorup, colordown, offset, …): an up arrow under the bar when the value is
+  // above zero, a down arrow over it when below (none at zero or na)
+  if (name === "plotarrow") {
+    const v = Number(argAt(0));
+    if (!v || isNaN(v)) return;
+    const time = shiftedTime(arg(4, "offset"));
+    if (time === null) return;
+    const c = v > 0 ? arg(2, "colorup") : arg(3, "colordown");
+    if (isNaColor(c)) return;
+    const color = typeof c === "string" ? c : v > 0 ? "#4CAF50" : "#FF5252";
+    ctx.markers.push({ time, position: v > 0 ? "belowBar" : "aboveBar", color, shape: v > 0 ? "arrowUp" : "arrowDown", text: "" });
     return;
   }
   if (name === "plotshape" || name === "plotchar") {
@@ -4184,7 +4244,7 @@ function parseProgram(code: string, libs: Record<string, string> = PINE_LIBRARIE
     const indent = lead.replace(/\t/g, "    ").length;
     lines.push({ indent, text: trimmed, lineNo: m.lineNo });
   }
-  const joined = mergeIndentContinuations(lines);
+  const joined = splitCommaStatements(mergeIndentContinuations(lines));
   const nextId = () => nodeIdSeq++;
   const { stmts } = parseBlock(joined, 0, 0, nextId);
   checkUndeclared(stmts);
@@ -4352,6 +4412,7 @@ function executeParsed(stmts: Stmt[], meta: PineRunResult["meta"], allBars: Bar[
     if (err instanceof PineError) {
       result.errors.push({ message: err.message, code: err.code, line: err.line ?? 1 });
     } else {
+      if ((globalThis as any).__PINE_DEBUG) console.error(err?.stack);
       result.errors.push({ message: err?.message ? String(err.message) : String(err), code: "CE99999", line: 1 });
     }
   }

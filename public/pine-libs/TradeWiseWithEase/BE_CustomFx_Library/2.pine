@@ -1,0 +1,455 @@
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © TradeWiseWithEase
+//@version=5
+
+// @description A handful collection of regular functions, Custom Tools & Utility Functions could be used in regular Scripts. hope these functions can be understood by a non programmer like me too.
+library("BE_CustomFx_Library",overlay=true)
+
+CustomCandleInfoFx(Repainting, Gaps) =>
+    bool Rpnt = barstate.ishistory or barstate.isconfirmed
+    float C_Open = na
+    float C_Close = na 
+    float C_High = na
+    float C_Low = na
+    float R_Open = Rpnt ? open[0] : open[1]
+    float R_Close = Rpnt ? close[0] : close[1]
+    float R_High = Rpnt ? high[0] : high[1]
+    float R_Low = Rpnt ? low[0] :  low[1]    
+    if (barstate.isfirst or Repainting) and Gaps == false
+        C_Open := open
+        C_Close := close
+        C_High := high
+        C_Low := low
+    else if Repainting == false and Gaps == false
+        C_Open := Rpnt ? open : open[1]
+        C_Close := Rpnt ? close : close[1]
+        C_High := Rpnt ? high : high[1]
+        C_Low := Rpnt ? low :  low[1]
+    else if Repainting and Gaps
+        C_Open := open[0] > high[1] or open[0] < low[1] ? close[1] : open[0]
+        C_Close := close
+        C_High := math.max(high,C_Open)
+        C_Low := math.min(low,C_Open)
+    else
+        C_Open := R_Open > R_High[1] or R_Open < R_Low[1] ? R_Close[1] : R_Open
+        C_Close := R_Close
+        C_High := math.max(R_High,C_Open)
+        C_Low := math.min(R_Low,C_Open)
+
+    [C_Open, C_Close, C_High, C_Low]
+
+// [Opn,cls,hgh,lw] = CustomCandleInfoFx(false,true)
+// plotcandle(
+//      Opn -400,
+//      hgh -400,
+//      lw -400,
+//      cls -400,
+//      "customOHLC",
+//      color = Opn > cls ? color.red : color.green,
+//      wickcolor = color.white,
+//      bordercolor =  Opn > cls ? color.red : color.green,
+//      show_last = 120)
+
+// @function Function to return the String Value of Number with decimal precision with the prefix and suffix characters provided
+// @param ValueToConvert = Number to Convert
+// @param RequiredDecimalPlaces = No of Decimal values Required. supports to a max of 5 decimals else defaults to 2 
+// @param BeginingChar = Prefix character which is needed. 
+// @param EndChar = Suffix character which is needed. 
+// @returns Returns Out put with formated value of Given Number for the specified deicimal values with Prefix and suffix string
+export G_TextValOfNumber(
+     float ValueToConvert = 0.0000,
+     simple int RequiredDecimalPlaces = 2,
+     simple string BeginingChar = "",
+     simple string EndChar = "") =>
+
+    string FormatedVal = switch RequiredDecimalPlaces
+        0 => str.format("{0,number,integer}",ValueToConvert)
+        1 => str.format("{0,number,#.#}",ValueToConvert)
+        3 => str.format("{0,number,#.###}",ValueToConvert)
+        4 => str.format("{0,number,#.####}",ValueToConvert)
+        5 => str.format("{0,number,#.####}",ValueToConvert)
+        => str.format("{0,number,#.##}",ValueToConvert)
+
+    string Output = BeginingChar + FormatedVal + EndChar
+
+// @function Function to return the Tradable Value of Number 
+// @param ValueToConvert = Number to Convert
+// @param NeedCustomization = set to 1 if you want to customize the decimal percision values. default is No customization needed, which provides output equalent to round_to_mintick
+// @param RequiredDecimalPlaces = if NeedCustomization is set to 1 mention the decimal percision value required. max supported decimal is 5 else defaults to 2 
+// @returns Returns Out put with formated value of Given Number
+export G_TradableValue(
+     float ValueToConvert = 0.0000,
+     simple int NeedCustomization = 2,
+     simple int RequiredDecimalPlaces = 2) =>
+
+    if NeedCustomization == 2
+        Output = math.round_to_mintick(ValueToConvert)
+    else
+        string FormatedVal = switch RequiredDecimalPlaces
+            0 => str.format("{0,number,integer}",ValueToConvert)
+            1 => str.format("{0,number,#.#}",ValueToConvert)
+            3 => str.format("{0,number,#.###}",ValueToConvert)
+            4 => str.format("{0,number,#.####}",ValueToConvert)
+            5 => str.format("{0,number,#.####}",ValueToConvert)
+            => str.format("{0,number,#.##}",ValueToConvert)
+        
+        float Output = str.tonumber(FormatedVal)
+
+x = input.string("Normal","Text Size to Select",["Auto", "Tiny", "Small", "Normal", "Large", "Huge"])
+// @function Function to Get size Value for text values used in Lables 
+// @param SizeValue = auto, tiny, small, normal, large, huge. specify either of these values or default value Normal will be displayed as output
+// @returns Returns Respective Text size
+export G_TxtSizeForLables(simple string SizeValue = "Normal") =>
+    string Output = switch SizeValue
+        "Auto" => size.auto
+        "Tiny" => size.tiny
+        "Small" => size.small
+        "Large" => size.large
+        "Huge" => size.huge
+        => size.normal
+
+y = input.string(title='Line Style', options=['solid (─)', 'dotted (┈)', 'dashed (╌)', 'arrow left (←)', 'arrow right (→)', 'arrows both (↔)'], defval='dotted (┈)')
+// @function Function to Get Line Style Value for text values used in Lines
+// @param LineType = 'solid (─)', 'dotted (┈)', 'dashed (╌)', 'arrow left (←)', 'arrow right (→)', 'arrows both (↔)' or default line style 'dotted (┈)' will be the output
+// @returns Returns Respective Line style
+export G_Reg_LineType(simple string LineType = "dotted (┈)") =>
+    string Output = switch LineType
+        "solid (─)" => line.style_solid
+        "dashed (╌)" => line.style_dashed
+        "arrow left (←)" => line.style_arrow_left
+        "arrow right (→)" => line.style_arrow_right
+        "arrows both (↔)" => line.style_arrow_both
+        => line.style_dotted
+
+z = input.string(title='Shape Style', options=['Triangle Up', 'Triangle Down', 'Arrow Up', 'Arrow Down','Lable Up', 'Lable Down','Flag', 'Circle','Square','Dimond'], defval='Triangle Up')
+//shape.triangleup, shape.triangledown, shape.flag, shape.circle, shape.arrowup, shape.arrowdown, shape.labelup, shape.labeldown, 
+// @function Function to Get Shape Style Value for text values used in plot shapes
+// @param ShapeType = 'XCross', 'Cross', 'Triangle Up', 'Triangle Down', 'Flag', 'Circle','Arrow Up', 'Arrow Down','Lable Up', 'Lable Down' or default shpae style Triangle Up will be the output
+// @returns Returns Respective Shape style
+export G_ShapeTypeForLables(simple string ShapeType = 'Triangle Up') =>
+    string Output = switch ShapeType
+        'Triangle Down' => shape.triangledown
+        'Arrow Up' => shape.arrowup
+        'Arrow Down' => shape.arrowdown
+        'Lable Up' => shape.labelup
+        'Lable Down' => shape.labeldown
+        'Flag' => shape.flag
+        'Circle' => shape.circle
+        'Square' => shape.square
+        'Dimond' => shape.diamond
+        => shape.triangleup
+
+// @function Gets Output of the technical analyis indicator which has length Parameter. RSI, ATR, EMA, SMA, HMA, WMA, VWMA, 'CMO', 'MOM', 'ROC','VWAP'
+// @param string IndicatorName to be specified
+// @param float SrcVal for the TA indicator default is close
+// @param int Length for the TA indicator
+// @param int DecimalValue optional to specify if required formatted output with decimal percision
+// @returns Value with the given parameters
+export G_Indicator_Val(string IndicatorName, simple int Length, float SrcVal = close, simple int DecimalValue = 0) =>
+    float IndValue = switch IndicatorName
+        "ROC" => ta.roc(SrcVal, Length)
+        "MOM" => ta.mom(SrcVal, Length)
+        "CMO" => ta.cmo(SrcVal, Length)
+        "ATR" => ta.atr(Length)
+        "RSI" => ta.rsi(SrcVal, Length)
+        "EMA" => ta.ema(SrcVal, Length)
+        "SMA" => ta.sma(SrcVal, Length)
+        "HMA" => ta.hma(SrcVal, Length)
+        "WMA" => ta.wma(SrcVal, Length)
+        "VWMA" => ta.vwma(SrcVal, Length)
+        "VWAP" => ta.vwap
+    
+    Output = G_TradableValue(IndValue, DecimalValue == 0 ? 2 : 1,  DecimalValue)
+
+// @function function to get Candle Informarion such as both wicksize, top wick size , bottom wick size, full candle size and body size in default points
+// @param string WhatCandleInfo,  string input with either of these options  "Wick" , "TWick" , "BWick" , "Candle", "Body" , "BearfbVal", "BullfbVal" , "CandleOpen" ,"CandleClose", "CandleHigh" , "CandleLow", "BodyPct"
+// @param bool RepaintingVersion,  set to true if required data on the realtime bar else default is set to false 
+// @param float FibValueOfCandle,  set the fibo value to extract fibvalue of the candle else default is set to 38.2%
+// @param bool AccountforGaps,  set to true if required data on considering the gap between previous and current bar else default is set to false
+// @returns Returns Respective values for the candles
+export G_CandleInfo(simple string WhatCandleInfo, simple float FibValueOfCandle = 0.382, bool RepaintingVersion = false, bool AccountforGaps = false) =>
+    var float fbv = 0.00
+    var int cndltype = 0
+    fbv := FibValueOfCandle == 0 ? 0.382 : FibValueOfCandle
+    
+    [Opn, Cls, Hgh, Lw] = CustomCandleInfoFx(RepaintingVersion,AccountforGaps)
+    cndltype := Opn > Cls ? -1 : 1
+    float Output = switch WhatCandleInfo
+        "Wick" => cndltype == -1 ? (Hgh - Opn) + (Cls - Lw) : (Hgh - Cls) + (Opn - Lw)
+        "TWick" => cndltype == -1 ? (Hgh - Opn) : (Hgh - Cls)
+        "BWick" => cndltype == -1 ? (Cls - Lw) : (Opn - Lw)
+        "Candle" => math.abs(Hgh - Lw)
+        "Body" => math.abs(Opn - Cls)
+        "BearfbVal" => (Hgh - Lw) * fbv
+        "BullfbVal" => (Lw - Hgh) * fbv
+        "CandleOpen" => Opn
+        "CandleLow" => Lw
+        "CandleHigh" => Hgh
+        "CandleClose" => Cls
+        "BodyPct" => math.abs(Opn - Cls) / math.abs(Hgh - Lw)
+
+// @function Counts how many green & red bars have printed recently (ie. pullback count)
+// @param int HowManyCandlesToCheck The lookback period to look back over
+// @param int BullBear The color of the bar to count (1 = Bull, -1 = Bear), Open = close candles are ignored
+// @returns The bar count of how many candles have retraced over the given lookback with specific candles
+export G_BullBearBarCount(int HowManyCandlesToCheck, int BullBear) =>
+    CandlesCounter = 0
+    for i = 1 to HowManyCandlesToCheck by 1
+        if BullBear == 1 and close[i] > open[i]  // Count green bars
+            CandlesCounter := CandlesCounter + 1
+        if BullBear == -1 and close[i] < open[i]  // Count red bars
+            CandlesCounter := CandlesCounter + 1
+    CandlesCounter
+
+// @function function to get candle co-ordinate in order to use it further for calculating your analysis work . "Heart full Thanks to 3 Pine motivators (LonesomeTheBlue, Myank & Sriki) who helped me cracking this logic"
+// @param Int SelectedCandleNumber (default=450) How many candles you would need to anlysie in your script from the right.
+// @returns A boolean - output is returned to say the starting point and continue to diplay true for the future candles
+export BarToStartYourCalculation(simple int SelectedCandleNumber = 450) =>
+    UTC = 0.
+    // get UTC time
+    int timenow_ = timenow + math.round(UTC * 3600000)
+    int time_ = time + math.round(UTC * 3600000)
+
+    // calculate D/H/M/S for the bar which we are on and time now
+    int daynow_ = math.floor((timenow_ + 86400000 * 3) / 86400000) % 7
+    int day_ = math.floor((time_ + 86400000 * 3) / 86400000) % 7
+    int hournow_ = math.floor(timenow_ / 3600000) % 24
+    int hour_ = math.floor(time_ / 3600000) % 24
+    int minutenow_ = math.floor(timenow_ / 60000) % 60
+    int minute_ = math.floor(time_ / 60000) % 60
+    int secondnow_ = math.floor(timenow_ / 60000) % 60
+    int second_ = math.floor(time_ / 60000) % 60
+    int hmstime_ = hour_ * 3600000 + minute_ * 60000 + second_ * 1000
+    int hmstimenow_ = hournow_ * 3600000 + minutenow_ * 60000 + secondnow_ * 1000
+
+    var int starttime = na
+    if bar_index > SelectedCandleNumber and (na(starttime) or time_ < nz(starttime))
+        if timeframe.isdaily
+            if day_ == daynow_  // session day
+                diff = time_ - time_[SelectedCandleNumber]
+                starttime := timenow_ - diff
+            if daynow_ > day_ and daynow_ > day_[1] and day_[1] > day_  // weekend
+                diff = time_[1] - time_[SelectedCandleNumber + 1] + (daynow_ - day_[1]) * 86400000
+                starttime := timenow_ - diff
+        if timeframe.isintraday
+            if day_ == daynow_ and day_[1] == daynow_ and hmstime_ > hmstimenow_ and hmstime_[1] <= hmstimenow_  // in session
+                diff = time_[1] - time_[SelectedCandleNumber + 1] + math.round(UTC * 3600000)
+                starttime := timenow_ - diff
+            if day_ != daynow_ and day_[1] == daynow_ and hmstime_ < hmstimenow_ and hmstime_[1] <= hmstimenow_  // in same day and after session
+                diff = time_[1] - time_[SelectedCandleNumber + 1] + hmstimenow_ - hmstime_[1] + math.round(UTC * 3600000)
+                starttime := timenow_ - diff
+            if day_ == daynow_ and day_[1] + 1 == daynow_ and hmstime_ > hmstimenow_ and hmstime_[1] >= hmstimenow_  // in week (not first day) and before session
+                diff = time_[1] - time_[SelectedCandleNumber + 1] + 24 * 3600000 - hmstime_[1] + hmstimenow_ + math.round(UTC * 3600000)
+                starttime := timenow_ - diff
+            if day_ == daynow_ and day_[1] > daynow_ and hmstime_ > hmstimenow_ and hmstime_[1] >= hmstimenow_  // the day after weekend before session
+                diff = time_[1] - time_[SelectedCandleNumber + 1] + 2 * 86400000 + 24 * 3600000 - hmstime_[1] + hmstimenow_ + math.round(UTC * 3600000)
+                starttime := timenow_ - diff
+            if daynow_ > day_ and daynow_ > day_[1] and day_[1] > day_  // weekend
+                diff = time_[1] - time_[SelectedCandleNumber + 1] + (daynow_ - day_[1] - 1) * 86400000 + 24 * 3600000 - hmstime_[1] + hmstimenow_ + math.round(UTC * 3600000)
+                starttime := timenow_ - diff
+        if timeframe.isweekly
+            starttime := timenow_ - timeframe.multiplier * SelectedCandleNumber * 604800000  // 1 week = 604800000ms
+        if timeframe.ismonthly
+            starttime := timenow_ - timeframe.multiplier * SelectedCandleNumber * 2629743000  // 1 month = 2629743000ms
+
+    GetBoolOutput = not na(starttime) and time >= starttime
+
+// @function Checks if the current bar is a hammer candle based on the given parameters
+// @param float fib (default=0.382) The fib to base candle body on
+// @param bool colorMatch (default=false) Does the candle need to be green? (true/false)
+// @param bool NeedRepainting (default=false) Specify True if you need them to calculate on the realtime bars
+// @returns A boolean - true if the current bar matches the requirements of a hammer candle
+export isHammer(float fib = 0.382, bool colorMatch = false, bool NeedRepainting = false) =>
+    o = G_CandleInfo("CandleOpen",0,NeedRepainting)
+    h = G_CandleInfo("CandleHigh",0,NeedRepainting)
+    l = G_CandleInfo("CandleLow",0,NeedRepainting)
+    c = G_CandleInfo("CandleClose",0,NeedRepainting)
+    bullFib = (l - h) * fib + h
+    lowestBody = c < o ? c : o
+    lowestBody >= bullFib and (not colorMatch or c > o)
+
+// @function Checks if the current bar is a shooting star candle based on the given parameters
+// @param float fib (default=0.382) The fib to base candle body on
+// @param bool colorMatch (default=false) Does the candle need to be red? (true/false)
+// @param bool NeedRepainting (default=false) Specify True if you need them to calculate on the realtime bars
+// @returns A boolean - true if the current bar matches the requirements of a shooting star candle
+export isStar(float fib = 0.382, bool colorMatch = false, bool NeedRepainting = false) =>
+    o = G_CandleInfo("CandleOpen",0,NeedRepainting)
+    h = G_CandleInfo("CandleHigh",0,NeedRepainting)
+    l = G_CandleInfo("CandleLow",0,NeedRepainting)
+    c = G_CandleInfo("CandleClose",0,NeedRepainting)
+    bearFib = (h - l) * fib + l
+    highestBody = c > o ? c : o
+    highestBody <= bearFib and (not colorMatch or c < o)
+
+// @function Checks if the current bar is a doji candle based on the given parameters
+// @param float wickSize (default=1.5 times) The maximum allowed times can be top wick size compared to the bottom (and vice versa) 
+// @param float bodySize (default= 5 percent to be mentioned as 0.05) The maximum body size as a percentage compared to the entire candle size
+// @param bool NeedRepainting (default=false) Specify true if you need them to calculate on the realtime bars
+// @returns A boolean - true if the current bar matches the requirements of a doji candle
+export isDoji(float wickSize = 1.5, float bodySize = 0.05, bool NeedRepainting = false) =>
+    G_CandleInfo("TWick",0,NeedRepainting) <= G_CandleInfo("BWick",0,NeedRepainting) * wickSize and
+     G_CandleInfo("BWick",0,NeedRepainting) <= G_CandleInfo("TWick",0,NeedRepainting) * wickSize and
+     G_CandleInfo("BodyPct",0,NeedRepainting) <= bodySize
+
+// @function Checks if the current bar is a bullish engulfing candle
+// @param float allowance (default=0) How many POINTS to allow the open to be off by (useful for markets with micro gaps)
+// @param float rejectionWickSize (default=disabled) The maximum rejection wick size compared to the body as a percentage
+// @param bool engulfWick (default=false) Does the engulfing candle require the wick to be engulfed as well?
+// @param bool NeedRepainting (default=false) Specify True if you need them to calculate on the realtime bars
+// @returns A boolean - true if the current bar matches the requirements of a bullish engulfing candle
+export isBullishEC(float allowance = 0.0, float rejectionWickSize = 0.0, bool engulfWick = false, bool NeedRepainting = false) =>
+    o = G_CandleInfo("CandleOpen",0,NeedRepainting)
+    h = G_CandleInfo("CandleHigh",0,NeedRepainting)
+    l = G_CandleInfo("CandleLow",0,NeedRepainting)
+    c = G_CandleInfo("CandleClose",0,NeedRepainting)
+    (c[1] <= o[1] and 
+     c >= o[1] and
+     o <= c[1] + allowance) and
+     (not engulfWick or c >= h[1]) and 
+     (rejectionWickSize == 0.0 or G_CandleInfo("TWick",0,NeedRepainting) / G_CandleInfo("Body",0,NeedRepainting) < rejectionWickSize)
+
+// @function Checks if the current bar is a bearish engulfing candle
+// @param float allowance (default=0) How many POINTS to allow the open to be off by (useful for markets with micro gaps)
+// @param float rejectionWickSize (default=disabled) The maximum rejection wick size compared to the body as a percentage
+// @param bool engulfWick (default=false) Does the engulfing candle require the wick to be engulfed as well?
+// @param bool NeedRepainting (default=false) Specify True if you need them to calculate on the realtime bars
+// @returns A boolean - true if the current bar matches the requirements of a bearish engulfing candle
+export isBearishEC(float allowance = 0.0, float rejectionWickSize = 0.0, bool engulfWick = false, bool NeedRepainting = false) =>
+    o = G_CandleInfo("CandleOpen",0,NeedRepainting)
+    h = G_CandleInfo("CandleHigh",0,NeedRepainting)
+    l = G_CandleInfo("CandleLow",0,NeedRepainting)
+    c = G_CandleInfo("CandleClose",0,NeedRepainting)
+    (c[1] >= o[1] and
+     c <= o[1] and
+     o >= c[1] - allowance) and
+     (not engulfWick or c <= l[1]) and
+     (rejectionWickSize == 0.0 or G_CandleInfo("BWick",0,NeedRepainting) / G_CandleInfo("Body",0,NeedRepainting) < rejectionWickSize)
+
+// @function helps you to plot the Trendlines based on the specified angle at the defined price to bar ratio
+// @param float Degree (default=14) angle at which Trendline to be plot
+// @param float price2bar_ratio (default=1e-10) The maximum rejection wick size compared to the body as a percentage
+// @param int Bars2Plot (default=6) Does the engulfing candle require the wick to be engulfed as well?
+// @param string LineStyle = 'solid (─)', 'dotted (┈)', 'dashed (╌)', 'arrow left (←)', 'arrow right (→)', 'arrows both (↔)' or default line style 'dotted (┈)' will be the output
+// @param bool PlotOnOpen_Close (default=false) Specify True if you need them to calculate on the Open\Close Values
+// @returns plot the Trendlines based on the specified angle at the defined price to bar ratio
+export Plot_TrendLineAtDegree(float Degree = 14.0, float price2bar_ratio = 1e-10, int Bars2Plot = 6,simple string LineStyle = "dotted (┈)", bool PlotOnOpen_Close = false) =>
+    float valMulti = 1.739e-12
+    float TimeMulti = 1e-10
+    float TimeDivider = price2bar_ratio / TimeMulti
+    float Val_Multi = TimeDivider * (Degree * valMulti)
+    wheretoPlot_Top = PlotOnOpen_Close ? math.max(open, close) : high 
+    wheretoPlot_Bottom = PlotOnOpen_Close ? math.min(open, close) : low 
+    
+    var HighLines = array.new_line(Bars2Plot)
+    var LowLines = array.new_line(Bars2Plot)
+    for ab = 0 to (Bars2Plot - 1) by 1
+        line.delete(array.get(HighLines, ab))
+        line.delete(array.get(LowLines, ab))
+        float HVal2Plot = wheretoPlot_Top[ab] + Val_Multi
+        float LVal2Plot  = wheretoPlot_Bottom[ab] - Val_Multi
+        array.set(HighLines, ab, 
+                  line.new(x1 = bar_index[ab], 
+                          y1 = wheretoPlot_Top[ab], 
+                          x2 = bar_index[ab] + 1, 
+                          y2 = HVal2Plot,
+                          color = color.green,
+                          extend = extend.right,
+                          style = G_Reg_LineType(LineStyle)))
+        array.set(LowLines, ab, 
+                  line.new(x1 = bar_index[ab], 
+                          y1 = wheretoPlot_Bottom[ab], 
+                          x2 = bar_index[ab] + 1, 
+                          y2 = LVal2Plot,
+                          color = color.lime,
+                          extend = extend.right,
+                          style = G_Reg_LineType(LineStyle)))
+
+// @function Gets the percentage change between 2 float values over a given lookback period
+// @param float value1 The first value to reference
+// @param float value2 The second value to reference
+// @param int lookback The lookback period to analyze
+export G_Pct_Chng(float value1, float value2, int lookback) =>
+    vChange = value1 - value2
+    vDiff   = vChange - vChange[lookback]
+    (vDiff / vChange) * 100
+
+// @function to calculate the ITM stike for the defined strike change
+// @param string source (default='c') specify either of the source value ['o','h','l','c'] Note: Be mindful as it may be repainted and calulation to be called on every bar
+// @param bool NeedRepainting (default=true) Specify false if you need them to calculate on the completed bars
+// @param int StrikeDiff (default=100) Specify the strike difference value.  eg = Nifty = 50 and BNF = 100
+// @param bool ForCE (default=true) Specify false if you need them to calculate for PE option
+// @param int HowDeep (default=1) Specify the level.
+// @returns the strike price for the options speficied
+export G_ITM(string source = 'c', bool NeedRepainting = true, int StrikeDiff = 100, bool ForCE = true, int HowDeep = 1) =>
+    Val = switch source
+        'o' => G_CandleInfo("CandleOpen",0,NeedRepainting)
+        'h' => G_CandleInfo("CandleHigh",0,NeedRepainting)
+        'l' => G_CandleInfo("CandleLow",0,NeedRepainting)
+        => G_CandleInfo("CandleClose",0,NeedRepainting)
+    Output = ForCE ? Val - (Val % StrikeDiff) - (StrikeDiff * HowDeep) : Val - (Val % StrikeDiff) + (StrikeDiff * HowDeep)
+
+// @function to calculate the OTM stike for the defined strike change
+// @param string source (default='c') specify either of the source value ['o','h','l','c'] Note: Be mindful as it may be repainted and calulation to be called on every bar
+// @param bool NeedRepainting (default=true) Specify false if you need them to calculate on the completed bars
+// @param int StrikeDiff (default=100) Specify the strike difference value.  eg = Nifty = 50 and BNF = 100
+// @param bool ForCE (default=true) Specify false if you need them to calculate for PE option
+// @param int HowDeep (default=1) Specify the level.
+// @returns the strike price for the options speficied
+export G_OTM(string source = 'c', bool NeedRepainting = true, int StrikeDiff = 100, bool ForCE = true, int HowDeep = 1) =>
+    Val = switch source
+        'o' => G_CandleInfo("CandleOpen",0,NeedRepainting)
+        'h' => G_CandleInfo("CandleHigh",0,NeedRepainting)
+        'l' => G_CandleInfo("CandleLow",0,NeedRepainting)
+        => G_CandleInfo("CandleClose",0,NeedRepainting)
+    Output = ForCE ? Val - (Val % StrikeDiff) + (StrikeDiff * HowDeep) : Val - (Val % StrikeDiff) - (StrikeDiff * HowDeep)
+
+// @function to calculate the ATM stike for the defined strike change
+// @param string source (default='c') specify either of the source value ['o','h','l','c'] Note: Be mindful as it may be repainted and calulation to be called on every bar
+// @param bool NeedRepainting (default=true) Specify false if you need them to calculate on the completed bars
+// @param int StrikeDiff (default=100) Specify the strike difference value.  eg = Nifty = 50 and BNF = 100
+// @returns the strike price for the options speficied
+export G_ATM(string source = 'c', bool NeedRepainting = true, int StrikeDiff = 100) =>
+    Val = switch source
+        'o' => G_CandleInfo("CandleOpen",0,NeedRepainting)
+        'h' => G_CandleInfo("CandleHigh",0,NeedRepainting)
+        'l' => G_CandleInfo("CandleLow",0,NeedRepainting)
+        => G_CandleInfo("CandleClose",0,NeedRepainting)
+    Output = Val - (Val % StrikeDiff)
+
+// @function Determines if the bar's time falls within time filter range
+// @param string SessionPeriod (default = "GMT+5:30")Opening Market peak time
+// @returns A boolean - true if the current bar falls within the given time
+export Chk_TradingTime(string SessionPeriod = '0930-1500') =>
+    not(na(time(timeframe.period, SessionPeriod + ':1234567')))
+
+
+
+//"Wick" , "TWick" , "BWick" , "Candle", "Body" , "TfbVal", "BfbVal" , "CandleOpen" ,"CandleClose", "CandleHigh" , "CandleLow"
+// var float TestOut = 0
+// TestOut := G_TA_Val("EMA",14)
+// if barstate.islast
+//label.new(bar_index,low,G_TxtVal_Of_No_W_Pre_Suf(TestOut,5))
+//line.new(bar_index[3], 0, bar_index, 0, style=G_Reg_LineType(y))
+// //     hline(0,"",linestyle=hline.style_solid)
+//plot(barstate.ishistory or barstate.isconfirmed ? 1 : 0,"Last",color.blue)
+//plot(G_CandleInfo("BodyPct",0,false),"",color.white)
+// plot(G_CandleInfo("CandleClose",0,true),"",color.blue)
+
+// // plot(barstate.ishistory ? 1 : 0,"History",color.white)
+// plot(barstate.isrealtime ? 1 : 0,"RealTime",color.lime)
+// plot(barstate.isconfirmed ? 1 : 0,"Completed",color.maroon)
+
+// plot(G_CandleInfo("BodyPct"))
+// plot(G_CandleInfo("BodyPct",0,true),"",color.red)
+//plotshape(isBullishEC(0,0.02,true) and BarToStartYourCalculation(),"Hammers",shape.triangleup,location.belowbar,color.green,size=size.small)
+// plotcandle(
+//      G_CandleInfo("CandleOpen",0,true) - 200,
+//      G_CandleInfo("CandleHigh",0,true) - 200,
+//      G_CandleInfo("CandleLow",0,true) - 200,
+//      G_CandleInfo("CandleClose",0,true) - 200,
+//      "customOHLC",
+//      color = G_CandleInfo("CandleOpen",0,true) > G_CandleInfo("CandleClose",0,true) ? color.red : color.green,
+//      wickcolor = color.white,
+//      show_last = 120,
+//      bordercolor =  G_CandleInfo("CandleOpen",0,true) > G_CandleInfo("CandleClose",0,true) ? color.red : color.green)
