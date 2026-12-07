@@ -256,7 +256,7 @@ function tokenize(s: string): Token[] {
       continue;
     }
     // `.method()` / `.field` after a call or an index: `m.row(0).last().price`
-    if (c === "." && /[a-zA-Z_]/.test(s[i + 1] || "") && toks.length && (toks[toks.length - 1].t === ")" || toks[toks.length - 1].t === "]")) {
+    if (c === "." && /[a-zA-Z_]/.test(s[i + 1] || "") && toks.length && (toks[toks.length - 1].t === ")" || toks[toks.length - 1].t === "]" || toks[toks.length - 1].t === "str")) {
       toks.push({ t: "." as any });
       i++;
       continue;
@@ -1177,7 +1177,7 @@ function splitCommaStatements(lines: Line[]): Line[] {
   const out: Line[] = [];
   for (const ln of lines) {
     // `f(a) => if cond` with the if's body on the next lines: the function's block
-    const fd = /^(method\s+)?/.exec(ln.text)![0], fdm = matchFuncDecl(ln.text.slice(fd.length));
+    const fd = /^(method\s+(?!\())?/.exec(ln.text)![0], fdm = matchFuncDecl(ln.text.slice(fd.length));
     if (fdm && /^(if|for|while|switch)\b/.test(fdm.rest)) {
       out.push({ ...ln, text: ln.text.slice(0, ln.text.length - fdm.rest.length).trimEnd() }, { indent: ln.indent + 1, text: fdm.rest, lineNo: ln.lineNo });
       continue;
@@ -1186,11 +1186,19 @@ function splitCommaStatements(lines: Line[]): Line[] {
     const arm = /^(if|for|while|else)\b/.test(ln.text) || matchFuncDecl(ln.text) ? null : armSplit(ln.text, true);
     const parts = commaParts(arm ? arm.body : ln.text);
     // (the last one may be a value — a function's or an arm's result — or open a block: `x = 0.0, for i = …`)
-    if (parts.length < 2 || !parts.slice(0, -1).every((p) => ASSIGN_START.test(p))) { out.push(ln); continue; }
+    // (calls made for their effect too: `=> runtime.error("…"), na`)
+    if (parts.length < 2 || !parts.slice(0, -1).every((p) => ASSIGN_START.test(p) || CALL_STMT_RE.test(p))) { out.push(ln); continue; }
     if (arm) { out.push({ ...ln, text: arm.cond + " =>" }); for (const p of parts) out.push({ indent: ln.indent + 4, text: p, lineNo: ln.lineNo }); }
     else for (const p of parts) out.push({ indent: ln.indent, text: p, lineNo: ln.lineNo });
   }
   return out;
+}
+
+// Pine's regexes are PCRE: its \A, \z and \Z anchors and (?i) flag, which JavaScript's lack
+function pcreToJs(re: string): RegExp {
+  const ci = /^\(\?i\)/.test(re);
+  const src = re.replace(/^\(\?i\)/, "").replace(/\\A/g, "^").replace(/\\z/g, "$").replace(/\\Z/g, "(?=\\n?$)");
+  return new RegExp(src, ci ? "i" : "");
 }
 
 function withLine<T>(lineNo: number, fn: () => T): T {
@@ -1444,7 +1452,8 @@ function parseBlock(lines: Line[], start: number, indent: number, nextId: () => 
       continue;
     }
     // method name(Type this, …) => …: a function also callable as this.name(…)
-    const isMethod = /^method\s+/.test(line.text);
+    // (`method (int idx) =>`: a function named method)
+    const isMethod = /^method\s+(?!\()/.test(line.text);
     const fnDecl = matchFuncDecl(isMethod ? line.text.replace(/^method\s+/, "") : line.text);
     const forHeader = !fnDecl ? splitForHeader(line.text) : null;
     if (fnDecl) {
@@ -1848,7 +1857,8 @@ const LOOP_LIMIT = 200000;
 function execForStmt(s: Extract<Stmt, { type: "for" }>, ctx: Ctx, exec: (stmts: Stmt[], ctx: Ctx) => any): void {
   const fromV = Math.round(Number(evalNode(s.from, ctx)));
   const toV = Math.round(Number(evalNode(s.to, ctx)));
-  const stepV = s.step ? Number(evalNode(s.step, ctx)) : (fromV <= toV ? 1 : -1);
+  // (`by` is the step's size: the direction is from → to's, so `for k = 5 to 1 by 1` counts down, as in Pine)
+  const stepV = s.step ? Math.abs(Number(evalNode(s.step, ctx))) * (fromV <= toV ? 1 : -1) : (fromV <= toV ? 1 : -1);
   if (!stepV) return;
   let iter = 0;
   if (stepV > 0) {
@@ -2608,6 +2618,7 @@ function evalDrawing(name: string, node: Extract<Expr, { type: "call" }>, ctx: C
     case "box.set_text": return set((d) => { d.text = strOr(A(1, "text"), ""); });
     case "box.set_text_color": return set((d) => { d.textColor = colorOr(A(1, "text_color"), d.textColor); });
     case "box.set_text_size": return set((d) => { d.textSize = strOr(A(1, "text_size"), d.textSize); });
+    case "box.set_text_formatting": return set((d) => { (d as any).textFormatting = A(1, "text_formatting"); });
     case "box.set_text_halign": return set((d) => { d.textHalign = strOr(A(1, "text_halign"), d.textHalign); });
     case "box.set_text_valign": return set((d) => { d.textValign = strOr(A(1, "text_valign"), d.textValign); });
 
@@ -2689,7 +2700,11 @@ function evalMethod(recv: any, method: string, node: { args: Expr[]; namedArgs: 
       const user = candidates.find((f) => f.params[0]?.type === udt && udt)
         || (ns ? candidates.find((f) => kindOf(f.params[0]?.type) === ns || (ns === "str" && f.params[0]?.type === "color")) : undefined)
         || (udt ? candidates.find((f) => !f.params[0]?.type) : undefined);
-      pick = { user, any: candidates[0] };
+      // (never a method for another of the script's types: the ZigZag library's `delete(Pivot this)` isn't
+      // a polyline's or a line's delete)
+      const types = g.types || {};
+      const fits = (f: FunctionDef) => { const t = f.params[0]?.type?.replace(/^(?:series|simple|const)\s+/, ""); return !t || !(t in types) || t === udt || (!!udt && t.endsWith("." + udt)); };
+      pick = { user, any: candidates.find(fits) };
       cache.set(key, pick);
     }
   }
@@ -3163,7 +3178,7 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
     }
     // the first part of the string that the regex matches ("" for none)
     case "str.match": {
-      try { const m = String(argAt(0)).match(new RegExp(String(argAt(1)))); return m ? m[0] : ""; } catch { return ""; }
+      try { const m = String(argAt(0)).match(pcreToJs(String(argAt(1)))); return m ? m[0] : ""; } catch { return ""; }
     }
     case "weekofyear": return isoWeek(node.args[0] !== undefined ? argAt(0) : ctx.bar.time * 1000);
     case "str.length": return String(argAt(0)).length;
@@ -3394,6 +3409,7 @@ function evalCall(node: Extract<Expr, { type: "call" }>, ctx: Ctx): any {
 
     // ---- symbols, time ----
     case "ticker.modify": case "ticker.new": case "ticker.standard": return node.args[0] !== undefined ? argAt(0) : ctx.symbol;
+    case "ticker.inherit": return node.args[1] !== undefined ? argAt(1) : ctx.symbol;
     // Chart-type tickers: the symbol with its bar type, built from the chart's bars when request.security
     // asks for them (Heikin Ashi, Renko, Point & Figure)
     case "ticker.heikinashi": case "heikinashi": return `${String(node.args[0] !== undefined ? argAt(0) : ctx.symbol).split("#")[0]}#ha`;
@@ -3813,6 +3829,18 @@ function evalNodeSlow(node: Expr, ctx: Ctx): any {
         const bn = node.base.name;
         if (["close", "open", "high", "low", "volume"].includes(bn)) return (ctx.bars[idx] as any)[bn] ?? NaN;
         if (bn === "bar_index") return idx;
+        // (built-in series straight from the bars: a `time[k]` read only on the last bar still sees
+        // every bar's time, as on TradingView — a harmonic script finds its clicked points this way)
+        if (!own(ctx.vars, bn)) {
+          const b: any = ctx.bars[idx];
+          switch (bn) {
+            case "time": return b.time * 1000;
+            case "hl2": return (b.high + b.low) / 2;
+            case "hlc3": return (b.high + b.low + b.close) / 3;
+            case "ohlc4": return (b.open + b.high + b.low + b.close) / 4;
+            case "hlcc4": return (b.high + b.low + 2 * b.close) / 4;
+          }
+        }
         const h = ctx.varHistory[bn];
         if (h) return h[idx] !== undefined ? h[idx] : NaN;
         if ((bn === "buy_volume" || bn === "sell_volume") && !own(ctx.vars, bn)) {
@@ -4394,7 +4422,11 @@ function parseProgram(code: string, libs: Record<string, string> = PINE_LIBRARIE
       // (a method is also a function of the library: `size(x)` inside it, `alias.size(x)` outside)
       const prefix = lib.prefix;
       lib.defs.push(...lib.defs.filter((s) => s.type === "funcdef" && s.def.isMethod).map((s) => ({ ...s, def: { ...(s as any).def, name: `${prefix}.${(s as any).def.name}`, isMethod: false } } as Stmt)));
-      lib.init = parsed.stmts.filter((s) => s.type === "assign" || s.type === "tupleAssign");
+      // (only what its functions can read: constants. Not its demo's data requests or calls to its own
+      // functions — TradingView's ValueAtTime calls collectData there, which may run once per bar)
+      const ownFns = new Set(lib.defs.filter((s) => s.type === "funcdef").map((s) => (s as any).def.name as string));
+      const callsOwn = (s: Stmt) => { let hit = false; JSON.stringify(s, (k, v) => { if (v && (v.type === "call" || v.type === "mcall") && (ownFns.has(v.name) || /^request\./.test(v.name) || /\.request\./.test(v.name))) hit = true; return v; }); return hit; };
+      lib.init = parsed.stmts.filter((s) => s.type === "assign" && !callsOwn(s));
       parsed.libs.forEach((l) => order.push(l));
       cache.set(key, lib);
     }
@@ -4707,7 +4739,11 @@ function makeStaticCtx(): Ctx {
 
 export interface PineInputMeta {
   varName: string; // the script's own variable name — also how an override is targeted
-  type: "int" | "float" | "bool" | "string" | "color" | "timeframe" | "session" | "symbol" | "source" | "text_area";
+  type: "int" | "float" | "bool" | "string" | "color" | "timeframe" | "session" | "symbol" | "source" | "text_area" | "time" | "price";
+  // input.time / input.price with confirm=true: picked by clicking on the chart as the script is added
+  // (a time and a price on the same `inline` line come from one click)
+  confirm?: boolean;
+  inline?: string;
   title: string;
   group?: string;
   tooltip?: string;
@@ -4765,6 +4801,8 @@ function collectInputsMeta(stmts: Stmt[]): PineInputMeta[] {
       maxval: expr.namedArgs.maxval ? Number(safeEval(expr.namedArgs.maxval)) : undefined,
       step: expr.namedArgs.step ? Number(safeEval(expr.namedArgs.step)) : undefined,
       value: isEnum ? String(value.title) : value,
+      ...(truthy(safeEval(expr.namedArgs.confirm)) ? { confirm: true } : {}),
+      ...(expr.namedArgs.inline ? { inline: String(safeEval(expr.namedArgs.inline)) } : {}),
     });
     staticCtx.vars[s.name] = value;
   }

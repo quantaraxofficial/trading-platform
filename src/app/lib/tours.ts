@@ -433,6 +433,15 @@ export const TOURS: Tour[] = [
     ],
     after: () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
   },
+  {
+    id: "pine-point-picking",
+    title: "Scripts that ask for points",
+    page: "chart",
+    steps: [
+      { target: '[data-tour="pine-point-pick"]', title: "Click the points on the chart",
+        body: "This script needs points from you, such as a harmonic pattern's X, A, B, C and D. Click each one on the chart as asked; the script then runs on them. Cancel (or Escape) takes it off. To pick them again later: its settings → Defaults → Reset points, or say \"reset the points\"." },
+    ],
+  },
 ];
 
 export const SEEN_KEY = "tv:toursSeen";

@@ -79,6 +79,10 @@ export function usePineIndicators(opts: {
   indicators: IndicatorEntry[];
   onChangeInputs?: (id: string, inputs: Record<string, any>) => void;
   onMarkersChanged?: () => void;
+  // Points the script asks to be clicked on the chart (input.time / input.price, confirm=true): picked
+  // as it's added; null = cancelled (the indicator is then removed, as on TradingView)
+  pickPoints?: (metas: PineInputMeta[]) => Promise<Record<string, any> | null>;
+  onRemove?: (id: string) => void;
 }) {
   const { chart, indicators } = opts;
   const optsRef = useRef(opts);
@@ -178,6 +182,23 @@ export function usePineIndicators(opts: {
         // Just added (no inputs of its own yet): the user's saved default settings for this
         // indicator, if any (its settings → Defaults → Save as default). The changed inputs re-run it.
         const def = ind.inputs ? undefined : scriptDefault(builtinScriptKey(ind.name));
+        if (!ind.inputs && optsRef.current.pickPoints && ind.name !== VOLUME_PROFILE_VR && ind.name !== LIQUIDITY_HEATMAP) {
+          // (a community script's code may not be here yet: fetched first)
+          const id = ind.id, name = ind.name, defInputs = def?.inputs && Object.keys(def.inputs).length ? def.inputs : null;
+          l.visible = visible;
+          loadIndicatorCode(name).then((code) => {
+            const confirm = getPineInputsMeta(code || "").filter((m) => m.confirm);
+            if (!live.current.has(id)) return;
+            if (confirm.length) {
+              optsRef.current.pickPoints!(confirm).then((v) => {
+                if (!v) { optsRef.current.onRemove?.(id); return; }
+                optsRef.current.onChangeInputs?.(id, { ...(defInputs || {}), ...v });
+              });
+            } else if (defInputs) optsRef.current.onChangeInputs?.(id, defInputs);
+            else run(id);
+          });
+          continue;
+        }
         if (def?.inputs && Object.keys(def.inputs).length) {
           optsRef.current.onChangeInputs?.(ind.id, def.inputs);
           // (a Pine script runs once, on its new inputs; the volume profile reads them as it draws)

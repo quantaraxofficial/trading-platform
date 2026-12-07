@@ -34,6 +34,8 @@ interface PineSettingsModalProps {
   // Where the script lives on the site (lib/scriptTemplates): its settings templates are kept under
   // this. null = not saved on the site yet, so it can't have templates
   templateKey?: string | null;
+  // The script has points picked on the chart (input.time / input.price with confirm=true): pick them again
+  onResetPoints?: () => void;
 }
 
 // A curated set of Pine timeframe strings for the dropdown — this is just a
@@ -52,7 +54,7 @@ type Tab = "Inputs" | "Properties" | "Style";
 
 export default function PineSettingsModal({
   theme = "dark", scriptName, inputsMeta, currentOverrides, initialCapital, pyramiding, defaultQtyValue, defaultQtyType, showProperties = true,
-  plots, onApply, onClose, templateKey = null,
+  plots, onApply, onClose, templateKey = null, onResetPoints,
 }: PineSettingsModalProps) {
   const [tab, setTab] = useState<Tab>("Inputs");
   const [draft, setDraft] = useState<Record<string, any>>(() => {
@@ -191,6 +193,19 @@ export default function PineSettingsModal({
           {info(m.tooltip)}
         </>, m.varName);
       }
+      // input.price: a number; input.time: a date and time (UTC, as Pine's timestamps are)
+      case "price":
+        return row(m.title, <><NumberField label={m.title} value={Number(v ?? 0)} step={m.step ?? 0.01} onChange={(n) => set(m.varName, n)} colors={field} />{info(m.tooltip)}</>, m.varName);
+      case "time": {
+        const ms = Number(v);
+        const text = ms > 0 ? new Date(ms).toISOString().slice(0, 16) : "";
+        return row(m.title, <>
+          <input type="datetime-local" aria-label={m.title} value={text}
+            onChange={(e) => { const t = Date.parse(e.target.value + "Z"); if (!isNaN(t)) set(m.varName, t); }}
+            style={{ width: 200, height: 34, border: `1px solid ${fieldBorder}`, borderRadius: 6, background: field.bg, color: textColor, fontSize: 14, padding: "0 8px", outline: "none", colorScheme: theme === "dark" ? "dark" : "light" }} />
+          {info(m.tooltip)}
+        </>, m.varName);
+      }
       default:
         return row(m.title, <>{textInput(v ?? "", (x) => set(m.varName, x), m.title)}{info(m.tooltip)}</>, m.varName);
     }
@@ -324,6 +339,7 @@ export default function PineSettingsModal({
             {defaultsOpen && (
               <div role="menu" style={{ position: "absolute", bottom: "calc(100% + 4px)", left: 0, width: 260, maxHeight: 360, overflowY: "auto", background: bgColor, border: `1px solid ${borderColor}`, borderRadius: 6, boxShadow: "0 4px 12px rgba(0,0,0,0.2)", padding: "4px 0", zIndex: 2 }}>
                 {menuItem("Reset settings", () => resetSettings())}
+                {onResetPoints && inputsMeta.some((m) => m.confirm) && menuItem("Reset points", () => { onClose(); onResetPoints(); })}
                 {menuItem("Save as default", () => { if (templateKey) { saveScriptDefault(templateKey, currentValues()); setSavedNote("Saved as this script's default"); } }, !templateKey)}
                 <div style={{ height: 1, background: borderColor, margin: "4px 0" }} />
                 {menuItem("Save as…", () => setSaveAsOpen(true), !templateKey)}

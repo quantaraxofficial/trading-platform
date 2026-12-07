@@ -342,7 +342,7 @@ import { chartObjects, sameObjects, type ChartObject, type DataWindowData, type 
 import { sideOfPlacement, applyScaleSide, mainPriceScale, paneGeometry, onPriceAxis, mainScaleSide } from "../lib/priceScaleSide";
 import { applyChartWheel, stopChartGlide } from "../lib/chartWheel";
 import { registerChartBars, registerChartInfo } from "../lib/chartBars";
-import { registerVoiceFunctions, VoiceQuestion, type VoiceArgs } from "../lib/voice/registry";
+import { registerVoiceFunctions, registerVoiceCommands, VoiceQuestion, type VoiceArgs } from "../lib/voice/registry";
 const ask = (q: string): never => { throw new VoiceQuestion(q); };
 import { easedAutoscale } from "../lib/easedAutoscale";
 import { computeEma, normalizeEma, savedEmaDefaults, emaVisibleOnInterval, emaInputsText, type EmaConfig } from "../lib/emaCalc";
@@ -1621,6 +1621,9 @@ export default function ChartContainer({
     indicators: (activeIndicators || []) as any,
     onChangeInputs: (id, inputs) => onUpdateIndicator?.(id, { inputs }),
     onMarkersChanged: () => applyAllMarkersRef.current(),
+    // (called later, so the picker declared below is there by then)
+    pickPoints: (metas) => pickPoints(metas),
+    onRemove: (id) => onRemoveIndicator?.(id),
   });
   const pineIndRerunRef = useRef(pineIndicators.rerunAll);
   pineIndRerunRef.current = pineIndicators.rerunAll;
@@ -1875,6 +1878,77 @@ export default function ChartContainer({
   const plotColorsRef = useRef(plotColorOverrides);
   plotColorsRef.current = plotColorOverrides;
   const [pineInputsMeta, setPineInputsMeta] = useState<PineInputMeta[]>([]);
+  // ---- Points a script asks to be clicked on the chart (input.time / input.price with confirm=true),
+  // one click each, as it's added (TradingView's way: a time and a price on the same `inline` line come
+  // from one click). Escape cancels. Resolves with the picked values by input name, or null.
+  type PickStep = { title: string; inline?: string; time?: string; price?: string };
+  const pickRef = useRef<{ steps: PickStep[]; idx: number; values: Record<string, any>; resolve: (v: Record<string, any> | null) => void } | null>(null);
+  const [pointPick, setPointPick] = useState<{ title: string; idx: number; total: number; kind: string } | null>(null);
+  const pickShown = (steps: PickStep[], idx: number) => {
+    const s = steps[idx];
+    setPointPick({ title: s.title, idx, total: steps.length, kind: s.time && s.price ? "point" : s.time ? "time" : "price" });
+  };
+  const pickPoints = useCallback((metas: PineInputMeta[]) => new Promise<Record<string, any> | null>((resolve) => {
+    const steps: PickStep[] = [];
+    for (const m of metas) {
+      if (!m.confirm || (m.type !== "time" && m.type !== "price")) continue;
+      const k = m.type;
+      const same = m.inline ? steps.find((s) => s.inline === m.inline && !s[k]) : undefined;
+      if (same) { same[k] = m.varName; if (!same.title) same.title = m.title; }
+      else steps.push({ title: m.title, inline: m.inline, [k]: m.varName });
+    }
+    if (!steps.length) { resolve({}); return; }
+    pickRef.current?.resolve(null);
+    pickRef.current = { steps, idx: 0, values: {}, resolve };
+    pickShown(steps, 0);
+  }), []);
+  const cancelPick = useCallback(() => {
+    const pk = pickRef.current;
+    pickRef.current = null;
+    setPointPick(null);
+    pk?.resolve(null);
+  }, []);
+  // A click on the chart while points are being picked: the bar's time and the price under the cursor
+  const pickClickRef = useRef<(param: any) => boolean>(() => false);
+  pickClickRef.current = (param: any) => {
+    const pk = pickRef.current;
+    if (!pk) return false;
+    if (!param?.point || typeof param.time !== "number") return true;
+    const step = pk.steps[pk.idx];
+    const price = candleSeriesRef.current?.coordinateToPrice(param.point.y);
+    if (step.time) pk.values[step.time] = param.time * 1000;
+    if (step.price) { if (price == null) return true; pk.values[step.price] = Number(price); }
+    pk.idx++;
+    if (pk.idx >= pk.steps.length) { pickRef.current = null; setPointPick(null); pk.resolve(pk.values); }
+    else pickShown(pk.steps, pk.idx);
+    return true;
+  };
+  useEscapeClose(cancelPick, !!pointPick);
+  // (the voice assistant and others: pick the script's points again)
+  useEffect(() => {
+    const onReset = () => resetPointsRef.current();
+    window.addEventListener("tv:pine-reset-points", onReset);
+    // Voice: "reset the points", "pick the harmonic's points again", "cancel picking"
+    registerVoiceCommands("pine-points", [
+      { id: "pine-reset-points", run: () => resetPointsRef.current() },
+      { id: "pine-cancel-point-picking", run: () => cancelPick() },
+    ]);
+    return () => { window.removeEventListener("tv:pine-reset-points", onReset); registerVoiceCommands("pine-points", null); };
+  }, [cancelPick]);
+  const resetPointsRef = useRef<() => void>(() => {});
+  // The script on the chart (if it has points to pick), else the first indicator that has
+  resetPointsRef.current = () => {
+    const mine = pineInputsMeta.filter((m) => m.confirm);
+    if (mine.length && lastPineRunRef.current) {
+      pickPoints(mine).then((v) => { if (v) runBacktest(backtestRange, capitalOverride, { ...inputOverrides, ...v }); });
+      return;
+    }
+    for (const inst of pineIndicators.instances) {
+      const sp = pineIndicators.settingsProps(inst.id);
+      const metas = sp?.inputsMeta.filter((m) => m.confirm) || [];
+      if (sp && metas.length) { pickPoints(metas).then((v) => { if (v) sp.onApply({ ...sp.currentOverrides, ...v }); }); return; }
+    }
+  };
   const [pineDeclMeta, setPineDeclMeta] = useState<{ initialCapital: number; pyramiding?: number; defaultQtyValue?: number; defaultQtyType?: string }>({ initialCapital: 100000 });
   const [showPineSettings, setShowPineSettings] = useState(false);
   // Ephemeral "Updating report" / "updated successfully" toast — shown for
@@ -2171,14 +2245,29 @@ export default function ChartContainer({
     const def = p.applyDefault ? scriptDefault(p.templateKey) : undefined;
     if (def) p = { ...p, overrides: def.inputs || {}, capital: def.capital ?? null, colors: def.plotColors || {} };
     (window as any).__pineScript = { code: p.code || "", scriptName: p.scriptName || "Script", language, ...(compiled ? { compiled } : {}) };
-    setPineInputsMeta(compiled ? getCompiledPineInputsMeta(compiled) : getScriptInputsMeta(language, p.code));
+    const metas = compiled ? getCompiledPineInputsMeta(compiled) : getScriptInputsMeta(language, p.code);
+    setPineInputsMeta(metas);
     plotColorsRef.current = p.colors || {};
     setPlotColorOverrides(p.colors || {});
     // (a testing period comes with the strategy optimizer's Apply to chart)
     const range = p.range && ["all", "days", "custom", "history"].includes(p.range.kind) ? p.range : { kind: "all" as const };
     setBacktestRange(range);
-    if (fullDataRef.current.length) runBacktest(range, p.capital ?? null, p.overrides || {}, true);
-    else { setCapitalOverride(p.capital ?? null); setInputOverrides(p.overrides || {}); }
+    const go = (overrides: Record<string, any>) => {
+      if (fullDataRef.current.length) runBacktest(range, p.capital ?? null, overrides, true);
+      else { setCapitalOverride(p.capital ?? null); setInputOverrides(overrides); }
+    };
+    // Points the script asks to be clicked on the chart, and not given with it (a collab's come
+    // with its settings): picked first; cancelled = the script is taken off, as on TradingView
+    const given = p.overrides || {};
+    const toPick = metas.filter((m) => m.confirm && !Object.prototype.hasOwnProperty.call(given, m.varName));
+    if (toPick.length) {
+      pickPoints(toPick).then((v) => {
+        if (!v) { window.dispatchEvent(new CustomEvent("tv:clear-pine-script")); return; }
+        go({ ...given, ...v });
+      });
+      return;
+    }
+    go(given);
   };
   // An indicator template's script (applied in ChartApp): onto the chart with the settings the
   // template kept, the same way a published script is added
@@ -2239,11 +2328,19 @@ export default function ChartContainer({
           templateKey: e.detail.templateKey ?? null,
         };
         (window as any).__pineScript = { code: e.detail.code, scriptName, language };
-        setPineInputsMeta(getScriptInputsMeta(language, e.detail.code));
+        const metas = getScriptInputsMeta(language, e.detail.code);
+        setPineInputsMeta(metas);
         // The user's saved default settings for this script (its settings → Defaults → Save as
         // default): applied as it's added, as on TradingView
         const def = scriptDefault(e.detail.templateKey);
-        if (def) {
+        // Points to click on the chart (input.time / input.price, confirm=true): asked for, then it runs on them
+        const toPick = metas.filter((m) => m.confirm && !(def?.inputs && Object.prototype.hasOwnProperty.call(def.inputs, m.varName)));
+        if (toPick.length) {
+          if (def) { plotColorsRef.current = def.plotColors || {}; setPlotColorOverrides(def.plotColors || {}); }
+          pickPoints(toPick).then((v) => {
+            if (v) runBacktest({ kind: "all" }, def?.capital ?? null, { ...(def?.inputs || {}), ...v });
+          });
+        } else if (def) {
           plotColorsRef.current = def.plotColors || {};
           setPlotColorOverrides(def.plotColors || {});
           runBacktest({ kind: "all" }, def.capital ?? null, def.inputs || {}, true);
@@ -3361,6 +3458,7 @@ export default function ChartContainer({
     styleLayerRef.current = styleLayer;
     styleOverlayRef.current = null;
     newChart.subscribeClick((param: any) => {
+      if (pickClickRef.current(param)) return;
       const tool = activeToolRef.current;
       if (tool && !['cross', 'dot', 'arrow_cursor', 'demonstration', 'magic'].includes(tool)) return;
       setSeriesSelected(!!param.point && candleAtRef.current(param.point.x, param.point.y) >= 0);
@@ -5213,6 +5311,26 @@ export default function ChartContainer({
           hence the high z-index) and dismisses itself; the success variant's
           own fade-out is baked into its keyframe so no extra unmount timer
           juggling is needed for the exit animation. */}
+      {/* Picking a script's points on the chart: what to click now, and Cancel (Escape) */}
+      {pointPick && (
+        <div data-tour="pine-point-pick" role="status" aria-live="polite" style={{
+          position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)", zIndex: 60,
+          display: "flex", alignItems: "center", gap: 12, padding: "8px 10px 8px 14px", borderRadius: 6,
+          background: theme === "dark" ? "rgba(30,34,45,0.96)" : "rgba(255,255,255,0.97)", color: theme === "dark" ? "#d1d4dc" : "#131722",
+          border: `1px solid ${theme === "dark" ? "#363a45" : "#e0e3eb"}`, boxShadow: "0 2px 10px rgba(0,0,0,0.25)", fontSize: 13,
+        }}>
+          <span>
+            {pointPick.kind === "time" ? "Click a bar to set the time" : pointPick.kind === "price" ? "Click on the chart to set the price" : "Click on the chart to set the point"}
+            {pointPick.title ? <> for <b>{pointPick.title}</b></> : null}
+            {pointPick.total > 1 ? <span style={{ opacity: 0.7 }}> ({pointPick.idx + 1} of {pointPick.total})</span> : null}
+          </span>
+          <button type="button" onClick={cancelPick}
+            style={{ height: 28, padding: "0 12px", borderRadius: 4, border: `1px solid ${theme === "dark" ? "#434651" : "#d1d4dc"}`, background: "transparent", color: "inherit", cursor: "pointer", fontSize: 13 }}>
+            Cancel
+          </button>
+        </div>
+      )}
+
       {reportToast && (
         <div style={{
           position: "fixed", bottom: "calc(var(--tv-bottom-toolbar-height) + 16px)", left: "50%",
@@ -5289,6 +5407,7 @@ export default function ChartContainer({
             plots={sp.plots}
             onApply={(overrides) => sp.onApply(overrides)}
             onClose={() => pineIndicators.setSettingsFor(null)}
+            onResetPoints={() => pickPoints(sp.inputsMeta.filter((m) => m.confirm)).then((v) => { if (v) sp.onApply({ ...sp.currentOverrides, ...v }); })}
           />
         );
       })()}
@@ -5307,6 +5426,7 @@ export default function ChartContainer({
           plots={pineLegend.plots}
           onApply={applyPineSettings}
           onClose={() => setShowPineSettings(false)}
+          onResetPoints={() => resetPointsRef.current()}
         />
       )}
 
