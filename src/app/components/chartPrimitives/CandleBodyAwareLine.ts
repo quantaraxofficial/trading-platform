@@ -11,6 +11,9 @@
 // without needing separate wiring.
 import type { IChartApi, ISeriesApi, SeriesAttachedParameter, Time } from '@/app/lib/chart-engine';
 
+// TradingView draws indicator lines over the candles: the ducking under bodies (below) is kept, off
+const DUCK_UNDER_BODIES = false;
+
 interface PixelPoint { x: number; y: number }
 
 // Mirrors lightweight-charts' own internal `optimalCandlestickWidth` (see
@@ -196,7 +199,7 @@ export class CandleBodyAwareLine {
           return;
         }
         const exclusions: [number, number][] = [];
-        if (fullData.length > 0) {
+        if (DUCK_UNDER_BODIES && fullData.length > 0) {
           const fromLogical = ts.coordinateToLogical(Math.min(a.x, b.x));
           const toLogical = ts.coordinateToLogical(Math.max(a.x, b.x));
           if (fromLogical !== null && toLogical !== null) {
