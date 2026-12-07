@@ -687,6 +687,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
       <Help c={c} text="Shows published ideas for this symbol on the chart" /></>)}
     {line(<><div style={{ width: 150 }}><Check c={c} label="Session breaks" checked={s.sessionBreaks} onChange={v => set({ sessionBreaks: v })} /></div>{colorLine('sessionBreaksStyle', 'Session breaks line', !s.sessionBreaks)}</>)}
     {line(<Check c={c} label="Economic events" checked={s.economicEvents} onChange={v => set({ economicEvents: v })} />, 0, 42)}
+    {line(<span data-tour="news-countdown-setting"><Check c={c} label="Countdown to the next news" checked={s.newsCountdown !== false} disabled={!s.economicEvents} onChange={v => set({ newsCountdown: v })} /></span>, 26, 42)}
     {line(<Check c={c} label="Only future events" checked={s.onlyFutureEvents} disabled={!s.economicEvents} onChange={v => set({ onlyFutureEvents: v })} />, 26, 42)}
     {line(<><div style={{ width: 124 }}><Check c={c} label="Events breaks" checked={s.eventsBreaks} disabled={!s.economicEvents} onChange={v => set({ eventsBreaks: v })} /></div>{colorLine('eventsBreaksStyle', 'Events breaks line', !s.economicEvents || !s.eventsBreaks)}</>, 26, 42)}
     {line(<Check c={c} label="Latest news" checked={s.latestNews} onChange={v => set({ latestNews: v })} />)}

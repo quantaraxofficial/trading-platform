@@ -73,7 +73,7 @@ export interface ChartSettings {
   // Events
   ideas: boolean; ideasMode: string;
   sessionBreaks: boolean; sessionBreaksStyle: ColorLine;
-  economicEvents: boolean; onlyFutureEvents: boolean; eventsBreaks: boolean; eventsBreaksStyle: ColorLine;
+  economicEvents: boolean; newsCountdown: boolean; onlyFutureEvents: boolean; eventsBreaks: boolean; eventsBreaksStyle: ColorLine;
   latestNews: boolean; newsNotification: boolean;
   colorsTheme: "light" | "dark";      // the theme the canvas colours were last set for
   // Canvas → Site theme (lib/siteThemes): "classic" (plain light / dark) or a theme's id
@@ -125,7 +125,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   alertLines: true, alertLineColor: "#089981", onlyActiveAlerts: true, autoHideToasts: true,
   ideas: false, ideasMode: "All ideas",
   sessionBreaks: false, sessionBreaksStyle: { color: "#4985e7", width: 1, style: "Dashed" },
-  economicEvents: true, onlyFutureEvents: true, eventsBreaks: false, eventsBreaksStyle: { color: "#555555", width: 1, style: "Dashed" },
+  economicEvents: true, newsCountdown: true, onlyFutureEvents: true, eventsBreaks: false, eventsBreaksStyle: { color: "#555555", width: 1, style: "Dashed" },
   latestNews: true, newsNotification: false,
   colorsTheme: "light",
   siteTheme: "classic",

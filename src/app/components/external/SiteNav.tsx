@@ -77,6 +77,7 @@ export default function SiteNav({ active }: { active?: Active }) {
               <a href="/#about" onClick={toSection("about")} className={link("")}>About Us</a>
               {extras && <a href="/leaderboard" className={link("/leaderboard")} data-nav="leaderboard">Leaderboard</a>}
               <a href="/screener" className={link("/screener")}>Screener</a>
+              <a href="/download" className={link("/download")}>Desktop app</a>
               <a href="/contact" className={link("/contact")}>Contact</a>
               {!loading && !user && <a href="/login" className={link("/login")}>Log in</a>}
               <a href="/chart" className="bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 px-6 py-2 rounded-lg font-semibold text-white transition-all transform hover:scale-105">
@@ -98,6 +99,7 @@ export default function SiteNav({ active }: { active?: Active }) {
               <a href="/#about" onClick={toSection("about")} className={`block ${link("")}`}>About Us</a>
               {extras && <a href="/leaderboard" className={`block ${link("/leaderboard")}`}>Leaderboard</a>}
               <a href="/screener" className={`block ${link("/screener")}`}>Screener</a>
+              <a href="/download" className={`block ${link("/download")}`}>Desktop app</a>
               <a href="/contact" className={`block ${link("/contact")}`}>Contact</a>
               <SiteUserMenu mobile signedOut={<a href="/login" className="block text-purple-400 hover:text-white transition-colors">Log in</a>} />
               <a href="/chart" className="block text-center w-full bg-gradient-to-r from-purple-700 to-indigo-700 px-6 py-2 rounded-lg font-semibold text-white transition-all">

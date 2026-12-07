@@ -1272,7 +1272,7 @@ export default function ChartContainer({
   const [econHover, setEconHover] = useState<{ mark: EventMark; left: number; top: number } | null>(null);
   useEffect(() => {
     if (!series || series !== candleSeriesRef.current || !chart) return;
-    const ee = new EconomicEvents(() => ({ visible: csRef.current.economicEvents, onlyFuture: csRef.current.onlyFutureEvents, breaks: csRef.current.eventsBreaks, breaksStyle: csRef.current.eventsBreaksStyle }));
+    const ee = new EconomicEvents(() => ({ visible: csRef.current.economicEvents, countdown: csRef.current.newsCountdown !== false, onlyFuture: csRef.current.onlyFutureEvents, breaks: csRef.current.eventsBreaks, breaksStyle: csRef.current.eventsBreaksStyle }));
     series.attachPrimitive(ee as any);
     econEventsRef.current = ee;
     const onMove = (param: any) => {
@@ -1305,7 +1305,7 @@ export default function ChartContainer({
     const id = window.setInterval(load, 15 * 60_000);
     return () => { alive = false; window.clearInterval(id); };
   }, [symbol, series, cs.economicEvents]);
-  useEffect(() => { econEventsRef.current?.update(); }, [cs.economicEvents, cs.onlyFutureEvents, cs.eventsBreaks, cs.eventsBreaksStyle]);
+  useEffect(() => { econEventsRef.current?.update(); }, [cs.economicEvents, cs.newsCountdown, cs.onlyFutureEvents, cs.eventsBreaks, cs.eventsBreaksStyle]);
   // The next news' countdown on the time scale: redrawn every second while it's less than a day
   // away, every half minute before that (it shows days, hours and minutes then)
   useEffect(() => {

@@ -1259,6 +1259,8 @@ function AppLayout() {
       { id: "economic-calendar-close", run: () => calendarDock.set({ open: false, collapsed: false, maximized: false }) },
       { id: "economic-events-on-chart-show", run: () => chartSettings.set({ economicEvents: true }) },
       { id: "economic-events-on-chart-hide", run: () => chartSettings.set({ economicEvents: false }) },
+      { id: "news-countdown-show", run: () => chartSettings.set({ newsCountdown: true }) },
+      { id: "news-countdown-hide", run: () => chartSettings.set({ newsCountdown: false }) },
       // the site's other pages (in a new tab)
       { id: "page-analytics", run: tab("/analytics") },
       { id: "page-backtest-sessions", run: tab("/analytics?view=backtests") },

@@ -442,6 +442,15 @@ export const TOURS: Tour[] = [
         body: "This script needs points from you, such as a harmonic pattern's X, A, B, C and D. Click each one on the chart as asked; the script then runs on them. Cancel (or Escape) takes it off. To pick them again later: its settings → Defaults → Reset points, or say \"reset the points\"." },
     ],
   },
+  {
+    id: "news-countdown-setting",
+    title: "The news countdown",
+    page: "chart",
+    steps: [
+      { target: '[data-tour="news-countdown-setting"]', title: "Turn the news timer off",
+        body: "The timer to the next economic news on the time scale can be switched off here (the news marks stay). Or say \"turn the news countdown off\"." },
+    ],
+  },
 ];
 
 export const SEEN_KEY = "tv:toursSeen";

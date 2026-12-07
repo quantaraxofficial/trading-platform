@@ -9,7 +9,7 @@ import type { EconEvent } from "../../lib/economicCalendar";
 import { IMPACT_COLOR } from "../../lib/economicCalendar";
 import { currencyFlagImage } from "../../trading/symbolLogos";
 
-type Style = { visible: boolean; onlyFuture: boolean; breaks: boolean; breaksStyle: { color: string; width: number; style: string } };
+type Style = { visible: boolean; countdown: boolean; onlyFuture: boolean; breaks: boolean; breaksStyle: { color: string; width: number; style: string } };
 export type EventMark = { x: number; y: number; events: EconEvent[] };
 
 const SIZE = 18, BOTTOM = 8;
@@ -71,7 +71,7 @@ export class EconomicEvents {
   secondsToNext(): number | null {
     const now = replayNow();
     if (now === null) return null;
-    const n = this.style().visible ? this.next(now) : null;
+    const s = this.style(), n = s.visible && s.countdown ? this.next(now) : null;
     return n ? n.time - now : null;
   }
 
@@ -80,7 +80,7 @@ export class EconomicEvents {
   // scale's edge (with an arrow) while that time is off screen
   timeAxisViews() {
     const st = this.style();
-    if (!st.visible || !this.chart || !this.series) return [];
+    if (!st.visible || !st.countdown || !this.chart || !this.series) return [];
     // (in a bar replay it counts from the replay's time)
     const now = replayNow();
     if (now === null) return [];

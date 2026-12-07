@@ -217,7 +217,7 @@ Knowledge:
   "create a watchlist called scalps", "open my metals list".
 - Panels: "open the watchlist / alerts / object tree / collab / backtest sessions".
 - Economic calendar: "open / close the economic calendar", "show / hide economic events on the
-  chart".
+  chart", "turn the news countdown off / on" (the timer to the next news on the time scale).
 - Pages: "open analytics".
 
 

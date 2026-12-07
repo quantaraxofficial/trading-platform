@@ -24,7 +24,7 @@ function MessageCenter() {
       <SiteNav />
       <main className="max-w-7xl mx-auto px-4 pt-28 pb-8">
         <h1 className="text-3xl font-bold mb-6 bg-gradient-to-r from-purple-300 to-indigo-300 bg-clip-text text-transparent">Message center</h1>
-        <div className="flex rounded-2xl overflow-hidden border border-purple-800/60 shadow-2xl shadow-purple-950/50" style={{ ...VARS, height: "calc(100vh - 13rem)", minHeight: 420, background: "#131722", fontSize: 14 }}>
+        <div data-theme="dark" className="flex rounded-2xl overflow-hidden border border-purple-800/60 shadow-2xl shadow-purple-950/50" style={{ ...VARS, height: "calc(100vh - 13rem)", minHeight: 420, background: "#131722", fontSize: 14 }}>
           <section aria-label="Chats and groups" className="w-full md:w-[360px] md:flex-none border-r border-purple-900/50" style={{ display: open ? undefined : "block" }} data-testid="messages-list">
             <div className={open ? "hidden md:block h-full" : "h-full"}>
               <ChatsPanel open={null} onOpen={setOpen} />
