@@ -73,11 +73,23 @@ def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int
     # Bars of an hour and longer from the 1-minute bars (pipeline/marketdata/rollup.py, rebuilt every
     # minute), shorter ones from the seconds. FINAL: a row stored twice (history file and live stream,
     # or a rebuilt minute) counts once
-    table = "bars_1m" if span >= 3600 else "bars_1s"
+    cols = "ts, open, high, low, close, volume, buy_volume"
+    w = " AND ".join(where)
+    if span >= 3600:
+        source = f"{MD_DB}.bars_1m FINAL WHERE {w}"
+    elif span >= 300 and span % 60 == 0:
+        # 5 minutes to under an hour: the 1-minute bars too (60 times fewer rows: 5,000 half-hour bars were
+        # 104 days of seconds, 2+ s alone and past the 30 s timeout when several came at once on the data
+        # server's 2 cores), with the last minutes, which the rollup may not have built yet, from the seconds
+        cut = f"toDateTime64(toStartOfMinute(now()) - 120, 3, 'UTC')"
+        source = (f"(SELECT {cols} FROM {MD_DB}.bars_1m FINAL WHERE {w} AND ts < {cut} "
+                  f"UNION ALL SELECT {cols} FROM {MD_DB}.bars_1s FINAL WHERE {w} AND ts >= {cut})")
+    else:
+        source = f"{MD_DB}.bars_1s FINAL WHERE {w}"
     sql = (
         f"SELECT {bucket_sql(unit, n, span)} AS k, "
         "argMin(open, ts), max(high), min(low), argMax(close, ts), sum(volume), sum(buy_volume), countIf(buy_volume > 0) "
-        f"FROM {MD_DB}.{table} FINAL WHERE {' AND '.join(where)} GROUP BY k "
+        f"FROM {source} GROUP BY k "
         f"{'HAVING ' + ' AND '.join(having) if having else ''} ORDER BY k DESC LIMIT {limit} FORMAT JSONCompact"
     )
     # Daily and longer bars add up years of minutes (several seconds): the latest answer is kept two

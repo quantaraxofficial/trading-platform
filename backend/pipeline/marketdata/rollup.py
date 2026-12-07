@@ -78,7 +78,10 @@ def main(argv=None) -> int:
                 log.info("%s %s rebuilt", src, m)
         return 0
 
-    rebuild(st, f"ts >= toDateTime64({ver - RECENT_S}, 3, 'UTC')", ver)
+    # (from a whole minute: from `ver - 3 h` to the second, the minute at the edge was rebuilt from its last
+    # seconds only and, being the newest version, replaced the whole one — every minute ended that way)
+    start = (ver - RECENT_S) // 60 * 60
+    rebuild(st, f"ts >= toDateTime64({start}, 3, 'UTC')", ver)
     # history periods finished since the last run (the newest minute version is that run)
     last = st._sql(f"SELECT max(ver) FROM {st.db}.bars_1m WHERE ver < {ver} FORMAT TabSeparated").strip() or "0"
     since = max(int(last) - 120, ver - 86400) if last != "0" else ver - 3600
