@@ -171,6 +171,7 @@ import { writeDrawingIndex } from '../../../lib/drawingIndex';
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
 import { cleanDrawings } from '../../../lib/drawingData';
 import { expectEffect } from '@/lib/actionWatch';
+import { reportFailure } from "@/lib/requestTracker";
 import { useCollabChartActive } from '../../../lib/collab/session';
 import { getDrawingSession, getSessionDrawings, registerDrawingsGetter, saveSessionDrawings, subscribeDrawingSession } from '@/app/analytics/sessions';
 
@@ -383,6 +384,9 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
   const scopeKey = drawingSession ? `session:${drawingSession}` : `symbol:${symbol}`;
   // The scope whose drawings are in state: nothing is saved anywhere until they've loaded
   const loadedScopeRef = useRef<string | null>(null);
+  const loadedAtRef = useRef(0);
+  const scopeKeyRef = useRef(scopeKey);
+  scopeKeyRef.current = scopeKey;
   const drawingsNowRef = useRef(drawings);
   drawingsNowRef.current = drawings;
   useEffect(() => { registerDrawingsGetter(() => drawingsNowRef.current); }, []);
@@ -398,6 +402,7 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
     const show = (data: BaseDrawing[], key: string) => {
       if (gone) return;
       loadedScopeRef.current = key;
+      loadedAtRef.current = Date.now();
       setDrawings(data);
       setHistory([data]);
       setHistoryIndex(0);
@@ -716,6 +721,18 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
     flushHistory();   // an edit not yet recorded is the step being undone
     const i = historyIndexRef.current;
     if (i > 0) {
+      const before = drawingsRef.current.length, after = historyRef.current[i - 1]?.length ?? 0;
+      // (a user saw one undo clear every drawing, rarely: reported with the history around it)
+      if (before >= 2 && after === 0) {
+        reportFailure({
+          path: "/chart/undo", method: "UNDO", reason_code: "undo_cleared_drawings",
+          reason_message: `one undo took ${before} drawings to 0 (${scopeKeyRef.current})`,
+          details: JSON.stringify({
+            scope: scopeKeyRef.current, index: i, steps: historyRef.current.map(h => h.length),
+            inCollab, msSinceLoad: Date.now() - loadedAtRef.current, types: drawingsRef.current.map(d => d.type),
+          }),
+        });
+      }
       commitDrawings(JSON.parse(JSON.stringify(historyRef.current[i - 1])));
       historyIndexRef.current = i - 1;
       setHistoryIndex(i - 1);
