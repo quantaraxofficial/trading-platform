@@ -136,10 +136,17 @@ export class CandleBodyAwareLine {
     const fullData: any[] = (window as any).__chartFullData || [];
     const replayCutoff = (window as any).__replayVisibleCutoff;
 
-    // Only the bars in view (plus one either side, so lines run off the edges)
-    const vr = ts.getVisibleLogicalRange();
-    const lo = vr ? Math.max(0, Math.floor(vr.from) - 1) : 0;
-    const hi = vr ? Math.min(allPoints.length - 1, Math.ceil(vr.to) + 1) : allPoints.length - 1;
+    // Only the bars in view (plus one either side, so lines run off the edges). Found by time: the
+    // series' own points don't line up with the chart's bar indices (a 200 EMA has no points on its
+    // first 199 bars), so slicing by logical index drew nothing at the right edge until a drag
+    const vr = ts.getVisibleRange();
+    const firstAtOrAfter = (t: number) => {
+      let a = 0, b = allPoints.length;
+      while (a < b) { const m = (a + b) >> 1; if ((allPoints[m].time as number) < t) a = m + 1; else b = m; }
+      return a;
+    };
+    const lo = vr ? Math.max(0, firstAtOrAfter(vr.from as unknown as number) - 1) : 0;
+    const hi = vr ? Math.min(allPoints.length - 1, firstAtOrAfter(vr.to as unknown as number) + 1) : allPoints.length - 1;
     if (hi < lo) return;
     const rawPoints = allPoints.slice(lo, hi + 1);
 
