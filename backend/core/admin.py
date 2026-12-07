@@ -1113,3 +1113,15 @@ class PublishedScriptAdmin(admin.ModelAdmin):
 class NotificationAdmin(admin.ModelAdmin):
     list_display = ("recipient", "kind", "text", "read_at", "created_at")
     list_filter = ("kind",)
+
+
+from .models import FeedOutage  # noqa: E402
+
+
+@admin.register(FeedOutage)
+class FeedOutageAdmin(admin.ModelAdmin):
+    """Live feeds that stopped in their market hours (core/feed_watch.py)"""
+    list_display = ("symbol", "last_bar_at", "created_at", "resumed_at")
+    list_filter = ("symbol", ("resumed_at", admin.EmptyFieldListFilter))
+    date_hierarchy = "created_at"
+    readonly_fields = ("symbol", "last_bar_at", "created_at", "resumed_at")

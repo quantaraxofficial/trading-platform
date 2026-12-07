@@ -275,6 +275,8 @@ class TrafficMiddleware:
         from django.conf import settings
         self.skip = ("/static/", "/media/", "/" + getattr(settings, "ADMIN_URL", "admin/"))
         start_sampler()
+        from .feed_watch import start as start_feed_watch
+        start_feed_watch()
 
     def __call__(self, request):
         if request.path.startswith(self.skip):

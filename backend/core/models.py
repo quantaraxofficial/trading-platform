@@ -1402,3 +1402,19 @@ class Reseller(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class FeedOutage(models.Model):
+    """A symbol's live feed stopped while its market was open (core/feed_watch.py): when its last bar
+    was, when it was noticed, and when bars came back (empty while it's still down). Shown in the
+    admin's notifications bell."""
+    symbol = models.CharField(max_length=32, db_index=True)
+    last_bar_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    resumed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.symbol} stopped {self.created_at:%Y-%m-%d %H:%M}"

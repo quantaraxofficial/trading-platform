@@ -17,7 +17,7 @@ MAX_SEEN_IDS = 500
 
 
 def _kinds():
-    from .models import ContactMessage, FailedRequest, FeedbackMessage
+    from .models import ContactMessage, FailedRequest, FeedbackMessage, FeedOutage
 
     def error_title(o):
         return f"{o.method} {o.path} → {o.status_code or 'no connection'}"
@@ -26,7 +26,15 @@ def _kinds():
         who = o.user.name if o.user_id and o.user else "signed out"
         return f"{who} · {o.reason_code}" + (f": {o.reason_message[:80]}" if o.reason_message else "")
 
+    def feed_sub(o):
+        last = timezone.localtime(o.last_bar_at).strftime("%d %b %H:%M") if o.last_bar_at else "?"
+        back = f" · back at {timezone.localtime(o.resumed_at):%H:%M}" if o.resumed_at else " · still down"
+        return f"last bar {last}{back}"
+
     return {
+        "feeds": {"model": FeedOutage, "label": "live feeds stopped", "one": "live feed stopped",
+                  "title": lambda o: f"{o.symbol}: live feed stopped in market hours", "sub": feed_sub,
+                  "related": (), "toast": "{n} — check the data feeds"},
         "errors": {"model": FailedRequest, "label": "errors", "one": "error", "title": error_title, "sub": error_sub,
                    "related": ("user",), "toast": "new {n} — check them out"},
         "contact": {"model": ContactMessage, "label": "contact messages", "one": "contact message",

@@ -44,7 +44,7 @@ class AdminNoticesTests(TestCase):
     def test_counts(self):
         st = self.state()
         counts = {k["kind"]: k["count"] for k in st["kinds"]}
-        self.assertEqual(counts, {"errors": 2, "contact": 1, "feedback": 1})   # (the month-old one isn't new)
+        self.assertEqual(counts, {"feeds": 0, "errors": 2, "contact": 1, "feedback": 1})   # (the month-old one isn't new)
         self.assertEqual(st["total"], 4)
         contact = next(k for k in st["kinds"] if k["kind"] == "contact")
         self.assertEqual(contact["items"][0]["title"], "Asha <asha@test.invalid>")
@@ -58,7 +58,7 @@ class AdminNoticesTests(TestCase):
         self.assertTrue(r["Location"].startswith("/admin/core/failedrequest/?created_at__gte="))
         self.assertEqual(self.client.get(r["Location"]).status_code, 200)   # (the list opens with that filter)
         counts = {k["kind"]: k["count"] for k in self.state()["kinds"]}
-        self.assertEqual(counts, {"errors": 0, "contact": 0, "feedback": 1})
+        self.assertEqual(counts, {"feeds": 0, "errors": 0, "contact": 0, "feedback": 1})
         FailedRequest.objects.create(path="/api/users/x/", method="GET", status_code=502, reason_code="bad_gateway")
         self.assertEqual({k["kind"]: k["count"] for k in self.state()["kinds"]}["errors"], 1)
 
@@ -66,8 +66,8 @@ class AdminNoticesTests(TestCase):
         self.assertEqual(self.client.post("/admin/notices/seen/").json()["total"], 0)
         other = User.objects.create_superuser("adm2", "adm2@test.invalid", "pw")
         self.client.force_login(other)
-        self.assertEqual(self.state()["total"], 4)
-        self.assertEqual(AdminSeen.objects.filter(user=self.admin).count(), 3)
+        self.assertEqual(self.state()["total"], 2)   # (errors marked seen are deleted, for every admin)
+        self.assertEqual(AdminSeen.objects.filter(user=self.admin).count(), 4)
 
     def test_bell_on_admin_pages_only_for_staff(self):
         html = self.client.get("/admin/").content.decode()
