@@ -932,6 +932,7 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
       button: 0, buttons: evt.buttons, ctrlKey: evt.ctrlKey, shiftKey: evt.shiftKey, altKey: evt.altKey, metaKey: evt.metaKey,
     }));
   };
+  const forwardTargetRef = useRef('');
   const forwardPressToChart = (evt: MouseEvent): boolean => {
     const wrapper = wrapperRef.current;
     if (!wrapper) return false;
@@ -940,6 +941,8 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
     const target = document.elementFromPoint(evt.clientX, evt.clientY);
     wrapper.style.pointerEvents = prev;
     if (!target || wrapper.contains(target) || !wrapper.parentElement?.contains(target)) return false;
+    const el = target as HTMLElement;
+    forwardTargetRef.current = `${el.tagName.toLowerCase()}${el.getAttribute?.('data-name') ? `[${el.getAttribute('data-name')}]` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}`;
     target.dispatchEvent(new MouseEvent('mousedown', {
       bubbles: true, cancelable: true, view: window, detail: 1,
       clientX: evt.clientX, clientY: evt.clientY, screenX: evt.screenX, screenY: evt.screenY,
@@ -964,7 +967,13 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
           expectEffect("Left click on empty chart", () => !selectedIdRef.current, "the selected drawing stayed selected");
         }
       } else if (Math.abs(dx) > 20 && range0) {
-        expectEffect("Dragging the chart", () => { const r = ts.getVisibleLogicalRange(); return !r || Math.abs(r.from - range0.from) > 0.01; }, "the chart didn't move", 250);
+        // (with what the press went to and where the view was: at the oldest bar or past the newest one a
+        // drag can't scroll further, and a press handed to an overlay instead of the chart doesn't pan)
+        const target = forwardTargetRef.current;
+        expectEffect("Dragging the chart", () => { const r = ts.getVisibleLogicalRange(); return !r || Math.abs(r.from - range0.from) > 0.01; }, () => {
+          const r = ts.getVisibleLogicalRange();
+          return `the chart didn't move (pressed on ${target || '?'}, dx ${Math.round(dx)}, dy ${Math.round(dy)}, bars ${range0.from.toFixed(1)}..${range0.to.toFixed(1)} -> ${r ? `${r.from.toFixed(1)}..${r.to.toFixed(1)}` : '-'})`;
+        }, 250);
       }
     };
     window.addEventListener('mouseup', up, true);
