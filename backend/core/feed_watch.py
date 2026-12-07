@@ -16,7 +16,6 @@ STALE = timedelta(minutes=5)
 _thread = None
 
 CRYPTO_QUOTES = ("USDT", "USDC", "BUSD", "FDUSD")
-INDIA = {"NIFTY", "BANKNIFTY", "FINNIFTY", "SENSEX", "MIDCPNIFTY"}
 
 
 def market_open(symbol: str, now: datetime) -> bool:
@@ -27,7 +26,7 @@ def market_open(symbol: str, now: datetime) -> bool:
     if s.endswith(CRYPTO_QUOTES) or s.startswith(("BTC", "ETH")):
         return True
     wd, minutes = now.weekday(), now.hour * 60 + now.minute
-    if s in INDIA or s.endswith((".NS", "-EQ")):
+    if "NIFTY" in s or s.startswith(("SENSEX", "BANKEX")) or s.endswith((".NS", ".BO", "-EQ")):
         return wd < 5 and 3 * 60 + 45 <= minutes < 10 * 60
     if 20 * 60 + 55 <= minutes < 22 * 60 + 10:
         return False

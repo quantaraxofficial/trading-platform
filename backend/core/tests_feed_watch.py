@@ -18,6 +18,7 @@ class FeedWatchTests(TestCase):
         self.assertTrue(market_open("BTCUSDT", sat))
         self.assertFalse(market_open("NIFTY", wed))
         self.assertTrue(market_open("NIFTY", wed.replace(hour=5)))
+        self.assertFalse(market_open("NIFTY50", wed.replace(hour=12)))
 
     def test_outage_opens_notifies_and_closes(self):
         now = datetime(2026, 12, 2, 12, 0, tzinfo=tz.utc)
