@@ -324,6 +324,9 @@ interface ChartContainerProps {
   triggerSettings?: number;
 }
 
+// The Pine script on the chart, kept for the next load
+const PINE_ON_CHART_KEY = "tv:pineOnChart";
+
 // ── Stock data cache (localStorage) ───────────────────────────────────────────
 // Moved to lib/stockDataCache.ts so it can be shared with the Pine engine's
 // multi-timeframe fetcher without a circular import between this file and
@@ -2288,6 +2291,25 @@ export default function ChartContainer({
       ? { templateKey: last.templateKey ?? null, scriptName: last.scriptName, inputs: inputOverrides, capital: capitalOverride, plotColors: plotColorOverrides }
       : null;
   });
+
+  // The script on the chart stays there after a reload (as on TradingView): kept with its settings
+  // while it's on the chart, put back once on load, forgotten when it's taken off
+  useEffect(() => {
+    const last = lastPineRunRef.current;
+    if (!last || !pineLegend) return;
+    try {
+      localStorage.setItem(PINE_ON_CHART_KEY, JSON.stringify({ code: last.code, compiled: last.compiled, language: last.language, scriptName: last.scriptName,
+        templateKey: last.templateKey ?? null, overrides: inputOverrides, capital: capitalOverride, colors: plotColorOverrides }));
+    } catch { /* storage full or off */ }
+  }, [pineLegend, inputOverrides, capitalOverride, plotColorOverrides]);
+  useEffect(() => {
+    const forget = () => { try { localStorage.removeItem(PINE_ON_CHART_KEY); } catch { /* ignore */ } };
+    window.addEventListener("tv:clear-pine-script", forget);
+    let saved: any = null;
+    try { saved = JSON.parse(localStorage.getItem(PINE_ON_CHART_KEY) || "null"); } catch { /* ignore */ }
+    if (saved && (saved.code || saved.compiled) && !lastPineRunRef.current) applyCollabPineRef.current(saved);
+    return () => window.removeEventListener("tv:clear-pine-script", forget);
+  }, []);
 
   useEffect(() => {
     const onCollabPine = (e: Event) => applyCollabPineRef.current((e as CustomEvent).detail?.pine ?? null);
