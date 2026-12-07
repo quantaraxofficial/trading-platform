@@ -270,7 +270,13 @@ def clean_action(a, commands=(), functions=()):
         if cid not in commands:
             # (written short: "speed-3x" for "replay-speed-3x", when only one command ends like that)
             ends = [c for c in commands if c.endswith("-" + cid)]
+            # (or with words left out: "cancel-picking" for "pine-cancel-point-picking", when only one
+            # command has all its words)
             if len(ends) != 1:
+                words = set(re.split(r"[-_.:]", cid)) - {""}
+                ends = [c for c in commands if len(words) >= 2 and words <= set(re.split(r"[-_.:]", c))]
+            if len(ends) != 1:
+                log.info("voice: dropped command %r (no single match)", cid)
                 return None
             cid = ends[0]
         return {"type": "command", "id": cid}
