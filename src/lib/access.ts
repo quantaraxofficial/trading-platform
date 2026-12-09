@@ -186,3 +186,7 @@ export function hasExtras(): boolean {
   return !!access && activeNow(access) && access.extras?.live_replay !== false;
 }
 export const usePremiumExtras = () => useExtra("live_replay");
+// Any active subscription, with or without the extras (seconds timeframes are for both)
+export function hasSubscription(): boolean {
+  return !!access && activeNow(access);
+}

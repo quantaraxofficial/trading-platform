@@ -39,7 +39,7 @@ interface ChangeIntervalModalProps {
 
 type IntervalUnit = "s" | "min" | "h" | "day" | "week" | "month";
 
-// Any seconds where the chart has 1-second bars (crypto; gold, forex and NSE for premium with live
+// Any seconds where the chart has 1-second bars (crypto; gold, forex and NSE for every premium account, with or without live
 // replay: lib/intervals); elsewhere the stored 15- and 30-second bars give 15s, 30s or 45s (others go to the nearest)
 const secondsInterval = (n: number) =>
   isIntervalAvailable(`${n}s`) ? `${n}s` : `${Math.min(45, Math.max(15, Math.round(n / 15) * 15))}s`;

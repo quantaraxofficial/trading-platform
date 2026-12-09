@@ -128,7 +128,7 @@ export function logoParts(symbol: string): [string, string | null] | null {
 export function CurrencyFlag({ code, size }: { code: string; size: number }) {
   const uid = `cf${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const c = code.toUpperCase();
-  if (!FLAGS[c]) return null;
+  if (!ART[c]) return null;   // (flags, and the metal / crypto coins for the site backgrounds)
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ flexShrink: 0, display: "inline-block", verticalAlign: "middle" }} aria-hidden>
       <Disc code={c} size={size} x={0} y={0} uid={uid} />
@@ -144,7 +144,7 @@ export function currencyFlagImage(code: string, size: number, onReady: () => voi
   const have = flagImages.get(key);
   if (have instanceof HTMLImageElement) return have;
   if (have) return null;
-  if (!FLAGS[c] || typeof document === "undefined") { flagImages.set(key, "none"); return null; }
+  if (!ART[c] || typeof document === "undefined") { flagImages.set(key, "none"); return null; }
   flagImages.set(key, "loading");
   void (async () => {
     const [{ createRoot }, { flushSync }] = await Promise.all([import("react-dom/client"), import("react-dom")]);

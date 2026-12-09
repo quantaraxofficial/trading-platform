@@ -1,6 +1,6 @@
 import { isCryptoSymbol } from "./cryptoSymbols";
 import { isVantageSymbol } from "./vantageFeed";
-import { hasExtras } from "@/lib/access";
+import { hasSubscription } from "@/lib/access";
 // Chart intervals as the app writes them ("30s", "15min", "4h", "1day", "2week", "3month", "10r",
 // "100t"), with TradingView's names for them ("15 minutes", "15m"), their length, the interval
 // menu's standard sections and the user's custom intervals (TradingView's "Add custom interval").
@@ -99,7 +99,7 @@ export function sectionOf(v: string): SectionId | null {
 // and the other second intervals can't be built.
 // The chart's symbol (ChartApp sets it): our crypto pairs have every second stored, so any number of
 // seconds (1s, 5s, 10s…) builds for them; so do our own feed's symbols (gold, forex, NSE: their 1-second
-// bars, Vantage's own) for premium with live replay; the rest have 15- and 30-second bars only
+// bars, Vantage's own) for every premium account (with or without live replay); the rest have 15- and 30-second bars only
 let chartSymbol = "";
 export function setIntervalSymbol(symbol: string) { chartSymbol = symbol || ""; }
 
@@ -108,7 +108,7 @@ export function isIntervalAvailable(v: string): boolean {
   if (!p) return false;
   if (p.unit === "t" || p.unit === "r") return false;
   if (p.unit === "s") {
-    if (isCryptoSymbol(chartSymbol) || (isVantageSymbol(chartSymbol) && hasExtras())) return p.n >= 1 && p.n <= 3600;
+    if (isCryptoSymbol(chartSymbol) || (isVantageSymbol(chartSymbol) && hasSubscription())) return p.n >= 1 && p.n <= 3600;
     return p.n === 15 || p.n === 30 || p.n === 45;
   }
   return true;

@@ -7,6 +7,7 @@
 // along the bottom. One canvas, 30 frames a second at most, stopped while the tab is hidden, drawn once
 // and still for people whose system asks for reduced motion. It sits behind the page's content
 // (cards, text and buttons pass over it) and is screen-blended, so it only ever lightens the dark page.
+import { currencyFlagImage } from "../../trading/symbolLogos";
 import { useEffect, useRef } from "react";
 
 const GLOWS = [
@@ -31,9 +32,10 @@ const COINS: [string, string, number, number, number][] = [
 const LOGOS: Record<string, { src: string; mono?: string }> = {
   BTC: { src: "btc" }, ETH: { src: "eth" }, SOL: { src: "sol" }, XRP: { src: "xrp" }, DOGE: { src: "doge" },
   BNB: { src: "bnb" }, ADA: { src: "ada" }, LTC: { src: "ltc" },
-  USD: { src: "flag-us" }, EUR: { src: "flag-eu" }, GBP: { src: "flag-gb" }, JPY: { src: "flag-jp" }, GOLD: { src: "gold" }, SILVER: { src: "silver" },
   AAPL: { src: "apple", mono: "#1f2937" }, TSLA: { src: "tesla", mono: "#cc0000" }, NVDA: { src: "nvidia", mono: "#76b900" },
 };
+// forex and metals: the very flags and coins the chart's symbol logos use (trading/symbolLogos)
+const CHART_ART: Record<string, string> = { USD: "USD", EUR: "EUR", GBP: "GBP", JPY: "JPY", GOLD: "XAU", SILVER: "XAG" };
 const logoImages = new Map<string, HTMLImageElement>();
 function loadLogos() {
   if (logoImages.size || typeof window === "undefined") return;
@@ -91,14 +93,16 @@ export default function SiteAurora() {
       : path.startsWith("/leaderboard") ? "climb"
       : path.startsWith("/recap") ? "chart"
       : path.startsWith("/profile") || path.startsWith("/u/") ? "bubbles"
-      : path.startsWith("/terms") || path.startsWith("/privacy") ? "calm"
+      : path.startsWith("/privacy") ? "heatmap"
+      : path.startsWith("/terms") ? "indicators"
       : "orbits";
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
     const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
     loadLogos();
     const coin = (label: string, color: string, x: number, y: number, r: number, alpha = 1) => {
       ctx.globalAlpha = alpha;
-      const img = logoImages.get(label), logo = LOGOS[label];
+      const art = CHART_ART[label];
+      const img = art ? currencyFlagImage(art, 64, () => {}) ?? undefined : logoImages.get(label), logo = LOGOS[label] ?? {};
       if (img && img.complete && img.naturalWidth > 0) {
         ctx.save();
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
@@ -284,6 +288,82 @@ export default function SiteAurora() {
           if (b.y < -0.1) { b.y = 1.1; b.x = rnd(0.05, 0.95); }
           coin(b.l, b.c, b.x * W, b.y * H, b.r, 0.85);
         }
+      },
+      // a market heatmap: tiles of tickers, green / red by how they're moving, the colours drifting
+      heatmap(t: number) {
+        const cw = 132, chh = 86, gap = 3;
+        const cols = Math.ceil(W / cw) + 1, rows = Math.ceil(H / chh) + 1;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+          const k = r * 31 + c * 17;
+          const ch = Math.sin(t * (0.15 + (k % 7) * 0.03) + k) * 3.2 + Math.sin(t * 0.05 + k * 0.37) * 1.4;
+          const a = Math.min(0.15, 0.025 + Math.abs(ch) * 0.028);
+          const x = c * cw - ((r % 2) * cw) / 2, y = r * chh;
+          ctx.fillStyle = ch >= 0 ? `rgba(34,197,94,${a})` : `rgba(239,68,68,${a})`;
+          ctx.fillRect(x + gap, y + gap, cw - gap * 2, chh - gap * 2);
+          ctx.fillStyle = `rgba(255,255,255,${0.05 + a * 0.5})`;
+          ctx.font = "700 13px Inter, system-ui, sans-serif";
+          ctx.fillText(TICKERS[k % TICKERS.length], x + cw / 2, y + chh / 2 - 8);
+          ctx.font = "500 11px Inter, system-ui, sans-serif";
+          ctx.fillText(`${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%`, x + cw / 2, y + chh / 2 + 9);
+        }
+      },
+      // TradingView-style indicators on a scrolling price: EMAs, Bollinger Bands, Supertrend, Ichimoku
+      // cloud above; RSI and the MACD histogram in panes below
+      indicators(t: number) {
+        const step = 9, n = Math.ceil(W / step) + 60, off = (t * 14) % step, base = Math.floor(t * 14 / step);
+        const price = (i: number) => { const k = i + base; return Math.sin(k * 0.045) * 60 + Math.sin(k * 0.13) * 22 + Math.sin(k * 0.017) * 90 + Math.sin(k * 1.7) * 7 + Math.sin(k * 2.9) * 4; };
+        const P = Array.from({ length: n }, (_, i) => price(i - 60));
+        const ema = (len: number) => { const a = 2 / (len + 1), o: number[] = []; let v = P[0]; for (const p of P) { v += a * (p - v); o.push(v); } return o; };
+        const sma = (len: number) => P.map((_, i) => { let s = 0, c = 0; for (let j = Math.max(0, i - len + 1); j <= i; j++) { s += P[j]; c++; } return s / c; });
+        const sd = (m: number[], len: number) => P.map((_, i) => { let s = 0, c = 0; for (let j = Math.max(0, i - len + 1); j <= i; j++) { s += (P[j] - m[i]) ** 2; c++; } return Math.sqrt(s / c); });
+        const mid = H * 0.38, X = (i: number) => (i - 60) * step - off, Y = (v: number) => mid - v * (H / 700);
+        const line = (vals: number[], color: string, w = 1.3, from = 60) => {
+          ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+          for (let i = from; i < n; i++) i === from ? ctx.moveTo(X(i), Y(vals[i])) : ctx.lineTo(X(i), Y(vals[i]));
+          ctx.stroke(); ctx.lineWidth = 1;
+        };
+        // Ichimoku-like cloud (two slow averages, filled between)
+        const a1 = sma(26), a2 = sma(52);
+        for (let i = 61; i < n; i++) {
+          ctx.fillStyle = a1[i] >= a2[i] ? "rgba(34,197,94,0.06)" : "rgba(239,68,68,0.06)";
+          ctx.beginPath(); ctx.moveTo(X(i - 1), Y(a1[i - 1])); ctx.lineTo(X(i), Y(a1[i])); ctx.lineTo(X(i), Y(a2[i])); ctx.lineTo(X(i - 1), Y(a2[i - 1])); ctx.fill();
+        }
+        // Bollinger Bands
+        const bm = sma(20), bs = sd(bm, 20);
+        ctx.fillStyle = "rgba(41,98,255,0.05)"; ctx.beginPath();
+        for (let i = 60; i < n; i++) ctx.lineTo(X(i), Y(bm[i] + 2 * bs[i]));
+        for (let i = n - 1; i >= 60; i--) ctx.lineTo(X(i), Y(bm[i] - 2 * bs[i]));
+        ctx.fill();
+        line(bm.map((m, i) => m + 2 * bs[i]), "rgba(41,98,255,0.35)", 1); line(bm.map((m, i) => m - 2 * bs[i]), "rgba(41,98,255,0.35)", 1);
+        // candles
+        for (let i = 61; i < n; i += 1) {
+          const o = P[i - 1], c = P[i], up = c >= o;
+          candleAt(X(i), Y((o + c) / 2), Math.abs(Y(o) - Y(c)) + 8, Math.max(1.5, Math.abs(Y(o) - Y(c))), up, 0.28, 5);
+        }
+        line(ema(9), "rgba(250,204,21,0.55)"); line(ema(21), "rgba(236,72,153,0.5)"); line(sma(50), "rgba(56,189,248,0.45)", 1.6);
+        // Supertrend dots
+        const e10 = ema(10);
+        for (let i = 64; i < n; i += 3) { const e = e10[i], up = P[i] >= e; ctx.fillStyle = up ? "rgba(34,197,94,0.5)" : "rgba(239,68,68,0.5)"; ctx.fillRect(X(i) - 1.5, Y(e + (up ? -38 : 38)) - 1.5, 3, 3); }
+        // RSI pane
+        const rTop = H * 0.7, rH = H * 0.12;
+        ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.setLineDash([4, 4]);
+        for (const lv of [30, 70]) { const y = rTop + rH * (1 - lv / 100); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(126,87,194,0.05)"; ctx.fillRect(0, rTop + rH * 0.3, W, rH * 0.4);
+        const rsi = P.map((_, i) => { let g = 0, l = 0; for (let j = Math.max(1, i - 13); j <= i; j++) { const d = P[j] - P[j - 1]; if (d > 0) g += d; else l -= d; } return 100 - 100 / (1 + g / (l || 1e-6)); });
+        ctx.strokeStyle = "rgba(167,139,250,0.6)"; ctx.lineWidth = 1.3; ctx.beginPath();
+        for (let i = 60; i < n; i++) { const y = rTop + rH * (1 - rsi[i] / 100); i === 60 ? ctx.moveTo(X(i), y) : ctx.lineTo(X(i), y); }
+        ctx.stroke(); ctx.lineWidth = 1;
+        // MACD histogram
+        const e12 = ema(12), e26 = ema(26), macd = e12.map((v, i) => v - e26[i]);
+        const sig: number[] = []; { let v = macd[0]; for (const m of macd) { v += (2 / 10) * (m - v); sig.push(v); } }
+        const mY = H * 0.92;
+        for (let i = 60; i < n; i++) { const h = (macd[i] - sig[i]) * 1.6; ctx.fillStyle = h >= 0 ? "rgba(38,166,154,0.4)" : "rgba(239,83,80,0.4)"; ctx.fillRect(X(i) - 3, h >= 0 ? mY - h : mY, 6, Math.abs(h)); }
+        ctx.strokeStyle = "rgba(41,98,255,0.5)"; ctx.beginPath();
+        for (let i = 60; i < n; i++) { const y = mY - macd[i] * 1.2; i === 60 ? ctx.moveTo(X(i), y) : ctx.lineTo(X(i), y); } ctx.stroke();
+        ctx.strokeStyle = "rgba(255,152,0,0.5)"; ctx.beginPath();
+        for (let i = 60; i < n; i++) { const y = mY - sig[i] * 1.2; i === 60 ? ctx.moveTo(X(i), y) : ctx.lineTo(X(i), y); } ctx.stroke();
       },
       calm(t: number, dt: number) {
         ctx.strokeStyle = "rgba(255,255,255,0.035)";
