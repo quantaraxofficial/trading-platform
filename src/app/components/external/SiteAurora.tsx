@@ -60,6 +60,204 @@ export default function SiteAurora() {
     };
     size();
 
+    // ---- the scenes: each page has its own ----
+    const path = location.pathname;
+    const scene: keyof typeof SCENES =
+      path.startsWith("/contact") || path.startsWith("/messages") ? "network"
+      : path.startsWith("/download") ? "tape"
+      : path.startsWith("/screener") ? "rain"
+      : path.startsWith("/leaderboard") ? "climb"
+      : path.startsWith("/recap") ? "chart"
+      : path.startsWith("/profile") || path.startsWith("/u/") ? "bubbles"
+      : path.startsWith("/terms") || path.startsWith("/privacy") ? "calm"
+      : "orbits";
+    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+    const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+    const coin = (label: string, color: string, x: number, y: number, r: number, alpha = 1) => {
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(15,15,30,0.85)";
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
+      ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = `700 ${Math.round(r * (label.length > 4 ? 0.42 : label.length > 2 ? 0.5 : label.length > 1 ? 0.58 : 0.85))}px Inter, system-ui, sans-serif`;
+      ctx.fillText(label, x, y + 0.5);
+      ctx.globalAlpha = 1;
+    };
+    const candleAt = (x: number, y: number, h: number, body: number, up: boolean, a: number, w = 6) => {
+      ctx.fillStyle = up ? `rgba(34,197,94,${a})` : `rgba(239,68,68,${a})`;
+      ctx.fillRect(x - 0.5, y - h / 2, 1, h);
+      ctx.fillRect(x - w / 2, y - body / 2, w, body);
+    };
+    const risingCandles = (dt: number, scale = 1) => {
+      for (const c of candles) {
+        c.y -= c.speed * dt * scale;
+        if (c.y < -30) { c.y = H + 20; c.x = Math.random() * W; }
+        candleAt(c.x, c.y, c.h, c.body, c.up, c.a);
+      }
+    };
+    const TICKERS = COINS.map(c => c[0]).concat(["NVDA", "MSFT", "BANKNIFTY", "US30", "NAS100", "XAUUSD", "EURUSD", "BTCUSDT"]);
+    // (network) nodes joined by lines, messages travelling along them
+    const nodes = COINS.slice(0, 10).map(([l, c]) => ({ l, c, x: rnd(0.05, 0.95), y: rnd(0.08, 0.92), vx: rnd(-0.012, 0.012), vy: rnd(-0.01, 0.01) }));
+    const pulses: { a: number; b: number; p: number; v: number }[] = [];
+    // (tape) rows of prices scrolling, alternate directions
+    const tapes = Array.from({ length: 6 }, (_, i) => ({
+      y: 0.12 + i * 0.15, v: (i % 2 ? -1 : 1) * rnd(18, 34),
+      items: Array.from({ length: 14 }, () => { const ch = rnd(-3.5, 3.5); return { s: pick(TICKERS), ch }; }),
+      off: rnd(0, 400),
+    }));
+    // (rain) columns of tickers and changes falling
+    const drops = Array.from({ length: 34 }, () => ({ x: rnd(0, 1), y: rnd(-1, 1), v: rnd(0.04, 0.12), s: pick(TICKERS), ch: rnd(-6, 6) }));
+    // (climb) equity curves going up, trophies rising
+    const curves = Array.from({ length: 5 }, (_, i) => ({ seed: rnd(0, 100), color: ["#a78bfa", "#22c55e", "#818cf8", "#f472b6", "#f5c542"][i], base: 0.9 - i * 0.04 }));
+    const medals = Array.from({ length: 9 }, () => ({ x: rnd(0.05, 0.95), y: rnd(0, 1.2), v: rnd(0.02, 0.05), l: pick(["🏆", "🥇", "🥈", "🥉", "★"]) }));
+    // (bubbles) coins floating up, bouncing off the sides
+    const bubbles = COINS.map(([l, c]) => ({ l, c, x: rnd(0.05, 0.95), y: rnd(0, 1.2), r: rnd(18, 38), vx: rnd(-0.01, 0.01), vy: rnd(0.015, 0.04), ph: rnd(0, 6) }));
+
+    const priceLine = (t: number, at: number) => {
+      ctx.strokeStyle = "rgba(129,140,248,0.4)"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 8) {
+        const v = Math.sin(x / 90 + t * 0.6) * 18 + Math.sin(x / 33 + t * 1.1) * 7 + Math.sin(x / 210 - t * 0.3) * 26;
+        if (x === 0) ctx.moveTo(x, H * at + v); else ctx.lineTo(x, H * at + v);
+      }
+      ctx.stroke(); ctx.lineWidth = 1;
+    };
+    const SCENES = {
+      orbits(t: number, dt: number) {
+        risingCandles(dt);
+        const ox = W / 2, oy = -H * 0.05, base = Math.min(W, H * 1.4) * 0.17;
+        for (let k = 1; k <= 6; k++) {
+          ctx.strokeStyle = `rgba(167,139,250,${0.26 - k * 0.025})`;
+          ctx.beginPath(); ctx.arc(ox, oy, base * k, 0, Math.PI * 2); ctx.stroke();
+        }
+        for (const [label, color, ring, at, speed] of COINS) {
+          const ang = at + t * speed;
+          const x = ox + Math.cos(ang) * base * ring, y = oy + Math.sin(ang) * base * ring;
+          if (y < -30 || y > H + 30 || x < -30 || x > W + 30) continue;
+          coin(label, color, x, y, label.length > 4 ? 26 : label.length > 2 ? 23 : 20);
+        }
+        priceLine(t, 0.86);
+      },
+      network(t: number, dt: number) {
+        for (const n of nodes) {
+          n.x += n.vx * dt; n.y += n.vy * dt;
+          if (n.x < 0.04 || n.x > 0.96) n.vx *= -1;
+          if (n.y < 0.06 || n.y > 0.94) n.vy *= -1;
+        }
+        const near: [number, number][] = [];
+        for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+          const dx = (nodes[i].x - nodes[j].x) * W, dy = (nodes[i].y - nodes[j].y) * H, d = Math.hypot(dx, dy);
+          if (d < Math.max(W, H) * 0.32) {
+            near.push([i, j]);
+            ctx.strokeStyle = `rgba(167,139,250,${0.28 * (1 - d / (Math.max(W, H) * 0.32))})`;
+            ctx.beginPath(); ctx.moveTo(nodes[i].x * W, nodes[i].y * H); ctx.lineTo(nodes[j].x * W, nodes[j].y * H); ctx.stroke();
+          }
+        }
+        if (near.length && pulses.length < 14 && Math.random() < 0.08) { const [a, b] = pick(near); pulses.push(Math.random() < 0.5 ? { a, b, p: 0, v: rnd(0.3, 0.6) } : { a: b, b: a, p: 0, v: rnd(0.3, 0.6) }); }
+        for (let k = pulses.length - 1; k >= 0; k--) {
+          const q = pulses[k]; q.p += q.v * dt;
+          if (q.p >= 1) { pulses.splice(k, 1); continue; }
+          const A = nodes[q.a], B = nodes[q.b];
+          const x = (A.x + (B.x - A.x) * q.p) * W, y = (A.y + (B.y - A.y) * q.p) * H;
+          ctx.fillStyle = "rgba(196,181,253,0.9)";
+          ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "rgba(196,181,253,0.25)";
+          ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const n of nodes) coin(n.l, n.c, n.x * W, n.y * H, n.l.length > 2 ? 24 : 21);
+      },
+      tape(t: number, dt: number) {
+        ctx.font = "600 13px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+        for (const r of tapes) {
+          r.off += r.v * dt;
+          const y = r.y * H;
+          ctx.fillStyle = "rgba(255,255,255,0.03)"; ctx.fillRect(0, y - 14, W, 28);
+          const widths = r.items.map(it => ctx.measureText(`${it.s}  ${it.ch >= 0 ? "▲" : "▼"} ${Math.abs(it.ch).toFixed(2)}%`).width + 48);
+          const total = widths.reduce((a, b) => a + b, 0);
+          let x = ((r.off % total) + total) % total - total;
+          while (x < W) {
+            r.items.forEach((it, i) => {
+              if (x > -widths[i] && x < W) {
+                ctx.fillStyle = "rgba(226,232,240,0.55)"; ctx.fillText(it.s, x, y);
+                const sw = ctx.measureText(`${it.s}  `).width;
+                ctx.fillStyle = it.ch >= 0 ? "rgba(34,197,94,0.8)" : "rgba(239,68,68,0.8)";
+                ctx.fillText(`${it.ch >= 0 ? "▲" : "▼"} ${Math.abs(it.ch).toFixed(2)}%`, x + sw, y);
+              }
+              x += widths[i];
+            });
+          }
+          // (now and then a price ticks)
+          if (Math.random() < 0.05) { const it = pick(r.items); it.ch = Math.max(-9, Math.min(9, it.ch + rnd(-0.3, 0.3))); }
+        }
+      },
+      rain(t: number, dt: number) {
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        for (const d of drops) {
+          d.y += d.v * dt;
+          if (d.y > 1.1) { d.y = rnd(-0.3, -0.05); d.x = rnd(0, 1); d.s = pick(TICKERS); d.ch = rnd(-6, 6); }
+          const x = d.x * W, y = d.y * H;
+          for (let k = 0; k < 5; k++) {
+            const a = (1 - k / 5) * 0.55;
+            ctx.font = k ? "500 11px Inter, system-ui, sans-serif" : "700 12px Inter, system-ui, sans-serif";
+            ctx.fillStyle = k === 0 ? `rgba(226,232,240,${a + 0.2})` : d.ch >= 0 ? `rgba(34,197,94,${a})` : `rgba(239,68,68,${a})`;
+            ctx.fillText(k === 0 ? d.s : `${d.ch >= 0 ? "+" : ""}${(d.ch * (1 - k * 0.17)).toFixed(2)}%`, x, y - k * 18);
+          }
+        }
+      },
+      climb(t: number, dt: number) {
+        for (const c of curves) {
+          ctx.strokeStyle = c.color; ctx.globalAlpha = 0.45; ctx.lineWidth = 2;
+          ctx.beginPath();
+          const span = (t * 0.08 + c.seed) % 1.4;   // each curve draws itself left to right, then again
+          for (let x = 0; x <= W * Math.min(1, span); x += 6) {
+            const f = x / W;
+            const y = H * (c.base - f * 0.55) + Math.sin(f * 14 + c.seed) * 22 + Math.sin(f * 37 + c.seed * 2) * 8;
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke(); ctx.globalAlpha = 1; ctx.lineWidth = 1;
+        }
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "22px system-ui, sans-serif";
+        for (const m of medals) {
+          m.y -= m.v * dt;
+          if (m.y < -0.1) { m.y = 1.1; m.x = rnd(0.05, 0.95); }
+          ctx.globalAlpha = 0.5; ctx.fillStyle = "#f5c542"; ctx.fillText(m.l, m.x * W, m.y * H); ctx.globalAlpha = 1;
+        }
+      },
+      chart(t: number) {
+        const n = 60, w = W / n, cyc = 12, p = (t % cyc) / cyc;
+        const shown = Math.floor(n * Math.min(1, p * 1.25));
+        let v = 0.55;
+        const pts: [number, number][] = [];
+        for (let i = 0; i < n; i++) {
+          const o = v; v += Math.sin(i * 0.47 + Math.floor(t / cyc)) * 0.025 + Math.cos(i * 1.7) * 0.012;
+          const c = v, hi = Math.min(o, c) - 0.015 - (i % 3) * 0.005, lo = Math.max(o, c) + 0.015 + (i % 4) * 0.004;
+          pts.push([(i + 0.5) * w, ((o + c) / 2) * H]);
+          if (i >= shown) continue;
+          const up = c < o, a = p > 0.9 ? (1 - p) * 4.5 : 0.45;
+          ctx.fillStyle = up ? `rgba(34,197,94,${a})` : `rgba(239,68,68,${a})`;
+          ctx.fillRect((i + 0.5) * w - 0.5, hi * H, 1, (lo - hi) * H);
+          ctx.fillRect(i * w + w * 0.2, Math.min(o, c) * H, w * 0.6, Math.max(2, Math.abs(c - o) * H));
+        }
+        ctx.strokeStyle = `rgba(167,139,250,${p > 0.9 ? (1 - p) * 5 : 0.55})`; ctx.lineWidth = 2;
+        ctx.beginPath(); pts.slice(0, shown).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.lineWidth = 1;
+      },
+      bubbles(t: number, dt: number) {
+        for (const b of bubbles) {
+          b.y -= b.vy * dt; b.x += (b.vx + Math.sin(t * 0.8 + b.ph) * 0.004) * dt;
+          if (b.x < 0.03 || b.x > 0.97) b.vx *= -1;
+          if (b.y < -0.1) { b.y = 1.1; b.x = rnd(0.05, 0.95); }
+          coin(b.l, b.c, b.x * W, b.y * H, b.r, 0.85);
+        }
+      },
+      calm(t: number, dt: number) {
+        ctx.strokeStyle = "rgba(255,255,255,0.035)";
+        for (let x = (t * 6) % 64; x < W; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+        for (let y = 0; y < H; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+        risingCandles(dt, 0.6);
+        priceLine(t, 0.7);
+      },
+    };
+
     let lastT = 0;
     const draw = (t: number) => {
       const dt = lastT ? Math.min(0.1, t - lastT) : 0;
@@ -81,49 +279,7 @@ export default function SiteAurora() {
       }
       ctx.globalCompositeOperation = "source-over";
 
-      // candles rising (where TradingView has stars)
-      for (const c of candles) {
-        c.y -= c.speed * dt;
-        if (c.y < -30) { c.y = H + 20; c.x = Math.random() * W; }
-        const col = c.up ? `rgba(34,197,94,${c.a})` : `rgba(239,68,68,${c.a})`;
-        ctx.fillStyle = col;
-        ctx.fillRect(c.x - 0.5, c.y - c.h / 2, 1, c.h);
-        ctx.fillRect(c.x - 3, c.y - c.body / 2, 6, c.body);
-      }
-
-      // orbit rings around a glow at the top, the markets riding them
-      const ox = W / 2, oy = -H * 0.05, base = Math.min(W, H * 1.4) * 0.17;
-      ctx.lineWidth = 1;
-      for (let k = 1; k <= 6; k++) {
-        ctx.strokeStyle = `rgba(167,139,250,${0.26 - k * 0.025})`;
-        ctx.beginPath(); ctx.arc(ox, oy, base * k, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      for (const [label, color, ring, at, speed] of COINS) {
-        const ang = at + t * speed;
-        const x = ox + Math.cos(ang) * base * ring, y = oy + Math.sin(ang) * base * ring;
-        if (y < -30 || y > H + 30 || x < -30 || x > W + 30) continue;
-        const r = label.length > 4 ? 26 : label.length > 2 ? 23 : 20;
-        ctx.fillStyle = "rgba(15,15,30,0.85)";
-        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.9;
-        ctx.stroke();
-        ctx.lineWidth = 1; ctx.globalAlpha = 1;
-        ctx.fillStyle = color;
-        ctx.font = `700 ${label.length > 4 ? 10 : label.length > 3 ? 11 : label.length > 1 ? 12 : 17}px Inter, system-ui, sans-serif`;
-        ctx.fillText(label, x, y + 0.5);
-        ctx.globalAlpha = 1;
-      }
-
-      // a faint price line running along the bottom
-      ctx.strokeStyle = "rgba(129,140,248,0.4)"; ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let x = 0; x <= W; x += 8) {
-        const v = Math.sin(x / 90 + t * 0.6) * 18 + Math.sin(x / 33 + t * 1.1) * 7 + Math.sin(x / 210 - t * 0.3) * 26;
-        const y = H * 0.86 + v;
-        if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
+      SCENES[scene](t, dt);
     };
 
     let raf = 0, last = 0;
