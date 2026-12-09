@@ -162,6 +162,42 @@ export default function SiteAurora() {
       }
       ctx.stroke(); ctx.lineWidth = 1;
     };
+    type HM = { cv: HTMLCanvasElement; cx: CanvasRenderingContext2D; cols: number; rows: number; price: number; vel: number; acc: number;
+      walls: Map<number, number>; trail: number[]; bubbles: { age: number; y: number; r: number; buy: boolean }[] };
+    let hm: HM | null = null;
+    const HM_STOPS: [number, number[]][] = [[0, [10, 30, 70]], [0.25, [20, 90, 170]], [0.5, [40, 170, 220]], [0.7, [230, 245, 255]], [0.85, [255, 215, 0]], [1, [255, 120, 0]]];
+    const hmColor = (v: number) => {
+      v = Math.max(0, Math.min(1, v));
+      let i = 0; while (i < HM_STOPS.length - 2 && v > HM_STOPS[i + 1][0]) i++;
+      const [a, ca] = HM_STOPS[i], [b, cb] = HM_STOPS[i + 1], f = (v - a) / (b - a || 1);
+      return [0, 1, 2].map(k => Math.round(ca[k] + (cb[k] - ca[k]) * f));
+    };
+    // one new column of the book at the right: shift the image left a pixel and paint the column
+    const hmStep = (h: HM, quiet: boolean) => {
+      h.vel = h.vel * 0.92 + rnd(-0.35, 0.35); h.price = Math.max(h.rows * 0.15, Math.min(h.rows * 0.85, h.price + h.vel));
+      const pr = Math.round(h.price);
+      // walls: the price eats the one it reaches; new ones appear now and then; they swell and fade
+      for (const [row, q] of Array.from(h.walls)) {
+        if (Math.abs(row - pr) <= 1) { h.walls.delete(row); if (!quiet) h.bubbles.push({ age: 0, y: row, r: 6 + q * 9, buy: row < pr }); continue; }
+        h.walls.set(row, Math.max(0.2, Math.min(1, q + rnd(-0.02, 0.025))));
+      }
+      if (h.walls.size < 16 && Math.random() < 0.12) { const r = Math.floor(rnd(0, h.rows)); if (Math.abs(r - pr) > 4) h.walls.set(r, rnd(0.4, 0.8)); }
+      h.cx.globalCompositeOperation = "copy"; h.cx.drawImage(h.cv, -1, 0); h.cx.globalCompositeOperation = "source-over";
+      const img = h.cx.createImageData(1, h.rows), d = img.data;
+      for (let r = 0; r < h.rows; r++) {
+        const dist = Math.abs(r - h.price);
+        let v = dist < 1.5 ? 0 : Math.min(0.3, 0.02 + dist * 0.002) * (0.3 + Math.random() * 0.9) + Math.exp(-dist / 5) * 0.3;
+        const w = h.walls.get(r) ?? 0, wn = Math.max(h.walls.get(r - 1) ?? 0, h.walls.get(r + 1) ?? 0) * 0.6;
+        v = Math.max(v, w, wn);
+        const [cr, cg, cb] = hmColor(v), o = r * 4;
+        d[o] = cr; d[o + 1] = cg; d[o + 2] = cb; d[o + 3] = Math.round(255 * Math.min(1, v * v * 2.2));
+      }
+      h.cx.putImageData(img, h.cols - 1, 0);
+      h.trail.push(h.price); if (h.trail.length > h.cols) h.trail.shift();
+      for (const bb of h.bubbles) bb.age++;
+      h.bubbles = h.bubbles.filter(bb => bb.age < h.cols + 10);
+      if (!quiet && Math.random() < 0.18) h.bubbles.push({ age: 0, y: h.price, r: rnd(2.5, 8), buy: h.vel < 0 });
+    };
     const SCENES = {
       orbits(t: number, dt: number) {
         risingCandles(dt);
@@ -289,24 +325,40 @@ export default function SiteAurora() {
           coin(b.l, b.c, b.x * W, b.y * H, b.r, 0.85);
         }
       },
-      // a market heatmap: tiles of tickers, green / red by how they're moving, the colours drifting
-      heatmap(t: number) {
-        const cw = 132, chh = 86, gap = 3;
-        const cols = Math.ceil(W / cw) + 1, rows = Math.ceil(H / chh) + 1;
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-          const k = r * 31 + c * 17;
-          const ch = Math.sin(t * (0.15 + (k % 7) * 0.03) + k) * 3.2 + Math.sin(t * 0.05 + k * 0.37) * 1.4;
-          const a = Math.min(0.15, 0.025 + Math.abs(ch) * 0.028);
-          const x = c * cw - ((r % 2) * cw) / 2, y = r * chh;
-          ctx.fillStyle = ch >= 0 ? `rgba(34,197,94,${a})` : `rgba(239,68,68,${a})`;
-          ctx.fillRect(x + gap, y + gap, cw - gap * 2, chh - gap * 2);
-          ctx.fillStyle = `rgba(255,255,255,${0.05 + a * 0.5})`;
-          ctx.font = "700 13px Inter, system-ui, sans-serif";
-          ctx.fillText(TICKERS[k % TICKERS.length], x + cw / 2, y + chh / 2 - 8);
-          ctx.font = "500 11px Inter, system-ui, sans-serif";
-          ctx.fillText(`${ch >= 0 ? "+" : ""}${ch.toFixed(2)}%`, x + cw / 2, y + chh / 2 + 9);
+      // the liquidity heatmap, as our crypto one draws it (Bookmap style): the order book's resting
+      // orders as bands scrolling left (dark blue little -> cyan -> white -> yellow -> orange most),
+      // big walls that sit and get eaten when the price runs into them, the price line weaving through
+      // and the trades as green / red bubbles sized by volume
+      heatmap(t: number, dt: number) {
+        const CW = 3, RH = 4;
+        const cols = Math.ceil(W / CW), rows = Math.ceil(H / RH);
+        if (!hm || hm.cols !== cols || hm.rows !== rows) {
+          const cv = document.createElement("canvas"); cv.width = cols; cv.height = rows;
+          hm = { cv, cx: cv.getContext("2d")!, cols, rows, price: rows * 0.45, vel: 0, acc: 0, walls: new Map(), trail: [], bubbles: [] };
+          for (let i = 0; i < 14; i++) hm.walls.set(Math.floor(rnd(0, rows)), rnd(0.5, 1));
+          for (let i = 0; i < cols; i++) hmStep(hm, true);
         }
+        hm.acc += dt;
+        while (hm.acc > 0.06) { hm.acc -= 0.06; hmStep(hm, false); }
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 0.6;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(hm.cv, 0, 0, cols * CW, rows * RH);
+        ctx.globalAlpha = 1;
+        // the price line
+        ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 1.4; ctx.beginPath();
+        hm.trail.forEach((y, i) => { const x = (cols - hm!.trail.length + i) * CW; i ? ctx.lineTo(x, y * RH) : ctx.moveTo(x, y * RH); });
+        ctx.stroke(); ctx.lineWidth = 1;
+        // trade bubbles
+        for (const bb of hm.bubbles) {
+          const x = (cols - bb.age) * CW;
+          ctx.beginPath(); ctx.arc(x, bb.y * RH, bb.r, 0, Math.PI * 2);
+          ctx.fillStyle = bb.buy ? "rgba(8,153,129,0.55)" : "rgba(242,54,69,0.55)";
+          ctx.strokeStyle = bb.buy ? "rgba(5,102,86,0.8)" : "rgba(156,27,37,0.8)";
+          ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
       },
       // TradingView-style indicators on a scrolling price: EMAs, Bollinger Bands, Supertrend, Ichimoku
       // cloud above; RSI and the MACD histogram in panes below
