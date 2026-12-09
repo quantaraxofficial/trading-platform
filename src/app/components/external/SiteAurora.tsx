@@ -17,14 +17,36 @@ const GLOWS = [
 ];
 // the markets riding the orbits: label, colour, which ring, where on it, how fast (+ = clockwise)
 const COINS: [string, string, number, number, number][] = [
-  ["₿", "#f7931a", 1, 0.3, 0.05], ["Ξ", "#8c8cff", 1, 2.4, 0.05], ["SOL", "#14f195", 2, 1.1, -0.035],
-  ["Au", "#f5c542", 2, 3.6, -0.035], ["EUR", "#60a5fa", 3, 0.6, 0.025], ["$", "#22c55e", 3, 2.2, 0.025],
-  ["₹", "#fb923c", 3, 4.4, 0.025], ["NIFTY", "#a78bfa", 4, 1.6, -0.018], ["XRP", "#cbd5e1", 4, 3.4, -0.018],
-  ["Ð", "#c2a633", 4, 5.3, -0.018], ["BNB", "#f0b90b", 2, 5.6, -0.035], ["Ag", "#d1d5db", 1, 4.6, 0.05],
-  ["ADA", "#3b82f6", 5, 0.4, 0.012], ["GBP", "#f472b6", 5, 1.9, 0.012], ["¥", "#f87171", 5, 3.1, 0.012],
+  ["BTC", "#f7931a", 1, 0.3, 0.05], ["ETH", "#8c8cff", 1, 2.4, 0.05], ["SOL", "#14f195", 2, 1.1, -0.035],
+  ["GOLD", "#f5c542", 2, 3.6, -0.035], ["EUR", "#60a5fa", 3, 0.6, 0.025], ["USD", "#22c55e", 3, 2.2, 0.025],
+  ["INR", "#fb923c", 3, 4.4, 0.025], ["NIFTY", "#a78bfa", 4, 1.6, -0.018], ["XRP", "#cbd5e1", 4, 3.4, -0.018],
+  ["DOGE", "#c2a633", 4, 5.3, -0.018], ["BNB", "#f0b90b", 2, 5.6, -0.035], ["SILVER", "#d1d5db", 1, 4.6, 0.05],
+  ["ADA", "#3b82f6", 5, 0.4, 0.012], ["GBP", "#f472b6", 5, 1.9, 0.012], ["JPY", "#f87171", 5, 3.1, 0.012],
   ["OIL", "#94a3b8", 5, 4.3, 0.012], ["AAPL", "#e5e7eb", 6, 0.9, -0.009], ["TSLA", "#ef4444", 6, 2.7, -0.009],
-  ["LTC", "#a5b4fc", 6, 4.1, -0.009], ["SENSEX", "#fdba74", 6, 5.4, -0.009],
+  ["LTC", "#a5b4fc", 6, 4.1, -0.009], ["SENSEX", "#fdba74", 6, 5.4, -0.009], ["NVDA", "#76b900", 4, 0.2, -0.018],
 ];
+
+// real logos (public/logos: coins CC0 cryptocurrency-icons, companies CC0 simple-icons drawn white on
+// the brand colour, flags MIT flag-icons); the rest stay lettered coins
+const LOGOS: Record<string, { src: string; mono?: string }> = {
+  BTC: { src: "btc" }, ETH: { src: "eth" }, SOL: { src: "sol" }, XRP: { src: "xrp" }, DOGE: { src: "doge" },
+  BNB: { src: "bnb" }, ADA: { src: "ada" }, LTC: { src: "ltc" },
+  USD: { src: "flag-us" }, EUR: { src: "flag-eu" }, GBP: { src: "flag-gb" }, JPY: { src: "flag-jp" }, INR: { src: "flag-in" },
+  AAPL: { src: "apple", mono: "#1f2937" }, TSLA: { src: "tesla", mono: "#cc0000" }, NVDA: { src: "nvidia", mono: "#76b900" },
+};
+const logoImages = new Map<string, HTMLImageElement>();
+function loadLogos() {
+  if (logoImages.size || typeof window === "undefined") return;
+  for (const [k, { src, mono }] of Object.entries(LOGOS)) {
+    const img = new Image();
+    if (!mono) { img.src = `/logos/${src}.svg`; logoImages.set(k, img); continue; }
+    logoImages.set(k, img);
+    // a one-colour company mark: painted white so it reads on its brand-coloured disc
+    fetch(`/logos/${src}.svg`).then(r => r.text()).then(t => {
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(t.replace("<svg ", '<svg fill="#ffffff" '))}`;
+    }).catch(() => {});
+  }
+}
 
 type Candle = { x: number; y: number; h: number; body: number; up: boolean; speed: number; a: number };
 
@@ -73,13 +95,27 @@ export default function SiteAurora() {
       : "orbits";
     const rnd = (a: number, b: number) => a + Math.random() * (b - a);
     const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+    loadLogos();
     const coin = (label: string, color: string, x: number, y: number, r: number, alpha = 1) => {
       ctx.globalAlpha = alpha;
+      const img = logoImages.get(label), logo = LOGOS[label];
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.save();
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+        if (logo.mono) {
+          ctx.fillStyle = logo.mono; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+          const s = r * 1.1; ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
+        } else ctx.drawImage(img, x - r, y - r, r * 2, r * 2);
+        ctx.restore();
+        ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.globalAlpha = 1;
+        return;
+      }
       ctx.fillStyle = "rgba(15,15,30,0.85)";
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
       ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.font = `700 ${Math.round(r * (label.length > 4 ? 0.42 : label.length > 2 ? 0.5 : label.length > 1 ? 0.58 : 0.85))}px Inter, system-ui, sans-serif`;
+      ctx.font = `700 ${Math.round(r * (label.length > 4 ? 0.36 : label.length > 2 ? 0.5 : label.length > 1 ? 0.58 : 0.85))}px Inter, system-ui, sans-serif`;
       ctx.fillText(label, x, y + 0.5);
       ctx.globalAlpha = 1;
     };
@@ -95,7 +131,7 @@ export default function SiteAurora() {
         candleAt(c.x, c.y, c.h, c.body, c.up, c.a);
       }
     };
-    const TICKERS = COINS.map(c => c[0]).concat(["NVDA", "MSFT", "BANKNIFTY", "US30", "NAS100", "XAUUSD", "EURUSD", "BTCUSDT"]);
+    const TICKERS = COINS.map(c => c[0]).concat(["MSFT", "BANKNIFTY", "US30", "NAS100", "XAUUSD", "EURUSD", "BTCUSDT"]);
     // (network) nodes joined by lines, messages travelling along them
     const nodes = COINS.slice(0, 10).map(([l, c]) => ({ l, c, x: rnd(0.05, 0.95), y: rnd(0.08, 0.92), vx: rnd(-0.012, 0.012), vy: rnd(-0.01, 0.01) }));
     const pulses: { a: number; b: number; p: number; v: number }[] = [];
