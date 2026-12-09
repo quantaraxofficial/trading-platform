@@ -5,6 +5,7 @@ import { Eye, EyeOff, TrendingUp, Mail, Lock, LogIn, ArrowRight } from 'lucide-r
 
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
+import TradingBackground from './TradingBackground';
 
 /**
  * Sign in, in the home page's look (its purple gradient and glowing blobs, a glass card): email (or user ID) and password, "Remember me", "Forgot password?" (handled by the
@@ -65,6 +66,8 @@ export default function LoginPage() {
 
   return (
     <div data-site-page className="min-h-screen relative bg-gradient-to-br from-black via-purple-950 to-black text-white">
+      {/* The 3D candles moving behind the form (as before the home page look), over the home page's blobs */}
+      <TradingBackground />
       {/* The home page's background blobs */}
       <div className="fixed inset-0 overflow-hidden pointer-events-none" style={{ zIndex: 0 }}>
         <div className="blob blob-1"></div>
