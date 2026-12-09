@@ -31,7 +31,7 @@ const COINS: [string, string, number, number, number][] = [
 const LOGOS: Record<string, { src: string; mono?: string }> = {
   BTC: { src: "btc" }, ETH: { src: "eth" }, SOL: { src: "sol" }, XRP: { src: "xrp" }, DOGE: { src: "doge" },
   BNB: { src: "bnb" }, ADA: { src: "ada" }, LTC: { src: "ltc" },
-  USD: { src: "flag-us" }, EUR: { src: "flag-eu" }, GBP: { src: "flag-gb" }, JPY: { src: "flag-jp" },
+  USD: { src: "flag-us" }, EUR: { src: "flag-eu" }, GBP: { src: "flag-gb" }, JPY: { src: "flag-jp" }, GOLD: { src: "gold" }, SILVER: { src: "silver" },
   AAPL: { src: "apple", mono: "#1f2937" }, TSLA: { src: "tesla", mono: "#cc0000" }, NVDA: { src: "nvidia", mono: "#76b900" },
 };
 const logoImages = new Map<string, HTMLImageElement>();
