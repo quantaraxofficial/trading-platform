@@ -86,13 +86,16 @@ export default function SiteAurora() {
 
     // ---- the scenes: each page has its own ----
     const path = location.pathname;
-    const scene: keyof typeof SCENES =
-      path.startsWith("/contact") || path.startsWith("/messages") ? "network"
+    // (?scene=footprint etc. previews a scene on any page)
+    const asked = new URLSearchParams(location.search).get("scene") as keyof typeof SCENES | null;
+    const scene: keyof typeof SCENES = asked && ["orbits", "network", "tape", "rain", "climb", "chart", "bubbles", "calm", "heatmap", "indicators", "footprint", "orderflow", "iceberg"].includes(asked) ? asked :
+      path.startsWith("/contact") ? "network"
+      : path.startsWith("/messages") ? "footprint"
       : path.startsWith("/download") ? "tape"
       : path.startsWith("/screener") ? "rain"
-      : path.startsWith("/leaderboard") ? "climb"
+      : path.startsWith("/leaderboard") ? "iceberg"
       : path.startsWith("/recap") ? "chart"
-      : path.startsWith("/profile") || path.startsWith("/u/") ? "bubbles"
+      : path.startsWith("/profile") || path.startsWith("/u/") ? "orderflow"
       : path.startsWith("/privacy") ? "heatmap"
       : path.startsWith("/terms") ? "indicators"
       : "orbits";
@@ -198,6 +201,69 @@ export default function SiteAurora() {
       h.bubbles = h.bubbles.filter(bb => bb.age < h.cols + 10);
       if (!quiet && Math.random() < 0.18) h.bubbles.push({ age: 0, y: h.price, r: rnd(2.5, 8), buy: h.vel < 0 });
     };
+    // (footprint) volume footprint candles, as the chart's Volume footprint chart type draws them
+    type FC = { open: number; close: number; lo: number; hi: number; sell: number[]; buy: number[] };
+    const FP_DUR = 3.2;
+    const fpMake = (open: number): FC => {
+      const close = open + Math.round(rnd(-4.4, 4.4));
+      const lo = Math.min(open, close) - Math.round(rnd(0, 2.4)), hi = Math.max(open, close) + Math.round(rnd(0, 2.4));
+      const n = hi - lo + 1, poc = Math.floor(rnd(0, n)), up = close >= open;
+      const sell: number[] = [], buy: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const v = 40 + 420 * Math.exp(-((i - poc) ** 2) / 6) * rnd(0.6, 1.2);
+        const tilt = up ? rnd(0.4, 0.75) : rnd(0.25, 0.6);
+        buy.push(Math.round(v * tilt)); sell.push(Math.round(v * (1 - tilt)));
+      }
+      // now and then a 3:1 imbalance
+      const k = Math.floor(rnd(1, n)); if (n > 2) { if (up) buy[k] = Math.max(buy[k], sell[k - 1] * 3 + 5); else sell[k - 1] = Math.max(sell[k - 1], buy[k] * 3 + 5); }
+      return { open, close, lo, hi, sell, buy };
+    };
+    const fp = { cands: [] as FC[], start: 0, view: 0 };
+    { let o = 0; for (let i = 0; i < 14; i++) { const c = fpMake(o); fp.cands.push(c); o = c.close; } fp.view = fp.cands[fp.cands.length - 1].close; }
+    // (iceberg) a hidden order at one price: the book shows a little, takers keep filling it, it refills
+    const ice = { price: 0, vel: 0, trail: [] as number[], row: 6, buyer: false, shown: 40, done: 0, size: 2400, flash: 0, broken: -1, acc: 0, view: 0,
+      prints: [] as { age: number; row: number; q: number; buy: boolean; ice: boolean }[], marks: [] as { age: number; row: number; filled: number }[] };
+    const iceNew = () => {
+      ice.buyer = Math.random() < 0.5; ice.row = Math.round(ice.price) + (ice.buyer ? -1 : 1) * Math.round(rnd(5, 10));
+      ice.shown = Math.round(rnd(20, 60)); ice.done = 0; ice.size = Math.round(rnd(1800, 4200)); ice.broken = -1;
+    };
+    iceNew();
+    const iceStep = () => {
+      const target = ice.broken < 0 ? ice.row + (ice.buyer ? 0.6 : -0.6) : ice.price + (ice.buyer ? -1 : 1) * 0.4;
+      ice.vel = ice.vel * 0.88 + (target - ice.price) * 0.018 + rnd(-0.32, 0.32);
+      let np = ice.price + ice.vel;
+      if (ice.broken < 0) {
+        // it holds: the price can't get through the level while it's standing
+        if (ice.buyer ? np < ice.row + 0.15 : np > ice.row - 0.15) {
+          np = ice.row + (ice.buyer ? 0.15 : -0.15); ice.vel = (ice.buyer ? 1 : -1) * rnd(0.5, 1.3);
+          const q = Math.round(rnd(30, 160)); ice.done += q; ice.flash = 1;
+          ice.prints.push({ age: 0, row: ice.row, q, buy: !ice.buyer, ice: true });
+          if (Math.random() < 0.25) ice.marks.push({ age: 0, row: ice.row, filled: ice.done });
+          if (ice.done >= ice.size) { ice.broken = 0; ice.vel = (ice.buyer ? -1 : 1) * 0.9; }
+        } else if (Math.random() < 0.12) ice.prints.push({ age: 0, row: np, q: Math.round(rnd(5, 60)), buy: ice.vel > 0, ice: false });
+      } else if (++ice.broken > 90) iceNew();
+      ice.price = np;
+      ice.trail.push(np); if (ice.trail.length > 600) ice.trail.shift();
+      for (const pr of ice.prints) pr.age++; ice.prints = ice.prints.filter(pr => pr.age < 600);
+      for (const m of ice.marks) m.age++; ice.marks = ice.marks.filter(m => m.age < 600);
+      ice.flash *= 0.85;
+    };
+    // (orderflow) the chart's order-flow tools: big trades as bubbles on the candles, each bar's delta,
+    // the cumulative delta line and the smart tape
+    const of = { price: 0, vel: 0, acc: 0, bars: [] as { o: number; h: number; l: number; c: number; d: number }[], cur: null as null | { o: number; h: number; l: number; c: number; d: number; n: number },
+      big: [] as { bar: number; p: number; q: number; buy: boolean }[], tape: [] as { q: number; p: number; buy: boolean; big: boolean; age: number }[], cvd: 0, cvdHist: [] as number[] };
+    const ofStep = () => {
+      of.vel = of.vel * 0.9 + rnd(-0.22, 0.22); of.price += of.vel;
+      const buy = of.vel > 0 ? Math.random() < 0.7 : Math.random() < 0.3;
+      const bigOne = Math.random() < 0.022, q = bigOne ? Math.round(rnd(60, 220)) : Math.round(rnd(1, 25));
+      if (!of.cur) of.cur = { o: of.price, h: of.price, l: of.price, c: of.price, d: 0, n: 0 };
+      const c = of.cur; c.h = Math.max(c.h, of.price); c.l = Math.min(c.l, of.price); c.c = of.price; c.d += buy ? q : -q; c.n++;
+      of.cvd += buy ? q : -q;
+      if (bigOne) of.big.push({ bar: of.bars.length, p: of.price, q, buy });
+      of.tape.unshift({ q, p: of.price, buy, big: bigOne, age: 0 }); if (of.tape.length > 40) of.tape.pop();
+      if (c.n >= 16) { of.bars.push(c); of.cvdHist.push(of.cvd); of.cur = null; if (of.bars.length > 120) { of.bars.shift(); of.cvdHist.shift(); of.big = of.big.map(b => ({ ...b, bar: b.bar - 1 })).filter(b => b.bar >= 0); } }
+    };
+    for (let i = 0; i < 16 * 70; i++) ofStep();
     const SCENES = {
       orbits(t: number, dt: number) {
         risingCandles(dt);
@@ -324,6 +390,176 @@ export default function SiteAurora() {
           if (b.y < -0.1) { b.y = 1.1; b.x = rnd(0.05, 0.95); }
           coin(b.l, b.c, b.x * W, b.y * H, b.r, 0.85);
         }
+      },
+      // volume footprint: each candle's volume per price row, sold x bought, rows shaded by volume,
+      // the point of control outlined, 3:1 imbalances in bold, the delta underneath; the last one live
+      footprint(t: number) {
+        if (!fp.start) fp.start = t;
+        let p = (t - fp.start) / FP_DUR;
+        while (p >= 1) { fp.start += FP_DUR; p -= 1; fp.cands.push(fpMake(fp.cands[fp.cands.length - 1].close)); if (fp.cands.length > 16) fp.cands.shift(); }
+        const live = fp.cands[fp.cands.length - 1];
+        const liveClose = live.open + (live.close - live.open) * Math.min(1, p * 1.3);
+        fp.view += (liveClose - fp.view) * 0.03;
+        const RH = 17, CW = 104, GAP = 26, step = CW + GAP;
+        const Y = (r: number) => H * 0.42 - (r - fp.view) * RH;
+        ctx.save(); ctx.globalCompositeOperation = "source-over";
+        ctx.textBaseline = "middle";
+        fp.cands.forEach((c, idx) => {
+          const age = fp.cands.length - 1 - idx;
+          const x = W * 0.86 - age * step + (1 - Math.min(1, p * 4)) * step * (age === 0 ? 0.3 : 0) - p * 18;
+          if (x + CW < 0 || x > W) return;
+          const f = age === 0 ? Math.min(1, 0.15 + p) : 1;
+          const n = c.hi - c.lo + 1;
+          let max = 1, poc = 0;
+          for (let i = 0; i < n; i++) { const v = c.sell[i] + c.buy[i]; if (v > max) { max = v; poc = i; } }
+          const up = c.close >= c.open;
+          // the body bar at the left
+          const yo = Y(c.open), yc = Y(age === 0 ? liveClose : c.close);
+          ctx.fillStyle = up ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)";
+          ctx.fillRect(x - 6, Math.min(yo, yc) - RH / 2, 4, Math.abs(yo - yc) + RH);
+          ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fillRect(x - 4.5, Y(c.hi) - RH / 2, 1, Y(c.lo) - Y(c.hi) + RH);
+          for (let i = 0; i < n; i++) {
+            const r = c.lo + i, y = Y(r);
+            if (y < -RH || y > H + RH) continue;
+            const sv = Math.round(c.sell[i] * f), bv = Math.round(c.buy[i] * f), sh = (c.sell[i] + c.buy[i]) / max;
+            ctx.fillStyle = `rgba(${bv >= sv ? "38,166,154" : "239,83,80"},${0.05 + sh * 0.2})`;
+            ctx.fillRect(x, y - RH / 2 + 0.5, CW, RH - 1);
+            if (i === poc) { ctx.strokeStyle = "rgba(250,204,21,0.6)"; ctx.strokeRect(x + 0.5, y - RH / 2 + 0.5, CW - 1, RH - 1); }
+            const impB = i > 0 && c.buy[i] >= c.sell[i - 1] * 3, impS = i < n - 1 && c.sell[i] >= c.buy[i + 1] * 3;
+            ctx.font = `${impS ? 700 : 500} 11px Inter, system-ui, sans-serif`;
+            ctx.textAlign = "right"; ctx.fillStyle = impS ? "rgba(255,120,120,0.85)" : "rgba(255,255,255,0.42)";
+            ctx.fillText(String(sv), x + CW / 2 - 6, y);
+            ctx.textAlign = "center"; ctx.fillStyle = "rgba(255,255,255,0.25)"; ctx.fillText("×", x + CW / 2, y);
+            ctx.font = `${impB ? 700 : 500} 11px Inter, system-ui, sans-serif`;
+            ctx.textAlign = "left"; ctx.fillStyle = impB ? "rgba(110,231,160,0.9)" : "rgba(255,255,255,0.42)";
+            ctx.fillText(String(bv), x + CW / 2 + 6, y);
+          }
+          // delta
+          let d = 0; for (let i = 0; i < n; i++) d += c.buy[i] - c.sell[i];
+          d = Math.round(d * f);
+          ctx.textAlign = "center"; ctx.font = "600 11px Inter, system-ui, sans-serif";
+          ctx.fillStyle = d >= 0 ? "rgba(110,231,160,0.6)" : "rgba(255,120,120,0.6)";
+          ctx.fillText(`Δ ${d >= 0 ? "+" : ""}${d}`, x + CW / 2, Y(c.lo) + RH * 1.3);
+        });
+        ctx.restore();
+      },
+      orderflow(t: number, dt: number) {
+        of.acc += dt;
+        while (of.acc > 0.05) { of.acc -= 0.05; ofStep(); }
+        const bars = of.cur ? [...of.bars, of.cur] : of.bars;
+        const BW = 14, right = W * 0.78, n = Math.min(bars.length, Math.ceil(right / BW));
+        const vis = bars.slice(-n);
+        let hi = -Infinity, lo = Infinity; for (const b of vis) { hi = Math.max(hi, b.h); lo = Math.min(lo, b.l); }
+        const top = H * 0.1, bot = H * 0.6, Y = (v: number) => bot - ((v - lo) / (hi - lo || 1)) * (bot - top);
+        const X = (i: number) => right - (vis.length - 1 - i) * BW;
+        ctx.save(); ctx.globalCompositeOperation = "source-over";
+        vis.forEach((b, i) => {
+          const x = X(i), up = b.c >= b.o;
+          ctx.fillStyle = up ? "rgba(34,197,94,0.4)" : "rgba(239,68,68,0.4)";
+          ctx.fillRect(x - 0.5, Y(b.h), 1, Y(b.l) - Y(b.h));
+          ctx.fillRect(x - 4.5, Math.min(Y(b.o), Y(b.c)), 9, Math.max(1.5, Math.abs(Y(b.o) - Y(b.c))));
+        });
+        // big trades
+        const off = bars.length - vis.length;
+        for (const bg of of.big) {
+          const i = bg.bar - off; if (i < 0) continue;
+          const x = X(i), y = Y(bg.p), r = 4 + 5 * Math.sqrt(bg.q / 60);
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = bg.buy ? "rgba(8,153,129,0.35)" : "rgba(242,54,69,0.35)"; ctx.fill();
+          ctx.strokeStyle = bg.buy ? "rgba(38,166,154,0.8)" : "rgba(239,83,80,0.8)"; ctx.stroke();
+          if (r >= 10) { ctx.fillStyle = "rgba(255,255,255,0.75)"; ctx.font = "600 10px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(bg.q), x, y); }
+        }
+        // delta bars
+        const dTop = H * 0.68, dH = H * 0.1, maxD = Math.max(1, ...vis.map(b => Math.abs(b.d)));
+        ctx.strokeStyle = "rgba(255,255,255,0.08)"; ctx.beginPath(); ctx.moveTo(0, dTop + dH / 2); ctx.lineTo(right + 10, dTop + dH / 2); ctx.stroke();
+        vis.forEach((b, i) => { const h = (b.d / maxD) * dH / 2; ctx.fillStyle = b.d >= 0 ? "rgba(38,166,154,0.45)" : "rgba(239,83,80,0.45)"; ctx.fillRect(X(i) - 4.5, h >= 0 ? dTop + dH / 2 - h : dTop + dH / 2, 9, Math.abs(h)); });
+        // cumulative delta
+        const cv = of.cur ? [...of.cvdHist, of.cvd] : of.cvdHist, cvis = cv.slice(-n);
+        const cHi = Math.max(...cvis), cLo = Math.min(...cvis), cTop = H * 0.82, cH = H * 0.12;
+        ctx.strokeStyle = "rgba(41,98,255,0.6)"; ctx.lineWidth = 1.5; ctx.beginPath();
+        cvis.forEach((v, i) => { const y = cTop + cH - ((v - cLo) / (cHi - cLo || 1)) * cH; i ? ctx.lineTo(X(i), y) : ctx.moveTo(X(i), y); });
+        ctx.stroke(); ctx.lineWidth = 1;
+        // smart tape
+        const tx = right + 40; ctx.font = "500 11px Inter, system-ui, sans-serif"; ctx.textBaseline = "middle";
+        of.tape.forEach((tr, i) => {
+          const y = H * 0.12 + i * 17; if (y > H) return;
+          const a = Math.max(0, 0.75 - i * 0.018);
+          if (tr.big) { ctx.fillStyle = tr.buy ? `rgba(8,153,129,${a * 0.35})` : `rgba(242,54,69,${a * 0.35})`; ctx.fillRect(tx - 6, y - 8, 150, 16); }
+          ctx.fillStyle = tr.buy ? `rgba(110,231,160,${a})` : `rgba(255,120,120,${a})`;
+          ctx.textAlign = "left"; ctx.fillText((100000 + tr.p * 7).toFixed(1), tx, y);
+          ctx.textAlign = "right"; ctx.font = `${tr.big ? 700 : 500} 11px Inter, system-ui, sans-serif`; ctx.fillText(String(tr.q), tx + 138, y);
+          ctx.font = "500 11px Inter, system-ui, sans-serif";
+        });
+        ctx.restore();
+      },
+      // an iceberg: the price keeps running into one level, takers fill far more there than the book
+      // ever shows (it refills), the filled size climbs under the diamonds until the order is used up
+      // and the price breaks through; then another one appears elsewhere. The book ladder on the right
+      iceberg(t: number, dt: number) {
+        ice.acc += dt;
+        while (ice.acc > 0.06) { ice.acc -= 0.06; iceStep(); }
+        ice.view += (ice.price - ice.view) * 0.04;
+        const RH = 20, X0 = W * 0.82, SX = 2.2;
+        const Y = (r: number) => H * 0.6 - (r - ice.view) * RH;
+        const X = (age: number) => X0 - age * SX;
+        ctx.save(); ctx.globalCompositeOperation = "source-over";
+        // the level
+        if (ice.broken < 0 || ice.broken < 40) {
+          const y = Y(ice.row), a = ice.broken < 0 ? 0.5 : 0.5 * (1 - ice.broken / 40);
+          ctx.strokeStyle = `rgba(0,188,212,${a})`; ctx.setLineDash([6, 5]);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(X0, y); ctx.stroke(); ctx.setLineDash([]);
+        }
+        // candles from the trail (12 ticks each)
+        const T = ice.trail, per = 12;
+        for (let e = T.length; e - per >= 0; e -= per) {
+          const seg = T.slice(e - per, e), o = seg[0], c = seg[seg.length - 1];
+          const age = T.length - e + per / 2, x = X(age);
+          if (x < -10) break;
+          const hi = Math.max(...seg), lo = Math.min(...seg), up = c >= o;
+          ctx.fillStyle = up ? "rgba(34,197,94,0.45)" : "rgba(239,68,68,0.45)";
+          ctx.fillRect(x - 0.5, Y(hi), 1, Y(lo) - Y(hi));
+          ctx.fillRect(x - 8, Math.min(Y(o), Y(c)), 16, Math.max(1.5, Math.abs(Y(o) - Y(c))));
+        }
+        // prints
+        for (const pr of ice.prints) {
+          const x = X(pr.age), y = Y(pr.row), r = 2 + Math.sqrt(pr.q) * (pr.ice ? 0.55 : 0.4);
+          if (x < -20) continue;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = pr.buy ? "rgba(8,153,129,0.4)" : "rgba(242,54,69,0.4)"; ctx.fill();
+        }
+        // iceberg diamonds with the filled size, as the chart's Icebergs tool marks them
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "600 11px Inter, system-ui, sans-serif";
+        for (const m of ice.marks) {
+          const x = X(m.age), y = Y(m.row), z = 7;
+          if (x < -20) continue;
+          ctx.beginPath(); ctx.moveTo(x, y - z); ctx.lineTo(x + z, y); ctx.lineTo(x, y + z); ctx.lineTo(x - z, y); ctx.closePath();
+          ctx.fillStyle = "rgba(0,188,212,0.75)"; ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.stroke();
+          ctx.fillStyle = "rgba(0,188,212,0.8)"; ctx.fillText(`ICE ${m.filled >= 1000 ? (m.filled / 1000).toFixed(1) + "K" : m.filled}`, x, y - z - 8);
+        }
+        // the book ladder
+        const lx = X0 + 18, lw = Math.min(150, W - lx - 10), pr0 = Math.round(ice.price);
+        for (let r = Math.round(ice.view) - 16; r <= Math.round(ice.view) + 16; r++) {
+          const y = Y(r); if (y < -RH || y > H + RH) continue;
+          const ask = r > ice.price;
+          let q = 30 + ((((r * 7919) % 97) + 97) % 97) * 1.6 + Math.sin(t * 0.7 + r) * 12;
+          if (Math.abs(r - pr0) < 1) q *= 0.4;
+          const isIce = ice.broken < 0 && r === ice.row;
+          if (isIce) q = ice.shown * (0.35 + 0.65 * (1 - ice.flash));
+          ctx.fillStyle = ask ? "rgba(239,68,68,0.2)" : "rgba(34,197,94,0.2)";
+          const bw = Math.min(lw, (q / 200) * lw);
+          ctx.fillRect(lx, y - RH / 2 + 1, bw, RH - 2);
+          if (isIce) {
+            // what's really there: dashed outline of the hidden size, lit up as it refills
+            ctx.strokeStyle = `rgba(0,188,212,${0.5 + ice.flash * 0.5})`; ctx.setLineDash([3, 3]);
+            ctx.strokeRect(lx + 0.5, y - RH / 2 + 1.5, lw - 1, RH - 3); ctx.setLineDash([]);
+            ctx.fillStyle = "rgba(0,188,212,0.85)"; ctx.textAlign = "right";
+            ctx.fillText(`${ice.shown} shown · ${ice.done >= 1000 ? (ice.done / 1000).toFixed(1) + "K" : ice.done} filled`, lx - 6, y - RH);
+          }
+        }
+        // the price
+        const py = Y(ice.price);
+        ctx.fillStyle = "rgba(255,255,255,0.6)"; ctx.fillRect(lx - 4, py - 0.5, lw + 4, 1);
+        ctx.restore();
       },
       // the liquidity heatmap, as our crypto one draws it (Bookmap style): the order book's resting
       // orders as bands scrolling left (dark blue little -> cyan -> white -> yellow -> orange most),
