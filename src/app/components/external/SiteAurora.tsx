@@ -19,7 +19,7 @@ const GLOWS = [
 const COINS: [string, string, number, number, number][] = [
   ["BTC", "#f7931a", 1, 0.3, 0.05], ["ETH", "#8c8cff", 1, 2.4, 0.05], ["SOL", "#14f195", 2, 1.1, -0.035],
   ["GOLD", "#f5c542", 2, 3.6, -0.035], ["EUR", "#60a5fa", 3, 0.6, 0.025], ["USD", "#22c55e", 3, 2.2, 0.025],
-  ["INR", "#fb923c", 3, 4.4, 0.025], ["NIFTY", "#a78bfa", 4, 1.6, -0.018], ["XRP", "#cbd5e1", 4, 3.4, -0.018],
+  ["NIFTY", "#a78bfa", 4, 1.6, -0.018], ["XRP", "#cbd5e1", 4, 3.4, -0.018],
   ["DOGE", "#c2a633", 4, 5.3, -0.018], ["BNB", "#f0b90b", 2, 5.6, -0.035], ["SILVER", "#d1d5db", 1, 4.6, 0.05],
   ["ADA", "#3b82f6", 5, 0.4, 0.012], ["GBP", "#f472b6", 5, 1.9, 0.012], ["JPY", "#f87171", 5, 3.1, 0.012],
   ["OIL", "#94a3b8", 5, 4.3, 0.012], ["AAPL", "#e5e7eb", 6, 0.9, -0.009], ["TSLA", "#ef4444", 6, 2.7, -0.009],
@@ -31,7 +31,7 @@ const COINS: [string, string, number, number, number][] = [
 const LOGOS: Record<string, { src: string; mono?: string }> = {
   BTC: { src: "btc" }, ETH: { src: "eth" }, SOL: { src: "sol" }, XRP: { src: "xrp" }, DOGE: { src: "doge" },
   BNB: { src: "bnb" }, ADA: { src: "ada" }, LTC: { src: "ltc" },
-  USD: { src: "flag-us" }, EUR: { src: "flag-eu" }, GBP: { src: "flag-gb" }, JPY: { src: "flag-jp" }, INR: { src: "flag-in" },
+  USD: { src: "flag-us" }, EUR: { src: "flag-eu" }, GBP: { src: "flag-gb" }, JPY: { src: "flag-jp" },
   AAPL: { src: "apple", mono: "#1f2937" }, TSLA: { src: "tesla", mono: "#cc0000" }, NVDA: { src: "nvidia", mono: "#76b900" },
 };
 const logoImages = new Map<string, HTMLImageElement>();
