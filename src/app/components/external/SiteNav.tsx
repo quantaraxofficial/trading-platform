@@ -10,6 +10,7 @@ import { Menu, TrendingUp, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import SiteUserMenu from "./SiteUserMenu";
 import SiteMotion from "./SiteMotion";
+import SiteAurora from "./SiteAurora";
 import { usePremiumExtras, useAccess } from "@/lib/access";
 
 type Active = "/" | "/contact" | "/terms" | "/privacy" | "/faq" | "/leaderboard" | "/screener";   // (the leaderboard: linked for premium accounts with the extras)
@@ -62,6 +63,7 @@ export default function SiteNav({ active }: { active?: Active }) {
   return (
     <>
       <SiteMotion />
+      {!home && <SiteAurora />}
       <nav data-name="site-nav" className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled || open ? "bg-purple-900/90 backdrop-blur-md shadow-lg" : "bg-transparent"}`}>
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
