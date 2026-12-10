@@ -21,7 +21,7 @@ const S = {
   body: { flex: 1, overflowY: "auto", padding: 12 } as React.CSSProperties,
   btn: { background: "#2962ff", color: "#fff", border: "none", borderRadius: 6, padding: "6px 12px", cursor: "pointer", fontSize: 13 } as React.CSSProperties,
   btn2: { background: "none", color: "inherit", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontSize: 13 } as React.CSSProperties,
-  input: { width: "100%", boxSizing: "border-box", background: "var(--tv-color-input-bg, #131722)", color: "inherit", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, padding: "6px 8px", fontSize: 13 } as React.CSSProperties,
+  input: { width: "100%", boxSizing: "border-box", background: "var(--tv-color-pane-bg, #131722)", color: "inherit", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, padding: "6px 8px", fontSize: 13 } as React.CSSProperties,
   label: { display: "block", fontSize: 11, color: "var(--tv-legend-args, #787b86)", margin: "10px 0 4px" } as React.CSSProperties,
   muted: { color: "var(--tv-legend-args, #787b86)", fontSize: 12 } as React.CSSProperties,
   card: { padding: "8px 10px", borderRadius: 8, background: "var(--tv-hover-neutral, rgba(120,123,134,.12))", marginBottom: 8, cursor: "pointer" } as React.CSSProperties,
