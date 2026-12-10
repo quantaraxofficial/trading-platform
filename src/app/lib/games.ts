@@ -47,7 +47,7 @@ export type Game = {
   members: GameMember[]; member_count: number;
   me: null | { role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
     perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
-  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[];
+  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null;
 };
 export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
 
@@ -210,4 +210,18 @@ export function watchLink(token: string, uid: string): string {
   u.searchParams.set("game", token);
   u.searchParams.set("watch", uid);
   return u.toString();
+}
+
+// A team game's own room (a private collab chart: group chat, voice, live cursors and drawings, on
+// the game's chart), opened in a new tab; made the first time someone on the team asks
+export async function openTeamRoom(uid: string, token: string): Promise<void> {
+  const w = window.open("about:blank", "_blank");   // (opened at the click: not a blocked pop-up)
+  try {
+    const r = await gamesApi<{ token: string }>(uid, `${encodeURIComponent(token)}/team-room/`, { method: "POST", body: {} });
+    const url = `/chart?collab=${encodeURIComponent(r.token)}`;
+    if (w) w.location.href = url; else window.location.href = url;
+  } catch (e) {
+    w?.close();
+    throw e;
+  }
 }

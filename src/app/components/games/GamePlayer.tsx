@@ -17,7 +17,7 @@ import { freshAccount } from "@/app/analytics/sessions";
 import { formatScore, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
 import { applyGameLook, restoreGameLook } from "@/app/lib/gameLook";
-import { gameRules } from "@/app/lib/games";
+import { gameRules, openTeamRoom } from "@/app/lib/games";
 
 const REPORT_MS = 3000;
 const NO_SL_BARS = 3;   // a position may go this many bars without a stop-loss
@@ -224,9 +224,11 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   // Voice: "finish my game"
   useEffect(() => {
     if (phase !== "playing") { registerVoiceCommands("game-play", null); return; }
-    registerVoiceCommands("game-play", [{ id: "game-finish", run: () => finish("You finished your game"), confirm: () => "End your game now? Your results so far will count." }]);
+    const g = gamePlay.get().game;
+    const team = g && g.mode === "team" && g.me?.team && uid ? [{ id: "game-team-room", run: () => { void openTeamRoom(uid, g.token).catch(e => toast(e?.message || "Couldn't open the team room")); } }] : [];
+    registerVoiceCommands("game-play", [{ id: "game-finish", run: () => finish("You finished your game"), confirm: () => "End your game now? Your results so far will count." }, ...team]);
     return () => registerVoiceCommands("game-play", null);
-  }, [phase, finish]);
+  }, [phase, finish, uid]);
 
   if (phase === "idle" || phase === "over" || !game) return null;
   const metrics = engine.inReplay() ? gameStats(es, game.starting_balance, null) : null;
@@ -245,6 +247,9 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
         <span title={game.scoring_label}>{mine?.rank ? `Rank ${mine.rank} of ${ranked}` : game.ranks_hidden ? "Ranks at the end" : mine?.reason || "Unranked"}</span>
         {left !== null && <span title="Time left" style={{ fontVariantNumeric: "tabular-nums", color: left < 60000 ? "#F23645" : undefined }}>⏱ {fmtLeft(left)}</span>}
         {violation.current && <span style={{ color: "#F23645" }}>Disqualified</span>}
+        {game.mode === "team" && game.me?.team && uid && <button type="button" data-name="game-hud-team" title="Your team's room: chat, voice, a shared chart"
+          onClick={() => { openTeamRoom(uid, game.token).catch(e => toast(e?.message || "Couldn't open the team room")); }}
+          style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>👥 Team</button>}
         <button type="button" data-name="game-finish" onClick={() => { if (window.confirm("End your game now? Your results so far will count.")) finish("You finished your game"); }}
           style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>Finish</button>
       </>}

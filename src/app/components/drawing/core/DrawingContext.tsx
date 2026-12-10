@@ -1,6 +1,6 @@
 "use client";
 
-import { gameRules, useGameWatching } from "@/app/lib/games";
+import { gameRules, useGamePlay, useGameWatching } from "@/app/lib/games";
 import { positionDrawingAdded, positionDrawingChanged, positionDrawingDeleted, setLinkedPositionSymbols } from "@/app/lib/positionOrders";
 import { trackFeature } from "@/app/lib/featureUse";
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
@@ -187,6 +187,10 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
   // (a collab chart, or the organiser watching a game player: drawings that aren't this user's to load or save)
   const watchingGame = useGameWatching();
   const inCollab = useCollabChartActive() || watchingGame;
+  // (playing a trading game: the chart draws into the game's own drawings, kept only while it's
+  // played; the symbol's saved drawings aren't shown, changed or saved over, and come back after)
+  const gp = useGamePlay();
+  const gameScope = gp.token && (gp.phase === "waiting" || gp.phase === "starting" || gp.phase === "playing") ? gp.token : null;
   const [symbol, setSymbol] = useState<string>('');
   const [activeTool, setActiveToolState] = useState<DrawingType | null>(null);
   // (a trading game that switches drawing off: no drawing tools)
@@ -402,6 +406,14 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
   // Load drawings when the user, symbol or backtest session changes
   useEffect(() => {
     if (inCollab) return;
+    if (gameScope) {
+      // (a symbol save still waiting goes first)
+      const pending = pendingSaveRef.current;
+      if (pending) pending.run(true);
+      loadedScopeRef.current = `game:${gameScope}`;
+      commitDrawings([]); setHistory([[]]); setHistoryIndex(0);
+      return;
+    }
     loadedScopeRef.current = null;
     let gone = false;
     // Couldn't load them: an empty chart rather than the previous symbol's (or session's) drawings,
@@ -451,21 +463,21 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
       show([], `symbol:${symbol}`);
     }
     return () => { gone = true; };
-  }, [user, symbol, inCollab, drawingSession]);
+  }, [user, symbol, inCollab, drawingSession, gameScope]);
 
   // The local per-symbol index of drawings (Manage layout drawings), once this symbol's are loaded
   // (a backtest session's drawings aren't the symbol's)
   useEffect(() => {
-    if (!symbol || (user && isInitialLoad) || inCollab || drawingSession) return;
+    if (!symbol || (user && isInitialLoad) || inCollab || drawingSession || gameScope) return;
     const t = setTimeout(() => writeDrawingIndex(symbol, drawings), 300);
     return () => clearTimeout(t);
-  }, [drawings, symbol, user, isInitialLoad, inCollab, drawingSession]);
+  }, [drawings, symbol, user, isInitialLoad, inCollab, drawingSession, gameScope]);
 
   // Save drawings when they change (debounced), to the symbol or to the open backtest session; a
   // save still waiting when the session closes (or the page goes) is sent at once
   const pendingSaveRef = useRef<{ key: string; run: (keepalive?: boolean) => void } | null>(null);
   useEffect(() => {
-    if (!user || inCollab || isInitialLoad || loadedScopeRef.current !== scopeKey) return;
+    if (!user || inCollab || gameScope || isInitialLoad || loadedScopeRef.current !== scopeKey) return;
     if (!drawingSession && !symbol) return;
     const uid = user.uid, sid = drawingSession, sym = symbol, list = drawings, key = scopeKey;
     const run = (keepalive = false) => {
@@ -480,7 +492,7 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
     pendingSaveRef.current = { key, run };
     const timer = setTimeout(() => run(), 1000); // Debounce save
     return () => clearTimeout(timer);
-  }, [drawings, user, symbol, isInitialLoad, inCollab, drawingSession, scopeKey]);
+  }, [drawings, user, symbol, isInitialLoad, inCollab, drawingSession, scopeKey, gameScope]);
   useEffect(() => {
     const key = scopeKey;
     const flush = () => { const p = pendingSaveRef.current; if (p && p.key === key) p.run(true); };

@@ -123,6 +123,34 @@ class GameTests(TestCase):
         teams = self.api("own", f"{tok}/").json()["teams"]
         self.assertEqual([(t["team"], t["score"], t["rank"]) for t in teams], [("Bears", 250.0, 1), ("Bulls", 200.0, 2)])
 
+    def test_team_room_and_deleting_everything(self):
+        from core.models import CollabMember, CollabMessage, CollabRoom, GameMember, TradingGame
+        tok = self.make(mode="team")
+        for u, team in (("ann", "Bulls"), ("ben", "Bulls"), ("cat", "Bears")):
+            self.join(u, tok)
+            self.api("own", f"{tok}/members/{u}/", "patch", {"team": team})
+        # Only a team's players: the organiser (not playing) has none
+        self.assertEqual(self.api("own", f"{tok}/team-room/", "post").status_code, 403)
+        room = self.api("ann", f"{tok}/team-room/", "post").json()["token"]
+        self.assertEqual(self.api("ben", f"{tok}/team-room/", "post").json()["token"], room)   # the same room
+        self.assertEqual(self.api("ben", f"{tok}/").json()["team_room"], room)
+        self.assertIsNone(self.api("cat", f"{tok}/").json()["team_room"])                     # not the other team's
+        members = lambda: sorted(CollabMember.objects.filter(room__token=room).values_list("profile__uid", flat=True))
+        self.assertEqual(members(), ["ann", "ben"])
+        r = CollabRoom.objects.get(token=room)
+        self.assertEqual((r.symbol, r.link_access), ("XAU/USD", "restricted"))
+        # Ben moves to the Bears: out of the Bulls' room
+        self.api("own", f"{tok}/members/ben/", "patch", {"team": "Bears"})
+        self.assertEqual(members(), ["ann"])
+        bears = self.api("cat", f"{tok}/team-room/", "post").json()["token"]
+        self.assertNotEqual(bears, room)
+        # Deleting the game deletes its members, both rooms and their chat
+        self.assertEqual(self.api("own", f"{tok}/", "delete").status_code, 204)
+        self.assertFalse(TradingGame.objects.filter(token=tok).exists())
+        self.assertFalse(GameMember.objects.exists())
+        self.assertFalse(CollabRoom.objects.filter(token__in=[room, bears]).exists())
+        self.assertFalse(CollabMessage.objects.exists())
+
     def test_time_limit_min_trades_hidden_ranks_and_max_trades(self):
         tok = self.make(duration_minutes=10, min_trades=2, hide_ranks=True, max_trades=5)
         self.join("ann", tok); self.join("ben", tok)

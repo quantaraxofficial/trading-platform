@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "@/app/lib/useEscapeClose";
 import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
 import {
-  DEFAULT_PREVIEW, RESTRICTABLE, watchLink, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
+  DEFAULT_PREVIEW, RESTRICTABLE, watchLink, openTeamRoom, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
   type Criterion, type GameLook, type Restrictable, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
 } from "@/app/lib/games";
 
@@ -406,6 +406,8 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
           {playingHere && <span style={{ ...S.muted, alignSelf: "center" }}>Playing on this chart</span>}
           {perms?.start && g.status === "lobby" && <button type="button" style={S.btn} data-name="game-start" onClick={() => act("start/", { method: "POST", body: {} })}>Start the game</button>}
           {perms?.start && g.status === "running" && <button type="button" style={{ ...S.btn2, color: "#F23645" }} data-name="game-end" onClick={() => { if (window.confirm("End the game for everyone now?")) act("start/", { method: "POST", body: { action: "end" } }); }}>End the game</button>}
+          {g.mode === "team" && me?.plays && me.team && <button type="button" style={S.btn2} data-name="game-team-room" title="Your team's private room: group chat, voice and a shared chart with everyone's cursor and drawings live"
+            onClick={() => { openTeamRoom(uid, g.token).catch(e => window.alert(e?.message || "Couldn't open the team room")); }}>👥 Team room{g.team_room ? "" : " (open)"}</button>}
           <button type="button" style={S.btn2} onClick={copy} data-name="game-copy-link">{copied ? "Link copied" : "Copy link"}</button>
         </div>
         {g.status === "lobby" && me?.plays && <div style={S.muted}>When the organiser starts the game, Play opens the chart at the first bar.</div>}

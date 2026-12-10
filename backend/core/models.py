@@ -1455,6 +1455,8 @@ class TradingGame(models.Model):
     # and the features switched off while playing (core/games.py LOOK_KEYS, RESTRICTABLE)
     look = models.JSONField(default=dict, blank=True)
     restrict = models.JSONField(default=dict, blank=True)
+    # Each team's own collab room (chat, voice, a shared chart): team name -> CollabRoom token
+    team_rooms = models.JSONField(default=dict, blank=True)
     min_trades = models.PositiveIntegerField(default=0)        # fewer: not ranked
     max_trades = models.PositiveIntegerField(null=True, blank=True)
     max_qty = models.FloatField(null=True, blank=True)          # biggest order size allowed

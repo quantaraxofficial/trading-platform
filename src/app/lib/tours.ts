@@ -466,6 +466,16 @@ export const TOURS: Tour[] = [
     ],
   },
   {
+    id: "game-team-room",
+    title: "Your team's room",
+    page: "chart",
+    premium: true,
+    steps: [
+      { target: '[data-name="game-team-room"]', title: "Your team's room",
+        body: "In a team game, Team room opens a private room for your team only: a group chat, voice, and a shared chart where everyone sees each other's cursor and drawings live. Or say \"open the team room\" while playing." },
+    ],
+  },
+  {
     id: "news-countdown-setting",
     title: "The news countdown",
     page: "chart",

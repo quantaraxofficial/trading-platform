@@ -223,6 +223,7 @@ Knowledge:
 - Trading games (premium with live replay): "open trading games" (the Games panel), "make a new trading game"
   (its form, with the chart open now), "finish my game" (while playing; asks first).
   Watching a player (organiser / controllers, on the watch screen): "watch Priya" (another player), "stop watching".
+  In a team game while playing: "open the team room" (your team's chat, voice and shared chart).
 - Pages: "open analytics".
 
 

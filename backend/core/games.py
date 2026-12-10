@@ -15,6 +15,8 @@ import secrets
 from datetime import timedelta
 
 from django.db.models import Q
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -22,7 +24,7 @@ from rest_framework.response import Response
 
 from .auth import require_session
 from . import game_verify
-from .models import GameMember, TraderProfile, TradingGame
+from .models import CollabMember, CollabMessage, CollabRoom, GameMember, TraderProfile, TradingGame
 
 # How players are ranked: (label, higher is better)
 SCORINGS = {
@@ -305,7 +307,84 @@ def game_json(game, me):
                 'done': mine.done, 'disqualified': mine.disqualified, 'stats': mine.stats} if mine else None),
         'leaderboard': players, 'teams': teams,
         'teams_list': sorted({m.team for m in game.members.all() if m.team}),
+        # (your team's room, if it has one: only the team's players see it)
+        'team_room': (game.team_rooms or {}).get(mine.team) if mine and is_player(mine) and mine.team and game.mode == 'team' else None,
     }
+
+
+# ---------------------------------------------------------------- a team's own room
+
+def _sync_team_room(game, team, room, opener=None):
+    """The room's members are the team's players: added when they join the team, taken out when
+    they leave it (the room's owner stays, as the collab needs one)"""
+    from .collab import display_name, notify_room
+    players = {m.profile_id: m.profile for m in game.members.select_related('profile') if is_player(m) and m.team == team}
+    have = {m.profile_id: m for m in room.members.all()}
+    for pid, prof in players.items():
+        if pid not in have:
+            CollabMember.objects.create(room=room, profile=prof, role='editor', can_invite=False, invited_by=opener)
+            CollabMessage.objects.create(room=room, kind='system', text=f"{display_name(prof)} joined the team")
+    gone = [m for pid, m in have.items() if pid not in players and m.role != 'owner']
+    for m in gone:
+        m.delete()
+    if gone:
+        notify_room(room, {"type": "access.changed"})
+
+
+@api_view(['POST'])
+def game_team_room(request, uid, token):
+    """POST: your team's room (a private collab chart with its group chat and voice, on the game's
+    chart), made the first time someone on the team asks; returns its token."""
+    me, game, mine, err = _game_and_member(request, uid, token)
+    if err:
+        return err
+    from .collab import display_name
+    if game.mode != 'team' or not is_player(mine) or not mine.team:
+        return Response({'error': 'Only players in a team game have a team room'}, status=status.HTTP_403_FORBIDDEN)
+    rooms = dict(game.team_rooms or {})
+    room = CollabRoom.objects.filter(token=rooms.get(mine.team), active=True).first() if rooms.get(mine.team) else None
+    if room is None:
+        room = CollabRoom.objects.create(
+            token=secrets.token_urlsafe(16)[:22], owner=me, name=f"{game.name} · {mine.team}"[:120],
+            symbol=game.symbol, interval=game.interval, link_access='restricted', allow_requests=False)
+        CollabMember.objects.create(room=room, profile=me, role='owner', last_seen=timezone.now())
+        CollabMessage.objects.create(room=room, kind='system', text=f"{display_name(me)} opened team {mine.team}'s room for {game.name}")
+        rooms[mine.team] = room.token
+        game.team_rooms = rooms
+        game.save(update_fields=['team_rooms'])
+    _sync_team_room(game, mine.team, room, me)
+    return Response({'token': room.token})
+
+
+def sync_team_rooms(game):
+    """After a team change or someone leaving: each team room's members again"""
+    for team, tok in (game.team_rooms or {}).items():
+        room = CollabRoom.objects.filter(token=tok, active=True).first()
+        if room:
+            _sync_team_room(game, team, room)
+
+
+def delete_game(game):
+    game.delete()
+
+
+@receiver(pre_delete, sender=TradingGame)
+def _game_deleted(sender, instance, **kwargs):
+    """Everything of a game goes with it (also deleted from Django admin, or with its organiser):
+    the members (cascade), the teams' rooms with their chat, files and voice, and the live states
+    kept for watching"""
+    from .collab import notify_room
+    from . import game_watch
+    for tok in (instance.team_rooms or {}).values():
+        room = CollabRoom.objects.filter(token=tok).first()
+        if room:
+            try:
+                notify_room(room, {"type": "room.ended"})
+            except Exception:
+                pass
+            room.delete()
+    for k in [k for k in list(game_watch.LATEST) if k[0] == instance.id]:
+        game_watch.LATEST.pop(k, None)
 
 
 def _clean_settings(data, game=None):
@@ -507,7 +586,7 @@ def game(request, uid, token):
     if request.method == 'DELETE':
         if mine.role != 'owner':
             return Response({'error': 'Only the organiser can delete the game'}, status=status.HTTP_403_FORBIDDEN)
-        game.delete()
+        delete_game(game)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     perms = perms_of(mine)
@@ -605,6 +684,7 @@ def game_member(request, uid, token, member_uid):
         if target.role == 'controller' and target.id != mine.id and mine.role != 'owner':
             return Response({'error': 'Only the organiser can remove a controller'}, status=status.HTTP_403_FORBIDDEN)
         target.delete()
+        sync_team_rooms(game)
         return Response(game_json(game, me))
 
     data = request.data
@@ -640,6 +720,8 @@ def game_member(request, uid, token, member_uid):
         changed.append('disqualified')
     if changed:
         target.save(update_fields=list(set(changed)) + ['updated_at'])
+        if {'team', 'role'} & set(changed):
+            sync_team_rooms(game)
     return Response(game_json(game, me))
 
 

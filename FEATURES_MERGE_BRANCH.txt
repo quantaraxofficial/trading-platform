@@ -1214,3 +1214,10 @@ Posting signals out
     Finishing a game closes the player's open trades at the current bar first, so they count. The watch screen
     uses the game's look, says "finished" / "game over" when the player is done, and takes voice ("watch <name>",
     "stop watching").
+    A game's drawings are the game's own: while playing, the chart starts empty and nothing drawn is saved to the
+    symbol; the player's own drawings come back when the game ends. Deleting a game (by its organiser, or in Django
+    admin) deletes everything of it: its members, the teams' rooms with their chat, files and voice, and the live
+    states kept for watching.
+    Team rooms: in a team game each team can open its own room (👥 Team room in the panel, 👥 Team in the game bar,
+    or by voice) - a private collab on the game's chart with a group chat, voice and everyone's cursor and drawings
+    live. Only that team's players are in it; changing someone's team moves them between rooms.
