@@ -1442,6 +1442,15 @@ class TradingGame(models.Model):
     team_scoring = models.CharField(max_length=10, default='average')   # average | sum | best
     scoring = models.CharField(max_length=20, default='net_pnl')
     tiebreak = models.CharField(max_length=20, default='max_drawdown')
+    # Any number of things deciding the winner: [{"id": "net_pnl", "weight": 1}, …]; `combine` says how:
+    # "priority" (the first decides, the next ones break ties) or "points" (weighted 0-100 points each)
+    criteria = models.JSONField(default=list, blank=True)
+    combine = models.CharField(max_length=10, default='priority')
+    # Written by the organiser, shown before anyone joins: the rules in their own words, and the prize
+    description = models.TextField(blank=True, default='')
+    prize = models.CharField(max_length=300, blank=True, default='')
+    # What the preview (before joining) shows, chosen by the organiser (core/games.py PREVIEW_PARTS)
+    preview_parts = models.JSONField(default=dict, blank=True)
     min_trades = models.PositiveIntegerField(default=0)        # fewer: not ranked
     max_trades = models.PositiveIntegerField(null=True, blank=True)
     max_qty = models.FloatField(null=True, blank=True)          # biggest order size allowed
@@ -1480,6 +1489,7 @@ class GameMember(models.Model):
     can_settings = models.BooleanField(default=False)  # change the rules before it starts
     can_teams = models.BooleanField(default=False)     # put players into teams
     stats = models.JSONField(default=dict, blank=True)
+    live = models.JSONField(default=dict, blank=True)    # open positions and recent trades (for the organiser)
     started_at = models.DateTimeField(null=True, blank=True)    # when they began playing
     done = models.BooleanField(default=False)                   # finished (or left the replay)
     disqualified = models.CharField(max_length=200, blank=True, default='')

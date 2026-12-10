@@ -11,13 +11,26 @@ export type GameRole = "owner" | "controller" | "player" | "spectator";
 export type ControllerPerms = { can_start: boolean; can_invite: boolean; can_remove: boolean; can_settings: boolean; can_teams: boolean };
 export type GameStats = {
   net?: number; equity?: number; trades?: number; wins?: number; losses?: number; gross_win?: number; gross_loss?: number;
-  max_dd?: number; best?: number; worst?: number; sl_hits?: number; tp_hits?: number; bar_time?: number; open_pnl?: number;
+  max_dd?: number; best?: number; worst?: number; sl_hits?: number; tp_hits?: number; bar_time?: number; open_pnl?: number; open_positions?: number;
 };
+export type LiveRow = { symbol?: string; side?: string; qty?: number; entry?: number; exit?: number; pnl?: number; sl?: number; tp?: number; entry_time?: number; exit_time?: number; how?: string };
 export type GameMember = { uid: string; name: string; email: string; role: GameRole; plays: boolean; team: string; perms: ControllerPerms; started: boolean; done: boolean; disqualified: string };
-export type GameRow = { uid: string; name: string; team: string; stats: GameStats; score: number; tie: number; ranked: boolean; reason: string; done: boolean; playing: boolean; rank?: number };
+export type GameRow = { uid: string; name: string; team: string; stats: GameStats; score: number; tie: number; ranked: boolean; reason: string; done: boolean; playing: boolean; rank?: number;
+  updated_at: string | null; live: { positions?: LiveRow[]; trades?: LiveRow[] } };
 export type TeamRow = { team: string; score: number | null; players: number; counted: number; net: number; rank?: number };
+export type Criterion = { id: string; weight: number };
+export type PreviewParts = Record<"description" | "prize" | "organiser" | "chart" | "dates" | "time_limit" | "balance" | "scoring" | "limits" | "mode" | "players" | "player_names", boolean>;
+export const PREVIEW_PARTS: [keyof PreviewParts, string][] = [
+  ["description", "Rules text"], ["prize", "Prize"], ["organiser", "Organiser"], ["chart", "Symbol and timeframe"],
+  ["dates", "Start / last bar dates"], ["time_limit", "Time limit"], ["balance", "Starting balance"], ["scoring", "How winners are decided"],
+  ["limits", "Trading rules (trades, size, stop-loss)"], ["mode", "Individual / teams"], ["players", "Number of players"], ["player_names", "Players' names"],
+];
+export const DEFAULT_PREVIEW: PreviewParts = { description: true, prize: true, organiser: true, chart: true, dates: false, time_limit: true, balance: true, scoring: true, limits: true, mode: true, players: true, player_names: false };
+// Before joining: only the parts the organiser shows
+export type GamePreview = Partial<Game> & { preview: true; token: string; name: string; status: GameStatus; can_join: boolean; join_error: string | null; shown: PreviewParts; players?: number; player_names?: string[] };
 export type Game = {
-  token: string; name: string; symbol: string; interval: string; interval_label: string;
+  token: string; name: string; description: string; prize: string; preview_parts: PreviewParts;
+  criteria: Criterion[]; combine: "priority" | "points"; score_kind: string; symbol: string; interval: string; interval_label: string;
   start_time: number; end_time: number | null; duration_minutes: number | null; starting_balance: number;
   mode: "individual" | "team"; team_scoring: "average" | "sum" | "best"; scoring: string; scoring_label: string; tiebreak: string;
   min_trades: number; max_trades: number | null; max_qty: number | null; require_sl: boolean; hide_ranks: boolean; ranks_hidden: boolean;
@@ -74,6 +87,7 @@ export function formatScore(scoring: string, v: number | null | undefined): stri
     case "net_pnl": case "best_trade": case "max_drawdown": return money(v);
     case "return_pct": case "win_rate": return `${v.toFixed(2)}%`;
     case "profit_factor": case "risk_adjusted": return v.toFixed(2);
+    case "points": return `${v.toFixed(1)} pts`;
     default: return String(Math.round(v));
   }
 }
@@ -97,8 +111,26 @@ export function gameStats(s: EngineState, startBalance: number, barTime: number 
     best: pnls.length ? Math.max(...pnls) : 0, worst: pnls.length ? Math.min(...pnls) : 0,
     sl_hits: closed.filter(t => t.exitOrderId && roleOf.get(t.exitOrderId) === "sl").length,
     tp_hits: closed.filter(t => t.exitOrderId && roleOf.get(t.exitOrderId) === "tp").length,
-    open_pnl: openPnl, ...(barTime ? { bar_time: barTime } : {}),
+    open_pnl: openPnl, open_positions: book.positions.length, ...(barTime ? { bar_time: barTime } : {}),
   };
+}
+
+// What the organiser sees live: the open positions (with their stop-loss and take-profit) and the
+// last closed trades (how each closed: stop-loss, take-profit or by hand)
+export function gameLive(s: EngineState): { positions: LiveRow[]; trades: LiveRow[] } {
+  const acc = s.accounts.find(a => a.id === s.activeAccountId);
+  const book = acc ? s.books[acc.id] : null;
+  if (!acc || !book) return { positions: [], trades: [] };
+  const roleOf = new Map(book.orders.map(o => [o.id, o.role]));
+  const positions = positionViews(s, acc.id).slice(0, 10).map(p => ({
+    symbol: p.symbol, side: p.side, qty: Math.abs(p.qty), entry: p.avgPrice, pnl: p.pnl,
+    sl: p.slOrders[0]?.stopPrice ?? p.slOrders[0]?.limitPrice, tp: p.tpOrders[0]?.limitPrice ?? p.tpOrders[0]?.stopPrice,
+  }));
+  const trades = book.trades.filter(t => t.exitTime !== undefined).sort((a, b) => (b.exitTime ?? 0) - (a.exitTime ?? 0)).slice(0, 15).map(t => ({
+    symbol: t.symbol, side: t.side, qty: t.qty, entry: t.entryPrice, exit: t.exitPrice, pnl: t.pnl, entry_time: t.entryTime, exit_time: t.exitTime,
+    how: t.exitOrderId ? (roleOf.get(t.exitOrderId) === "sl" ? "sl" : roleOf.get(t.exitOrderId) === "tp" ? "tp" : "manual") : "manual",
+  }));
+  return { positions, trades };
 }
 
 // The game this tab plays (GamePlayer takes it from here; GamesPanel's Play button sets it)

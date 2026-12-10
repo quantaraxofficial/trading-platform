@@ -14,10 +14,10 @@ import { useReplay } from "../ReplayContext";
 import { engine, useEngineState } from "@/app/trading/store";
 import { positionViews } from "@/app/trading/engine";
 import { freshAccount } from "@/app/analytics/sessions";
-import { formatScore, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
+import { formatScore, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
 
-const REPORT_MS = 5000;
+const REPORT_MS = 3000;
 const NO_SL_BARS = 3;   // a position may go this many bars without a stop-loss
 
 const toast = (text: string) => window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text } }));
@@ -101,7 +101,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     try {
       const stats = gameStats(engine.getState(), p.game.starting_balance, getReplayTime());
       const g = await gamesApi<Game>(uid, `${encodeURIComponent(p.game.token)}/play/`, {
-        method: "POST", body: { stats, done, ...(violation.current ? { violation: violation.current } : {}) },
+        method: "POST", body: { stats, ...gameLive(engine.getState()), done, ...(violation.current ? { violation: violation.current } : {}) },
       });
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
       if (g.me?.done && gamePlay.get().phase === "playing") finish(g.status === "finished" ? "The game has ended" : "Your game is over");

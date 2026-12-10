@@ -37,13 +37,36 @@ SCORINGS = {
     'most_trades': ('Most trades', True),
 }
 TEAM_SCORINGS = ('average', 'sum', 'best')
+# The parts of a game its preview can show (the organiser picks; on unless said otherwise). The
+# dates are off by default: knowing the period lets someone look up what happened next.
+PREVIEW_PARTS = {'description': True, 'prize': True, 'organiser': True, 'chart': True, 'dates': False, 'time_limit': True,
+                 'balance': True, 'scoring': True, 'limits': True, 'mode': True, 'players': True, 'player_names': False}
 CONTROLLER_PERMS = ('can_start', 'can_invite', 'can_remove', 'can_settings', 'can_teams')
 ROLES = ('controller', 'player', 'spectator')
 MAX_ADD = 50
 MAX_MEMBERS = 300
 GRACE = timedelta(seconds=30)    # reports arriving just after the end still count
 STAT_KEYS = ('net', 'equity', 'trades', 'wins', 'losses', 'gross_win', 'gross_loss', 'max_dd', 'best', 'worst',
-             'sl_hits', 'tp_hits', 'bar_time', 'open_pnl')
+             'sl_hits', 'tp_hits', 'bar_time', 'open_pnl', 'open_positions')
+LOG_FIELDS = {'symbol': str, 'side': str, 'qty': float, 'entry': float, 'exit': float, 'pnl': float, 'sl': float, 'tp': float,
+              'entry_time': float, 'exit_time': float, 'how': str}
+MAX_LOG, MAX_POSITIONS = 15, 10
+
+
+def _clean_rows(rows, limit):
+    """A player's recent trades / open positions, for the organiser's live view: known fields only"""
+    out = []
+    for r in (rows if isinstance(rows, list) else [])[:limit]:
+        if not isinstance(r, dict):
+            continue
+        row = {}
+        for k, t in LOG_FIELDS.items():
+            v = r.get(k)
+            if v is None:
+                continue
+            row[k] = str(v)[:20] if t is str else round(_num(v), 6)
+        out.append(row)
+    return out
 
 
 def display_name(p):
@@ -118,15 +141,41 @@ def metric(game, s, key=None):
     return net
 
 
-def _sort_key(game, value, tie):
-    hi = SCORINGS.get(game.scoring, ('', True))[1]
-    thi = SCORINGS.get(game.tiebreak, ('', True))[1]
-    return (-value if hi else value, -tie if thi else tie)
+def criteria_of(game):
+    """What decides the winner, in order, with weights (old games: their scoring and tie-breaker)"""
+    out = []
+    for c in game.criteria or []:
+        if isinstance(c, dict) and c.get('id') in SCORINGS and c['id'] not in [x['id'] for x in out]:
+            out.append({'id': c['id'], 'weight': max(0.0, min(_num(c.get('weight'), 1), 100.0)) or 1.0})
+    if not out:
+        out = [{'id': game.scoring, 'weight': 1.0}]
+        if game.tiebreak and game.tiebreak != game.scoring:
+            out.append({'id': game.tiebreak, 'weight': 1.0})
+    return out
+
+
+def _points(game, rows, crit):
+    """Weighted points (0-100): on each criterion a player gets 100 for the best value among the
+    ranked players, 0 for the worst, in proportion between; the total is the weighted average"""
+    total_w = sum(c['weight'] for c in crit) or 1
+    for r in rows:
+        r['points'] = 0.0
+    for c in crit:
+        hi = SCORINGS[c['id']][1]
+        vals = [r['values'][c['id']] for r in rows]
+        lo_v, hi_v = min(vals), max(vals)
+        for r in rows:
+            v = r['values'][c['id']]
+            share = 1.0 if hi_v == lo_v else (v - lo_v) / (hi_v - lo_v)
+            r['points'] += (share if hi else 1 - share) * 100 * c['weight'] / total_w
+    for r in rows:
+        r['points'] = round(r['points'], 2)
 
 
 def leaderboard(game):
     """Players ranked (and teams, in a team game). Unranked: too few trades, disqualified, or not
     started yet."""
+    crit = criteria_of(game)
     rows = []
     for m in game.members.select_related('profile'):
         if not is_player(m):
@@ -142,10 +191,21 @@ def leaderboard(game):
             reason = f'Needs {game.min_trades} trade{"s" if game.min_trades != 1 else ""}'
         rows.append({
             'uid': m.profile.uid, 'name': display_name(m.profile), 'team': m.team, 'stats': s,
-            'score': round(metric(game, s), 4), 'tie': round(metric(game, s, game.tiebreak), 4),
+            'values': {c['id']: round(metric(game, s, c['id']), 4) for c in crit},
             'ranked': not reason, 'reason': reason, 'done': m.done, 'playing': bool(m.started_at) and not m.done,
+            'updated_at': m.updated_at.isoformat() if m.started_at else None,
+            'live': m.live or {},
         })
-    ranked = sorted([r for r in rows if r['ranked']], key=lambda r: _sort_key(game, r['score'], r['tie']))
+    ranked = [r for r in rows if r['ranked']]
+    if game.combine == 'points' and len(crit) > 1:
+        _points(game, ranked, crit)
+        ranked.sort(key=lambda r: -r['points'])
+        for r in rows:
+            r['score'] = r.get('points', 0.0)
+    else:
+        ranked.sort(key=lambda r: tuple(-r['values'][c['id']] if SCORINGS[c['id']][1] else r['values'][c['id']] for c in crit))
+        for r in rows:
+            r['score'] = r['values'][crit[0]['id']]
     for i, r in enumerate(ranked):
         r['rank'] = i + 1
     players = ranked + [r for r in rows if not r['ranked']]
@@ -154,7 +214,7 @@ def leaderboard(game):
         by_team = {}
         for r in rows:
             by_team.setdefault(r['team'] or 'No team', []).append(r)
-        hi = SCORINGS.get(game.scoring, ('', True))[1]
+        hi = True if game.combine == 'points' and len(crit) > 1 else SCORINGS[crit[0]['id']][1]
         for name, rs in by_team.items():
             counted = [r['score'] for r in rs if r['ranked']]
             if not counted:
@@ -172,6 +232,16 @@ def leaderboard(game):
             t['rank'] = i + 1
         teams = scored + [t for t in teams if t['score'] is None]
     return players, teams
+
+
+def scoring_label(game):
+    crit = criteria_of(game)
+    names = [SCORINGS[c['id']][0] for c in crit]
+    if len(crit) == 1:
+        return names[0]
+    if game.combine == 'points':
+        return 'Points: ' + ', '.join(f"{n} ×{c['weight']:g}" for n, c in zip(names, crit))
+    return ' → '.join(names)
 
 
 def member_json(m):
@@ -192,11 +262,18 @@ def game_json(game, me):
     if hidden:
         players = [p for p in players if p['uid'] == (me.uid if me else None)]
         teams = []
+    # Open positions and recent trades: for whoever runs the game (and each player's own)
+    if not perms['manage']:
+        for p in players:
+            if p['uid'] != (me.uid if me else None):
+                p['live'] = {}
     return {
-        'token': game.token, 'name': game.name, 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
+        'token': game.token, 'name': game.name, 'description': game.description, 'prize': game.prize, 'preview_parts': preview_parts(game), 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
         'start_time': game.start_time, 'end_time': game.end_time, 'duration_minutes': game.duration_minutes,
         'starting_balance': game.starting_balance, 'mode': game.mode, 'team_scoring': game.team_scoring,
-        'scoring': game.scoring, 'scoring_label': SCORINGS.get(game.scoring, ('',))[0], 'tiebreak': game.tiebreak,
+        'scoring': game.scoring, 'scoring_label': scoring_label(game), 'tiebreak': game.tiebreak,
+        'criteria': criteria_of(game), 'combine': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else 'priority',
+        'score_kind': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else criteria_of(game)[0]['id'],
         'min_trades': game.min_trades, 'max_trades': game.max_trades, 'max_qty': game.max_qty, 'require_sl': game.require_sl,
         'hide_ranks': game.hide_ranks, 'ranks_hidden': hidden, 'late_join': game.late_join, 'link_access': game.link_access,
         'status': game.status, 'owner_name': display_name(game.owner), 'owner_uid': game.owner.uid,
@@ -217,6 +294,10 @@ def _clean_settings(data, game=None):
     out = {}
     if 'name' in data:
         out['name'] = str(data.get('name') or '').strip()[:120]
+    if 'description' in data:
+        out['description'] = str(data.get('description') or '').strip()[:5000]
+    if 'prize' in data:
+        out['prize'] = str(data.get('prize') or '').strip()[:300]
     for k in ('symbol', 'interval', 'interval_label'):
         if k in data:
             out[k] = str(data.get(k) or '').strip()[:40 if k == 'symbol' else 20]
@@ -238,6 +319,22 @@ def _clean_settings(data, game=None):
             if data.get(k) not in SCORINGS:
                 return None, f'Unknown {k}'
             out[k] = data.get(k)
+    if 'criteria' in data:
+        raw = data.get('criteria') if isinstance(data.get('criteria'), list) else []
+        crit = []
+        for c in raw:
+            cid = c.get('id') if isinstance(c, dict) else c
+            if cid not in SCORINGS:
+                return None, f'Unknown winner criterion {cid}'
+            if cid not in [x['id'] for x in crit]:
+                crit.append({'id': cid, 'weight': max(0.1, min(_num(c.get('weight') if isinstance(c, dict) else 1, 1), 100.0))})
+        if not crit:
+            return None, 'Pick at least one thing that decides the winner'
+        out['criteria'] = crit
+        out['scoring'] = crit[0]['id']
+        out['tiebreak'] = crit[1]['id'] if len(crit) > 1 else crit[0]['id']
+    if 'combine' in data:
+        out['combine'] = 'points' if data.get('combine') == 'points' else 'priority'
     if 'min_trades' in data:
         out['min_trades'] = max(0, min(int(_num(data.get('min_trades'))), 1000))
     if 'max_trades' in data:
@@ -249,6 +346,8 @@ def _clean_settings(data, game=None):
     for k in ('require_sl', 'hide_ranks', 'late_join'):
         if k in data:
             out[k] = bool(data.get(k))
+    if isinstance(data.get('preview_parts'), dict):
+        out['preview_parts'] = {k: bool(data['preview_parts'].get(k, d)) for k, d in PREVIEW_PARTS.items()}
     if 'link_access' in data:
         out['link_access'] = 'restricted' if data.get('link_access') == 'restricted' else 'join'
     st, en = out.get('start_time', game.start_time if game else None), out.get('end_time', game.end_time if game else None)
@@ -272,7 +371,7 @@ def games(request, uid):
             finish_if_due(g)
             rows.append({'token': g.token, 'name': g.name, 'symbol': g.symbol, 'interval_label': g.interval_label or g.interval,
                          'status': g.status, 'mode': g.mode, 'role': m.role, 'owner_name': display_name(g.owner),
-                         'members': g.members.count(), 'scoring_label': SCORINGS.get(g.scoring, ('',))[0],
+                         'members': g.members.count(), 'scoring_label': scoring_label(g),
                          'created_at': g.created_at.isoformat()})
         return Response({'games': rows, 'scorings': [{'id': k, 'label': v[0], 'higher': v[1]} for k, v in SCORINGS.items()]})
 
@@ -297,6 +396,67 @@ def _game_and_member(request, uid, token):
     return me, game, game.members.filter(profile=me).first(), None
 
 
+def join_refusal(game):
+    """Why someone can't join through the link, or None"""
+    if game.link_access != 'join':
+        return 'Only people the organiser adds can join this game'
+    if game.status == 'finished':
+        return 'This game has finished'
+    if game.status == 'running' and not game.late_join:
+        return 'This game has already started'
+    if game.members.count() >= MAX_MEMBERS:
+        return 'This game is full'
+    return None
+
+
+def preview_parts(game):
+    saved = game.preview_parts if isinstance(game.preview_parts, dict) else {}
+    return {k: bool(saved.get(k, d)) for k, d in PREVIEW_PARTS.items()}
+
+
+def preview_json(game):
+    """What someone sees before joining: the parts the organiser chose to show (never results)"""
+    why = join_refusal(game)
+    show = preview_parts(game)
+    out = {'preview': True, 'token': game.token, 'name': game.name, 'status': game.status, 'can_join': why is None, 'join_error': why, 'shown': show}
+    players = [m for m in game.members.select_related('profile') if is_player(m)]
+    parts = {
+        'description': {'description': game.description},
+        'prize': {'prize': game.prize},
+        'organiser': {'owner_name': display_name(game.owner)},
+        'chart': {'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label},
+        'dates': {'start_time': game.start_time, 'end_time': game.end_time},
+        'time_limit': {'duration_minutes': game.duration_minutes},
+        'balance': {'starting_balance': game.starting_balance},
+        'scoring': {'scoring_label': scoring_label(game), 'criteria': criteria_of(game),
+                    'combine': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else 'priority'},
+        'limits': {'min_trades': game.min_trades, 'max_trades': game.max_trades, 'max_qty': game.max_qty, 'require_sl': game.require_sl,
+                   'hide_ranks': game.hide_ranks, 'late_join': game.late_join},
+        'mode': {'mode': game.mode, 'team_scoring': game.team_scoring},
+        'players': {'players': len(players)},
+        'player_names': {'player_names': [display_name(m.profile) for m in players][:100]},
+    }
+    for k, fields in parts.items():
+        if show[k]:
+            out.update(fields)
+    return out
+
+
+@api_view(['POST'])
+def game_join(request, uid, token):
+    """Joins a game through its link, as a player (after its preview)"""
+    me, game, mine, err = _game_and_member(request, uid, token)
+    if err:
+        return err
+    finish_if_due(game)
+    if mine is None:
+        why = join_refusal(game)
+        if why:
+            return Response({'error': why}, status=status.HTTP_403_FORBIDDEN)
+        GameMember.objects.get_or_create(game=game, profile=me, defaults={'role': 'player'})
+    return Response(game_json(game, me))
+
+
 @api_view(['GET', 'PATCH', 'DELETE'])
 def game(request, uid, token):
     """GET: the game, its people and leaderboard. Someone not in it who opens its link joins as a
@@ -308,15 +468,8 @@ def game(request, uid, token):
     finish_if_due(game)
     if request.method == 'GET':
         if mine is None:
-            if game.link_access != 'join':
-                return Response({'error': 'Only people the organiser adds can join this game', 'name': game.name}, status=status.HTTP_403_FORBIDDEN)
-            if game.status == 'finished':
-                return Response({'error': 'This game has finished', 'name': game.name}, status=status.HTTP_403_FORBIDDEN)
-            if game.status == 'running' and not game.late_join:
-                return Response({'error': 'This game has already started', 'name': game.name}, status=status.HTTP_403_FORBIDDEN)
-            if game.members.count() >= MAX_MEMBERS:
-                return Response({'error': 'This game is full', 'name': game.name}, status=status.HTTP_403_FORBIDDEN)
-            GameMember.objects.get_or_create(game=game, profile=me, defaults={'role': 'player'})
+            # Not in it yet: a preview (its rules, prize, how winners are decided) to decide on
+            return Response(preview_json(game))
         return Response(game_json(game, me))
 
     if mine is None:
@@ -334,7 +487,7 @@ def game(request, uid, token):
     if e:
         return Response({'error': e}, status=status.HTTP_400_BAD_REQUEST)
     if game.status != 'lobby':
-        fields = {k: v for k, v in fields.items() if k in ('name', 'hide_ranks', 'link_access', 'late_join')}
+        fields = {k: v for k, v in fields.items() if k in ('name', 'description', 'prize', 'preview_parts', 'hide_ranks', 'link_access', 'late_join')}
     if 'name' in fields and not fields['name']:
         fields.pop('name')
     for k, v in fields.items():
@@ -478,6 +631,7 @@ def game_play(request, uid, token):
         return Response({'error': 'Your game is over', 'game': game_json(game, me)}, status=status.HTTP_409_CONFLICT)
     s = request.data.get('stats') if isinstance(request.data.get('stats'), dict) else {}
     mine.stats = {k: round(_num(s.get(k)), 4) for k in STAT_KEYS if k in s}
+    mine.live = {'positions': _clean_rows(request.data.get('positions'), MAX_POSITIONS), 'trades': _clean_rows(request.data.get('trades'), MAX_LOG)}
     if not mine.started_at:
         mine.started_at = now
     if game.max_trades and _num(s.get('trades')) > game.max_trades and not mine.disqualified:

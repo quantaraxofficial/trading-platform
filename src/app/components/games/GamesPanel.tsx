@@ -9,8 +9,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "@/app/lib/useEscapeClose";
 import {
-  formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, SCORINGS, scoringLabel, useGamePlay,
-  type Game, type GameListItem, type GameMember, type GameRole,
+  DEFAULT_PREVIEW, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
+  type Criterion, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
 } from "@/app/lib/games";
 
 const POLL_MS = 5000;
@@ -115,13 +115,15 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
 // ---- the rules (new game, or changing one before it starts)
 type Rules = {
   name: string; symbol: string; interval: string; interval_label: string; start: string; end: string; duration: string; balance: string;
-  mode: "individual" | "team"; team_scoring: string; scoring: string; tiebreak: string; min_trades: string; max_trades: string; max_qty: string;
+  description: string; prize: string; criteria: Criterion[]; combine: "priority" | "points"; preview_parts: PreviewParts;
+  mode: "individual" | "team"; team_scoring: string; min_trades: string; max_trades: string; max_qty: string;
   require_sl: boolean; hide_ranks: boolean; late_join: boolean; link_access: "join" | "restricted"; owner_plays: boolean;
 };
 const rulesBody = (r: Rules) => ({
   name: r.name, symbol: r.symbol, interval: r.interval, interval_label: r.interval_label,
   start_time: fromLocalInput(r.start), end_time: fromLocalInput(r.end), duration_minutes: r.duration ? Number(r.duration) : null,
-  starting_balance: Number(r.balance) || 10000, mode: r.mode, team_scoring: r.team_scoring, scoring: r.scoring, tiebreak: r.tiebreak,
+  starting_balance: Number(r.balance) || 10000, mode: r.mode, team_scoring: r.team_scoring,
+  criteria: r.criteria, combine: r.combine, description: r.description, prize: r.prize, preview_parts: r.preview_parts,
   min_trades: Number(r.min_trades) || 0, max_trades: r.max_trades ? Number(r.max_trades) : null, max_qty: r.max_qty ? Number(r.max_qty) : null,
   require_sl: r.require_sl, hide_ranks: r.hide_ranks, late_join: r.late_join, link_access: r.link_access, owner_plays: r.owner_plays,
 });
@@ -144,6 +146,11 @@ function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) =
     <>
       <label style={S.label}>Name</label>
       <input style={S.input} value={r.name} maxLength={120} placeholder={`${r.symbol} trading game`} onChange={e => set({ name: e.target.value })} />
+      <label style={S.label}>Rules, in your words (players see them before joining)</label>
+      <textarea style={{ ...S.input, minHeight: 70, resize: "vertical", fontFamily: "inherit" }} maxLength={5000} value={r.description}
+        placeholder="e.g. No martingale. Trade the London session only. Be fair." onChange={e => set({ description: e.target.value })} data-name="game-description" />
+      <label style={S.label}>Prize (optional)</label>
+      <input style={S.input} maxLength={300} value={r.prize} placeholder="e.g. A month of premium for the winner" onChange={e => set({ prize: e.target.value })} data-name="game-prize" />
       <label style={S.label}>Chart {lockChart ? "" : "(the one open now; change the chart first to use another)"}</label>
       <div style={{ ...S.input, opacity: .8 }} data-name="game-chart">{r.symbol} · {r.interval_label || r.interval}</div>
       <label style={S.label}>Everyone starts on this bar</label>
@@ -170,14 +177,7 @@ function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) =
           <option value="best">Its best player's</option>
         </select>
       </>}
-      <label style={S.label}>Winner</label>
-      <select style={S.input} value={r.scoring} onChange={e => set({ scoring: e.target.value })} data-name="game-scoring">
-        {SCORINGS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-      </select>
-      <label style={S.label}>If tied</label>
-      <select style={S.input} value={r.tiebreak} onChange={e => set({ tiebreak: e.target.value })}>
-        {SCORINGS.filter(s => s.id !== r.scoring).map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-      </select>
+      <CriteriaEditor r={r} set={set} />
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
         <div><label style={S.label}>Min trades</label><input type="number" min={0} style={S.input} value={r.min_trades} onChange={e => set({ min_trades: e.target.value })} /></div>
         <div><label style={S.label}>Max trades</label><input type="number" min={1} style={S.input} value={r.max_trades} placeholder="Any" onChange={e => set({ max_trades: e.target.value })} /></div>
@@ -189,10 +189,60 @@ function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) =
       {check("owner_plays", "I play too")}
       <label style={S.label}>The link</label>
       <select style={S.input} value={r.link_access} onChange={e => set({ link_access: e.target.value as Rules["link_access"] })}>
-        <option value="join">Anyone with the link joins as a player</option>
+        <option value="join">Anyone with the link can join as a player</option>
         <option value="restricted">Only people I add</option>
       </select>
+      <label style={S.label}>Before joining, people see</label>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 8px" }} data-name="game-preview-parts">
+        {PREVIEW_PARTS.map(([k, text]) => (
+          <label key={k} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, cursor: "pointer" }}>
+            <input type="checkbox" checked={r.preview_parts[k]} onChange={e => set({ preview_parts: { ...r.preview_parts, [k]: e.target.checked } })} />{text}
+          </label>
+        ))}
+      </div>
+      <div style={{ ...S.muted, marginTop: 4 }}>The game's name is always shown. Showing the dates lets people look up what happened next.</div>
     </>
+  );
+}
+
+// What decides the winner: one or more criteria, in order (the first decides, the next break ties)
+// or as weighted points
+function CriteriaEditor({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }) {
+  const crit = r.criteria;
+  const unused = SCORINGS.filter(s => !crit.some(c => c.id === s.id));
+  const put = (list: Criterion[]) => set({ criteria: list });
+  const move = (i: number, d: number) => { const l = [...crit]; const [x] = l.splice(i, 1); l.splice(i + d, 0, x); put(l); };
+  return (
+    <div data-name="game-criteria">
+      <label style={S.label}>The winner is decided by</label>
+      {crit.map((c, i) => (
+        <div key={c.id} style={{ display: "flex", gap: 4, alignItems: "center", marginBottom: 4 }}>
+          <span style={{ ...S.muted, width: 16 }}>{i + 1}.</span>
+          <select style={S.input} value={c.id} aria-label={`Criterion ${i + 1}`} onChange={e => put(crit.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)))}>
+            {SCORINGS.filter(s => s.id === c.id || !crit.some(x => x.id === s.id)).map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </select>
+          {r.combine === "points" && crit.length > 1 && (
+            <input type="number" min={0.1} step={0.5} style={{ ...S.input, width: 58 }} value={c.weight} title="Weight" aria-label="Weight"
+              onChange={e => put(crit.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) || 1 } : x)))} />
+          )}
+          <button type="button" style={{ ...S.btn2, padding: "3px 6px" }} disabled={i === 0} onClick={() => move(i, -1)} aria-label="Up">↑</button>
+          <button type="button" style={{ ...S.btn2, padding: "3px 6px" }} disabled={crit.length < 2} onClick={() => put(crit.filter((_, j) => j !== i))} aria-label="Remove">✕</button>
+        </div>
+      ))}
+      {unused.length > 0 && (
+        <select style={S.input} value="" data-name="game-criteria-add" onChange={e => { if (e.target.value) put([...crit, { id: e.target.value, weight: 1 }]); }}>
+          <option value="">+ Add another…</option>
+          {unused.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+        </select>
+      )}
+      {crit.length > 1 && <>
+        <label style={S.label}>Combined</label>
+        <select style={S.input} value={r.combine} onChange={e => set({ combine: e.target.value as Rules["combine"] })} data-name="game-combine">
+          <option value="priority">In this order: the first decides, the next ones break ties</option>
+          <option value="points">As points: each gives 0-100 points (best player 100), weighted</option>
+        </select>
+      </>}
+    </div>
   );
 }
 
@@ -201,7 +251,8 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
 }) {
   const [r, setR] = useState<Rules>(() => ({
     name: "", symbol, interval, interval_label: intervalLabel, start: toLocalInput(Math.floor(Date.now() / 1000) - 7 * 86400), end: "", duration: "30",
-    balance: "10000", mode: "individual", team_scoring: "average", scoring: "net_pnl", tiebreak: "max_drawdown", min_trades: "1", max_trades: "", max_qty: "",
+    balance: "10000", mode: "individual", team_scoring: "average", min_trades: "1", max_trades: "", max_qty: "",
+    description: "", prize: "", criteria: [{ id: "net_pnl", weight: 1 }, { id: "max_drawdown", weight: 1 }], combine: "priority", preview_parts: { ...DEFAULT_PREVIEW },
     require_sl: false, hide_ranks: false, late_join: true, link_access: "join", owner_plays: false,
   }));
   // the chart open now (changing it while the form is open changes the game's chart)
@@ -237,19 +288,24 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
 // ---- an open game
 function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: () => void }) {
   const [g, setG] = useState<Game | null>(null);
+  const [preview, setPreview] = useState<GamePreview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<"board" | "people" | "rules">("board");
+  const [tab, setTab] = useState<"board" | "live" | "people" | "rules">("board");
   const [copied, setCopied] = useState(false);
   const play = useGamePlay();
 
   const load = useCallback(() => {
-    gamesApi<Game>(uid, `${encodeURIComponent(token)}/`).then(x => { setG(x); setError(null); }).catch(e => setError(e?.message || "Couldn't open the game"));
+    gamesApi<Game | GamePreview>(uid, `${encodeURIComponent(token)}/`).then(x => {
+      if ((x as GamePreview).preview) { setPreview(x as GamePreview); setG(null); } else { setG(x as Game); setPreview(null); }
+      setError(null);
+    }).catch(e => setError(e?.message || "Couldn't open the game"));
   }, [uid, token]);
   useEffect(() => {
     load();
-    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, POLL_MS);
+    // (the Live tab refreshes faster: players report every 3 seconds)
+    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, tab === "live" ? 2000 : POLL_MS);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, tab]);
   // While this tab plays it, the player's reports bring the newest state
   useEffect(() => { if (play.game?.token === token) setG(play.game); }, [play.game, token]);
 
@@ -261,6 +317,10 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
     } catch (e: any) { setError(e?.message || "Couldn't do it"); return null; }
   };
 
+  if (!g && preview) return <Preview p={preview} onBack={onBack} error={error} onJoin={async () => {
+    try { setG(await gamesApi<Game>(uid, `${encodeURIComponent(token)}/join/`, { method: "POST", body: {} })); setPreview(null); }
+    catch (e: any) { setError(e?.message || "Couldn't join"); }
+  }} />;
   if (!g) return (
     <div style={S.wrap}><div style={S.head}><button type="button" style={{ ...S.btn2, padding: "2px 8px" }} onClick={onBack} aria-label="Back">←</button><b>Trading game</b></div>
       <div style={S.body}>{error ? <div style={S.err} data-name="game-error">{error}</div> : <div style={S.muted}>Opening…</div>}</div></div>
@@ -273,7 +333,7 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
   const rules = [
     `${g.symbol} · ${g.interval_label || g.interval} from ${fmtTime(g.start_time)}${g.end_time ? ` to ${fmtTime(g.end_time)}` : ""}`,
     `$${g.starting_balance.toLocaleString()} each${g.duration_minutes ? ` · ${g.duration_minutes} min to play` : ""}`,
-    `Winner: ${g.scoring_label}${g.mode === "team" ? ` (teams, ${g.team_scoring === "sum" ? "total" : g.team_scoring === "best" ? "best player" : "average"})` : ""} · tie: ${scoringLabel(g.tiebreak)}`,
+    `Winner: ${g.scoring_label}${g.mode === "team" ? ` (teams, ${g.team_scoring === "sum" ? "total" : g.team_scoring === "best" ? "best player" : "average"})` : ""}`,
     [g.min_trades ? `at least ${g.min_trades} trade${g.min_trades === 1 ? "" : "s"}` : "", g.max_trades ? `at most ${g.max_trades} trades` : "", g.max_qty ? `size up to ${g.max_qty}` : "", g.require_sl ? "stop-loss required" : ""].filter(Boolean).join(" · "),
   ].filter(Boolean);
 
@@ -285,6 +345,8 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         <span data-name="game-status" style={{ ...S.muted, color: g.status === "running" ? "#089981" : undefined }}>{STATUS_TEXT[g.status]}</span>
       </div>
       <div style={S.body}>
+        {g.prize && <div data-name="game-prize-show" style={{ margin: "0 0 8px", padding: "6px 10px", borderRadius: 6, background: "rgba(255,193,7,.12)", color: "#ffb300" }}>🏆 {g.prize}</div>}
+        {g.description && <div style={{ whiteSpace: "pre-wrap", margin: "0 0 8px" }}>{g.description}</div>}
         {rules.map((t, i) => <div key={i} style={S.muted}>{t}</div>)}
         <div style={{ ...S.muted, marginTop: 4 }}>Organised by {g.owner_name}{me ? ` · you're ${me.role === "owner" && me.plays ? "the organiser and a player" : ROLE_TEXT[me.role].toLowerCase()}${me.team ? ` in ${me.team}` : ""}` : ""}</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>
@@ -298,14 +360,15 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         {me?.disqualified && <div style={S.err}>Disqualified: {me.disqualified}</div>}
         {error && <div style={S.err}>{error}</div>}
         <div style={{ display: "flex", gap: 4, margin: "10px 0", borderBottom: "1px solid var(--tv-color-border, #2a2e39)" }}>
-          {(["board", "people", ...(perms?.settings ? ["rules"] as const : [])] as const).map(t => (
+          {(["board", ...(perms?.manage ? ["live"] as const : []), "people", ...(perms?.settings ? ["rules"] as const : [])] as const).map(t => (
             <button key={t} type="button" data-name={`game-tab-${t}`} onClick={() => setTab(t)}
               style={{ background: "none", border: "none", color: "inherit", padding: "6px 8px", cursor: "pointer", borderBottom: tab === t ? "2px solid #2962ff" : "2px solid transparent", fontWeight: tab === t ? 600 : 400 }}>
-              {t === "board" ? "Leaderboard" : t === "people" ? `People (${g.member_count})` : "Rules"}
+              {t === "board" ? "Leaderboard" : t === "live" ? "Live" : t === "people" ? `People (${g.member_count})` : "Rules"}
             </button>
           ))}
         </div>
         {tab === "board" && <Leaderboard g={g} uid={uid} />}
+        {tab === "live" && perms?.manage && <LiveView g={g} />}
         {tab === "people" && <People g={g} uid={uid} act={act} />}
         {tab === "rules" && perms?.settings && <EditRules g={g} act={act} />}
         {me?.role === "owner" && (
@@ -335,7 +398,7 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
             <tr key={t.team} style={{ borderTop: "1px solid var(--tv-color-border, #2a2e39)" }}>
               <td style={{ padding: "5px 4px", width: 24 }}>{t.rank === 1 && g.status === "finished" ? "🏆" : t.rank ?? "–"}</td>
               <td style={{ padding: "5px 4px" }}>{t.team}<div style={S.muted}>{t.counted}/{t.players} ranked</div></td>
-              <td style={cell}>{formatScore(g.scoring, t.score)}</td>
+              <td style={cell}>{formatScore(g.score_kind, t.score)}</td>
             </tr>
           ))}
         </tbody></table>
@@ -353,7 +416,7 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
                     {r.name}{r.team ? <span style={S.muted}> · {r.team}</span> : null}
                     <div style={S.muted}>{r.ranked ? (r.done ? "Finished" : r.playing ? "Playing" : "") : r.reason}</div>
                   </td>
-                  <td style={cell}>{r.ranked ? formatScore(g.scoring, r.score) : "–"}</td>
+                  <td style={cell}>{r.ranked ? formatScore(g.score_kind, r.score) : "–"}</td>
                   <td style={{ ...cell, color: (s.net ?? 0) >= 0 ? "#089981" : "#F23645" }}>{money(s.net)}</td>
                   <td style={cell}>{s.trades ?? 0}{s.trades ? <div style={S.muted}>{Math.round(((s.wins ?? 0) / s.trades) * 100)}% won</div> : null}</td>
                   <td style={cell}>{s.sl_hits ?? 0}</td>
@@ -363,6 +426,118 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
           </tbody>
         </table>
       )}
+    </div>
+  );
+}
+
+// ---- before joining: what the organiser lets people see
+function Preview({ p, onBack, onJoin, error }: { p: GamePreview; onBack: () => void; onJoin: () => void; error: string | null }) {
+  const [busy, setBusy] = useState(false);
+  const lines: string[] = [];
+  if (p.symbol) lines.push(`Chart: ${p.symbol} · ${p.interval_label || p.interval}`);
+  if (p.start_time) lines.push(`From ${fmtTime(p.start_time)}${p.end_time ? ` to ${fmtTime(p.end_time)}` : ""}`);
+  if (p.shown?.time_limit) lines.push(p.duration_minutes ? `${p.duration_minutes} minutes to play` : "No time limit");
+  if (p.starting_balance) lines.push(`Starting balance $${p.starting_balance.toLocaleString()}`);
+  if (p.mode) lines.push(p.mode === "team" ? `In teams (a team scores by its players' ${p.team_scoring === "sum" ? "total" : p.team_scoring === "best" ? "best" : "average"})` : "Individual");
+  if (p.shown?.limits) {
+    const l = [p.min_trades ? `at least ${p.min_trades} trade${p.min_trades === 1 ? "" : "s"}` : "", p.max_trades ? `at most ${p.max_trades} trades` : "", p.max_qty ? `size up to ${p.max_qty}` : "", p.require_sl ? "a stop-loss on every position" : "", p.hide_ranks ? "leaderboard shown at the end" : ""].filter(Boolean);
+    if (l.length) lines.push(`Rules: ${l.join(", ")}`);
+  }
+  return (
+    <div style={S.wrap} data-name="game-preview">
+      <div style={S.head}>
+        <button type="button" style={{ ...S.btn2, padding: "2px 8px" }} onClick={onBack} aria-label="Back">←</button>
+        <b style={{ flex: 1, fontSize: 15 }}>{p.name}</b>
+        <span style={{ ...S.muted, color: p.status === "running" ? "#089981" : undefined }}>{STATUS_TEXT[p.status]}</span>
+      </div>
+      <div style={S.body}>
+        {p.owner_name && <div style={S.muted}>Organised by {p.owner_name}</div>}
+        {p.prize && <div style={{ margin: "10px 0", padding: "8px 10px", borderRadius: 6, background: "rgba(255,193,7,.12)", color: "#ffb300" }}>🏆 Prize: {p.prize}</div>}
+        {p.description && <div style={{ whiteSpace: "pre-wrap", margin: "10px 0" }}>{p.description}</div>}
+        {p.scoring_label && <div style={{ margin: "10px 0" }}><b>Winner:</b> {p.scoring_label}{p.combine === "points" ? " (weighted points)" : (p.criteria?.length ?? 0) > 1 ? " (in this order)" : ""}</div>}
+        {lines.map((t, i) => <div key={i} style={{ margin: "3px 0" }}>{t}</div>)}
+        {p.players != null && <div style={{ ...S.muted, marginTop: 8 }}>{p.players} player{p.players === 1 ? "" : "s"} so far{p.player_names?.length ? `: ${p.player_names.join(", ")}` : ""}</div>}
+        {error && <div style={S.err}>{error}</div>}
+        {p.can_join
+          ? <button type="button" style={{ ...S.btn, marginTop: 14 }} disabled={busy} data-name="game-join" onClick={async () => { setBusy(true); await onJoin(); setBusy(false); }}>{busy ? "Joining…" : "Join as a player"}</button>
+          : <div style={{ ...S.err, marginTop: 14 }}>{p.join_error}</div>}
+      </div>
+    </div>
+  );
+}
+
+// ---- the organiser's live view: every player as they trade
+function LiveView({ g }: { g: Game }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const players = g.leaderboard;
+  const now = Date.now() + (new Date(g.server_now).getTime() - Date.now());
+  const span = (g.end_time ?? 0) - g.start_time;
+  const num = (v?: number, d = 2) => (v == null ? "–" : v.toLocaleString(undefined, { maximumFractionDigits: d }));
+  const money = (v?: number) => formatScore("net_pnl", v ?? 0);
+  const pnlColor = (v?: number) => ((v ?? 0) >= 0 ? "#089981" : "#F23645");
+  if (!players.length) return <div style={S.muted}>No players yet.</div>;
+  const playing = players.filter(p => p.playing).length, done = players.filter(p => p.done).length;
+  return (
+    <div data-name="game-live">
+      <div style={{ ...S.muted, marginBottom: 8 }}>{playing} playing · {done} finished · {players.length - playing - done} not started. Updates every few seconds.</div>
+      {players.map(p => {
+        const s = p.stats || {};
+        const seen = p.updated_at ? now - new Date(p.updated_at).getTime() : null;
+        const online = p.playing && seen !== null && seen < 15000;
+        const pct = s.bar_time && span > 0 ? Math.max(0, Math.min(100, ((s.bar_time - g.start_time) / span) * 100)) : null;
+        const pos = p.live?.positions || [], trades = p.live?.trades || [];
+        return (
+          <div key={p.uid} data-name="game-live-player" style={{ ...S.card, cursor: "default" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <span title={online ? "Trading now" : p.done ? "Finished" : p.playing ? "Not seen for a while" : "Not started"}
+                style={{ width: 8, height: 8, borderRadius: 4, flex: "none", background: online ? "#089981" : p.done ? "#787b86" : p.playing ? "#ff9800" : "transparent", border: "1px solid #787b86" }} />
+              <b style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.rank ? `${p.rank}. ` : ""}{p.name}{p.team ? <span style={S.muted}> · {p.team}</span> : null}</b>
+              <span style={{ fontWeight: 700, color: pnlColor((s.equity ?? g.starting_balance) - g.starting_balance), fontVariantNumeric: "tabular-nums" }}>{money((s.equity ?? g.starting_balance) - g.starting_balance)}</span>
+            </div>
+            <div style={S.muted}>
+              {!p.updated_at ? "Not started" : <>
+                Equity {money(s.equity)} · open {money(s.open_pnl)} · closed {money(s.net)}<br />
+                {s.trades ?? 0} trades{s.trades ? ` (${Math.round(((s.wins ?? 0) / s.trades) * 100)}% won)` : ""} · SL hit {s.sl_hits ?? 0} · TP hit {s.tp_hits ?? 0} · drawdown {money(s.max_dd)}<br />
+                {s.bar_time ? `Chart at ${fmtTime(s.bar_time)}` : ""}{seen !== null && !p.done ? ` · ${seen < 5000 ? "just now" : `${Math.round(seen / 1000)}s ago`}` : ""}{p.done ? " · finished" : ""}{!p.ranked && p.reason !== "Not started" ? ` · ${p.reason}` : ""}
+              </>}
+            </div>
+            {pct !== null && (
+              <div title={`${pct.toFixed(0)}% of the game's chart played`} style={{ height: 4, borderRadius: 2, background: "rgba(120,123,134,.25)", marginTop: 6 }}>
+                <div style={{ width: `${pct}%`, height: "100%", borderRadius: 2, background: "#2962ff" }} />
+              </div>
+            )}
+            {(pos.length > 0 || trades.length > 0) && (
+              <button type="button" style={{ ...S.btn2, padding: "2px 8px", fontSize: 12, marginTop: 6 }} onClick={() => setOpen(open === p.uid ? null : p.uid)}>
+                {open === p.uid ? "Hide" : `${pos.length} open · ${trades.length} recent trades`}
+              </button>
+            )}
+            {open === p.uid && (
+              <div style={{ marginTop: 6, fontSize: 12 }}>
+                {pos.length > 0 && <>
+                  <div style={{ fontWeight: 600, margin: "4px 0" }}>Open positions</div>
+                  {pos.map((x, i) => (
+                    <div key={i} style={{ display: "flex", gap: 6, padding: "2px 0" }}>
+                      <span style={{ color: x.side === "buy" ? "#2962ff" : "#F23645", width: 32 }}>{x.side === "buy" ? "Long" : "Short"}</span>
+                      <span style={{ flex: 1 }}>{num(x.qty)} @ {num(x.entry, 5)}<span style={S.muted}> SL {x.sl != null ? num(x.sl, 5) : "none"} · TP {x.tp != null ? num(x.tp, 5) : "none"}</span></span>
+                      <span style={{ color: pnlColor(x.pnl) }}>{money(x.pnl)}</span>
+                    </div>
+                  ))}
+                </>}
+                {trades.length > 0 && <>
+                  <div style={{ fontWeight: 600, margin: "6px 0 4px" }}>Recent trades</div>
+                  {trades.map((x, i) => (
+                    <div key={i} style={{ display: "flex", gap: 6, padding: "2px 0" }}>
+                      <span style={{ color: x.side === "buy" ? "#2962ff" : "#F23645", width: 32 }}>{x.side === "buy" ? "Long" : "Short"}</span>
+                      <span style={{ flex: 1 }}>{num(x.entry, 5)} → {num(x.exit, 5)}<span style={S.muted}> {x.how === "sl" ? "stop-loss" : x.how === "tp" ? "take-profit" : "closed"}</span></span>
+                      <span style={{ color: pnlColor(x.pnl) }}>{money(x.pnl)}</span>
+                    </div>
+                  ))}
+                </>}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -455,8 +630,8 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
 function EditRules({ g, act }: { g: Game; act: (path: string, init?: { method?: string; body?: any }) => Promise<any> }) {
   const initial = (): Rules => ({
     name: g.name, symbol: g.symbol, interval: g.interval, interval_label: g.interval_label, start: toLocalInput(g.start_time), end: g.end_time ? toLocalInput(g.end_time) : "",
-    duration: g.duration_minutes ? String(g.duration_minutes) : "", balance: String(g.starting_balance), mode: g.mode, team_scoring: g.team_scoring, scoring: g.scoring,
-    tiebreak: g.tiebreak, min_trades: String(g.min_trades), max_trades: g.max_trades ? String(g.max_trades) : "", max_qty: g.max_qty ? String(g.max_qty) : "",
+    duration: g.duration_minutes ? String(g.duration_minutes) : "", balance: String(g.starting_balance), mode: g.mode, team_scoring: g.team_scoring,
+    description: g.description, prize: g.prize, criteria: g.criteria, combine: g.combine, preview_parts: { ...DEFAULT_PREVIEW, ...g.preview_parts }, min_trades: String(g.min_trades), max_trades: g.max_trades ? String(g.max_trades) : "", max_qty: g.max_qty ? String(g.max_qty) : "",
     require_sl: g.require_sl, hide_ranks: g.hide_ranks, late_join: g.late_join, link_access: g.link_access, owner_plays: !!(g.me?.role === "owner" && g.me.plays),
   });
   const [r, setR] = useState<Rules>(initial);
@@ -467,7 +642,7 @@ function EditRules({ g, act }: { g: Game; act: (path: string, init?: { method?: 
   };
   return (
     <div data-name="game-rules">
-      {g.status !== "lobby" && <div style={S.muted}>The game has started: only its name, the link, late joining and hiding the leaderboard can change.</div>}
+      {g.status !== "lobby" && <div style={S.muted}>The game has started: only its name, rules text, prize, what the preview shows, the link, late joining and hiding the leaderboard can change.</div>}
       <RulesForm r={r} set={p => setR(prev => ({ ...prev, ...p }))} lockChart />
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
         <button type="button" style={S.btn} onClick={save}>{saved ? "Saved" : "Save"}</button>

@@ -1184,3 +1184,11 @@ Posting signals out
     to the leaderboard every few seconds; a bar at the top shows P&L, rank and time left. Picking another bar or
     leaving the replay ends a player's game; breaking a rule disqualifies. In Django Admin: Trading games.
     Voice: "open trading games", "make a new trading game", "finish my game".
+    Winners can be decided by any number of criteria: in order (the first decides, the next ones break ties)
+    or as weighted points (each criterion gives 0-100 points, the best player 100; the organiser sets weights).
+    The organiser writes the rules in their own words and an optional prize. A game's link first shows a
+    preview with Join; the organiser ticks what it shows (rules text, prize, organiser, chart, dates, time
+    limit, balance, how winners are decided, trading rules, teams, number of players, players' names; dates
+    are off by default). Live tab (organiser and controllers): every player as they trade, updated every few
+    seconds: online or not, equity, open and closed P&L, trades and win rate, stop-losses / take-profits hit,
+    drawdown, how far through the chart they are, their open positions with SL / TP and their recent trades.

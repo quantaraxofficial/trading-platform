@@ -121,6 +121,7 @@ urlpatterns = [
     path('games/<str:uid>/', games.games, name='games'),
     path('games/<str:uid>/<str:token>/', games.game, name='game'),
     path('games/<str:uid>/<str:token>/start/', games.game_start, name='game_start'),
+    path('games/<str:uid>/<str:token>/join/', games.game_join, name='game_join'),
     path('games/<str:uid>/<str:token>/members/', games.game_members, name='game_members'),
     path('games/<str:uid>/<str:token>/members/<str:member_uid>/', games.game_member, name='game_member'),
     path('games/<str:uid>/<str:token>/play/', games.game_play, name='game_play'),
