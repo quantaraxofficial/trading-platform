@@ -15,6 +15,8 @@ class FeedWatchTests(TestCase):
         self.assertTrue(market_open("XAUUSD", wed))
         self.assertFalse(market_open("XAUUSD", sat))
         self.assertFalse(market_open("XAUUSD", wed.replace(hour=21, minute=30)))
+        self.assertFalse(market_open("XAUUSD", wed.replace(hour=22, minute=30)))   # (winter break)
+        self.assertTrue(market_open("XAUUSD", wed.replace(hour=23, minute=15)))
         self.assertTrue(market_open("BTCUSDT", sat))
         self.assertFalse(market_open("NIFTY", wed))
         self.assertTrue(market_open("NIFTY", wed.replace(hour=5)))
