@@ -263,7 +263,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
 
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", gap: "2px", height: "100%", minWidth: 0 }}>
+      <div data-reorder="top-left" style={{ display: "flex", alignItems: "center", gap: "2px", height: "100%", minWidth: 0 }}>
         {/* Phone/tablet: the menu that replaces the hidden right-hand panels */}
         <button className="tv-hdr-btn tv-narrow-only" onClick={onMenuClick} aria-label="Open menu">
           <Menu size={22} strokeWidth={1.5} />
@@ -450,7 +450,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
         </Tip>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: "2px" }}>
+      <div data-reorder="top-right" style={{ display: "flex", alignItems: "center", gap: "2px" }}>
         {/* Layout setup (the chart grid), then the layout name + Manage layouts */}
         <span className="tv-wide-only" style={{ display: "contents" }}>
           <LayoutSetupMenu />

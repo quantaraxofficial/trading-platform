@@ -1167,3 +1167,7 @@ Posting signals out
   - Feature ideas for later are listed in FEATURE_IDEAS.txt
   - Unread messages toast: after signing in, a toast (top right) tells you about new messages in private
     chats, groups and your collabs since you last read them; clicking opens the Chats panel or the collab
+  - Toolbar buttons can be moved (premium with live replay): in Redesign layout the buttons of the left and
+    right toolbars, the top bar and the bottom bar's ranges get a dashed outline and can be dragged along their
+    bar; Done keeps the order (remembered on this browser), Cancel puts it back, Reset restores every bar.
+    Voice: "move the toolbar buttons", "reset the toolbar buttons".

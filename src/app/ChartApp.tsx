@@ -84,6 +84,7 @@ import { LAYOUTS, LAYOUT_ROWS } from "./lib/chartLayouts";
 import { setLayoutSync } from "./lib/layoutSync";
 import SecondaryChart from "./components/SecondaryChart";
 import LayoutEditor from "./components/layout/LayoutEditor";
+import { installBarReorder, setBarReorderEditing, resetBarOrders, reapplyBarOrders as resetBarOrdersView } from "./lib/barReorder";
 import { chartArea, defaultRects, fitRects, MIN_CUSTOM_WIDTH, WIDGETS, widgetLayout, widgetLayoutTemplates, setWidgetRemoved, type Rect, type WidgetId } from "./lib/widgetLayout";
 import { watchlists, listSymbols, sameSymbol } from "./components/watchlist/store";
 import { backendFetch, sessionKey, BACKEND_URL } from "@/lib/backend";
@@ -1247,6 +1248,8 @@ function AppLayout() {
       { id: "layout-new", run: ev("tv:layout-create") },
       { id: "layout-save", run: ev("tv:save-chart") },
       ...(extras ? [{ id: "layout-redesign", run: ev("tv:redesign") }] : []),
+      // the bars' buttons: moved in Redesign mode (lib/barReorder)
+      ...(extras ? [{ id: "toolbar-buttons-move", run: ev("tv:redesign") }, { id: "toolbar-buttons-reset", run: resetBarOrders }] : []),
       // settings
       ...["symbol", "legend", "scales", "canvas", "layout", "trading", "alerts", "events"].map(t => ({ id: `settings-${t}`, run: ev("tv:open-chart-settings", { tab: t }) })),
       // trading, data, collabs
@@ -1409,7 +1412,26 @@ function AppLayout() {
     window.addEventListener("tv:redesign", on);
     return () => window.removeEventListener("tv:redesign", on);
   }, []);
+  // the bars' buttons move too while redesigning (lib/barReorder): Cancel puts their order back
+  const barOrdersAtStart = useRef<Record<string, string | null> | null>(null);
+  useEffect(() => { installBarReorder(); }, []);
+  useEffect(() => {
+    const on = !!redesign;
+    if (on && !barOrdersAtStart.current) {
+      const snap: Record<string, string | null> = {};
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i)!; if (k.startsWith("tv:barOrder:")) snap[k] = localStorage.getItem(k); }
+      barOrdersAtStart.current = snap;
+    }
+    setBarReorderEditing(on);
+  }, [!!redesign]);
   const finishRedesign = (keep: boolean) => {
+    if (!keep && barOrdersAtStart.current) {
+      const snap = barOrdersAtStart.current;
+      for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i)!; if (k.startsWith("tv:barOrder:") && !(k in snap)) localStorage.removeItem(k); }
+      for (const [k, v] of Object.entries(snap)) if (v !== null) localStorage.setItem(k, v);
+      resetBarOrdersView();
+    }
+    barOrdersAtStart.current = null;
     if (keep && redesign) {
       // the chart counts as placed only when it no longer just fills what the others leave free
       const { chart, ...others } = redesign;
@@ -1667,7 +1689,7 @@ function AppLayout() {
         <LayoutEditor rects={redesign} visible={widgetsShown} W={viewW} H={viewH} onRemove={id => setWidgetRemoved(id, true)}
           onChange={(id, r) => setRedesign(cur => (cur ? { ...cur, [id]: r } : cur))}
           onDone={() => finishRedesign(true)} onCancel={() => finishRedesign(false)}
-          onReset={() => setRedesign(defaultRects(viewW, viewH))}
+          onReset={() => { setRedesign(defaultRects(viewW, viewH)); resetBarOrders(); }}
           onSaveTemplate={saveLayoutTemplate} />
       )}
 

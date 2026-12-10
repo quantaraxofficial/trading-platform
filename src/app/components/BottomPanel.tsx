@@ -342,7 +342,7 @@ export default function BottomPanel({ interval }: { theme?: string; interval?: s
         height: RANGE_ROW_HEIGHT, padding: "0 6px 0 10px", boxSizing: "content-box",
         borderTop: "1px solid var(--tv-color-gap)", background: "var(--tv-color-bg)", color: "var(--tv-hdr-text)",
       }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 2, minWidth: 0 }}>
+        <div data-reorder="bottom" style={{ display: "flex", alignItems: "center", gap: 2, minWidth: 0 }}>
           {compact || isPhone ? renderRangeMenuButton() : (
             DATE_RANGES.map(range => (
               <Tip key={range.key} text={range.label}>

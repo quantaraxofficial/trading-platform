@@ -443,6 +443,16 @@ export const TOURS: Tour[] = [
     ],
   },
   {
+    id: "toolbar-buttons-move",
+    title: "Move the toolbar buttons",
+    page: "chart",
+    premium: true,
+    steps: [
+      { target: '[data-reorder="left"]', title: "Put the buttons where you want them",
+        body: "In Redesign layout (Settings → Layout → Redesign…, or the top bar's layout button) the buttons of the left and right toolbars, the top bar and the bottom bar get a dashed outline: drag one along its bar to move it. Done keeps the order, Cancel puts it back, Reset returns every bar to its own order. Or say \"move the toolbar buttons\" / \"reset the toolbar buttons\"." },
+    ],
+  },
+  {
     id: "news-countdown-setting",
     title: "The news countdown",
     page: "chart",

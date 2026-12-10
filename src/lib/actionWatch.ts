@@ -128,8 +128,14 @@ export function installErrorWatch() {
     // (the browser's harmless "ResizeObserver loop completed with undelivered notifications" warning)
     if (/ResizeObserver loop/i.test(e.message)) return;
     const where = e.filename ? `${e.filename.split("/").pop()}:${e.lineno}:${e.colno}` : "";
-    const frame = String(e.error?.stack || "").split("\n").slice(1, 3).map(s => s.trim()).join(" | ");
-    send("js_error", e.message, [where, frame].filter(Boolean).join(" | ") || "no location");
+    const frame = String(e.error?.stack || "").split("\n").slice(1, 4).map(s => s.trim()).join(" | ");
+    // (an error without a message — "Uncaught" alone — says what was thrown: its kind and fields)
+    let what = "";
+    if (!e.error?.message) {
+      const x: any = e.error;
+      try { what = x == null ? String(x) : `${x?.constructor?.name || typeof x} ${JSON.stringify(x, Object.getOwnPropertyNames(x)).slice(0, 300)}`; } catch { what = typeof x; }
+    }
+    send("js_error", what ? `${e.message} [thrown: ${what}]` : e.message, [where, frame].filter(Boolean).join(" | ") || "no location");
   });
   window.addEventListener("unhandledrejection", e => {
     const r: any = e.reason;

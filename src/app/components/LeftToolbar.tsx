@@ -360,7 +360,7 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
   const button = (id: string, opts: {
     icon: React.ReactNode; tip: React.ReactNode; active?: boolean; onClick: () => void; flyout?: boolean; label?: string; wideTip?: boolean;
   }, menu?: React.ReactNode) => (
-    <div key={id} className="tv-lt-item" ref={el => { buttonElsRef.current[id] = el; }}>
+    <div key={id} data-reorder-key={id} className="tv-lt-item" ref={el => { buttonElsRef.current[id] = el; }}>
       <Tip text={opts.tip} placement="right" delay={400} maxWidth={opts.wideTip ? 640 : undefined}>
         <button
           className={`tv-lt-btn ${opts.active ? "active" : ""}`}
@@ -390,7 +390,7 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   return (
-    <div ref={toolbarRef} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', minHeight: '100%', flexShrink: 0, padding: '4px 0', gap: '4px', color: 'var(--tv-hdr-text)' }}>
+    <div ref={toolbarRef} data-reorder="left" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', minHeight: '100%', flexShrink: 0, padding: '4px 0', gap: '4px', color: 'var(--tv-hdr-text)' }}>
       {toolGroups.map((group) => {
         const hasDropdown = !!(group.items && group.items.length > 0);
         const currentItem = getGroupCurrentItem(group);
