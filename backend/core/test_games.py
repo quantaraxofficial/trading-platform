@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from . import game_verify
 from .models import GameMember, TraderProfile, TradingGame, UserSession
 
 START = 1_700_000_000
@@ -18,6 +19,13 @@ class GameTests(TestCase):
         for u in ("own", "ann", "ben", "cat", "ctl", "zed"):
             p = TraderProfile.objects.create(uid=u, name=u.title(), email=f"{u}@example.com")
             UserSession.objects.create(user=p, session_key=f"sk-{u}")
+        # The chart's bars: every 15 minutes, 1990-2010, closing at 2005
+        def bars(sym, kind, n, end, start, limit):
+            return [[end - end % 900, 2000.0, 2010.0, 1990.0, 2005.0, 1]]
+        bars_patch = mock.patch("core.game_verify.query_bars", side_effect=bars)
+        bars_patch.start()
+        self.addCleanup(bars_patch.stop)
+        game_verify._bars.clear()
         self.extras = mock.patch("core.access.has_extras", return_value=True)
         self.extras.start()
         self.addCleanup(self.extras.stop)
@@ -36,8 +44,20 @@ class GameTests(TestCase):
     def join(self, uid, tok):
         return self.api(uid, f"{tok}/join/", "post")
 
-    def report(self, uid, tok, **stats):
-        return self.api(uid, f"{tok}/play/", "post", {"stats": {"trades": 1, "wins": 1, **stats}})
+    def ledger(self, net=0, trades=1, sl_hits=0, **_):
+        """Closed trades making `net` in total, one bar apart, each inside the fake bars (1990-2010)"""
+        rows = []
+        per = net / trades if trades else 0
+        for i in range(trades):
+            qty = abs(per) / 10 or 1
+            exit_ = 2010 if per > 0 else 1990 if per < 0 else 2000
+            rows.append({"id": f"t{i}", "side": "buy", "qty": qty, "entry": 2000, "entry_time": (START + 900 * i) * 1000,
+                         "exit": exit_, "exit_time": (START + 900 * i + 600) * 1000, "how": "sl" if i < sl_hits else "manual"})
+        return rows
+
+    def report(self, uid, tok, **kw):
+        rows = self.ledger(**kw)
+        return self.api(uid, f"{tok}/play/", "post", {"ledger": rows, "bar_time": START + 900 * max(len(rows), 1)})
 
     def test_link_join_start_report_and_rank(self):
         tok = self.make()
@@ -120,9 +140,9 @@ class GameTests(TestCase):
         tok = self.make()
         self.join("ann", tok); self.join("ben", tok)
         self.api("own", f"{tok}/start/", "post")
-        self.api("ann", f"{tok}/play/", "post", {"stats": {"trades": 1, "net": 5, "bar_time": START + 900},
-            "positions": [{"symbol": "XAU/USD", "side": "buy", "qty": 1, "entry": 2000, "sl": 1990, "evil": "x"}],
-            "trades": [{"symbol": "XAU/USD", "side": "sell", "pnl": 5, "how": "tp"}]})
+        self.api("ann", f"{tok}/play/", "post", {"bar_time": START + 900,
+            "ledger": [{"id": "a", "side": "sell", "qty": 1, "entry": 2005, "entry_time": START * 1000, "exit": 2000, "exit_time": (START + 300) * 1000, "how": "tp"}],
+            "positions": [{"symbol": "XAU/USD", "side": "buy", "qty": 1, "entry": 2000, "sl": 1990, "evil": "x"}]})
         own = {r["uid"]: r for r in self.api("own", f"{tok}/").json()["leaderboard"]}
         self.assertEqual(own["ann"]["live"]["positions"], [{"symbol": "XAU/USD", "side": "buy", "qty": 1.0, "entry": 2000.0, "sl": 1990.0}])
         self.assertEqual(own["ann"]["live"]["trades"][0]["how"], "tp")
@@ -153,3 +173,55 @@ class GameTests(TestCase):
         # Unknown criteria are refused; at least one is needed
         self.assertEqual(self.api("own", method="post", body={"symbol": "X", "interval": "1", "start_time": START, "criteria": ["nope"]}).status_code, 400)
         self.assertEqual(self.api("own", method="post", body={"symbol": "X", "interval": "1", "start_time": START, "criteria": []}).status_code, 400)
+
+    def test_server_works_out_results_and_refuses_cheats(self):
+        tok = self.make()
+        for u in ("ann", "ben", "cat", "zed"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        T = lambda bars: (START + 900 * bars) * 1000
+        buy = {"id": "b1", "side": "buy", "qty": 2, "entry": 1995, "entry_time": T(0)}
+        # An open buy, then closed later at 2008: +26; the browser's own claims are ignored
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [buy], "bar_time": START + 900, "stats": {"net": 99999}}).json()
+        self.assertEqual((g["me"]["stats"]["net"], g["me"]["stats"]["open_pnl"]), (0, 20.0))   # open at the bar's close 2005
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{**buy, "exit": 2008, "exit_time": T(2)}], "bar_time": START + 1800}).json()
+        self.assertEqual((g["me"]["stats"]["net"], g["me"]["stats"]["trades"], g["me"]["disqualified"]), (26.0, 1, ""))
+        # A price that wasn't on the chart
+        self.api("ben", f"{tok}/play/", "post", {"ledger": [{**buy, "exit": 2500, "exit_time": T(1)}], "bar_time": START + 900})
+        # Trading on a bar already passed (after seeing what came next)
+        self.api("cat", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 10})
+        self.api("cat", f"{tok}/play/", "post", {"ledger": [{**buy, "exit": 2008, "exit_time": T(1)}], "bar_time": START + 900 * 10})
+        # Changing a closed trade afterwards
+        closed = {**buy, "exit": 2001, "exit_time": T(1)}
+        self.api("zed", f"{tok}/play/", "post", {"ledger": [closed], "bar_time": START + 900})
+        self.api("zed", f"{tok}/play/", "post", {"ledger": [{**closed, "exit": 2009}], "bar_time": START + 900})
+        why = {r["uid"]: r["reason"] for r in self.api("own", f"{tok}/").json()["leaderboard"]}
+        self.assertEqual(why["ben"], "A trade price that wasn't on the chart then")
+        self.assertEqual(why["cat"], "A trade placed on a bar already passed")
+        self.assertEqual(why["zed"], "A closed trade was changed")
+        self.assertEqual(why["ann"], "")
+
+    def test_size_beyond_the_balance_and_unverifiable_charts(self):
+        tok = self.make()
+        self.join("ann", tok)
+        self.api("own", f"{tok}/start/", "post")
+        # $10,000 at 20x on gold: about $200,000 of positions; 150 oz at 2000 is $300,000
+        big = {"id": "x", "side": "buy", "qty": 150, "entry": 2000, "entry_time": START * 1000}
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [big], "bar_time": START}).json()
+        self.assertEqual(g["me"]["disqualified"], "Positions bigger than the balance allows")
+        r = self.api("own", method="post", body={"symbol": "AAPL", "interval": "15min", "start_time": START})
+        self.assertEqual(r.status_code, 400)
+
+    def test_closing_part_of_a_position(self):
+        tok = self.make()
+        self.join("ann", tok)
+        self.api("own", f"{tok}/start/", "post")
+        T = lambda bars: (START + 900 * bars) * 1000
+        lot = {"id": "a", "side": "buy", "qty": 3, "entry": 2000, "entry_time": T(0)}
+        self.api("ann", f"{tok}/play/", "post", {"ledger": [lot], "bar_time": START + 900 * 3})
+        # 1 of 3 closed at 2010 (+10); 2 left open
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{**lot, "qty": 2}, {**lot, "id": "b", "qty": 1, "exit": 2010, "exit_time": T(3)}], "bar_time": START + 900 * 3}).json()
+        self.assertEqual((g["me"]["disqualified"], g["me"]["stats"]["net"]), ("", 10.0))
+        # Making the rest bigger isn't a split
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{**lot, "qty": 5}, {**lot, "id": "b", "qty": 1, "exit": 2010, "exit_time": T(3)}], "bar_time": START + 900 * 3}).json()
+        self.assertEqual(g["me"]["disqualified"], "A trade was changed after it was made")

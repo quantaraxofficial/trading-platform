@@ -14,7 +14,7 @@ import { useReplay } from "../ReplayContext";
 import { engine, useEngineState } from "@/app/trading/store";
 import { positionViews } from "@/app/trading/engine";
 import { freshAccount } from "@/app/analytics/sessions";
-import { formatScore, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
+import { formatScore, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
 
 const REPORT_MS = 3000;
@@ -99,13 +99,15 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (!uid || !p.game || reporting.current && !done) return;
     reporting.current = true;
     try {
-      const stats = gameStats(engine.getState(), p.game.starting_balance, getReplayTime());
+      // (the trades; the server checks them against the chart and works the results out itself)
+      const st = engine.getState();
       const g = await gamesApi<Game>(uid, `${encodeURIComponent(p.game.token)}/play/`, {
-        method: "POST", body: { stats, ...gameLive(engine.getState()), done, ...(violation.current ? { violation: violation.current } : {}) },
+        method: "POST", body: { ledger: gameLedger(st), bar_time: getReplayTime(), positions: gameLive(st).positions, done, ...(violation.current ? { violation: violation.current } : {}) },
       });
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
       if (g.me?.done && gamePlay.get().phase === "playing") finish(g.status === "finished" ? "The game has ended" : "Your game is over");
     } catch (e: any) {
+      // (503: the prices to check against are unavailable for a moment; the next report retries)
       if (e?.status === 409) { if (e.data?.game) gamePlay.set({ game: e.data.game }); finish("The game has ended"); }
     } finally { reporting.current = false; }
   }, [uid, getReplayTime]);   // eslint-disable-line react-hooks/exhaustive-deps

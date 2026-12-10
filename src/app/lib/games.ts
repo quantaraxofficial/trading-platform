@@ -115,6 +115,20 @@ export function gameStats(s: EngineState, startBalance: number, barTime: number 
   };
 }
 
+// Every trade of the replay account (open ones too), for the server to check against the chart
+// and work the results out from (backend core/game_verify.py): what this browser thinks its profit
+// is doesn't count
+export function gameLedger(s: EngineState): object[] {
+  const acc = s.accounts.find(a => a.id === s.activeAccountId);
+  const book = acc ? s.books[acc.id] : null;
+  if (!acc || !book) return [];
+  const roleOf = new Map(book.orders.map(o => [o.id, o.role]));
+  return book.trades.map(t => ({
+    id: t.id, side: t.side, qty: t.qty, entry: t.entryPrice, entry_time: t.entryTime,
+    ...(t.exitTime !== undefined ? { exit: t.exitPrice, exit_time: t.exitTime, how: t.exitOrderId ? (roleOf.get(t.exitOrderId) === "sl" ? "sl" : roleOf.get(t.exitOrderId) === "tp" ? "tp" : "manual") : "manual" } : {}),
+  }));
+}
+
 // What the organiser sees live: the open positions (with their stop-loss and take-profit) and the
 // last closed trades (how each closed: stop-loss, take-profit or by hand)
 export function gameLive(s: EngineState): { positions: LiveRow[]; trades: LiveRow[] } {

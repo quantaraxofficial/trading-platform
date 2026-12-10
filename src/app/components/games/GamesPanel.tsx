@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "@/app/lib/useEscapeClose";
+import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
 import {
   DEFAULT_PREVIEW, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
   type Criterion, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
@@ -259,6 +260,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
   useEffect(() => { setR(p => ({ ...p, symbol, interval, interval_label: intervalLabel })); }, [symbol, interval, intervalLabel]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ok = isVantageSymbol(symbol) && !!vantageInterval(interval);
   useEscapeClose(onCancel);
   const create = async () => {
     setBusy(true); setError(null);
@@ -274,10 +276,12 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
         <b style={{ flex: 1, fontSize: 15 }}>New trading game</b>
       </div>
       <div style={S.body}>
+        {/* (only charts whose prices the site keeps: the server checks every trade against them) */}
+        {!ok && <div style={{ ...S.err, marginTop: 0 }} data-name="game-chart-unsupported">Games are played on charts whose prices the site keeps, so every trade can be checked: gold, silver, EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50, BANK NIFTY. Open one of them (any timeframe) to make a game.</div>}
         <RulesForm r={r} set={p => setR(prev => ({ ...prev, ...p }))} />
         {error && <div style={S.err}>{error}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
-          <button type="button" style={S.btn} disabled={busy} onClick={create} data-name="game-create-submit">{busy ? "Making…" : "Make the game"}</button>
+          <button type="button" style={{ ...S.btn, opacity: ok ? 1 : .5 }} disabled={busy || !ok} onClick={create} data-name="game-create-submit">{busy ? "Making…" : "Make the game"}</button>
           <button type="button" style={S.btn2} onClick={onCancel}>Cancel</button>
         </div>
       </div>

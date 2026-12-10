@@ -1192,3 +1192,10 @@ Posting signals out
     are off by default). Live tab (organiser and controllers): every player as they trade, updated every few
     seconds: online or not, equity, open and closed P&L, trades and win rate, stop-losses / take-profits hit,
     drawdown, how far through the chart they are, their open positions with SL / TP and their recent trades.
+    Cheat-proof results: the server works out every player's profit, wins, losses, drawdown and the rest itself
+    from their trades, checked against the chart's own stored prices (backend core/game_verify.py): each fill
+    must lie inside its bar, between the game's first bar and the bar reached; no trade can be placed on a bar
+    already passed, changed or removed after it was made; positions can't exceed the balance at the leverage;
+    the bar reached only moves forward. A report that doesn't match disqualifies the player with the reason.
+    Games are therefore played on the charts whose prices the site keeps: gold, silver, EUR/USD, GBP/USD,
+    USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50, BANK NIFTY.

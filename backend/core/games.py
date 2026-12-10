@@ -20,6 +20,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .auth import require_session
+from . import game_verify
 from .models import GameMember, TraderProfile, TradingGame
 
 # How players are ranked: (label, higher is better)
@@ -380,6 +381,11 @@ def games(request, uid):
         return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
     if not fields.get('symbol') or not fields.get('interval') or fields.get('start_time') is None:
         return Response({'error': 'A symbol, a timeframe and a start bar are required'}, status=status.HTTP_400_BAD_REQUEST)
+    # Only charts whose prices the server keeps: it checks every trade against them
+    if not game_verify.verifiable(fields['symbol'], fields['interval']):
+        return Response({'error': 'Games can be played on gold, silver, EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50 and BANK NIFTY '
+                                  '(the charts whose prices the site keeps, so every trade can be checked). Open one of them first.'},
+                        status=status.HTTP_400_BAD_REQUEST)
     fields['name'] = fields.get('name') or f"{fields['symbol']} trading game"
     game = TradingGame.objects.create(token=secrets.token_urlsafe(12)[:16], owner=me, **fields)
     GameMember.objects.create(game=game, profile=me, role='owner', plays=bool(request.data.get('owner_plays')))
@@ -629,18 +635,35 @@ def game_play(request, uid, token):
     late = game.status == 'finished' and not (game.finished_at and now <= game.finished_at + GRACE)
     if late or (mine.done and mine.started_at):
         return Response({'error': 'Your game is over', 'game': game_json(game, me)}, status=status.HTTP_409_CONFLICT)
-    s = request.data.get('stats') if isinstance(request.data.get('stats'), dict) else {}
-    mine.stats = {k: round(_num(s.get(k)), 4) for k in STAT_KEYS if k in s}
-    mine.live = {'positions': _clean_rows(request.data.get('positions'), MAX_POSITIONS), 'trades': _clean_rows(request.data.get('trades'), MAX_LOG)}
+    # The trades are checked against the chart's own bars and the results worked out here; what the
+    # browser says about its profit isn't used (core/game_verify.py)
+    if not mine.disqualified:
+        try:
+            ledger, bar = game_verify.verify(game, mine, request.data.get('ledger') or [], request.data.get('bar_time'))
+            mine.ledger, mine.verified_bar = ledger, bar
+            mine.stats = game_verify.stats_from(game, ledger, bar)
+        except game_verify.Rejected as e:
+            mine.disqualified = str(e)[:200]
+        except Exception:   # the prices couldn't be read just now: this report waits for the next one
+            import logging
+            logging.getLogger('core.games').exception('game report not checked')
+            return Response({'error': 'The prices to check this against are unavailable. Retrying…', 'game': game_json(game, me)},
+                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    closed = [t for t in mine.ledger if 'exit' in t]
+    mine.live = {'positions': _clean_rows(request.data.get('positions'), MAX_POSITIONS),
+                 'trades': [{'side': t['side'], 'qty': t['qty'], 'entry': t['entry'], 'exit': t['exit'], 'pnl': round(game_verify.pnl_of(t), 2),
+                             'entry_time': t['entry_time'], 'exit_time': t['exit_time'], 'how': t.get('how', 'manual')}
+                            for t in sorted(closed, key=lambda t: -t['exit_time'])[:MAX_LOG]]}
     if not mine.started_at:
         mine.started_at = now
-    if game.max_trades and _num(s.get('trades')) > game.max_trades and not mine.disqualified:
+    if game.max_trades and _num(mine.stats.get('trades')) > game.max_trades and not mine.disqualified:
         mine.disqualified = f'More than {game.max_trades} trades'
+    # The rules the browser watches (a stop-loss on every position)
     v = str(request.data.get('violation') or '').strip()[:200]
     if v and not mine.disqualified:
         mine.disqualified = v
     # Past the game's last bar, or they said they're done
-    if request.data.get('done') or (game.end_time and _num(s.get('bar_time')) >= game.end_time):
+    if request.data.get('done') or (game.end_time and (mine.verified_bar or 0) >= game.end_time):
         mine.done = True
     mine.save()
     # Everyone who started has finished, and nobody's left to start: the game is over
