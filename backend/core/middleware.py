@@ -9,6 +9,7 @@ can never be recorded as its own failure.
 All DB writes are best-effort: a logging failure must never break the real response the
 user was about to receive.
 """
+import re
 from django.utils.deprecation import MiddlewareMixin
 
 from .models import FailedRequest
@@ -95,12 +96,18 @@ def reason_for(status_code: int, error_message: str):
     return "error", (error_message or f"HTTP {status_code}")[:500]
 
 
+_ENDED_COLLAB = re.compile(r"^/api/users/collab/[^/]+/room/[^/]+/$")
+
+
 class FailedRequestMiddleware(MiddlewareMixin):
     def process_response(self, request, response):
         path = request.path or ""
         if not path.startswith(_TRACK_PREFIX) or path.startswith(_TRACKING_PATH):
             return response
         if response.status_code < 400:
+            return response
+        # Opening an old link to a collab that has ended: the person is told so, not a failure
+        if response.status_code == 404 and request.method == "GET" and _ENDED_COLLAB.match(path):
             return response
         try:
             # Best effort: the failure record must never break the response it is recording.
