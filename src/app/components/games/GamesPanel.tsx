@@ -10,8 +10,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "@/app/lib/useEscapeClose";
 import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
 import {
-  DEFAULT_PREVIEW, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
-  type Criterion, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
+  DEFAULT_PREVIEW, RESTRICTABLE, watchLink, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
+  type Criterion, type GameLook, type Restrictable, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
 } from "@/app/lib/games";
 
 const POLL_MS = 5000;
@@ -117,6 +117,7 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
 type Rules = {
   name: string; symbol: string; interval: string; interval_label: string; start: string; end: string; duration: string; balance: string;
   description: string; prize: string; criteria: Criterion[]; combine: "priority" | "points"; preview_parts: PreviewParts;
+  look: GameLook; restrict: Record<Restrictable, boolean>;
   mode: "individual" | "team"; team_scoring: string; min_trades: string; max_trades: string; max_qty: string;
   require_sl: boolean; hide_ranks: boolean; late_join: boolean; link_access: "join" | "restricted"; owner_plays: boolean;
 };
@@ -125,6 +126,7 @@ const rulesBody = (r: Rules) => ({
   start_time: fromLocalInput(r.start), end_time: fromLocalInput(r.end), duration_minutes: r.duration ? Number(r.duration) : null,
   starting_balance: Number(r.balance) || 10000, mode: r.mode, team_scoring: r.team_scoring,
   criteria: r.criteria, combine: r.combine, description: r.description, prize: r.prize, preview_parts: r.preview_parts,
+  look: r.look, restrict: r.restrict,
   min_trades: Number(r.min_trades) || 0, max_trades: r.max_trades ? Number(r.max_trades) : null, max_qty: r.max_qty ? Number(r.max_qty) : null,
   require_sl: r.require_sl, hide_ranks: r.hide_ranks, late_join: r.late_join, link_access: r.link_access, owner_plays: r.owner_plays,
 });
@@ -188,6 +190,15 @@ function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) =
       {check("hide_ranks", "Hide the leaderboard until the end")}
       {check("late_join", "Players can start after the game begins")}
       {check("owner_plays", "I play too")}
+      <GameLookForm r={r} set={set} />
+      <label style={S.label}>Switched off while playing</label>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 8px" }} data-name="game-restrict">
+        {RESTRICTABLE.map(([k, text]) => (
+          <label key={k} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, cursor: "pointer" }}>
+            <input type="checkbox" checked={!!r.restrict[k]} onChange={e => set({ restrict: { ...r.restrict, [k]: e.target.checked } })} />{text}
+          </label>
+        ))}
+      </div>
       <label style={S.label}>The link</label>
       <select style={S.input} value={r.link_access} onChange={e => set({ link_access: e.target.value as Rules["link_access"] })}>
         <option value="join">Anyone with the link can join as a player</option>
@@ -203,6 +214,42 @@ function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) =
       </div>
       <div style={{ ...S.muted, marginTop: 4 }}>The game's name is always shown. Showing the dates lets people look up what happened next.</div>
     </>
+  );
+}
+
+// The game chart's look for every player while they play (their own comes back after)
+function GameLookForm({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }) {
+  const look = r.look;
+  const put = (p: Partial<GameLook>) => set({ look: { ...look, ...p } });
+  const color = (k: "up" | "down" | "background", text: string, dflt: string) => (
+    <label style={{ display: "flex", flexDirection: "column", gap: 2, fontSize: 11, color: "var(--tv-legend-args, #787b86)" }}>
+      {text}
+      <span style={{ display: "flex", gap: 4, alignItems: "center" }}>
+        <input type="color" value={look[k] || dflt} onChange={e => put({ [k]: e.target.value })} style={{ width: 34, height: 24, padding: 0, border: "none", background: "none" }} aria-label={text} />
+        {look[k] && <button type="button" onClick={() => put({ [k]: undefined })} style={{ ...S.btn2, padding: "0 5px", fontSize: 11 }} title="Each player's own">✕</button>}
+      </span>
+    </label>
+  );
+  return (
+    <div data-name="game-look">
+      <label style={S.label}>The game chart's look (for every player while they play)</label>
+      <select style={S.input} value={look.theme} onChange={e => put({ theme: e.target.value as GameLook["theme"] })}>
+        <option value="">Each player's own theme</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+      <div style={{ display: "flex", gap: 14, marginTop: 6 }}>
+        {color("up", "Up candles", "#089981")}
+        {color("down", "Down candles", "#f23645")}
+        {color("background", "Background", look.theme === "dark" ? "#131722" : "#ffffff")}
+      </div>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, cursor: "pointer" }}>
+        <input type="checkbox" checked={look.grid !== false} onChange={e => put({ grid: e.target.checked })} />Grid lines
+      </label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 6, cursor: "pointer" }}>
+        <input type="checkbox" checked={!!look.clean} onChange={e => put({ clean: e.target.checked })} />Clean layout (side panels hidden while playing)
+      </label>
+    </div>
   );
 }
 
@@ -254,6 +301,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
     name: "", symbol, interval, interval_label: intervalLabel, start: toLocalInput(Math.floor(Date.now() / 1000) - 7 * 86400), end: "", duration: "30",
     balance: "10000", mode: "individual", team_scoring: "average", min_trades: "1", max_trades: "", max_qty: "",
     description: "", prize: "", criteria: [{ id: "net_pnl", weight: 1 }, { id: "max_drawdown", weight: 1 }], combine: "priority", preview_parts: { ...DEFAULT_PREVIEW },
+    look: { theme: "" }, restrict: { indicators: false, drawings: false, pine: false, timeframe: false, settings: false, alerts: false },
     require_sl: false, hide_ranks: false, late_join: true, link_access: "join", owner_plays: false,
   }));
   // the chart open now (changing it while the form is open changes the game's chart)
@@ -510,6 +558,10 @@ function LiveView({ g }: { g: Game }) {
                 <div style={{ width: `${pct}%`, height: "100%", borderRadius: 2, background: "#2962ff" }} />
               </div>
             )}
+            {p.playing && (
+              <a href={watchLink(g.token, p.uid)} target="_blank" rel="noopener" data-name="game-watch"
+                style={{ ...S.btn, display: "inline-block", padding: "2px 10px", fontSize: 12, marginTop: 6, marginRight: 6, textDecoration: "none" }}>👁 Watch their chart</a>
+            )}
             {(pos.length > 0 || trades.length > 0) && (
               <button type="button" style={{ ...S.btn2, padding: "2px 8px", fontSize: 12, marginTop: 6 }} onClick={() => setOpen(open === p.uid ? null : p.uid)}>
                 {open === p.uid ? "Hide" : `${pos.length} open · ${trades.length} recent trades`}
@@ -635,7 +687,8 @@ function EditRules({ g, act }: { g: Game; act: (path: string, init?: { method?: 
   const initial = (): Rules => ({
     name: g.name, symbol: g.symbol, interval: g.interval, interval_label: g.interval_label, start: toLocalInput(g.start_time), end: g.end_time ? toLocalInput(g.end_time) : "",
     duration: g.duration_minutes ? String(g.duration_minutes) : "", balance: String(g.starting_balance), mode: g.mode, team_scoring: g.team_scoring,
-    description: g.description, prize: g.prize, criteria: g.criteria, combine: g.combine, preview_parts: { ...DEFAULT_PREVIEW, ...g.preview_parts }, min_trades: String(g.min_trades), max_trades: g.max_trades ? String(g.max_trades) : "", max_qty: g.max_qty ? String(g.max_qty) : "",
+    description: g.description, prize: g.prize, criteria: g.criteria, combine: g.combine, preview_parts: { ...DEFAULT_PREVIEW, ...g.preview_parts },
+    look: g.look || { theme: "" }, restrict: g.restrict, min_trades: String(g.min_trades), max_trades: g.max_trades ? String(g.max_trades) : "", max_qty: g.max_qty ? String(g.max_qty) : "",
     require_sl: g.require_sl, hide_ranks: g.hide_ranks, late_join: g.late_join, link_access: g.link_access, owner_plays: !!(g.me?.role === "owner" && g.me.plays),
   });
   const [r, setR] = useState<Rules>(initial);

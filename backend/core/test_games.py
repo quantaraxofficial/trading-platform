@@ -262,3 +262,10 @@ class GameTests(TestCase):
         self.assertEqual(why["ben"], "A stop-loss was hit but the trade stayed open")
         self.assertEqual(why["cat"], "A position without a stop-loss")
         self.assertEqual(why["dan"], "A stop-loss was changed after it was set")
+
+    def test_look_and_restrictions(self):
+        tok = self.make(look={"theme": "dark", "up": "#00ff00", "down": "not-a-colour", "clean": True}, restrict={"indicators": True, "pine": True, "nope": True})
+        g = self.api("own", f"{tok}/").json()
+        self.assertEqual(g["look"], {"theme": "dark", "up": "#00ff00", "clean": True})
+        self.assertEqual({k for k, v in g["restrict"].items() if v}, {"indicators", "pine"})
+        self.assertNotIn("nope", g["restrict"])

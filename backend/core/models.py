@@ -1451,6 +1451,10 @@ class TradingGame(models.Model):
     prize = models.CharField(max_length=300, blank=True, default='')
     # What the preview (before joining) shows, chosen by the organiser (core/games.py PREVIEW_PARTS)
     preview_parts = models.JSONField(default=dict, blank=True)
+    # The game chart's look for every player (theme, candle colours, background, grid, a clean layout)
+    # and the features switched off while playing (core/games.py LOOK_KEYS, RESTRICTABLE)
+    look = models.JSONField(default=dict, blank=True)
+    restrict = models.JSONField(default=dict, blank=True)
     min_trades = models.PositiveIntegerField(default=0)        # fewer: not ranked
     max_trades = models.PositiveIntegerField(null=True, blank=True)
     max_qty = models.FloatField(null=True, blank=True)          # biggest order size allowed

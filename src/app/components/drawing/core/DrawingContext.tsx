@@ -1,5 +1,6 @@
 "use client";
 
+import { gameRules, useGameWatching } from "@/app/lib/games";
 import { positionDrawingAdded, positionDrawingChanged, positionDrawingDeleted, setLinkedPositionSymbols } from "@/app/lib/positionOrders";
 import { trackFeature } from "@/app/lib/featureUse";
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
@@ -183,9 +184,16 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
   // call sites but route them to a no-op so nothing else needs to change
   const logAction = (_action: string, _data: unknown) => {};
   // In a collab chart the drawings are the room's (CollabDrawingSync), not this user's saved ones
-  const inCollab = useCollabChartActive();
+  // (a collab chart, or the organiser watching a game player: drawings that aren't this user's to load or save)
+  const watchingGame = useGameWatching();
+  const inCollab = useCollabChartActive() || watchingGame;
   const [symbol, setSymbol] = useState<string>('');
-  const [activeTool, setActiveTool] = useState<DrawingType | null>(null);
+  const [activeTool, setActiveToolState] = useState<DrawingType | null>(null);
+  // (a trading game that switches drawing off: no drawing tools)
+  const setActiveTool = useCallback((t: React.SetStateAction<DrawingType | null>) => {
+    if (typeof t !== "function" && t && gameRules.get().drawings && gameRules.blocks("drawings")) return;
+    setActiveToolState(t);
+  }, []);
   const [activeEmoji, setActiveEmoji] = useState<string | null>(null);
   const [drawings, setDrawings] = useState<BaseDrawing[]>([]);
   const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);

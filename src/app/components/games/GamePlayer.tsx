@@ -16,6 +16,8 @@ import { positionViews } from "@/app/trading/engine";
 import { freshAccount } from "@/app/analytics/sessions";
 import { formatScore, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
+import { applyGameLook, restoreGameLook } from "@/app/lib/gameLook";
+import { gameRules } from "@/app/lib/games";
 
 const REPORT_MS = 3000;
 const NO_SL_BARS = 3;   // a position may go this many bars without a stop-loss
@@ -113,6 +115,19 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     note();
     return engine.subscribe(note);
   }, [phase, getReplayTime]);
+
+  // The game's look and switched-off features while playing; the player's own back after (also a
+  // look left over from a game whose tab was closed)
+  const playing = phase === "playing" && game ? game.token : null;
+  useEffect(() => {
+    if (!playing) return;
+    const g = gamePlay.get().game;
+    if (!g) return;
+    applyGameLook(g.look || { theme: "" });
+    gameRules.set(g.restrict || {});
+    return () => { gameRules.set({}); restoreGameLook(); };
+  }, [playing]);
+  useEffect(() => { if (gamePlay.get().phase === "idle") restoreGameLook(); }, []);
 
   // ---- reporting
   const report = useCallback(async (done = false) => {

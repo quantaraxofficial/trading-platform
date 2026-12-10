@@ -10,6 +10,7 @@ permissions are set separately), players and spectators.
 Premium with the extras (core/urls.py _guard_extras). Every endpoint takes the caller's user id
 in the path and needs one of their session keys.
 """
+import re
 import secrets
 from datetime import timedelta
 
@@ -38,6 +39,22 @@ SCORINGS = {
     'most_trades': ('Most trades', True),
 }
 TEAM_SCORINGS = ('average', 'sum', 'best')
+# Features the organiser can switch off for the players while they play
+RESTRICTABLE = ('indicators', 'drawings', 'pine', 'timeframe', 'settings', 'alerts')
+HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+
+def clean_look(v):
+    """The game chart's look: {theme: "" | "light" | "dark", up, down, background: "#rrggbb", grid, clean}"""
+    v = v if isinstance(v, dict) else {}
+    out = {'theme': v.get('theme') if v.get('theme') in ('light', 'dark') else ''}
+    for k in ('up', 'down', 'background'):
+        if isinstance(v.get(k), str) and HEX.match(v[k]):
+            out[k] = v[k]
+    for k in ('grid', 'clean'):
+        if k in v:
+            out[k] = bool(v[k])
+    return out
 # The parts of a game its preview can show (the organiser picks; on unless said otherwise). The
 # dates are off by default: knowing the period lets someone look up what happened next.
 PREVIEW_PARTS = {'description': True, 'prize': True, 'organiser': True, 'chart': True, 'dates': False, 'time_limit': True,
@@ -269,7 +286,8 @@ def game_json(game, me):
             if p['uid'] != (me.uid if me else None):
                 p['live'] = {}
     return {
-        'token': game.token, 'name': game.name, 'description': game.description, 'prize': game.prize, 'preview_parts': preview_parts(game), 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
+        'token': game.token, 'name': game.name, 'description': game.description, 'prize': game.prize, 'preview_parts': preview_parts(game),
+        'look': clean_look(game.look), 'restrict': {k: bool((game.restrict or {}).get(k)) for k in RESTRICTABLE}, 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
         'start_time': game.start_time, 'end_time': game.end_time, 'duration_minutes': game.duration_minutes,
         'starting_balance': game.starting_balance, 'mode': game.mode, 'team_scoring': game.team_scoring,
         'scoring': game.scoring, 'scoring_label': scoring_label(game), 'tiebreak': game.tiebreak,
@@ -347,6 +365,11 @@ def _clean_settings(data, game=None):
     for k in ('require_sl', 'hide_ranks', 'late_join'):
         if k in data:
             out[k] = bool(data.get(k))
+    if 'look' in data:
+        out['look'] = clean_look(data.get('look'))
+    if 'restrict' in data:
+        r = data.get('restrict') if isinstance(data.get('restrict'), dict) else {}
+        out['restrict'] = {k: bool(r.get(k)) for k in RESTRICTABLE}
     if isinstance(data.get('preview_parts'), dict):
         out['preview_parts'] = {k: bool(data['preview_parts'].get(k, d)) for k, d in PREVIEW_PARTS.items()}
     if 'link_access' in data:
@@ -437,7 +460,8 @@ def preview_json(game):
         'scoring': {'scoring_label': scoring_label(game), 'criteria': criteria_of(game),
                     'combine': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else 'priority'},
         'limits': {'min_trades': game.min_trades, 'max_trades': game.max_trades, 'max_qty': game.max_qty, 'require_sl': game.require_sl,
-                   'hide_ranks': game.hide_ranks, 'late_join': game.late_join},
+                   'hide_ranks': game.hide_ranks, 'late_join': game.late_join,
+                   'restrict': {k: bool((game.restrict or {}).get(k)) for k in RESTRICTABLE}},
         'mode': {'mode': game.mode, 'team_scoring': game.team_scoring},
         'players': {'players': len(players)},
         'player_names': {'player_names': [display_name(m.profile) for m in players][:100]},

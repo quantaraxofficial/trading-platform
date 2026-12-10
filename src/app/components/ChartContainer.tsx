@@ -1,5 +1,6 @@
 "use client";
 
+import { gameRules } from "@/app/lib/games";
 import { corporateEvents, eventMarkers, hasCorporateEvents, type CorporateEvents } from "@/app/lib/corporateEvents";
 import { useVolumeColors, volumeColors } from "../lib/volumeColors";
 import { withAlpha } from "../lib/chartBackgroundImage";
@@ -3296,6 +3297,7 @@ export default function ChartContainer({
   // Open chart settings on a tab
   useEffect(() => {
     const onOpen = (e: Event) => {
+      if (gameRules.blocks("settings")) return;   // (switched off in the trading game being played)
       setChartSettingsTab((e as CustomEvent).detail?.tab);
       setShowChartSettings(true);
     };

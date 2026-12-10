@@ -28,8 +28,16 @@ export const PREVIEW_PARTS: [keyof PreviewParts, string][] = [
 export const DEFAULT_PREVIEW: PreviewParts = { description: true, prize: true, organiser: true, chart: true, dates: false, time_limit: true, balance: true, scoring: true, limits: true, mode: true, players: true, player_names: false };
 // Before joining: only the parts the organiser shows
 export type GamePreview = Partial<Game> & { preview: true; token: string; name: string; status: GameStatus; can_join: boolean; join_error: string | null; shown: PreviewParts; players?: number; player_names?: string[] };
+// The game chart's look for every player, and the features switched off while playing (set by the organiser)
+export type GameLook = { theme: "" | "light" | "dark"; up?: string; down?: string; background?: string; grid?: boolean; clean?: boolean };
+export type Restrictable = "indicators" | "drawings" | "pine" | "timeframe" | "settings" | "alerts";
+export const RESTRICTABLE: [Restrictable, string][] = [
+  ["indicators", "Indicators"], ["drawings", "Drawing tools"], ["pine", "Pine Editor"], ["timeframe", "Changing the timeframe"],
+  ["settings", "Chart settings"], ["alerts", "Alerts"],
+];
 export type Game = {
   token: string; name: string; description: string; prize: string; preview_parts: PreviewParts;
+  look: GameLook; restrict: Record<Restrictable, boolean>;
   criteria: Criterion[]; combine: "priority" | "points"; score_kind: string; symbol: string; interval: string; interval_label: string;
   start_time: number; end_time: number | null; duration_minutes: number | null; starting_balance: number;
   mode: "individual" | "team"; team_scoring: "average" | "sum" | "best"; scoring: string; scoring_label: string; tiebreak: string;
@@ -160,3 +168,46 @@ export function useGamePlay(): PlayState {
   return useSyncExternalStore(gamePlay.subscribe, gamePlay.get, () => play);
 }
 export const PLAY_GAME_EVENT = "tv:game-play";
+
+// ---- while playing: the features the game switches off (ChartApp and the toolbars check these)
+let blocked: Partial<Record<Restrictable, boolean>> = {};
+const blockSubs = new Set<() => void>();
+export const gameRules = {
+  set(r: Partial<Record<Restrictable, boolean>>) { blocked = { ...r }; blockSubs.forEach(f => f()); },
+  get: () => blocked,
+  subscribe(f: () => void) { blockSubs.add(f); return () => { blockSubs.delete(f); }; },
+  // true (and says so) when the feature is off in this game
+  blocks(feature: Restrictable): boolean {
+    if (!blocked[feature]) return false;
+    const label = RESTRICTABLE.find(r => r[0] === feature)?.[1] ?? feature;
+    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text: `${label}: switched off in this game` } }));
+    return true;
+  },
+};
+export function useGameRules() {
+  return useSyncExternalStore(gameRules.subscribe, gameRules.get, () => blocked);
+}
+
+// ---- watching a player (the organiser's / a controller's tab: /chart?game=…&watch=<uid>)
+let watching = false;
+const watchSubs = new Set<() => void>();
+export const gameWatch = {
+  set(on: boolean) { if (on !== watching) { watching = on; watchSubs.forEach(f => f()); } },
+  get: () => watching,
+  subscribe(f: () => void) { watchSubs.add(f); return () => { watchSubs.delete(f); }; },
+};
+export function useGameWatching(): boolean {
+  return useSyncExternalStore(gameWatch.subscribe, gameWatch.get, () => false);
+}
+
+// The live connection for watching (backend core/game_watch.py)
+export function gameSocket(token: string, uid: string): WebSocket {
+  const base = BACKEND_URL.startsWith("http") ? BACKEND_URL.replace(/^http/, "ws") : `${location.origin.replace(/^http/, "ws")}${BACKEND_URL}`;
+  return new WebSocket(`${base}/ws/game/${encodeURIComponent(token)}/?uid=${encodeURIComponent(uid)}&session_key=${encodeURIComponent(sessionKey())}`);
+}
+export function watchLink(token: string, uid: string): string {
+  const u = new URL("/chart", window.location.origin);
+  u.searchParams.set("game", token);
+  u.searchParams.set("watch", uid);
+  return u.toString();
+}

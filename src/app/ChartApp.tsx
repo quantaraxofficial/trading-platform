@@ -55,6 +55,8 @@ import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
 import GamesPanel from "./components/games/GamesPanel";
 import GamePlayer from "./components/games/GamePlayer";
+import GameWatcher, { GameStreamer } from "./components/games/GameWatcher";
+import { gamePlay, gameRules } from "./lib/games";
 import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
 import { chartSettings } from "./lib/chartSettings";
 import { usePremiumExtras, hasExtras } from "@/lib/access";
@@ -190,6 +192,7 @@ function AppLayout() {
   // Editing an existing alert (its row's settings button or a toast's "Edit alert")
   const [editAlertId, setEditAlertId] = useState<string | undefined>(undefined);
   const openAlert = (price?: number) => {
+    if (gameRules.blocks("alerts")) return;   // (switched off in the trading game being played)
     const data = (window as any).__chartFullData;
     const lastClose = Array.isArray(data) && data.length > 0 ? data[data.length - 1].close : undefined;
     setAlertInitialPrice(typeof price === "number" ? price : lastClose);
@@ -247,10 +250,19 @@ function AppLayout() {
     window.addEventListener("tv:open-sidebar-panel", open);
     // (/chart?chats=1: the unread-messages toast from another page opens the Chats panel)
     if (new URLSearchParams(window.location.search).get("chats") === "1") setTimeout(() => open(new CustomEvent("x", { detail: "chats" })), 0);
-    // (/chart?game=<token>: a trading game's link opens the Games panel on it)
-    if (new URLSearchParams(window.location.search).get("game")) setTimeout(() => open(new CustomEvent("x", { detail: "games" })), 0);
+    // (/chart?game=<token>: a trading game's link opens the Games panel on it; …&watch=<uid> is
+    // the organiser watching a player: GameWatcher)
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("game") && !q.get("watch")) setTimeout(() => open(new CustomEvent("x", { detail: "games" })), 0);
     return () => window.removeEventListener("tv:open-sidebar-panel", open);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // A trading game's clean layout (the side panels hidden while playing), and the Pine Editor
+  // when the game switches it off
+  useEffect(() => {
+    const on = (e: Event) => setPanelsHidden(!!(e as CustomEvent).detail?.clean);
+    window.addEventListener("tv:game-layout", on);
+    return () => window.removeEventListener("tv:game-layout", on);
   }, []);
   // The Pine Editor's place and state live in a store it shares with the bottom panel (split view,
   // bottom tab, collapse); the right toolbar's Pine button opens it, or collapses / restores it
@@ -260,6 +272,7 @@ function AppLayout() {
   const setShowPineEditor = (v: boolean | ((open: boolean) => boolean)) => {
     const cur = pineDock.get();
     const next = typeof v === "function" ? v(cur.open && !cur.collapsed) : v;
+    if (next && gameRules.blocks("pine")) return;   // (switched off in the trading game being played)
     if (!next) { if (cur.open) pineDock.set({ collapsed: true }); return; }
     if (cur.open) pineDock.set({ collapsed: false }); else openPine();
   };
@@ -656,6 +669,9 @@ function AppLayout() {
 
   const handleIntervalChange = (interval: string, label?: string) => {
     if (!requireInterval(interval)) return;   // 30s and custom intervals are premium
+    // (a trading game that keeps everyone on its timeframe)
+    const gp = gamePlay.get();
+    if (gp.phase === "playing" && gp.game && interval !== gp.game.interval && gameRules.blocks("timeframe")) return;
     setSelectedInterval(interval);
     if (label) setIntervalLabel(label);
   };
@@ -1049,6 +1065,7 @@ function AppLayout() {
   };
 
   const handleIndicatorSelect = (indicator: string) => {
+    if (gameRules.blocks("indicators")) return;
     // EMAs and the Pine-based indicators can be added several times (as on TradingView); Volume / FXN once
     if (indicator !== "Moving Average Exponential" && !isPineIndicator(indicator) && activeIndicators.some(i => i.name === indicator)) return;
     if (!requireRoom("indicators", activeIndicators.length + 1)) return;   // more than 3 is premium
@@ -1776,6 +1793,9 @@ function AppLayout() {
       <BacktestSessionBar symbol={symbol} interval={selectedInterval} intervalLabel={intervalLabel}
         onSymbol={setSymbol} onInterval={(iv, label) => handleIntervalChange(iv, label)} />
       {extras && <GamePlayer symbol={symbol} interval={selectedInterval}
+        onSymbol={setSymbol} onInterval={(iv, label) => handleIntervalChange(iv, label)} />}
+      {extras && <GameStreamer />}
+      {extras && <GameWatcher symbol={symbol} interval={selectedInterval}
         onSymbol={setSymbol} onInterval={(iv, label) => handleIntervalChange(iv, label)} />}
       {showShortcuts && <KeyboardShortcutsDialog onClose={() => setShowShortcuts(false)} />}
 

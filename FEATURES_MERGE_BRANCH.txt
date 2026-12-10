@@ -1204,3 +1204,10 @@ Posting signals out
     at that price (or the bar's open after a jump). Whether a trade closed by its stop-loss, take-profit or by
     hand is worked out by the server, and "a stop-loss on every position" (no 3 bars without one) is checked from
     the levels, so stop-loss counts and that rule can't be faked either.
+    Watch a player live: in the Live tab, "Watch their chart" (organiser and controllers) opens the game's chart in
+    a new tab following that player: the bar they're on, their drawings, their positions, stop-losses, take-profits
+    and orders as lines, and their cursor as it moves; a bar at the top switches between players (view only; nothing
+    is saved). The organiser sets the game chart's look for every player while they play (light / dark, up and down
+    candle colours, background, grid, a clean layout with the side panels hidden; each player's own comes back after)
+    and can switch features off while playing: indicators, drawing tools, the Pine Editor, changing the timeframe,
+    chart settings, alerts.
