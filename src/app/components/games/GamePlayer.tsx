@@ -153,6 +153,10 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (ending.current) return;
     ending.current = true;
     const p = gamePlay.get();
+    // Open trades close at the current bar's price first, so they count (the server checks the fill)
+    if (engine.inReplay()) {
+      for (const v of positionViews(engine.getState())) { try { engine.closePosition(v.symbol); } catch { /* counted as it stands */ } }
+    }
     void report(true).finally(() => {
       gamePlay.set({ phase: "over" });
       if (engine.inReplay()) stopReplay();

@@ -1211,3 +1211,6 @@ Posting signals out
     candle colours, background, grid, a clean layout with the side panels hidden; each player's own comes back after)
     and can switch features off while playing: indicators, drawing tools, the Pine Editor, changing the timeframe,
     chart settings, alerts.
+    Finishing a game closes the player's open trades at the current bar first, so they count. The watch screen
+    uses the game's look, says "finished" / "game over" when the player is done, and takes voice ("watch <name>",
+    "stop watching").

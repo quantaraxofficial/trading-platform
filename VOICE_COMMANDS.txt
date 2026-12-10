@@ -222,6 +222,7 @@ Knowledge:
   the buttons of the left / right toolbars, top bar and bottom bar can be dragged), "reset the toolbar buttons".
 - Trading games (premium with live replay): "open trading games" (the Games panel), "make a new trading game"
   (its form, with the chart open now), "finish my game" (while playing; asks first).
+  Watching a player (organiser / controllers, on the watch screen): "watch Priya" (another player), "stop watching".
 - Pages: "open analytics".
 
 

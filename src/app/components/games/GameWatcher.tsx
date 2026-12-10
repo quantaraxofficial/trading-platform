@@ -19,6 +19,8 @@ import { positionViews } from "@/app/trading/engine";
 import { freshAccount } from "@/app/analytics/sessions";
 import { chartPane, logicalToTime, timeToLogical } from "@/app/lib/collab/chartGeometry";
 import { cleanDrawings } from "@/app/lib/drawingData";
+import { applyGameLook, restoreGameLook } from "@/app/lib/gameLook";
+import { registerVoiceFunctions } from "@/app/lib/voice/registry";
 import { formatScore, gameSocket, gamesApi, gameWatch, useGamePlay, watchLink, type Game } from "@/app/lib/games";
 
 type Line = { kind: "position" | "sl" | "tp" | "limit" | "stop"; side: string; qty: number; price: number };
@@ -209,6 +211,34 @@ export default function GameWatcher({ symbol, interval, onSymbol, onInterval }: 
     applyRemoteDrawings(() => cleanDrawings<BaseDrawing>(state.drawings), true);
   }, [phase, state, seekToTime, getReplayTime, applyRemoteDrawings]);
 
+  // The game's look on the watching chart too; the organiser's own back after
+  const lookKey = game ? JSON.stringify(game.look || {}) : null;
+  useEffect(() => {
+    if (!active || !game) return;
+    applyGameLook(game.look || { theme: "" });
+    return () => restoreGameLook();
+  }, [active, lookKey]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Voice: watch another player, stop watching
+  useEffect(() => {
+    if (!active || !game) { registerVoiceFunctions("game-watch", null); return; }
+    const pick = (uid: string) => { setWho(uid); const u = new URL(window.location.href); u.searchParams.set("watch", uid); window.history.replaceState(null, "", u.toString()); };
+    registerVoiceFunctions("game-watch", [
+      { name: "game_watch_player", signature: "game_watch_player(name) watches another player of this trading game (their chart, drawings and trades live)",
+        run: a => {
+          const q = String(a.name || "").toLowerCase().trim();
+          const rows = game.leaderboard || [];
+          const hit = rows.find(r => r.name.toLowerCase() === q) || rows.find(r => r.name.toLowerCase().includes(q));
+          if (!hit) return `No player called ${a.name}. Players: ${rows.map(r => r.name).join(", ")}`;
+          pick(hit.uid);
+          return `Watching ${hit.name}`;
+        } },
+      { name: "game_watch_close", signature: "game_watch_close() stops watching the trading game's player and goes back to the game",
+        run: () => { window.location.href = `/chart?game=${encodeURIComponent(game.token)}`; } },
+    ]);
+    return () => registerVoiceFunctions("game-watch", null);
+  }, [active, game]);
+
   // Their lines and cursor follow the chart's scrolling and zooming
   const [, redraw] = useState(0);
   useEffect(() => {
@@ -222,6 +252,8 @@ export default function GameWatcher({ symbol, interval, onSymbol, onInterval }: 
   const me = players.find(p => p.uid === who);
   const name = me?.name || game?.members.find(m => m.uid === who)?.name || "Player";
   const ago = seenAt ? Math.round((Date.now() - seenAt) / 1000) : null;
+  const memberDone = !!game?.members.find(m => m.uid === who)?.done || !!me?.done;
+  const over = game?.status === "finished" ? "game over" : memberDone ? "finished" : null;
   const pane = phase === "on" ? chartPane() : null;
   const chart = (window as any).__chartInstance, series = (window as any).__chartSeries;
   const color = (k: Line["kind"], side: string) => (k === "sl" ? "#F23645" : k === "tp" ? "#089981" : side === "buy" ? "#2962ff" : "#e91e63");
@@ -251,7 +283,7 @@ export default function GameWatcher({ symbol, interval, onSymbol, onInterval }: 
           {state ? <>
             <span title="P&L, open trades included" style={{ fontWeight: 700, color: state.pnl >= 0 ? "#089981" : "#F23645" }}>{state.pnl >= 0 ? "+" : ""}{formatScore("net_pnl", state.pnl)}</span>
             {state.bar_time != null && <span>{new Date(state.bar_time * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>}
-            <span style={{ color: "var(--tv-legend-args, #787b86)" }}>{ago != null && ago < 10 ? "live" : ago != null ? `${ago}s ago` : ""}</span>
+            <span style={{ color: "var(--tv-legend-args, #787b86)" }}>{over ?? (ago != null && ago < 10 ? "live" : ago != null ? `${ago}s ago` : "")}</span>
           </> : <span style={{ color: "var(--tv-legend-args, #787b86)" }}>{phase !== "on" ? "Opening the game's chart…" : "Waiting for them to play…"}</span>}
           <span style={{ color: "var(--tv-legend-args, #787b86)" }}>view only</span>
           <a href={game ? `/chart?game=${encodeURIComponent(game.token)}` : "/chart"} style={{ color: "#2962ff" }}>Close</a>
