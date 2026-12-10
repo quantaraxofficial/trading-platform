@@ -210,6 +210,20 @@ class GameTests(TestCase):
         self.assertEqual(why["zed"], "A closed trade was changed")
         self.assertEqual(why["ann"], "")
 
+    def test_smaller_timeframe_and_back_is_not_going_back(self):
+        tok = self.make()
+        for u in ("ann", "ben"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        # ann on 30s reaches 30 s into a 15m bar, then back on 15m reads the bar's open: fine
+        self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 2 + 30})
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 2}).json()
+        self.assertEqual(g["me"]["disqualified"], "")
+        # ben goes back a whole bar: refused
+        self.api("ben", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 3})
+        g = self.api("ben", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 2}).json()
+        self.assertEqual(g["me"]["disqualified"], "The chart went back to an earlier bar")
+
     def test_size_beyond_the_balance_and_unverifiable_charts(self):
         tok = self.make()
         self.join("ann", tok)

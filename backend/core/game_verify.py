@@ -168,8 +168,12 @@ def verify(game, member, trades, bar_time, stops=None):
     if bar_time is None:
         bar_time = prev_bar
     bar_time = int(_secs(bar_time))
+    # (a smaller timeframe shows times inside the game's bar; back on the game's timeframe the same
+    # moment reads as the bar's open, which isn't going back: within one game bar is fine)
     if bar_time < prev_bar:
-        raise Rejected('The chart went back to an earlier bar')
+        if prev_bar - bar_time >= span:
+            raise Rejected('The chart went back to an earlier bar')
+        bar_time = prev_bar
     if bar_time < game.start_time:
         raise Rejected('A bar before the game\'s first bar')
     if not isinstance(trades, list) or len(trades) > MAX_TRADES:
