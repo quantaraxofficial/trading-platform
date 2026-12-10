@@ -48,7 +48,11 @@ export function reportAlertFired(symbol: string, condition: string, price: numbe
 /** After `ms`, `ok()` must hold, or the action is recorded as not having taken effect */
 export function expectEffect(action: string, ok: () => boolean, failure: string | (() => string), ms = 400) {
   if (typeof window === "undefined") return;
+  const started = Date.now(), hiddenAtStart = document.hidden;
   window.setTimeout(() => {
+    // the computer slept or the tab was in the background (timers frozen / throttled): the action had no
+    // fair chance, so it isn't judged
+    if (hiddenAtStart || document.hidden || Date.now() - started > ms + 3000) return;
     let good = true;
     try { good = ok(); } catch { /* the check itself failing isn't the user's action failing */ }
     if (!good) { let f = typeof failure === "string" ? failure : ""; if (typeof failure === "function") { try { f = failure(); } catch { f = "failed"; } } send("ui_action_failed", action, f); }

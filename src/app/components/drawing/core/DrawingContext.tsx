@@ -719,7 +719,11 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
 
   const undo = () => {
     flushHistory();   // an edit not yet recorded is the step being undone
-    const i = historyIndexRef.current;
+    let i = historyIndexRef.current;
+    // (steps identical to what's on the chart, e.g. an edit that changed nothing, are passed over: one
+    // Ctrl+Z always undoes something visible)
+    const now = JSON.stringify(drawingsRef.current);
+    while (i > 1 && JSON.stringify(historyRef.current[i - 1]) === now) i--;
     if (i > 0) {
       const before = drawingsRef.current.length, after = historyRef.current[i - 1]?.length ?? 0;
       // (a user saw one undo clear every drawing, rarely: reported with the history around it)
@@ -741,7 +745,9 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
 
   const redo = () => {
     flushHistory();
-    const i = historyIndexRef.current;
+    let i = historyIndexRef.current;
+    const now = JSON.stringify(drawingsRef.current);
+    while (i < historyRef.current.length - 2 && JSON.stringify(historyRef.current[i + 1]) === now) i++;
     if (i < historyRef.current.length - 1) {
       commitDrawings(JSON.parse(JSON.stringify(historyRef.current[i + 1])));
       historyIndexRef.current = i + 1;
