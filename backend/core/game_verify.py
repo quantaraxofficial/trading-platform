@@ -11,6 +11,13 @@ the player's chart shows (core/market.py, our stored prices):
 - the position sizes stay within what the balance allows at the account's leverage;
 - the bar reached only moves forward.
 
+Stop-losses and take-profits: the browser sends every level it set, with the bar (`stops`, only ever
+added to, never back-dated). Going through the chart bar by bar, a position whose stop-loss (or
+take-profit) was touched must have closed there, at that price (or the bar's open, when the price
+jumped past it). Whether each trade closed by its stop-loss, its take-profit or by hand is worked
+out here from that, not taken from the browser; and "a stop-loss on every position" is checked
+from the levels too.
+
 Then profit, wins, losses, drawdown and the rest are worked out here from the accepted trades, and
 open positions are valued at the close of the bar reached.
 """
@@ -25,6 +32,8 @@ LEVERAGE = {"forex": 50, "commodities": 20, "stocks": 2, "crypto": 10}
 METALS = ("XAU", "XAG", "XPT", "XPD")
 PRICE_TOLERANCE = 0.0008     # a fill may be this far outside the bar (the simulated spread)
 MAX_TRADES = 1000
+MAX_STOPS = 5000
+NO_SL_BARS = 3               # "stop-loss required": a position may go this many bars without one
 
 _bars = OrderedDict()        # (symbol, kind, n, t) -> bar, kept for the next reports
 
@@ -70,6 +79,26 @@ def bar_at(symbol, interval, t):
     return bar
 
 
+_ranges = OrderedDict()      # (symbol, kind, n, a, b) -> bars between
+
+
+def bars_between(symbol, interval, a, b):
+    """The chart's bars from the one holding `a` to the one holding `b` (unix s)"""
+    kind, n = parse_interval(interval)
+    key = (norm_symbol(symbol), kind, n, int(a), int(b))
+    if key in _ranges:
+        _ranges.move_to_end(key)
+        return _ranges[key]
+    span = _span(kind, n)
+    rows = query_bars(norm_symbol(symbol), kind, n, int(b), int(a) - span + 1, 5000)
+    rows = [r for r in rows if r[0] + span > a and r[0] <= b]
+    if b < time.time() - 2 * span:
+        _ranges[key] = rows
+        if len(_ranges) > 2000:
+            _ranges.popitem(last=False)
+    return rows
+
+
 class Rejected(Exception):
     """A report that doesn't match the chart: the reason disqualifies the player"""
 
@@ -83,8 +112,6 @@ def _clean_trade(r):
              'entry_time': _secs(r['entry_time'])}
         if r.get('exit') is not None:
             t['exit'], t['exit_time'] = float(r['exit']), _secs(r['exit_time'])
-        if r.get('how') in ('sl', 'tp', 'manual'):
-            t['how'] = r['how']
         if not t['id'] or t['qty'] <= 0 or t['entry'] <= 0 or ('exit' in t and t['exit'] <= 0):
             raise ValueError
         return t
@@ -108,9 +135,33 @@ def _check_price(game, price, t, last_bar, span):
         raise Rejected('A trade price that wasn\'t on the chart then')
 
 
-def verify(game, member, trades, bar_time):
-    """Checks a report's trades and bar against the chart and the trades accepted before.
-    Returns (ledger, bar) to keep; raises Rejected with the reason when it doesn't match."""
+def _clean_stops(rows):
+    out = []
+    if not isinstance(rows, list) or len(rows) > MAX_STOPS:
+        raise Rejected('Too many stop-loss changes')
+    for r in rows:
+        try:
+            e = {'t': _secs(r['t'])}
+            for k in ('sl', 'tp'):
+                v = r.get(k)
+                e[k] = float(v) if v is not None else None
+                if e[k] is not None and e[k] <= 0:
+                    raise ValueError
+            out.append(e)
+        except (KeyError, TypeError, ValueError):
+            raise Rejected('A stop-loss the game couldn\'t read')
+    return out
+
+
+def _same_stop(a, b):
+    return abs(a['t'] - b['t']) < 1e-6 and all(
+        (a[k] is None and b[k] is None) or (a[k] is not None and b[k] is not None and abs(a[k] - b[k]) < 1e-9) for k in ('sl', 'tp'))
+
+
+def verify(game, member, trades, bar_time, stops=None):
+    """Checks a report's trades, stop-losses / take-profits and bar against the chart and what was
+    accepted before. Returns (ledger, bar, stops) to keep; raises Rejected with the reason when it
+    doesn't match."""
     kind, n = parse_interval(game.interval)
     span = _span(kind, n)
     prev_bar = member.verified_bar or game.start_time
@@ -153,7 +204,8 @@ def verify(game, member, trades, bar_time):
             if 'exit' in old:
                 if 'exit' not in t or abs(old['exit'] - t['exit']) > 1e-9 or abs(old['exit_time'] - t['exit_time']) > 1e-6:
                     raise Rejected('A closed trade was changed')
-                t['how'] = old.get('how', t.get('how'))
+                t['how'] = old.get('how', 'manual')
+                t['stops_ok'] = old.get('stops_ok', False)
                 continue
         elif lot(t) not in had:
             if t['entry_time'] < earliest:
@@ -163,12 +215,118 @@ def verify(game, member, trades, bar_time):
             if t['exit_time'] < t['entry_time'] or t['exit_time'] < earliest:
                 raise Rejected('A trade closed on a bar already passed')
             _check_price(game, t['exit'], t['exit_time'], bar_time, span)
-        if t.get('how') == 'tp' and 'exit' in t and pnl_of(t) < 0:
-            t['how'] = 'manual'   # (a "take-profit" at a loss isn't one)
         if game.max_qty and t['qty'] > game.max_qty + 1e-9:
             raise Rejected(f'Position size {t["qty"]:g} over the game\'s {game.max_qty:g}')
     _check_margin(game, new)
-    return new, bar_time
+    # The stop-loss / take-profit levels: only ever added to, never back-dated
+    new_stops = _clean_stops(stops or [])
+    old_stops = member.stops or []
+    if len(new_stops) < len(old_stops) or not all(_same_stop(a, b) for a, b in zip(old_stops, new_stops)):
+        raise Rejected('A stop-loss was changed after it was set')
+    last_t = old_stops[-1]['t'] if old_stops else None
+    for e in new_stops[len(old_stops):]:
+        if e['t'] < earliest or e['t'] >= bar_time + span + 1 or (last_t is not None and e['t'] < last_t):
+            raise Rejected('A stop-loss set on a bar already passed')
+        last_t = e['t']
+    for t in new:
+        if not t.get('stops_ok'):
+            _check_stops(game, t, new_stops, bar_time, span)
+    return new, bar_time, new_stops
+
+
+def _levels_before(stops, t):
+    """The stop-loss / take-profit in force at a bar starting at `t` (set before it)"""
+    cur = {'sl': None, 'tp': None}
+    for e in stops:
+        if e['t'] < t:
+            cur = e
+        else:
+            break
+    return cur
+
+
+def _crossed(side, level, bar, kind):
+    """Did the bar touch the level (clearly: by more than the spread's allowance)?"""
+    if level is None:
+        return False
+    tol = level * PRICE_TOLERANCE
+    long_ = side == 'buy'
+    if kind == 'sl':
+        return bar[3] < level - tol if long_ else bar[2] > level + tol
+    return bar[2] > level + tol if long_ else bar[3] < level - tol
+
+
+def _filled_at(level, price, bar, side, kind):
+    """An exit at the level, or at the bar's open when the price jumped past it"""
+    if level is None:
+        return False
+    tol = level * PRICE_TOLERANCE
+    if abs(price - level) <= tol:
+        return True
+    o = bar[1]
+    beyond = (o < level if side == 'buy' else o > level) if kind == 'sl' else (o > level if side == 'buy' else o < level)
+    return beyond and abs(price - o) <= max(o, 1e-9) * PRICE_TOLERANCE
+
+
+def _check_stops(game, t, stops, bar_time, span):
+    """Goes through the trade's bars: a touched stop-loss / take-profit must have closed it there.
+    Sets how it closed (sl / tp / manual), and checks that every position has a stop-loss (when required)"""
+    closed = 'exit' in t
+    end = t['exit_time'] if closed else bar_time
+    bars = bars_between(game.symbol, game.interval, t['entry_time'], end)
+    exit_bar = None
+    if closed:
+        hold = [b for b in bars if b[0] <= t['exit_time'] < b[0] + span]
+        exit_bar = hold[0] if hold else None
+    for b in bars:
+        if b[0] <= t['entry_time']:
+            continue     # (the bar it opened on: the order of prices inside it isn't known)
+        if not closed and b[0] + span > bar_time:
+            continue     # (the bar on screen now: its prices are still being played)
+        lv = _levels_before(stops, b[0])
+        if exit_bar is not None and b[0] == exit_bar[0]:
+            break
+        for kind, name in (('sl', 'stop-loss'), ('tp', 'take-profit')):
+            if _crossed(t['side'], lv[kind], b, kind):
+                raise Rejected(f'A {name} was hit but the trade stayed open')
+    if closed:
+        how = 'manual'
+        if exit_bar is not None:
+            before = _levels_before(stops, exit_bar[0])
+            inside = [e for e in stops if exit_bar[0] <= e['t'] < exit_bar[0] + span]
+            for kind in ('sl', 'tp'):
+                levels = [before[kind]] + [e[kind] for e in inside]
+                if any(_filled_at(lv, t['exit'], exit_bar, t['side'], kind) for lv in levels):
+                    how = kind
+                    break
+            if how == 'manual':
+                for kind, name in (('sl', 'stop-loss'), ('tp', 'take-profit')):
+                    if exit_bar[0] > t['entry_time'] and _crossed(t['side'], before[kind], exit_bar, kind):
+                        raise Rejected(f'Closed by hand after its {name} was hit')
+        t['how'] = how
+    if game.require_sl:
+        _check_has_sl(t, stops, end, span)
+    if closed:
+        t['stops_ok'] = True
+
+
+def _check_has_sl(t, stops, end, span):
+    """No stretch of NO_SL_BARS bars without a stop-loss while the trade was open"""
+    lv = _levels_before(stops, t['entry_time'] + 1e-6)
+    gap_from = None if lv['sl'] is not None else t['entry_time']
+    for e in stops:
+        if e['t'] <= t['entry_time']:
+            continue
+        if e['t'] > end:
+            break
+        if e['sl'] is None and gap_from is None:
+            gap_from = e['t']
+        elif e['sl'] is not None and gap_from is not None:
+            if e['t'] - gap_from >= NO_SL_BARS * span:
+                raise Rejected('A position without a stop-loss')
+            gap_from = None
+    if gap_from is not None and end - gap_from >= NO_SL_BARS * span:
+        raise Rejected('A position without a stop-loss')
 
 
 def _check_margin(game, trades):

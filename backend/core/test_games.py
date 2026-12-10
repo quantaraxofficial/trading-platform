@@ -21,7 +21,10 @@ class GameTests(TestCase):
             UserSession.objects.create(user=p, session_key=f"sk-{u}")
         # The chart's bars: every 15 minutes, 1990-2010, closing at 2005
         def bars(sym, kind, n, end, start, limit):
-            return [[end - end % 900, 2000.0, 2010.0, 1990.0, 2005.0, 1]]
+            first = (start if start is not None else end) - (start if start is not None else end) % 900
+            if start is not None and start % 900:
+                first += 900
+            return [[k, 2000.0, 2010.0, 1990.0, 2005.0, 1] for k in range(first, end - end % 900 + 1, 900)][-limit:]
         bars_patch = mock.patch("core.game_verify.query_bars", side_effect=bars)
         bars_patch.start()
         self.addCleanup(bars_patch.stop)
@@ -57,7 +60,12 @@ class GameTests(TestCase):
 
     def report(self, uid, tok, **kw):
         rows = self.ledger(**kw)
-        return self.api(uid, f"{tok}/play/", "post", {"ledger": rows, "bar_time": START + 900 * max(len(rows), 1)})
+        # a stop-loss at the exit price for the trades closed by one, set as each opens
+        stops = []
+        for r in rows:
+            if r["how"] == "sl":
+                stops += [{"t": r["entry_time"], "sl": r["exit"], "tp": None}, {"t": r["exit_time"], "sl": None, "tp": None}]
+        return self.api(uid, f"{tok}/play/", "post", {"ledger": rows, "stops": stops, "bar_time": START + 900 * max(len(rows), 1)})
 
     def test_link_join_start_report_and_rank(self):
         tok = self.make()
@@ -141,7 +149,8 @@ class GameTests(TestCase):
         self.join("ann", tok); self.join("ben", tok)
         self.api("own", f"{tok}/start/", "post")
         self.api("ann", f"{tok}/play/", "post", {"bar_time": START + 900,
-            "ledger": [{"id": "a", "side": "sell", "qty": 1, "entry": 2005, "entry_time": START * 1000, "exit": 2000, "exit_time": (START + 300) * 1000, "how": "tp"}],
+            "ledger": [{"id": "a", "side": "sell", "qty": 1, "entry": 2005, "entry_time": START * 1000, "exit": 2000, "exit_time": (START + 300) * 1000, "how": "manual"}],
+            "stops": [{"t": START * 1000, "sl": None, "tp": 2000}],
             "positions": [{"symbol": "XAU/USD", "side": "buy", "qty": 1, "entry": 2000, "sl": 1990, "evil": "x"}]})
         own = {r["uid"]: r for r in self.api("own", f"{tok}/").json()["leaderboard"]}
         self.assertEqual(own["ann"]["live"]["positions"], [{"symbol": "XAU/USD", "side": "buy", "qty": 1.0, "entry": 2000.0, "sl": 1990.0}])
@@ -225,3 +234,31 @@ class GameTests(TestCase):
         # Making the rest bigger isn't a split
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{**lot, "qty": 5}, {**lot, "id": "b", "qty": 1, "exit": 2010, "exit_time": T(3)}], "bar_time": START + 900 * 3}).json()
         self.assertEqual(g["me"]["disqualified"], "A trade was changed after it was made")
+
+    def test_stop_losses_checked_on_the_chart(self):
+        T = lambda bars: (START + 900 * bars) * 1000
+        tok = self.make(require_sl=True)
+        for u in ("ann", "ben", "cat", "dan"):
+            if u == "dan":
+                p = TraderProfile.objects.create(uid="dan", name="Dan", email="dan@example.com")
+                UserSession.objects.create(user=p, session_key="sk-dan")
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        buy = {"id": "b", "side": "buy", "qty": 1, "entry": 2000, "entry_time": T(0)}
+        # ann: stop-loss 1995 set with the trade; the next bar's low (1990) touches it: closed there = an SL hit
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{**buy, "exit": 1995, "exit_time": T(1), "how": "manual"}],
+            "stops": [{"t": T(0), "sl": 1995, "tp": None}], "bar_time": START + 900 * 2}).json()
+        self.assertEqual((g["me"]["disqualified"], g["me"]["stats"]["sl_hits"]), ("", 1))
+        # ben: same stop, but says he held on and closed later at a profit
+        self.api("ben", f"{tok}/play/", "post", {"ledger": [{**buy, "exit": 2008, "exit_time": T(3)}],
+            "stops": [{"t": T(0), "sl": 1995, "tp": None}], "bar_time": START + 900 * 4})
+        # cat: no stop-loss for 3 bars
+        self.api("cat", f"{tok}/play/", "post", {"ledger": [buy], "stops": [], "bar_time": START + 900 * 4})
+        # dan: tries to move his stop-loss back to before it was hit
+        self.api("dan", f"{tok}/play/", "post", {"ledger": [buy], "stops": [{"t": T(0), "sl": 1980, "tp": None}], "bar_time": START + 900 * 2})
+        self.api("dan", f"{tok}/play/", "post", {"ledger": [buy], "stops": [{"t": T(0), "sl": 1970, "tp": None}], "bar_time": START + 900 * 2})
+        why = {r["uid"]: r["reason"] for r in self.api("own", f"{tok}/").json()["leaderboard"]}
+        self.assertEqual(why["ann"], "")
+        self.assertEqual(why["ben"], "A stop-loss was hit but the trade stayed open")
+        self.assertEqual(why["cat"], "A position without a stop-loss")
+        self.assertEqual(why["dan"], "A stop-loss was changed after it was set")

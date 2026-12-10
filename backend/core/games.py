@@ -639,8 +639,8 @@ def game_play(request, uid, token):
     # browser says about its profit isn't used (core/game_verify.py)
     if not mine.disqualified:
         try:
-            ledger, bar = game_verify.verify(game, mine, request.data.get('ledger') or [], request.data.get('bar_time'))
-            mine.ledger, mine.verified_bar = ledger, bar
+            ledger, bar, stops = game_verify.verify(game, mine, request.data.get('ledger') or [], request.data.get('bar_time'), request.data.get('stops'))
+            mine.ledger, mine.verified_bar, mine.stops = ledger, bar, stops
             mine.stats = game_verify.stats_from(game, ledger, bar)
         except game_verify.Rejected as e:
             mine.disqualified = str(e)[:200]
@@ -658,10 +658,6 @@ def game_play(request, uid, token):
         mine.started_at = now
     if game.max_trades and _num(mine.stats.get('trades')) > game.max_trades and not mine.disqualified:
         mine.disqualified = f'More than {game.max_trades} trades'
-    # The rules the browser watches (a stop-loss on every position)
-    v = str(request.data.get('violation') or '').strip()[:200]
-    if v and not mine.disqualified:
-        mine.disqualified = v
     # Past the game's last bar, or they said they're done
     if request.data.get('done') or (game.end_time and (mine.verified_bar or 0) >= game.end_time):
         mine.done = True

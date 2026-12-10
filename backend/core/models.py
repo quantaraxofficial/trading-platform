@@ -1494,6 +1494,7 @@ class GameMember(models.Model):
     # the bar the player had reached at the last accepted report (unix s)
     ledger = models.JSONField(default=list, blank=True)
     verified_bar = models.BigIntegerField(null=True, blank=True)
+    stops = models.JSONField(default=list, blank=True)    # every stop-loss / take-profit level set, with its bar
     started_at = models.DateTimeField(null=True, blank=True)    # when they began playing
     done = models.BooleanField(default=False)                   # finished (or left the replay)
     disqualified = models.CharField(max_length=200, blank=True, default='')

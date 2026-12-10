@@ -36,6 +36,8 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   const violation = useRef<string | null>(null);
   const noSlSince = useRef<Map<string, number>>(new Map());
   const reporting = useRef(false);
+  // Every stop-loss / take-profit level, with the bar it was set on (the server checks them against the chart)
+  const stopsRef = useRef<{ t: number; sl: number | null; tp: number | null }[]>([]);
   const ending = useRef(false);
   const [clockSkew, setClockSkew] = useState(0);   // server time − this computer's
   const [now, setNow] = useState(Date.now());
@@ -54,6 +56,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       if (mode !== "idle") stopReplay();
       violation.current = null;
       noSlSince.current = new Map();
+      stopsRef.current = [];
       ending.current = false;
       gamePlay.set({ game: g, phase: "waiting" });
       if (live.current.symbol !== g.symbol) onSymbol(g.symbol);
@@ -93,6 +96,24 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     return () => clearTimeout(t);
   }, [phase, mode]);
 
+  // The levels as they change (on the bar they're set on)
+  useEffect(() => {
+    if (phase !== "playing" && phase !== "starting") return;
+    const note = () => {
+      const g = gamePlay.get().game;
+      const bar = getReplayTime();
+      if (!g || !engine.inReplay() || bar === null) return;
+      const p = positionViews(engine.getState()).find(v => v.symbol === g.symbol) || null;
+      const sl = p?.slOrders[0] ? (p.slOrders[0].stopPrice ?? p.slOrders[0].limitPrice ?? null) : null;
+      const tp = p?.tpOrders[0] ? (p.tpOrders[0].limitPrice ?? p.tpOrders[0].stopPrice ?? null) : null;
+      const list = stopsRef.current, last = list[list.length - 1];
+      if (last ? last.sl === sl && last.tp === tp : sl === null && tp === null) return;
+      list.push({ t: Math.max(bar * 1000, last?.t ?? 0), sl, tp });
+    };
+    note();
+    return engine.subscribe(note);
+  }, [phase, getReplayTime]);
+
   // ---- reporting
   const report = useCallback(async (done = false) => {
     const p = gamePlay.get();
@@ -102,7 +123,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       // (the trades; the server checks them against the chart and works the results out itself)
       const st = engine.getState();
       const g = await gamesApi<Game>(uid, `${encodeURIComponent(p.game.token)}/play/`, {
-        method: "POST", body: { ledger: gameLedger(st), bar_time: getReplayTime(), positions: gameLive(st).positions, done, ...(violation.current ? { violation: violation.current } : {}) },
+        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: getReplayTime(), positions: gameLive(st).positions, done },
       });
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
       if (g.me?.done && gamePlay.get().phase === "playing") finish(g.status === "finished" ? "The game has ended" : "Your game is over");

@@ -1199,3 +1199,8 @@ Posting signals out
     the bar reached only moves forward. A report that doesn't match disqualifies the player with the reason.
     Games are therefore played on the charts whose prices the site keeps: gold, silver, EUR/USD, GBP/USD,
     USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50, BANK NIFTY.
+    Stop-losses and take-profits are checked too: the browser sends each level with the bar it was set on (only
+    ever added to); bar by bar on the chart, a touched stop-loss or take-profit must have closed the trade there,
+    at that price (or the bar's open after a jump). Whether a trade closed by its stop-loss, take-profit or by
+    hand is worked out by the server, and "a stop-loss on every position" (no 3 bars without one) is checked from
+    the levels, so stop-loss counts and that rule can't be faked either.
