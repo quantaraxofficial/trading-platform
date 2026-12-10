@@ -29,6 +29,10 @@ def market_open(symbol: str, now: datetime) -> bool:
     wd, minutes = now.weekday(), now.hour * 60 + now.minute
     if "NIFTY" in s or s.startswith(("SENSEX", "BANKEX")) or s.endswith((".NS", ".BO", "-EQ")):
         return wd < 5 and 3 * 60 + 45 <= minutes < 10 * 60
+    # rupee pairs trade shorter hours at the broker: about 02:00-21:00 UTC in winter, 01:00-20:00 in
+    # summer; closed 19:55-02:10 UTC covers both
+    if "INR" in s and (minutes >= 19 * 60 + 55 or minutes < 2 * 60 + 10):
+        return False
     if 20 * 60 + 55 <= minutes < 23 * 60 + 10:
         return False
     if wd == 5:
