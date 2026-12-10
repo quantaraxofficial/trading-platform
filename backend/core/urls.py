@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -117,6 +117,13 @@ urlpatterns = [
     path('github/<str:uid>/branches/', github.github_branches, name='github_branches'),
     path('github/<str:uid>/files/', github.github_files, name='github_files'),
     path('github/<str:uid>/file/', github.github_file, name='github_file'),
+    # Trading games (core/games.py)
+    path('games/<str:uid>/', games.games, name='games'),
+    path('games/<str:uid>/<str:token>/', games.game, name='game'),
+    path('games/<str:uid>/<str:token>/start/', games.game_start, name='game_start'),
+    path('games/<str:uid>/<str:token>/members/', games.game_members, name='game_members'),
+    path('games/<str:uid>/<str:token>/members/<str:member_uid>/', games.game_member, name='game_member'),
+    path('games/<str:uid>/<str:token>/play/', games.game_play, name='game_play'),
     # Collab charts (the live part is the WebSocket in consumers.py)
     # (before the collab/<uid>/… paths: "preview" would be taken for a uid)
     path('collab/preview/<str:token>/', collab.collab_preview, name='collab_preview'),
@@ -161,7 +168,7 @@ urlpatterns = [
 # The merge branch's features: premium accounts with the extras only (core/access.py extras_only)
 def _guard_extras():
     from .access import extras_only
-    modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github, shared_settings}
+    modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github, shared_settings, games}
     names = {m.__name__ for m in modules}
     for p in urlpatterns:
         if getattr(p.callback, "__module__", "") in names and "<str:uid>" in str(p.pattern):

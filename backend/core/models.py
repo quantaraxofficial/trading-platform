@@ -1418,3 +1418,76 @@ class FeedOutage(models.Model):
 
     def __str__(self):
         return f"{self.symbol} stopped {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class TradingGame(models.Model):
+    """A trading game (core/games.py): everyone playing gets the same chart from the same bar in
+    bar replay, with the same starting balance, and is ranked by the game's scoring (net profit,
+    return, win rate, fewest stop-losses hit…). Individual or in teams; opened through its link
+    (`?game=<token>`). Players report their replay account's numbers as they trade."""
+    MODES = [('individual', 'Individual'), ('team', 'Teams')]
+    STATUSES = [('lobby', 'Waiting to start'), ('running', 'Running'), ('finished', 'Finished')]
+    LINK_ACCESS = [('restricted', 'Only people added'), ('join', 'Anyone with the link can join as a player')]
+    token = models.CharField(max_length=32, unique=True)
+    owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='owned_games')
+    name = models.CharField(max_length=120)
+    symbol = models.CharField(max_length=40)
+    interval = models.CharField(max_length=20)
+    interval_label = models.CharField(max_length=20, blank=True, default='')
+    start_time = models.BigIntegerField()                       # the bar everyone starts on (chart time, unix s)
+    end_time = models.BigIntegerField(null=True, blank=True)    # optional: the chart stops here (unix s)
+    duration_minutes = models.PositiveIntegerField(null=True, blank=True)   # optional: real time to play
+    starting_balance = models.FloatField(default=10000)
+    mode = models.CharField(max_length=12, choices=MODES, default='individual')
+    team_scoring = models.CharField(max_length=10, default='average')   # average | sum | best
+    scoring = models.CharField(max_length=20, default='net_pnl')
+    tiebreak = models.CharField(max_length=20, default='max_drawdown')
+    min_trades = models.PositiveIntegerField(default=0)        # fewer: not ranked
+    max_trades = models.PositiveIntegerField(null=True, blank=True)
+    max_qty = models.FloatField(null=True, blank=True)          # biggest order size allowed
+    require_sl = models.BooleanField(default=False)             # every position needs a stop-loss
+    hide_ranks = models.BooleanField(default=False)             # leaderboard hidden until the end
+    late_join = models.BooleanField(default=True)               # players may start after it began
+    link_access = models.CharField(max_length=12, choices=LINK_ACCESS, default='join')
+    status = models.CharField(max_length=10, choices=STATUSES, default='lobby')
+    started_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.status})"
+
+
+class GameMember(models.Model):
+    """Someone in a trading game: its owner, a controller (helps run it, doesn't play; what each
+    controller may do is set one by one), a player, or a spectator. `stats` are the player's replay
+    account's numbers, as last reported."""
+    ROLES = [('owner', 'Owner'), ('controller', 'Controller'), ('player', 'Player'), ('spectator', 'Spectator')]
+    game = models.ForeignKey(TradingGame, on_delete=models.CASCADE, related_name='members')
+    profile = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='games')
+    role = models.CharField(max_length=12, choices=ROLES, default='player')
+    plays = models.BooleanField(default=False)    # the owner may play in their own game
+    team = models.CharField(max_length=40, blank=True, default='')
+    # A controller's permissions
+    can_start = models.BooleanField(default=False)     # start and end the game
+    can_invite = models.BooleanField(default=False)    # add people
+    can_remove = models.BooleanField(default=False)    # remove people
+    can_settings = models.BooleanField(default=False)  # change the rules before it starts
+    can_teams = models.BooleanField(default=False)     # put players into teams
+    stats = models.JSONField(default=dict, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)    # when they began playing
+    done = models.BooleanField(default=False)                   # finished (or left the replay)
+    disqualified = models.CharField(max_length=200, blank=True, default='')
+    joined_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ('game', 'profile')
+
+    def __str__(self):
+        return f"{self.profile.name} in {self.game.name} ({self.role})"

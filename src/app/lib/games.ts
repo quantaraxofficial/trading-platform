@@ -1,0 +1,116 @@
+// Trading games (backend core/games.py): the API, the game's shape, the player's numbers from the
+// replay account, and which game this tab is playing (components/games/GamePlayer plays it,
+// components/games/GamesPanel shows it). Premium with the extras.
+
+import { useSyncExternalStore } from "react";
+import { BACKEND_URL, sessionKey } from "@/lib/backend";
+import { positionViews, type EngineState } from "@/app/trading/engine";
+
+export type GameStatus = "lobby" | "running" | "finished";
+export type GameRole = "owner" | "controller" | "player" | "spectator";
+export type ControllerPerms = { can_start: boolean; can_invite: boolean; can_remove: boolean; can_settings: boolean; can_teams: boolean };
+export type GameStats = {
+  net?: number; equity?: number; trades?: number; wins?: number; losses?: number; gross_win?: number; gross_loss?: number;
+  max_dd?: number; best?: number; worst?: number; sl_hits?: number; tp_hits?: number; bar_time?: number; open_pnl?: number;
+};
+export type GameMember = { uid: string; name: string; email: string; role: GameRole; plays: boolean; team: string; perms: ControllerPerms; started: boolean; done: boolean; disqualified: string };
+export type GameRow = { uid: string; name: string; team: string; stats: GameStats; score: number; tie: number; ranked: boolean; reason: string; done: boolean; playing: boolean; rank?: number };
+export type TeamRow = { team: string; score: number | null; players: number; counted: number; net: number; rank?: number };
+export type Game = {
+  token: string; name: string; symbol: string; interval: string; interval_label: string;
+  start_time: number; end_time: number | null; duration_minutes: number | null; starting_balance: number;
+  mode: "individual" | "team"; team_scoring: "average" | "sum" | "best"; scoring: string; scoring_label: string; tiebreak: string;
+  min_trades: number; max_trades: number | null; max_qty: number | null; require_sl: boolean; hide_ranks: boolean; ranks_hidden: boolean;
+  late_join: boolean; link_access: "restricted" | "join"; status: GameStatus; owner_name: string; owner_uid: string;
+  started_at: string | null; ends_at: string | null; server_now: string;
+  members: GameMember[]; member_count: number;
+  me: null | { role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
+    perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
+  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[];
+};
+export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
+
+// How winners are decided (the same list as the backend's SCORINGS; true: higher wins)
+export const SCORINGS: { id: string; label: string; higher: boolean }[] = [
+  { id: "net_pnl", label: "Most money made", higher: true },
+  { id: "return_pct", label: "Highest return %", higher: true },
+  { id: "win_rate", label: "Highest win rate", higher: true },
+  { id: "profit_factor", label: "Best profit factor", higher: true },
+  { id: "risk_adjusted", label: "Best profit per drawdown", higher: true },
+  { id: "fewest_sl", label: "Fewest stop-losses hit", higher: false },
+  { id: "most_tp", label: "Most take-profits hit", higher: true },
+  { id: "fewest_losses", label: "Fewest losing trades", higher: false },
+  { id: "max_drawdown", label: "Smallest drawdown", higher: false },
+  { id: "best_trade", label: "Biggest single win", higher: true },
+  { id: "most_trades", label: "Most trades", higher: true },
+];
+export const scoringLabel = (id: string) => SCORINGS.find(s => s.id === id)?.label ?? id;
+
+export async function gamesApi<T = any>(uid: string, path: string, init?: { method?: string; body?: any }): Promise<T> {
+  const url = `${BACKEND_URL}/api/users/games/${encodeURIComponent(uid)}/${path}${path.includes("?") ? "&" : "?"}session_key=${encodeURIComponent(sessionKey())}`;
+  const res = await fetch(url, {
+    method: init?.method || "GET",
+    headers: init?.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+  });
+  if (res.status === 204) return undefined as T;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data?.message || data?.error || `Request failed (${res.status})`), { status: res.status, data });
+  return data as T;
+}
+
+export function gameLink(token: string): string {
+  if (typeof window === "undefined") return "";
+  const u = new URL("/chart", window.location.origin);
+  u.searchParams.set("game", token);
+  return u.toString();
+}
+
+// How a score reads (money, %, count…)
+export function formatScore(scoring: string, v: number | null | undefined): string {
+  if (v == null || !isFinite(v)) return "–";
+  const money = (x: number) => `${x < 0 ? "−" : ""}$${Math.abs(x).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  switch (scoring) {
+    case "net_pnl": case "best_trade": case "max_drawdown": return money(v);
+    case "return_pct": case "win_rate": return `${v.toFixed(2)}%`;
+    case "profit_factor": case "risk_adjusted": return v.toFixed(2);
+    default: return String(Math.round(v));
+  }
+}
+
+// The player's numbers from the replay account: closed trades since the game began (net, wins,
+// losses, drawdown on closed-trade equity, stop-losses and take-profits hit), plus open P&L
+export function gameStats(s: EngineState, startBalance: number, barTime: number | null): GameStats {
+  const acc = s.accounts.find(a => a.id === s.activeAccountId);
+  const book = acc ? s.books[acc.id] : null;
+  if (!acc || !book) return { net: 0, equity: startBalance, trades: 0 };
+  const closed = book.trades.filter(t => t.exitTime !== undefined).sort((a, b) => (a.exitTime ?? 0) - (b.exitTime ?? 0));
+  const roleOf = new Map(book.orders.map(o => [o.id, o.role]));
+  const pnls = closed.map(t => t.pnl ?? 0);
+  let eq = startBalance, peak = eq, maxDD = 0;
+  for (const p of pnls) { eq += p; peak = Math.max(peak, eq); maxDD = Math.max(maxDD, peak - eq); }
+  const wins = pnls.filter(p => p > 0), losses = pnls.filter(p => p < 0);
+  const openPnl = positionViews(s, acc.id).reduce((a, p) => a + (p.pnl || 0), 0);
+  return {
+    net: acc.balance - startBalance, equity: acc.balance + openPnl, trades: closed.length, wins: wins.length, losses: losses.length,
+    gross_win: wins.reduce((a, b) => a + b, 0), gross_loss: -losses.reduce((a, b) => a + b, 0), max_dd: maxDD,
+    best: pnls.length ? Math.max(...pnls) : 0, worst: pnls.length ? Math.min(...pnls) : 0,
+    sl_hits: closed.filter(t => t.exitOrderId && roleOf.get(t.exitOrderId) === "sl").length,
+    tp_hits: closed.filter(t => t.exitOrderId && roleOf.get(t.exitOrderId) === "tp").length,
+    open_pnl: openPnl, ...(barTime ? { bar_time: barTime } : {}),
+  };
+}
+
+// The game this tab plays (GamePlayer takes it from here; GamesPanel's Play button sets it)
+type PlayState = { token: string | null; game: Game | null; phase: "idle" | "loading" | "waiting" | "starting" | "playing" | "over"; error: string | null };
+let play: PlayState = { token: null, game: null, phase: "idle", error: null };
+const subs = new Set<() => void>();
+export const gamePlay = {
+  get: () => play,
+  set(p: Partial<PlayState>) { play = { ...play, ...p }; subs.forEach(f => f()); },
+  subscribe(f: () => void) { subs.add(f); return () => { subs.delete(f); }; },
+};
+export function useGamePlay(): PlayState {
+  return useSyncExternalStore(gamePlay.subscribe, gamePlay.get, () => play);
+}
+export const PLAY_GAME_EVENT = "tv:game-play";

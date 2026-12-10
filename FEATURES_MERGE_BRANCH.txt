@@ -1171,3 +1171,16 @@ Posting signals out
     right toolbars, the top bar and the bottom bar's ranges get a dashed outline and can be dragged along their
     bar; Done keeps the order (remembered on this browser), Cancel puts it back, Reset restores every bar.
     Voice: "move the toolbar buttons", "reset the toolbar buttons".
+  - Trading games (premium with live replay): a flag button in the right toolbar opens Trading games. New game
+    takes the chart open now and sets the bar everyone starts on (or a random one), an optional last bar, an
+    optional time limit, the starting balance, individual or team play (a team scores by its players' average,
+    total or best), the winner (most money, highest return %, win rate, profit factor, profit per drawdown,
+    fewest stop-losses hit, most take-profits, fewest losing trades, smallest drawdown, biggest win, most trades),
+    a tie-breaker, min / max trades, a biggest order size, a stop-loss on every position, a hidden leaderboard
+    until the end, late joining, and whether the link lets anyone join. People join through the link or are
+    added by email as players, spectators or controllers (who don't play; the organiser ticks what each
+    controller may do: start / end, add people, remove / disqualify, change rules, teams). Start the game and
+    each player's Play opens the same chart at the same bar in bar replay with a fresh account; the numbers go
+    to the leaderboard every few seconds; a bar at the top shows P&L, rank and time left. Picking another bar or
+    leaving the replay ends a player's game; breaking a rule disqualifies. In Django Admin: Trading games.
+    Voice: "open trading games", "make a new trading game", "finish my game".

@@ -102,6 +102,8 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
     ...(extras ? [{ id: "prop_guard", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M14 5.5 7.5 8v5.5c0 4 2.8 7.4 6.5 8.5 3.7-1.1 6.5-4.5 6.5-8.5V8L14 5.5Z" /><path d="m11 14 2.2 2.2L17.5 12" /></svg>, tooltip: "Prop firm rule guard" }] : []),
     // Prop challenge simulator: a firm-style challenge on a demo account, phase by phase (premium)
     ...(extras ? [{ id: "prop_challenge", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M9 6.5h10v4a5 5 0 0 1-10 0v-4Z" /><path d="M9 8H6.5a2.5 2.5 0 0 0 2.6 3.5M19 8h2.5a2.5 2.5 0 0 1-2.6 3.5M14 15.5V19M10.5 21.5h7M11.5 19h5" /></svg>, tooltip: "Prop challenge simulator" }] : []),
+    // Trading games: everyone trades the same chart from the same bar; ranked (components/games, premium)
+    ...(extras ? [{ id: "games", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M8.5 6.5v15" /><path d="M8.5 7h11l-2.2 3.2 2.2 3.3h-11" /><path d="M6.5 21.5h4" /></svg>, tooltip: "Trading games" }] : []),
     // Your backtest sessions: one clicked opens in a new tab, carrying on where it was left
     { id: "backtest_sessions", icon: <BacktestSessionsIcon size={28} />, tooltip: "Backtest sessions" },
     // Talk to the site (premium accounts): spoken commands, answered aloud with subtitles (lib/voice/assistant)

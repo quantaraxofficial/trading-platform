@@ -1125,3 +1125,23 @@ class FeedOutageAdmin(admin.ModelAdmin):
     list_filter = ("symbol", ("resumed_at", admin.EmptyFieldListFilter))
     date_hierarchy = "created_at"
     readonly_fields = ("symbol", "last_bar_at", "created_at", "resumed_at")
+
+
+from .models import GameMember, TradingGame
+
+
+class GameMemberInline(admin.TabularInline):
+    model = GameMember
+    extra = 0
+    fields = ("profile", "role", "plays", "team", "can_start", "can_invite", "can_remove", "can_settings", "can_teams", "done", "disqualified", "stats")
+    raw_id_fields = ("profile",)
+
+
+@admin.register(TradingGame)
+class TradingGameAdmin(admin.ModelAdmin):
+    """Trading games (core/games.py)"""
+    list_display = ("name", "owner", "symbol", "interval", "mode", "scoring", "status", "created_at")
+    list_filter = ("status", "mode", "scoring")
+    search_fields = ("name", "token", "owner__email", "owner__name")
+    raw_id_fields = ("owner",)
+    inlines = [GameMemberInline]

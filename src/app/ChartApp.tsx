@@ -53,6 +53,8 @@ import FlowRadar from "./components/FlowRadar";
 import ReplayLeaveDialog from "./components/ReplayLeaveDialog";
 import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
+import GamesPanel from "./components/games/GamesPanel";
+import GamePlayer from "./components/games/GamePlayer";
 import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
 import { chartSettings } from "./lib/chartSettings";
 import { usePremiumExtras, hasExtras } from "@/lib/access";
@@ -245,6 +247,8 @@ function AppLayout() {
     window.addEventListener("tv:open-sidebar-panel", open);
     // (/chart?chats=1: the unread-messages toast from another page opens the Chats panel)
     if (new URLSearchParams(window.location.search).get("chats") === "1") setTimeout(() => open(new CustomEvent("x", { detail: "chats" })), 0);
+    // (/chart?game=<token>: a trading game's link opens the Games panel on it)
+    if (new URLSearchParams(window.location.search).get("game")) setTimeout(() => open(new CustomEvent("x", { detail: "games" })), 0);
     return () => window.removeEventListener("tv:open-sidebar-panel", open);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1250,6 +1254,8 @@ function AppLayout() {
       ...(extras ? [{ id: "layout-redesign", run: ev("tv:redesign") }] : []),
       // the bars' buttons: moved in Redesign mode (lib/barReorder)
       ...(extras ? [{ id: "toolbar-buttons-move", run: ev("tv:redesign") }, { id: "toolbar-buttons-reset", run: resetBarOrders }] : []),
+      // trading games (components/games): the panel, and a new game's form
+      ...(extras ? [{ id: "games-panel", run: ev("tv:open-sidebar-panel", "games") }, { id: "game-new", run: () => { window.dispatchEvent(new CustomEvent("tv:open-sidebar-panel", { detail: "games" })); setTimeout(() => window.dispatchEvent(new CustomEvent("tv:game-new")), 50); } }] : []),
       // settings
       ...["symbol", "legend", "scales", "canvas", "layout", "trading", "alerts", "events"].map(t => ({ id: `settings-${t}`, run: ev("tv:open-chart-settings", { tab: t }) })),
       // trading, data, collabs
@@ -1459,6 +1465,7 @@ function AppLayout() {
       : id === "prop_guard" ? (extras ? <PropGuardPanel /> : null)
       : id === "prop_challenge" ? (extras ? <PropChallengePanel /> : null)
       : id === "backtest_sessions" ? <BacktestSessionsPanel />
+      : id === "games" ? (extras ? <GamesPanel symbol={symbol} interval={selectedInterval} intervalLabel={intervalLabel} /> : null)
       : id === "voice" ? (voiceAllowed ? <VoicePanel /> : null)
       : <RightToolbar symbol={symbol} onSymbolChange={setSymbol} />;
 
@@ -1768,6 +1775,8 @@ function AppLayout() {
       {leaveReplayOpen && <ReplayLeaveDialog onStay={() => setLeaveReplayOpen(false)} onLeave={leaveReplay} />}
       <BacktestSessionBar symbol={symbol} interval={selectedInterval} intervalLabel={intervalLabel}
         onSymbol={setSymbol} onInterval={(iv, label) => handleIntervalChange(iv, label)} />
+      {extras && <GamePlayer symbol={symbol} interval={selectedInterval}
+        onSymbol={setSymbol} onInterval={(iv, label) => handleIntervalChange(iv, label)} />}
       {showShortcuts && <KeyboardShortcutsDialog onClose={() => setShowShortcuts(false)} />}
 
       {showFeedback && (

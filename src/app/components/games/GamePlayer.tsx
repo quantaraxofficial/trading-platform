@@ -1,0 +1,211 @@
+"use client";
+
+// Playing a trading game (lib/games.ts, backend core/games.py). "Play" in the Games panel switches
+// the chart to the game's symbol and timeframe, then starts bar replay on the game's first bar in a
+// fresh account with the game's starting balance — the same for every player. While it runs, the
+// account's numbers go to the game every few seconds (and the leaderboard ranks them), a bar at
+// the top shows the time left, the P&L and the rank, and the game's rules are watched: the biggest
+// order size, a stop-loss on every position, the last bar and the time limit. Leaving the replay,
+// or picking another bar, ends the player's game (going back to look at the future isn't allowed).
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "@/context/AuthContext";
+import { useReplay } from "../ReplayContext";
+import { engine, useEngineState } from "@/app/trading/store";
+import { positionViews } from "@/app/trading/engine";
+import { freshAccount } from "@/app/analytics/sessions";
+import { formatScore, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
+import { registerVoiceCommands } from "@/app/lib/voice/registry";
+
+const REPORT_MS = 5000;
+const NO_SL_BARS = 3;   // a position may go this many bars without a stop-loss
+
+const toast = (text: string) => window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text } }));
+
+export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
+  symbol: string; interval: string; onSymbol: (s: string) => void; onInterval: (interval: string, label: string) => void;
+}) {
+  const { user } = useAuth();
+  const uid = user?.uid || null;
+  const { mode, replayIndex, getReplayTime, stopReplay } = useReplay();
+  const es = useEngineState();
+  const play = useGamePlay();
+  const { game, phase } = play;
+  const live = useRef({ symbol, interval });
+  live.current = { symbol, interval };
+  const violation = useRef<string | null>(null);
+  const noSlSince = useRef<Map<string, number>>(new Map());
+  const reporting = useRef(false);
+  const ending = useRef(false);
+  const [clockSkew, setClockSkew] = useState(0);   // server time − this computer's
+  const [now, setNow] = useState(Date.now());
+
+  // ---- Play: open the game's chart
+  const start = useCallback(async (token: string) => {
+    if (!uid) return;
+    if (gamePlay.get().phase === "playing") { toast("You're already playing a game"); return; }
+    gamePlay.set({ token, phase: "loading", error: null });
+    try {
+      const g = await gamesApi<Game>(uid, `${encodeURIComponent(token)}/`);
+      if (g.status !== "running") throw new Error(g.status === "lobby" ? "The game hasn't started yet" : "This game has finished");
+      if (!g.me?.plays) throw new Error("You're not a player in this game");
+      if (g.me.done) throw new Error("You've already played this game");
+      setClockSkew(new Date(g.server_now).getTime() - Date.now());
+      if (mode !== "idle") stopReplay();
+      violation.current = null;
+      noSlSince.current = new Map();
+      ending.current = false;
+      gamePlay.set({ game: g, phase: "waiting" });
+      if (live.current.symbol !== g.symbol) onSymbol(g.symbol);
+      if (live.current.interval !== g.interval) onInterval(g.interval, g.interval_label || g.interval);
+    } catch (e: any) {
+      gamePlay.set({ phase: "idle", error: e?.message || "Couldn't start the game" });
+      toast(e?.message || "Couldn't start the game");
+    }
+  }, [uid, mode, stopReplay, onSymbol, onInterval]);
+  useEffect(() => {
+    const on = (e: Event) => { const t = (e as CustomEvent).detail?.token; if (t) start(t); };
+    window.addEventListener(PLAY_GAME_EVENT, on);
+    return () => window.removeEventListener(PLAY_GAME_EVENT, on);
+  }, [start]);
+
+  // Once the chart has the game's bars: replay from its first bar, in a fresh account
+  useEffect(() => {
+    if (phase !== "waiting" || !game) return;
+    const timer = setInterval(() => {
+      const w = window as any;
+      if (mode === "active" || w.__chartDataKey !== `${game.symbol}|${game.interval}` || !(w.__chartFullData?.length > 0)) return;
+      clearInterval(timer);
+      engine.seedReplaySession({ account: freshAccount(`Game · ${game.name}`, game.starting_balance), book: {} as any });
+      gamePlay.set({ phase: "starting" });
+      window.dispatchEvent(new CustomEvent("tv:replay-start", { detail: { kind: "saved", at: game.start_time } }));
+    }, 400);
+    return () => clearInterval(timer);
+  }, [phase, game, mode]);
+  useEffect(() => {
+    if (phase !== "starting") return;
+    if (mode === "active") { gamePlay.set({ phase: "playing" }); return; }
+    const t = setTimeout(() => {
+      engine.seedReplaySession(null);
+      gamePlay.set({ phase: "idle", error: "The replay couldn't start at the game's first bar. Try again in a minute." });
+      toast("The replay couldn't start at the game's first bar. Try again in a minute.");
+    }, 25000);
+    return () => clearTimeout(t);
+  }, [phase, mode]);
+
+  // ---- reporting
+  const report = useCallback(async (done = false) => {
+    const p = gamePlay.get();
+    if (!uid || !p.game || reporting.current && !done) return;
+    reporting.current = true;
+    try {
+      const stats = gameStats(engine.getState(), p.game.starting_balance, getReplayTime());
+      const g = await gamesApi<Game>(uid, `${encodeURIComponent(p.game.token)}/play/`, {
+        method: "POST", body: { stats, done, ...(violation.current ? { violation: violation.current } : {}) },
+      });
+      if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
+      if (g.me?.done && gamePlay.get().phase === "playing") finish(g.status === "finished" ? "The game has ended" : "Your game is over");
+    } catch (e: any) {
+      if (e?.status === 409) { if (e.data?.game) gamePlay.set({ game: e.data.game }); finish("The game has ended"); }
+    } finally { reporting.current = false; }
+  }, [uid, getReplayTime]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The player's game ends: the last numbers go in, the replay closes, and the panel shows the results
+  const finish = useCallback((why: string) => {
+    if (ending.current) return;
+    ending.current = true;
+    const p = gamePlay.get();
+    void report(true).finally(() => {
+      gamePlay.set({ phase: "over" });
+      if (engine.inReplay()) stopReplay();
+      toast(`${why}. Your results are in the Games panel.`);
+      window.dispatchEvent(new CustomEvent("tv:open-sidebar-panel", { detail: "games" }));
+      if (p.token) window.dispatchEvent(new CustomEvent("tv:game-open", { detail: { token: p.token } }));
+    });
+  }, [report, stopReplay]);
+
+  useEffect(() => {
+    if (phase !== "playing") return;
+    void report();
+    const t = setInterval(() => { void report(); }, REPORT_MS);
+    const onHide = () => { if (document.visibilityState === "hidden") void report(); };
+    document.addEventListener("visibilitychange", onHide);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onHide); };
+  }, [phase, report]);
+
+  // Leaving the replay, or picking another bar, ends it
+  useEffect(() => {
+    if (phase !== "playing") return;
+    if (mode === "selecting") finish("You picked another bar, which ends your game");
+    else if (mode === "idle") finish("You left the replay, which ends your game");
+  }, [mode, phase, finish]);
+
+  // The rules: the last bar, order size, stop-losses
+  useEffect(() => {
+    if (phase !== "playing" || !game) return;
+    const t = getReplayTime();
+    if (game.end_time && t !== null && t >= game.end_time) { finish("The chart reached the game's last bar"); return; }
+    if (violation.current || !engine.inReplay()) return;
+    const views = positionViews(es);
+    if (game.max_qty) {
+      const big = views.find(p => Math.abs(p.qty) > game.max_qty! + 1e-9);
+      if (big) { violation.current = `Position size ${Math.abs(big.qty)} over the game's ${game.max_qty}`; toast(`Disqualified: ${violation.current}`); void report(); return; }
+    }
+    if (game.require_sl) {
+      const seen = new Set<string>();
+      for (const p of views) {
+        const key = `${p.symbol}|${p.side}`;
+        seen.add(key);
+        if (p.slOrders.length) { noSlSince.current.delete(key); continue; }
+        if (!noSlSince.current.has(key)) { noSlSince.current.set(key, replayIndex); toast("This game needs a stop-loss on every position: add one"); continue; }
+        if (replayIndex - noSlSince.current.get(key)! >= NO_SL_BARS) {
+          violation.current = "A position without a stop-loss";
+          toast(`Disqualified: ${violation.current}`);
+          void report();
+          return;
+        }
+      }
+      for (const k of Array.from(noSlSince.current.keys())) if (!seen.has(k)) noSlSince.current.delete(k);
+    }
+  }, [phase, game, es, replayIndex, getReplayTime, finish, report]);
+
+  // The time limit (on the server's clock)
+  useEffect(() => {
+    if (phase !== "playing") return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [phase]);
+  const endsAt = game?.ends_at ? new Date(game.ends_at).getTime() : null;
+  const left = endsAt ? endsAt - (now + clockSkew) : null;
+  useEffect(() => { if (phase === "playing" && left !== null && left <= 0) finish("Time's up"); }, [phase, left, finish]);
+
+  // Voice: "finish my game"
+  useEffect(() => {
+    if (phase !== "playing") { registerVoiceCommands("game-play", null); return; }
+    registerVoiceCommands("game-play", [{ id: "game-finish", run: () => finish("You finished your game"), confirm: () => "End your game now? Your results so far will count." }]);
+    return () => registerVoiceCommands("game-play", null);
+  }, [phase, finish]);
+
+  if (phase === "idle" || phase === "over" || !game) return null;
+  const metrics = engine.inReplay() ? gameStats(es, game.starting_balance, null) : null;
+  const pnl = metrics ? (metrics.equity ?? game.starting_balance) - game.starting_balance : 0;
+  const mine = game.leaderboard.find(r => r.uid === uid);
+  const ranked = game.leaderboard.filter(r => r.ranked).length;
+  const fmtLeft = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`; };
+  return (
+    <div data-name="game-hud" role="status"
+      style={{ position: "fixed", top: 46, left: "50%", transform: "translateX(-50%)", zIndex: 2500, display: "flex", alignItems: "center", gap: 14, padding: "6px 12px", borderRadius: 8,
+        background: "var(--tv-color-pane-bg, #1e222d)", color: "var(--tv-color-text, #d1d4dc)", border: "1px solid var(--tv-color-border, #363a45)", boxShadow: "0 4px 18px rgba(0,0,0,.3)", fontSize: 13, whiteSpace: "nowrap" }}>
+      <span style={{ fontSize: 16 }} aria-hidden>🏁</span>
+      <b style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }}>{game.name}</b>
+      {phase !== "playing" ? <span>Opening the game's chart…</span> : <>
+        <span title="Profit / loss, open trades included" style={{ fontWeight: 700, color: pnl >= 0 ? "#089981" : "#F23645", fontVariantNumeric: "tabular-nums" }}>{pnl >= 0 ? "+" : ""}{formatScore("net_pnl", pnl)}</span>
+        <span title={game.scoring_label}>{mine?.rank ? `Rank ${mine.rank} of ${ranked}` : game.ranks_hidden ? "Ranks at the end" : mine?.reason || "Unranked"}</span>
+        {left !== null && <span title="Time left" style={{ fontVariantNumeric: "tabular-nums", color: left < 60000 ? "#F23645" : undefined }}>⏱ {fmtLeft(left)}</span>}
+        {violation.current && <span style={{ color: "#F23645" }}>Disqualified</span>}
+        <button type="button" data-name="game-finish" onClick={() => { if (window.confirm("End your game now? Your results so far will count.")) finish("You finished your game"); }}
+          style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>Finish</button>
+      </>}
+    </div>
+  );
+}

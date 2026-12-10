@@ -1,0 +1,100 @@
+"""Trading games (core/games.py): creating one, joining by link, adding people, controllers'
+permissions, teams, starting, reports, ranking, time limits, premium only"""
+from datetime import timedelta
+from unittest import mock
+
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from .models import GameMember, TraderProfile, TradingGame, UserSession
+
+START = 1_700_000_000
+
+
+class GameTests(TestCase):
+    def setUp(self):
+        self.c = APIClient()
+        for u in ("own", "ann", "ben", "cat", "ctl", "zed"):
+            p = TraderProfile.objects.create(uid=u, name=u.title(), email=f"{u}@example.com")
+            UserSession.objects.create(user=p, session_key=f"sk-{u}")
+        self.extras = mock.patch("core.access.has_extras", return_value=True)
+        self.extras.start()
+        self.addCleanup(self.extras.stop)
+
+    def api(self, uid, rest="", method="get", body=None):
+        return getattr(self.c, method)(f"/api/users/games/{uid}/{rest}?session_key=sk-{uid}", body or {}, format="json")
+
+    def make(self, **kw):
+        body = {"name": "Gold sprint", "symbol": "XAU/USD", "interval": "15min", "interval_label": "15m", "start_time": START,
+                "starting_balance": 10000, "scoring": "net_pnl", **kw}
+        r = self.api("own", method="post", body=body)
+        self.assertEqual(r.status_code, 201, r.content)
+        return r.json()["token"]
+
+    def report(self, uid, tok, **stats):
+        return self.api(uid, f"{tok}/play/", "post", {"stats": {"trades": 1, "wins": 1, **stats}})
+
+    def test_link_join_start_report_and_rank(self):
+        tok = self.make()
+        self.assertEqual(self.api("ann", f"{tok}/").json()["me"]["role"], "player")   # joined through the link
+        self.api("ben", f"{tok}/")
+        # Not started: no reports
+        self.assertEqual(self.report("ann", tok, net=10).status_code, 400)
+        self.assertEqual(self.api("ann", f"{tok}/start/", "post").status_code, 403)
+        self.assertEqual(self.api("own", f"{tok}/start/", "post").json()["status"], "running")
+        self.report("ann", tok, net=250, max_dd=50)
+        g = self.report("ben", tok, net=400, max_dd=300).json()
+        self.assertEqual([(r["uid"], r.get("rank")) for r in g["leaderboard"]], [("ben", 1), ("ann", 2)])
+        # Scored by drawdown instead (lowest wins); rules can't change once running
+        self.assertEqual(self.api("own", f"{tok}/", "patch", {"scoring": "max_drawdown"}).json()["scoring"], "net_pnl")
+        g = self.api("own", f"{tok}/start/", "post", {"action": "end"}).json()
+        self.assertEqual(g["status"], "finished")
+        self.assertEqual(self.report("ann", tok, net=9999).status_code, 409)
+
+    def test_restricted_link_manual_add_and_controller_perms(self):
+        tok = self.make(link_access="restricted")
+        self.assertEqual(self.api("zed", f"{tok}/").status_code, 403)
+        r = self.api("own", f"{tok}/members/", "post", {"people": ["ann@example.com", "nobody@x.com"], "role": "player"}).json()
+        self.assertEqual((r["added"], len(r["errors"])), (["Ann"], 1))
+        self.api("own", f"{tok}/members/", "post", {"people": ["ctl@example.com"], "role": "controller"})
+        # A controller without permissions can't add or start
+        self.assertEqual(self.api("ctl", f"{tok}/members/", "post", {"people": ["ben@example.com"]}).status_code, 403)
+        self.api("own", f"{tok}/members/ctl/", "patch", {"perms": {"can_invite": True, "can_start": True}})
+        self.assertEqual(self.api("ctl", f"{tok}/members/", "post", {"people": ["ben@example.com"]}).json()["added"], ["Ben"])
+        self.assertEqual(self.api("ctl", f"{tok}/members/", "post", {"people": ["cat@example.com"], "role": "controller"}).status_code, 403)
+        self.assertEqual(self.api("ctl", f"{tok}/", "patch", {"min_trades": 3}).status_code, 403)
+        self.assertEqual(self.api("ctl", f"{tok}/start/", "post").json()["status"], "running")
+        # Controllers don't play
+        self.assertEqual(self.report("ctl", tok, net=1).status_code, 403)
+
+    def test_teams_scored_by_average(self):
+        tok = self.make(mode="team", team_scoring="average")
+        for u, team in (("ann", "Bulls"), ("ben", "Bulls"), ("cat", "Bears")):
+            self.api(u, f"{tok}/")
+            self.api("own", f"{tok}/members/{u}/", "patch", {"team": team})
+        self.api("own", f"{tok}/start/", "post")
+        self.report("ann", tok, net=100); self.report("ben", tok, net=300); self.report("cat", tok, net=250)
+        teams = self.api("own", f"{tok}/").json()["teams"]
+        self.assertEqual([(t["team"], t["score"], t["rank"]) for t in teams], [("Bears", 250.0, 1), ("Bulls", 200.0, 2)])
+
+    def test_time_limit_min_trades_hidden_ranks_and_max_trades(self):
+        tok = self.make(duration_minutes=10, min_trades=2, hide_ranks=True, max_trades=5)
+        self.api("ann", f"{tok}/"); self.api("ben", f"{tok}/")
+        self.api("own", f"{tok}/start/", "post")
+        self.report("ann", tok, net=50, trades=1)
+        self.report("ben", tok, net=20, trades=6)
+        ann = self.api("ann", f"{tok}/").json()
+        self.assertEqual([r["uid"] for r in ann["leaderboard"]], ["ann"])   # only yourself while hidden
+        self.assertIn("Needs 2", ann["leaderboard"][0]["reason"])
+        own = self.api("own", f"{tok}/").json()
+        self.assertIn("More than 5", {r["uid"]: r["reason"] for r in own["leaderboard"]}["ben"])
+        TradingGame.objects.filter(token=tok).update(ends_at=timezone.now() - timedelta(seconds=1))
+        g = self.api("ann", f"{tok}/").json()
+        self.assertEqual((g["status"], len(g["leaderboard"])), ("finished", 2))
+
+    def test_premium_only(self):
+        self.extras.stop()
+        with mock.patch("core.access.has_extras", return_value=False):
+            self.assertEqual(self.api("own", method="post", body={"symbol": "X", "interval": "1", "start_time": START}).status_code, 403)
+        self.extras.start()

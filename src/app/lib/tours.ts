@@ -453,6 +453,19 @@ export const TOURS: Tour[] = [
     ],
   },
   {
+    id: "trading-games",
+    title: "Trading games",
+    page: "chart",
+    premium: true,
+    steps: [
+      { target: '[data-name="games-panel"]', title: "Organise a trading game",
+        body: "New game sets the chart (the one open now), the bar everyone starts on, an optional last bar and time limit, the starting balance, and how the winner is decided: money made, return, win rate, fewest stop-losses hit, smallest drawdown and more. Play alone or in teams.",
+        before: () => window.dispatchEvent(new CustomEvent("tv:open-sidebar-panel", { detail: "games" })) },
+      { target: '[data-name="games-panel"]', title: "Invite, start, play",
+        body: "Share the game's link or add people by email, as players, spectators, or controllers who help run it (each with their own permissions). Start the game, and every player's Play opens the same chart at the same bar in bar replay. The leaderboard ranks everyone as they trade. Or say \"open trading games\" / \"make a new trading game\"." },
+    ],
+  },
+  {
     id: "news-countdown-setting",
     title: "The news countdown",
     page: "chart",

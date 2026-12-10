@@ -220,6 +220,8 @@ Knowledge:
   chart", "turn the news countdown off / on" (the timer to the next news on the time scale).
 - Toolbar buttons (premium with live replay): "move the toolbar buttons" (opens Redesign layout, where
   the buttons of the left / right toolbars, top bar and bottom bar can be dragged), "reset the toolbar buttons".
+- Trading games (premium with live replay): "open trading games" (the Games panel), "make a new trading game"
+  (its form, with the chart open now), "finish my game" (while playing; asks first).
 - Pages: "open analytics".
 
 
