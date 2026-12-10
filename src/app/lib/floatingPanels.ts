@@ -68,6 +68,7 @@ export function bringToFront(id: string) {
   save({ ...state, [id]: { ...r, z: topZ() + 1 } });
 }
 
+const NONE: State = {};   // (the server's snapshot: one object, as React wants)
 export function useFloating(): State {
-  return useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => ({}));
+  return useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => NONE);
 }
