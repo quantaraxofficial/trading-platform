@@ -711,7 +711,7 @@ def game_ticks(request, uid, token):
     # (stopped at the player's limit: more once they get there)
     nxt = (upto + 1 if cap is not None and upto < end and later is not None else later)
     return Response({'ticks': rows, 'to': upto, 'next': nxt})
-MAX_CHARTS = 8
+MAX_CHARTS = 200   # (no real limit: a safety bound on one request)
 
 
 def charts_json(game):

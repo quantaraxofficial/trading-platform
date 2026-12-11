@@ -1214,7 +1214,7 @@ function MoreCharts({ extra, setExtra, r, set, live }: { extra: ExtraChart[]; se
         <span style={{ flex: 1 }}>{i + 2}. {c.custom_bars ? `🎨 ${c.name || "Own candles"}` : c.symbol} · {c.interval_label}</span>
         <button type="button" style={{ ...S.btn2, padding: "1px 8px" }} aria-label="Remove the chart" onClick={() => setExtra(l => l.filter((_, j) => j !== i))}>✕</button>
       </div>))}
-    {extra.length < 7 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+    {<div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
       <select style={{ ...S.input, width: 110, margin: 0 }} value={sym} onChange={e => setSym(e.target.value)} aria-label="Market">{GAME_MARKETS.map(m => <option key={m}>{m}</option>)}</select>
       <select style={{ ...S.input, width: 90, margin: 0 }} value={iv} onChange={e => setIv(e.target.value)} aria-label="Timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       <button type="button" style={S.btn2} data-name="game-add-market" onClick={() => setExtra(l => [...l, { symbol: sym, interval: iv, interval_label: label(iv) }])}>＋ Market</button>
