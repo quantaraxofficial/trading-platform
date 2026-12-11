@@ -27,6 +27,14 @@ const intervalSeconds = (iv: string) => { const m = /^(\d+)(min|h|day|week|month
 
 type Bar = { time: number; open: number; high: number; low: number; close: number; volume?: number };
 
+// The last bars fetched per symbol and timeframe (a few), for drawing a pane at once
+const BAR_CACHE = new Map<string, Bar[]>();
+function remember(key: string, bars: Bar[]) {
+  BAR_CACHE.delete(key);
+  BAR_CACHE.set(key, bars);
+  while (BAR_CACHE.size > 12) BAR_CACHE.delete(BAR_CACHE.keys().next().value as string);
+}
+
 export default function SecondaryChart({ index, symbol, intervalLabel, interval, theme, onActivate, showVolume = false, chartType = "candle" }: {
   index: number; symbol: string; interval: string; intervalLabel: string; theme: string; onActivate: (index: number) => void; showVolume?: boolean;
   chartType?: ChartType;   // this chart's own type (each chart of a layout keeps its own, as on TradingView)
@@ -79,9 +87,8 @@ export default function SecondaryChart({ index, symbol, intervalLabel, interval,
     layerRef.current = layer;
     overlayRef.current = null;
     let alive = true;
-    setStatus("loading");
-    fetchStockData(symbol, interval).then((data: Bar[]) => {
-      if (!alive) return;
+    const key = `${symbol}|${interval}`;
+    const show = (data: Bar[]) => {
       const bars = [...data].sort((a, b) => a.time - b.time).filter((b, i, a) => i === 0 || b.time !== a[i - 1].time);
       rawRef.current = bars;
       barsRef.current = bars;
@@ -91,7 +98,18 @@ export default function SecondaryChart({ index, symbol, intervalLabel, interval,
       series.applyOptions({ priceFormat: { type: "price", precision: p, minMove: Math.pow(10, -p) } });
       setStatus("ready");
       setRawVersion(v => v + 1);   // drawn per the chart type below
-    }).catch(() => { if (alive) setStatus("empty"); });
+    };
+    // Bars already here (the full chart's own, when this pane was the active one a moment ago, or
+    // a recent fetch) are drawn at once, so switching the active chart doesn't blank this pane;
+    // the fetch then brings it up to date
+    const w = window as any;
+    const ready = w.__chartDataKey === key && Array.isArray(w.__chartFullData) && w.__chartFullData.length ? w.__chartFullData.slice() : BAR_CACHE.get(key);
+    if (ready?.length) show(ready); else setStatus("loading");
+    fetchStockData(symbol, interval).then((data: Bar[]) => {
+      if (!alive) return;
+      if (data?.length) remember(key, data);
+      if (data?.length || !ready?.length) show(data || []);
+    }).catch(() => { if (alive && !ready?.length) setStatus("empty"); });
     chart.subscribeCrosshairMove((param: any) => {
       const d = param?.seriesData?.get?.(series);
       setHover(d && typeof d.open === "number" ? d : null);

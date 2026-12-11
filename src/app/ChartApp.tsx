@@ -1621,6 +1621,7 @@ function AppLayout() {
                     onActivate={(idx) => layouts.update({ active: idx })} />
                 </div>
               ))}
+              {multi && cells[active] && <SwitchCover key={`cover-${active}`} index={active} cell={cells[active]} style={rect(active)} theme={theme} />}
               <div data-active-chart style={{ ...(multi ? rect(active) : { position: "absolute", inset: 0 }), overflow: "hidden" }}>
         {isStateLoaded ? (
           <ChartContainer 
@@ -1921,6 +1922,28 @@ const PANEL_TITLES: Record<string, string> = {
   watchlist: "Watchlist", alerts: "Alerts", object_tree: "Object tree", collab: "Collab", chats: "Chats",
   notifications: "Notifications", backtest_sessions: "Backtest sessions", prop_guard: "Prop firm rule guard", prop_challenge: "Prop challenge simulator", voice: "Voice assistant",
 };
+
+// Right after another chart of a layout is clicked, the full chart moves into that pane and loads
+// its symbol: until it has, the pane's own chart stays on top (no candles of the previous symbol
+// under the new name, no blank pane)
+function SwitchCover({ index, cell, style, theme }: { index: number; cell: { symbol: string; interval: string; intervalLabel?: string; chartType?: string }; style: React.CSSProperties; theme: any }) {
+  const want = `${cell.symbol}|${cell.interval}`;
+  const [on, setOn] = useState(() => (window as any).__chartDataKey !== want);
+  useEffect(() => {
+    if (!on) return;
+    const started = Date.now();
+    const t = setInterval(() => {
+      if ((window as any).__chartDataKey === want || Date.now() - started > 10000) { setOn(false); clearInterval(t); }
+    }, 80);
+    return () => clearInterval(t);
+  }, [on, want]);
+  if (!on) return null;
+  return (
+    <div style={{ ...style, zIndex: 5, pointerEvents: "none", background: "var(--tv-color-pane-bg)", overflow: "hidden" }} data-name="layout-switch-cover">
+      <SecondaryChart index={100 + index} symbol={cell.symbol} interval={cell.interval} intervalLabel={cell.intervalLabel || ""} theme={theme} chartType={cell.chartType as any} onActivate={() => {}} />
+    </div>
+  );
+}
 
 export default function Home() {
   return (
