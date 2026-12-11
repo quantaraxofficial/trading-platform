@@ -32,7 +32,9 @@ export const DEFAULT_PREVIEW: PreviewParts = { description: true, prize: true, o
 // Before joining: only the parts the organiser shows
 export type GamePreview = Partial<Game> & { preview: true; token: string; name: string; status: GameStatus; can_join: boolean; join_error: string | null; shown: PreviewParts; players?: number; player_names?: string[] };
 // The game chart's look for every player, and the features switched off while playing (set by the organiser)
-export type GameLook = { theme: "" | "light" | "dark"; up?: string; down?: string; background?: string; grid?: boolean; clean?: boolean; hide_dates?: boolean };
+// theme: "" (each player's own), "light" / "dark", or a site theme's id (lib/siteThemes);
+// canvas: parts of the chart set one by one (lib/gameLook LOOK_PARTS)
+export type GameLook = { theme: string; up?: string; down?: string; background?: string; grid?: boolean; clean?: boolean; hide_dates?: boolean; canvas?: Record<string, string | number | boolean> };
 export type Restrictable = "indicators" | "drawings" | "pine" | "timeframe" | "settings" | "alerts";
 export const RESTRICTABLE: [Restrictable, string][] = [
   ["indicators", "Indicators"], ["drawings", "Drawing tools"], ["pine", "Pine Editor"], ["timeframe", "Changing the timeframe"],
@@ -40,7 +42,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 ];
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
-export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
+export type UseRules = { mode: "all" | "only" | "except"; limits: Record<string, number> };
 export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number; algo_scripts?: number; position_orders?: boolean; risk_options?: number[]; rr?: { min?: number; max?: number }; multi_chart?: boolean; sim?: boolean };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
@@ -236,6 +238,7 @@ function allowed(rules: UseRules | undefined, counts: Record<string, number>, na
   if (!rules) return true;
   const n = rules.limits[name];
   if (rules.mode === "only" && n === undefined) { say(`${label}: not allowed in this game`); return false; }
+  if (rules.mode === "except" && n !== undefined) { say(`${label}: not allowed in this game`); return false; }
   if (n && (counts[name] || 0) >= n) { say(`${label}: allowed ${n} time${n === 1 ? "" : "s"} in this game, all used`); return false; }
   void what;
   return true;
@@ -390,6 +393,7 @@ export function playRules(g: Game): string[] {
   if (off.length) out.push(`Switched off: ${off.join(", ")}.`);
   const rule = (u: UseRules | undefined, what: string) => {
     if (!u) return;
+    if (u.mode === "except" && Object.keys(u.limits || {}).length) { out.push(`${what} not allowed: ${Object.keys(u.limits).join(", ")}.`); return; }
     if (u.mode === "only") out.push(`${what} allowed: only ${Object.keys(u.limits || {}).length ? Object.keys(u.limits).join(", ") : "none"}.`);
     const lim = Object.entries(u.limits || {}).filter(([, n]) => typeof n === "number" && n > 0);
     if (lim.length) out.push(`${what} limits: ${lim.map(([k, n]) => `${k} ${n}×`).join(", ")}.`);

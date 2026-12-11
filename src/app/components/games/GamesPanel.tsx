@@ -6,6 +6,8 @@
 // A game's link (/chart?game=<token>) opens it here. Playing is components/games/GamePlayer.
 
 import TvSelect from "@/app/components/ui/TvSelect";
+import { LOOK_PARTS, lookFromMyChart } from "@/app/lib/gameLook";
+import { SITE_THEMES } from "@/app/lib/siteThemes";
 import { readCandleFile } from "@/app/lib/gameData";
 import { AlgoSubmit, AlgoVerify } from "./GameAlgo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -380,9 +382,12 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
            ["camera_ai", "AI watches it: another person, or a phone / other device, disqualifies (individual games); a fallen camera or nobody in view is flagged for you"],
            ["camera_share", "Players see each other's cameras"],
            ["camera_record", "Record the cameras for you to check later (players are told)"]] as const).map(([k, l]) => (
-          <label key={k} style={{ display: "flex", gap: 8, alignItems: "flex-start", cursor: "pointer", opacity: k === "camera" || r.restrict.camera ? 1 : .5 }}>
-            <input type="checkbox" disabled={k !== "camera" && !r.restrict.camera} checked={!!r.restrict[k]} style={{ marginTop: 3 }}
-              onChange={e => set({ restrict: { ...r.restrict, [k]: e.target.checked, ...(k === "camera" && !e.target.checked ? { camera_ai: false, camera_share: false, camera_record: false } : {}) } })} />
+          <label key={k} style={{ display: "flex", gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
+            <input type="checkbox" checked={!!r.restrict[k]} style={{ marginTop: 1 }}
+              onChange={e => set({ restrict: { ...r.restrict, [k]: e.target.checked,
+                // these need the camera: ticking one switches it on; switching it off clears them
+                ...(k !== "camera" && e.target.checked ? { camera: true } : {}),
+                ...(k === "camera" && !e.target.checked ? { camera_ai: false, camera_share: false, camera_record: false } : {}) } })} />
             <span style={{ fontSize: 12 }}>{l}</span>
           </label>
         ))}
@@ -420,6 +425,56 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
   );
 }
 
+// Each part of the game's chart set one by one (Settings → Canvas, Scales, Status line): unset
+// parts follow the theme above, or each player's own
+function LookParts({ look, put }: { look: GameLook; put: (p: Partial<GameLook>) => void }) {
+  const [open, setOpen] = useState(!!look.canvas && Object.keys(look.canvas).length > 0);
+  const canvas = look.canvas || {};
+  const setPart = (k: string, v: string | number | boolean | undefined) => {
+    const next = { ...canvas };
+    if (v === undefined) delete next[k]; else next[k] = v;
+    put({ canvas: next });
+  };
+  const hex = (v: unknown) => (typeof v === "string" && /^#[0-9a-f]{6}/i.test(v) ? v.slice(0, 7) : "#888888");
+  const groups = Array.from(new Set(LOOK_PARTS.map(p => p.group)));
+  const n = Object.keys(canvas).length;
+  return (
+    <div data-name="game-look-parts" style={{ marginTop: 8 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        <button type="button" style={S.btn2} onClick={() => setOpen(o => !o)} data-name="game-look-customise">{open ? "▾" : "▸"} Customise each part{n ? ` (${n} set)` : ""}</button>
+        <button type="button" style={S.btn2} title="Every part below from your own chart settings now" onClick={() => { put({ canvas: lookFromMyChart() }); setOpen(true); }} data-name="game-look-copy">Copy my chart</button>
+        {n > 0 && <button type="button" style={S.btn2} onClick={() => put({ canvas: {} })}>Reset all</button>}
+      </div>
+      {open && groups.map(gr => (
+        <div key={gr} style={{ marginTop: 10 }}>
+          <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: ".04em", color: "var(--tv-color-text-muted, #787b86)", marginBottom: 4 }}>{gr}</div>
+          {LOOK_PARTS.filter(p => p.group === gr).map(p => {
+            const v = canvas[p.key];
+            const set = v !== undefined;
+            return (
+              <div key={p.key} style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 34 }} data-name={`game-look-${p.key}`}>
+                <span style={{ flex: 1, color: set ? "inherit" : "var(--tv-color-text-muted, #787b86)" }}>{p.label}</span>
+                {p.kind === "color" && <input type="color" value={hex(v)} onChange={e => setPart(p.key, e.target.value)} aria-label={p.label}
+                  style={{ width: 34, height: 28, padding: 2, border: "1px solid var(--tv-sub-border, #434651)", borderRadius: 4, background: "none", cursor: "pointer" }} />}
+                {p.kind === "bool" && <TvSelect style={{ ...S.input, width: 110 }} value={set ? (v ? "on" : "off") : ""} onChange={e => setPart(p.key, e.target.value === "" ? undefined : e.target.value === "on")} aria-label={p.label}>
+                  <option value="">Player's own</option><option value="on">On</option><option value="off">Off</option></TvSelect>}
+                {p.kind === "number" && <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <input type="number" min={p.min} max={p.max} style={{ ...S.input, width: 74 }} value={set ? String(v) : ""} placeholder="Own" aria-label={p.label}
+                    onChange={e => setPart(p.key, e.target.value === "" ? undefined : Math.max(p.min ?? 0, Math.min(p.max ?? 999, Number(e.target.value))))} />
+                  {p.unit && <span style={S.muted}>{p.unit}</span>}</span>}
+                {p.kind === "choice" && <TvSelect style={{ ...S.input, width: 160 }} value={set ? String(v) : ""} onChange={e => setPart(p.key, e.target.value || undefined)} aria-label={p.label}>
+                  <option value="">Player's own</option>{p.choices!.map(c => <option key={c} value={c}>{c}</option>)}</TvSelect>}
+                <button type="button" title="Back to the theme / each player's own" aria-label={`Reset ${p.label}`} disabled={!set} onClick={() => setPart(p.key, undefined)}
+                  style={{ ...S.btn2, width: 28, padding: 0, visibility: set ? "visible" : "hidden" }}>✕</button>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // The game chart's look for every player while they play (their own comes back after)
 function GameLookForm({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }) {
   const look = r.look;
@@ -436,11 +491,13 @@ function GameLookForm({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }
   return (
     <div data-name="game-look">
       <label style={S.label}>The game chart's look (for every player while they play)</label>
-      <TvSelect style={S.input} value={look.theme} onChange={e => put({ theme: e.target.value as GameLook["theme"] })}>
+      <TvSelect style={S.input} value={look.theme} onChange={e => put({ theme: e.target.value })} data-name="game-look-theme">
         <option value="">Each player's own theme</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
+        {SITE_THEMES.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
       </TvSelect>
+      <LookParts look={look} put={put} />
       <div style={{ display: "flex", gap: 14, marginTop: 6 }}>
         {color("up", "Up candles", "#089981")}
         {color("down", "Down candles", "#f23645")}
@@ -1116,26 +1173,27 @@ function UseRulesEditor({ title, what, rules, options, off, onChange }: {
   return (
     <div data-name={`game-${what}-rules`} style={{ marginTop: 6 }}>
       <label style={S.label}>{title}</label>
-      <TvSelect style={S.input} value={rules.mode} onChange={e => onChange({ mode: e.target.value as UseRules["mode"], limits: rules.limits })} aria-label={title}>
+      <TvSelect style={S.input} value={rules.mode} onChange={e => { const mode = e.target.value as UseRules["mode"]; onChange({ mode, limits: mode === "except" ? Object.fromEntries(Object.keys(rules.limits).map(k => [k, 0])) : rules.limits }); }} aria-label={title}>
         <option value="all">All of them{listed.length ? " (with the limits below)" : ""}</option>
         <option value="only">Only the ones below</option>
+        <option value="except">All except the ones below</option>
       </TvSelect>
       {listed.map(([k, n]) => (
         <div key={k} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, fontSize: 12 }}>
           <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={label(k)}>{label(k)}</span>
-          <input type="number" min={rules.mode === "only" ? 0 : 1} max={1000} value={n || ""} placeholder={rules.mode === "only" ? "any" : "times"}
+          {rules.mode === "except" ? <span style={{ ...S.muted, color: "#F23645" }}>not allowed</span> : <><input type="number" min={rules.mode === "only" ? 0 : 1} max={1000} value={n || ""} placeholder={rules.mode === "only" ? "any" : "times"}
             onChange={e => setLimit(k, Number(e.target.value))} style={{ ...S.input, width: 70 }} aria-label={`${label(k)}: how many times`}
             title={rules.mode === "only" ? "How many times it may be used (empty: any number)" : "How many times it may be used"} />
-          <span style={S.muted}>{n ? "times" : rules.mode === "only" ? "any" : ""}</span>
+          <span style={S.muted}>{n ? "times" : rules.mode === "only" ? "any" : ""}</span></>}
           <button type="button" onClick={() => drop(k)} aria-label={`Remove ${label(k)}`} style={{ ...S.btn2, padding: "2px 6px" }}>✕</button>
         </div>
       ))}
       <div style={{ position: "relative", marginTop: 4 }}>
-        <input style={S.input} value={q} onChange={e => setQ(e.target.value)} placeholder={rules.mode === "only" ? `Add an allowed ${what}…` : `Limit an ${what === "indicator" ? "indicator" : "tool"} to n times…`}
-          onKeyDown={e => { if (e.key === "Enter" && matches[0]) { e.preventDefault(); setLimit(matches[0][0], rules.mode === "only" ? 0 : 1); setQ(""); } }} />
+        <input style={S.input} value={q} onChange={e => setQ(e.target.value)} placeholder={rules.mode === "except" ? `Add a ${what === "indicator" ? "banned indicator" : "banned tool"}…` : rules.mode === "only" ? `Add an allowed ${what}…` : `Limit ${what === "indicator" ? "an indicator" : "a tool"} to n times…`}
+          onKeyDown={e => { if (e.key === "Enter" && matches[0]) { e.preventDefault(); setLimit(matches[0][0], rules.mode === "all" ? 1 : 0); setQ(""); } }} />
         {matches.length > 0 && (
           <div style={{ position: "absolute", left: 0, right: 0, top: "100%", zIndex: 5, background: "var(--tv-color-pane-bg, #1e222d)", border: "1px solid var(--tv-sub-border, #434651)", borderRadius: 6, maxHeight: 200, overflow: "auto" }}>
-            {matches.map(([k, l]) => <button key={k} type="button" onClick={() => { setLimit(k, rules.mode === "only" ? 0 : 1); setQ(""); }}
+            {matches.map(([k, l]) => <button key={k} type="button" onClick={() => { setLimit(k, rules.mode === "all" ? 1 : 0); setQ(""); }}
               style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", color: "inherit", padding: "5px 8px", fontSize: 12, cursor: "pointer" }}>{l}</button>)}
           </div>
         )}

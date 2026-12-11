@@ -1318,3 +1318,9 @@ Posting signals out
     a new link "<link>.2" (then .3 ...), so the old players can't join through the old link. Admins, controllers and
     editors carry over; players and viewers are added anew. Admins can remove players mid-game; a game can be
     renamed any time.
+
+- Game chart look: any site theme from Settings -> Canvas (not only light / dark), and "Customise each part": the
+    background, grid, crosshair, watermark, each candle part, scale text / lines, font size, scales placement, time
+    format, status-line labels and margins, each set or left to the player; "Copy my chart" takes the organiser's own.
+- Game rules: "All except the ones below" for indicators and drawing tools (banned lists); the camera options can
+    be ticked straight away (ticking one switches the camera on).

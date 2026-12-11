@@ -54,16 +54,45 @@ RESTRICTABLE = ('indicators', 'drawings', 'pine', 'timeframe', 'settings', 'aler
 HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
 
 
+# The parts of the chart an organiser can set one by one (lib/gameLook.ts LOOK_PARTS): colours,
+# then switches, numbers and choices
+LOOK_COLORS = ('background', 'gridVert', 'gridHorz', 'crosshair', 'text', 'lines', 'watermarkColor',
+               'upColor', 'downColor', 'borderUpColor', 'borderDownColor', 'wickUpColor', 'wickDownColor')
+LOOK_BOOLS = ('vertGrid', 'horzGrid', 'countdown', 'symbolName', 'symbolValue', 'symbolLine', 'indicatorsName', 'indicatorsValue', 'dayOfWeek')
+LOOK_NUMBERS = {'fontSize': (8, 40), 'marginTop': (0, 80), 'marginBottom': (0, 80), 'marginRight': (0, 200)}
+LOOK_CHOICES = {'scalesPlacement': ('Auto', 'Stack on the left', 'Stack on the right'), 'timeFormat': ('24-hours', '12-hours')}
+COLOR = re.compile(r'^(#[0-9a-fA-F]{3,8}|rgba?\([\d\s.,%]{5,40}\))$')
+THEME_ID = re.compile(r'^[a-z0-9-]{1,40}$')
+
+
 def clean_look(v):
-    """The game chart's look: {theme: "" | "light" | "dark", up, down, background: "#rrggbb", grid, clean}"""
+    """The game chart's look: {theme: "" | "light" | "dark" | a site theme's id, up, down,
+    background, grid, clean, hide_dates, canvas: {part: value}}"""
     v = v if isinstance(v, dict) else {}
-    out = {'theme': v.get('theme') if v.get('theme') in ('light', 'dark') else ''}
+    t = v.get('theme')
+    out = {'theme': t if isinstance(t, str) and THEME_ID.match(t) else ''}
     for k in ('up', 'down', 'background'):
         if isinstance(v.get(k), str) and HEX.match(v[k]):
             out[k] = v[k]
     for k in ('grid', 'clean', 'hide_dates'):
         if k in v:
             out[k] = bool(v[k])
+    c = v.get('canvas') if isinstance(v.get('canvas'), dict) else {}
+    canvas = {}
+    for k in LOOK_COLORS:
+        if isinstance(c.get(k), str) and COLOR.match(c[k].strip()):
+            canvas[k] = c[k].strip()
+    for k in LOOK_BOOLS:
+        if isinstance(c.get(k), bool):
+            canvas[k] = c[k]
+    for k, (lo, hi) in LOOK_NUMBERS.items():
+        if isinstance(c.get(k), (int, float)) and not isinstance(c.get(k), bool):
+            canvas[k] = max(lo, min(hi, c[k]))
+    for k, ok in LOOK_CHOICES.items():
+        if c.get(k) in ok:
+            canvas[k] = c[k]
+    if canvas:
+        out['canvas'] = canvas
     return out
 # The parts of a game its preview can show (the organiser picks; on unless said otherwise). The
 # dates are off by default: knowing the period lets someone look up what happened next.
@@ -948,7 +977,7 @@ MAX_RULE_ITEMS = 300
 
 
 def _clean_rules(v):
-    """Which indicators / drawing tools may be used: {mode: 'all' | 'only', limits: {name: n}}. 'all':
+    """Which indicators / drawing tools may be used: {mode: 'all' | 'only' | 'except', limits: {name: n}}. 'except': all but the listed ones; 'all':
     everything, the listed ones at most n times each; 'only': just the listed ones (n: at most n
     times, 0: any number of times)"""
     v = v if isinstance(v, dict) else {}
@@ -962,7 +991,7 @@ def _clean_rules(v):
             continue
         if name:
             limits[name] = n
-    mode = 'only' if v.get('mode') == 'only' else 'all'
+    mode = v.get('mode') if v.get('mode') in ('only', 'except') else 'all'   # except: all but the listed ones
     if mode == 'all':
         limits = {k: n for k, n in limits.items() if n > 0}   # (no limit: nothing to keep)
     return {'mode': mode, 'limits': limits}
