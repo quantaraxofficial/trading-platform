@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { BACKEND_URL, sessionKey } from "@/lib/backend";
 import { registerVoiceFunctions } from "@/app/lib/voice/registry";
 import { INTERVAL_CHOICES, intervalSecs } from "@/app/lib/games";
-import { candlesFromPath, candlesFromPlan, readCandleFile, timesFor, type CandlePlan, type CandleRow } from "@/app/lib/gameData";
+import { candlesFromImage, candlesFromPath, candlesFromPlan, readCandleFile, timesFor, type CandlePlan, type CandleRow } from "@/app/lib/gameData";
 
 export type CustomData = { rows: CandleRow[]; startIndex: number; interval: string; label: string };
 
@@ -88,7 +88,7 @@ function PathCanvas({ onPath }: { onPath: (pts: { x: number; y: number }[]) => v
 }
 
 export default function CustomCandles({ uid, interval, value, onChange }: { uid: string; interval: string; value: CustomData | null; onChange: (v: CustomData | null) => void }) {
-  const [how, setHow] = useState<"file" | "ai" | "draw">("file");
+  const [how, setHow] = useState<"file" | "image" | "ai" | "draw">("file");
   const [iv, setIv] = useState(value?.interval || (intervalSecs(interval) ? interval : "15min"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -126,6 +126,24 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
       onChange({ rows: rows.slice(-20000), startIndex: Math.floor(Math.min(rows.length, 20000) / 3), interval: best[0], label: note });
     } catch (e: any) { setError(e?.message || "Couldn't read the file"); onChange(null); } finally { setBusy(false); }
   };
+  const fromImage = async (f: Blob | undefined | null) => {
+    if (!f) return;
+    const lo = Number(range.low), hi = Number(range.high);
+    if (!(hi > lo && lo > 0)) { setError("The top price must be above the bottom one (both above 0)"); return; }
+    setError(null); setBusy(true);
+    try { made(await candlesFromImage(f, lo, hi), "From the screenshot"); }
+    catch (e: any) { setError(e?.message || "Couldn't read the picture"); } finally { setBusy(false); }
+  };
+  // (a screenshot pasted while this tab is open)
+  useEffect(() => {
+    if (how !== "image") return;
+    const onPaste = (e: ClipboardEvent) => {
+      const item = Array.from(e.clipboardData?.items ?? []).find(i => i.type.startsWith("image/"));
+      if (item) { e.preventDefault(); void fromImage(item.getAsFile()); }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
   const fromAi = async (description = text, bars = Number(count) || 400) => {
     setError(null); setBusy(true);
     try {
@@ -155,8 +173,8 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
   );
   return (
     <div data-name="game-custom-candles">
-      <div style={{ display: "flex", gap: 6, marginTop: 6 }}>{tab("file", "📄 Upload a file")}{tab("ai", "✨ Describe it")}{tab("draw", "✏️ Draw it")}</div>
-      {how !== "file" && <>
+      <div style={{ display: "flex", gap: 6, marginTop: 6 }}>{tab("file", "📄 File")}{tab("image", "🖼️ Screenshot")}{tab("ai", "✨ Describe")}{tab("draw", "✏️ Draw")}</div>
+      {(how === "ai" || how === "draw") && <>
         <label style={label}>Timeframe of each candle · how many candles</label>
         <div style={{ display: "flex", gap: 6 }}>
           <select style={box} value={iv} onChange={e => setIv(e.target.value)}>{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
@@ -167,6 +185,21 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
         <label style={label}>CSV or Excel (.xlsx): time, open, high, low, close (volume optional), one candle per row</label>
         <input type="file" accept=".csv,.txt,.xlsx" onChange={e => void fromFile(e.target.files?.[0])} style={{ fontSize: 12 }} data-name="game-candles-file" />
         <div style={muted}>Times as dates (2024-03-05 09:15) or unix seconds / milliseconds; a header row is optional.</div>
+      </>}
+      {how === "image" && <>
+        <label style={label}>Paste a chart screenshot (Ctrl+V) or pick the picture · price at the top · at the bottom of the chart</label>
+        <div style={{ display: "flex", gap: 6 }}>
+          <input style={box} type="number" step="any" value={range.high} onChange={e => setRange(r => ({ ...r, high: e.target.value }))} aria-label="Top price" />
+          <input style={box} type="number" step="any" value={range.low} onChange={e => setRange(r => ({ ...r, low: e.target.value }))} aria-label="Bottom price" />
+        </div>
+        <label style={label}>Timeframe of each candle</label>
+        <select style={box} value={iv} onChange={e => setIv(e.target.value)}>{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <div data-name="game-candles-paste" style={{ marginTop: 8, padding: 14, textAlign: "center", border: "1px dashed var(--tv-color-border, #434651)", borderRadius: 6, ...muted }}
+          onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void fromImage(e.dataTransfer.files?.[0]); }}>
+          {busy ? "Reading the candles…" : "Paste (Ctrl+V) or drop a screenshot here, or "}
+          {!busy && <input type="file" accept="image/*" onChange={e => void fromImage(e.target.files?.[0])} style={{ fontSize: 12 }} data-name="game-candles-image" />}
+        </div>
+        <div style={muted}>Every candle in the picture becomes one, in order: bodies, wicks and colours read from its pixels.</div>
       </>}
       {how === "ai" && <>
         <label style={label}>Describe the chart</label>

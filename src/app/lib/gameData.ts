@@ -201,3 +201,29 @@ export function candlesFromPath(points: { x: number; y: number }[], count: numbe
   }
   return out;
 }
+
+// A screenshot of a chart (TradingView's or any) turned into candles: the site's chart-image reader
+// (analysis/themeImage) finds the plot area and every candle's body and direction; each wick is
+// followed up and down its column while the pixels aren't the background. Prices: the picture's
+// top and bottom of the plot are the given high and low.
+export async function candlesFromImage(file: Blob, low: number, high: number): Promise<{ open: number; high: number; low: number; close: number }[]> {
+  const { imagePixels } = await import("./voice/imageTheme");
+  const { scanChartImage } = await import("./analysis/themeImage");
+  const found = scanChartImage(await imagePixels(file));
+  if (!found || found.scan.candles.length < 10) throw new Error("Couldn't find the candles in that picture: try a cleaner screenshot of just the chart");
+  const { scan } = found;
+  const { y0, y1 } = scan.plot;
+  const ink = (x: number, y: number) => {
+    const bg = scan.rowBg[y], c = scan.at(x, y);
+    return !!bg && Math.max(Math.abs(c[0] - bg[0]), Math.abs(c[1] - bg[1]), Math.abs(c[2] - bg[2])) > scan.inkTol;
+  };
+  const price = (y: number) => high - ((y - y0) / Math.max(1, y1 - y0)) * (high - low);
+  return [...scan.candles].sort((a, b) => a.x - b.x).map(c => {
+    const x = Math.round(c.x);
+    let top = c.top, bottom = c.bottom;
+    while (top - 1 > y0 && ink(x, top - 1)) top--;
+    while (bottom + 1 < y1 && ink(x, bottom + 1)) bottom++;
+    const bt = price(c.top), bb = price(c.bottom);
+    return { open: c.up ? bb : bt, close: c.up ? bt : bb, high: price(top), low: price(bottom) };
+  });
+}

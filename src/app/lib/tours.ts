@@ -482,7 +482,7 @@ export const TOURS: Tour[] = [
     premium: true,
     steps: [
       { target: '[data-name="game-source"]', title: "Your own chart",
-        body: "Play a game on candles you make: upload a CSV or Excel file, describe the chart to the AI, or draw its path on a blank canvas. Then pick the candle play starts on. Or say \"use my own candles\" and describe it." },
+        body: "Play a game on candles you make: upload a CSV or Excel file, paste a chart screenshot, describe the chart to the AI, or draw its path on a blank canvas. Then pick the candle play starts on. Or say \"use my own candles\" and describe it." },
     ],
   },
   {
