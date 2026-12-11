@@ -1618,7 +1618,14 @@ function AppLayout() {
                 <div key={`cell-${i}`} style={{ ...rect(i), background: "var(--tv-color-pane-bg)", overflow: "hidden" }}>
                   <SecondaryChart index={i} symbol={c.symbol} interval={c.interval} intervalLabel={c.intervalLabel} theme={theme} chartType={c.chartType}
                     showVolume={activeIndicators.some(ind => ind.name === "Volume" && (ind as any).visible !== false)}
-                    onActivate={(idx) => layouts.update({ active: idx })} />
+                    onActivate={(idx) => {
+                      // each pane keeps its own view (the dates on screen): the full chart's goes to the
+                      // pane it leaves, the clicked pane's comes to the full chart
+                      const w = window as any, views = (w.__paneViews ||= {});
+                      try { const r = w.__chartInstance?.timeScale().getVisibleRange(); if (r) views[active] = r; } catch { /* no chart yet */ }
+                      try { const r = w.__secondaryCharts?.[idx]?.chart.timeScale().getVisibleRange(); if (r) views[idx] = r; } catch { /* no chart yet */ }
+                      layouts.update({ active: idx });
+                    }} />
                 </div>
               ))}
               <div data-active-chart style={{ ...(multi ? rect(active) : { position: "absolute", inset: 0 }), overflow: "hidden" }}>
@@ -1933,7 +1940,17 @@ function SwitchCover({ index, cell, style, theme }: { index: number; cell: { sym
     if (!on) return;
     const started = Date.now();
     const t = setInterval(() => {
-      if ((window as any).__chartDataKey === want || Date.now() - started > 10000) { setOn(false); clearInterval(t); }
+      const w = window as any;
+      if (w.__chartDataKey === want || Date.now() - started > 10000) {
+        clearInterval(t);
+        // the pane's view onto the full chart, then the cover goes (a moment later: the chart
+        // settles its own first view as its data arrives)
+        setTimeout(() => {
+          const v = w.__paneViews?.[index];
+          try { if (v && w.__chartDataKey === want) w.__chartInstance?.timeScale().setVisibleRange(v); } catch { /* range off the data */ }
+          setTimeout(() => setOn(false), 60);
+        }, 150);
+      }
     }, 80);
     return () => clearInterval(t);
   }, [on, want]);

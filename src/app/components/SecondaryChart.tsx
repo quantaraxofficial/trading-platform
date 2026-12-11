@@ -98,6 +98,9 @@ export default function SecondaryChart({ index, symbol, intervalLabel, interval,
       series.applyOptions({ priceFormat: { type: "price", precision: p, minMove: Math.pow(10, -p) } });
       setStatus("ready");
       setRawVersion(v => v + 1);   // drawn per the chart type below
+      // the view this pane had (or the full chart's, when this pane was the active one)
+      const v = (window as any).__paneViews?.[index >= 100 ? index - 100 : index];
+      if (v) setTimeout(() => { if (alive) { try { chart.timeScale().setVisibleRange(v); } catch { /* off the data */ } } }, 30);
     };
     // Bars already here (the full chart's own, when this pane was the active one a moment ago, or
     // a recent fetch) are drawn at once, so switching the active chart doesn't blank this pane;
