@@ -17,10 +17,11 @@ interface SymbolItem {
   color?: string;
 }
 
+// Futures codes (no futures data yet: Enter on one says so)
+const FUTURES_ROOTS = new Set(["nq", "es", "ym", "rty", "mnq", "mes", "cl", "gc", "si", "hg", "ng", "zb", "zn", "zc", "zs", "zw", "6e", "6j", "6b"]);
+
 const SYMBOLS: SymbolItem[] = [
   { symbol: "XAU/USD", name: "Gold", type: "commodity cfd", exchange: "", color: "#f7b500" },   // (no exchange name: the prices are Vantage's)
-  { symbol: "NQ", name: "E-mini Nasdaq-100 Futures", type: "futures", exchange: "CME", color: "#00a3e0" },
-  { symbol: "ES", name: "E-mini S&P 500 Futures", type: "futures", exchange: "CME", color: "#e31d1a" },
   { symbol: "AAPL", name: "Apple Inc.", type: "stock", exchange: "NASDAQ", color: "#000000" },
   { symbol: "TSLA", name: "Tesla, Inc.", type: "stock", exchange: "NASDAQ", color: "#e31d1a" },
   { symbol: "SPY", name: "SPDR S&P 500 ETF TRUST", type: "fund etf", exchange: "NYSE Arca", color: "#000000" },
@@ -111,6 +112,9 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
     if (e.key === "ArrowUp") { e.preventDefault(); setActive(i => Math.max(0, i - 1)); return; }
     if (e.key !== "Enter" || !q) return;
     e.preventDefault();
+    const noMarket = () => window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text: `No market called "${q.toUpperCase()}" is available. Futures (NQ, ES, CL…) aren't offered yet: try the index or an ETF, e.g. QQQ for the Nasdaq 100.` } }));
+    // (a futures code typed and Enter, not one picked from the list: said, not a fund that merely starts with it)
+    if (active === 0 && FUTURES_ROOTS.has(nq) && !merged.some(s => norm(s.symbol) === nq)) { noMarket(); return; }
     const pick = filteredSymbols[active] && (active > 0 || norm(filteredSymbols[active].symbol) === nq || remote.q === q) ? filteredSymbols[active] : null;
     if (pick) { onSelect(pick.symbol); return; }
     const exact = merged.find(s => norm(s.symbol) === nq);
@@ -119,7 +123,7 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
     const best = items.find(s => norm(s.symbol) === nq) || items[0] || filteredSymbols[0];
     // nothing the data provider knows (futures such as NQ or ES, a typo): said, not opened as an
     // empty chart that waits for candles that never come
-    if (!best) { window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text: `No market called "${q.toUpperCase()}" is available. Futures (NQ, ES, CL…) aren't offered yet: try the index or an ETF, e.g. QQQ for the Nasdaq 100.` } })); return; }
+    if (!best) { noMarket(); return; }
     onSelect(best.symbol);
   };
 
