@@ -3058,7 +3058,7 @@ export default function ChartContainer({
   // Bar replay trades in its own account, filled at the replay's prices and bar times
   useEffect(() => {
     if (mode === 'active') engine.startReplaySession();
-    else engine.endReplaySession();
+    else if (!engine.inLiveGame()) engine.endReplaySession();   // (a live-market game's session isn't the replay's)
   }, [mode]);
   useEffect(() => () => engine.endReplaySession(), []);
   // (a replay "like the live market" sends its prices as they happen instead, a frame's at a time:

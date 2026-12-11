@@ -466,6 +466,16 @@ export const TOURS: Tour[] = [
     ],
   },
   {
+    id: "game-live",
+    title: "Live-market games",
+    page: "chart",
+    premium: true,
+    steps: [
+      { target: '[data-name="game-live-note"]', title: "Trade the real market",
+        body: "A live-market game is played on the real chart as it moves, from the moment you start it until its time is up. Players trade in a separate game account, and every trade is checked against the market's real prices. Or say \"make it a live market game\"." },
+    ],
+  },
+  {
     id: "game-algo",
     title: "Algo games",
     page: "chart",

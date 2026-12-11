@@ -57,7 +57,7 @@ export type Game = {
   members: GameMember[]; member_count: number;
   me: null | { prediction?: { direction: string; target: number | null; at: string } | null; role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
     perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
-  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict" | "algo"; horizon_minutes?: number | null; race?: { metric?: string; target?: number; winners?: number }; allowed_intervals?: string[];
+  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict" | "algo" | "live"; horizon_minutes?: number | null; race?: { metric?: string; target?: number; winners?: number }; allowed_intervals?: string[];
   lobby?: GameLobby | null;
 };
 export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
@@ -328,7 +328,8 @@ export function playRules(g: Game): string[] {
     out.push(`You can submit ${r.algo_tries && r.algo_tries > 1 ? `${r.algo_tries} runs; the last one counts` : "one run"}. Positions still open at the last bar are closed there.`);
     out.push("Every trade is checked against the real prices, and the organiser re-runs your script: a different result disqualifies you.");
   }
-  out.push(r.replay_live ? "The candles form like the live market: from the real ticks, at the market's own pace." : "The candles appear bar by bar.");
+  if (g.kind === "live") out.push("Live market: you trade the real chart as it moves, in a separate game account; every trade is checked against the market's real prices.");
+  else out.push(r.replay_live ? "The candles form like the live market: from the real ticks, at the market's own pace." : "The candles appear bar by bar.");
   if (r.camera) {
     out.push("Camera on for the whole game. Switching it off or covering it: 10 seconds to fix it, then you're disqualified.");
     if (r.camera_ai && g.mode !== "team") out.push("An AI watches the camera: another person, or a phone or other device, in view disqualifies you.");

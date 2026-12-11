@@ -54,6 +54,10 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   const [showRules, setShowRules] = useState(false);
   const [clockSkew, setClockSkew] = useState(0);   // server time − this computer's
   const [now, setNow] = useState(Date.now());
+  const skewRef = useRef(0); skewRef.current = clockSkew;
+  // The game's current moment (unix s): the replay's bar, or in a live-market game the real time now
+  // (the server's clock: the server takes its own anyway)
+  const barTime = useCallback((): number | null => gamePlay.get().game?.kind === "live" ? Math.floor((Date.now() + skewRef.current) / 1000) : getReplayTime(), [getReplayTime]);
 
   // ---- Play: open the game's chart
   const start = useCallback(async (token: string) => {
@@ -95,6 +99,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       if (mode === "active" || w.__chartDataKey !== `${game.symbol}|${game.interval}` || !(w.__chartFullData?.length > 0)) return;
       clearInterval(timer);
       engine.seedReplaySession({ account: freshAccount(`Game · ${game.name}`, game.starting_balance), book: {} as any });
+      if (game.kind === "live") { engine.startLiveGameSession(); gamePlay.set({ phase: "playing" }); return; }
       gamePlay.set({ phase: "starting" });
       window.dispatchEvent(new CustomEvent("tv:replay-start", { detail: { kind: "saved", at: game.start_time } }));
     }, 400);
@@ -102,7 +107,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   }, [phase, game, mode]);
   useEffect(() => {
     if (phase !== "starting") return;
-    if (mode === "active") { gamePlay.set({ phase: "playing" }); return; }
+    if (mode === "active" || engine.inLiveGame()) { gamePlay.set({ phase: "playing" }); return; }
     const t = setTimeout(() => {
       engine.seedReplaySession(null);
       gamePlay.set({ phase: "idle", error: "The replay couldn't start at the game's first bar. Try again in a minute." });
@@ -116,7 +121,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (phase !== "playing" && phase !== "starting") return;
     const note = () => {
       const g = gamePlay.get().game;
-      const bar = getReplayTime();
+      const bar = barTime();
       if (!g || !engine.inReplay() || bar === null) return;
       const p = positionViews(engine.getState()).find(v => v.symbol === g.symbol) || null;
       const sl = p?.slOrders[0] ? (p.slOrders[0].stopPrice ?? p.slOrders[0].limitPrice ?? null) : null;
@@ -127,7 +132,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     };
     note();
     return engine.subscribe(note);
-  }, [phase, getReplayTime]);
+  }, [phase, barTime]);
 
   // The game's look and switched-off features while playing; the player's own back after (also a
   // look left over from a game whose tab was closed)
@@ -203,7 +208,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       // (the trades; the server checks them against the chart and works the results out itself)
       const st = engine.getState();
       const g = await gamesApi<Game>(uid, `${encodeURIComponent(p.game.token)}/play/`, {
-        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: getReplayTime(), positions: gameLive(st).positions, done, away: { ...awayRef.current, ...strictRef.current } },
+        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: barTime(), positions: gameLive(st).positions, done, away: { ...awayRef.current, ...strictRef.current } },
       });
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
       if (g.me?.done && gamePlay.get().phase === "playing") {
@@ -214,7 +219,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       // (503: the prices to check against are unavailable for a moment; the next report retries)
       if (e?.status === 409) { if (e.data?.game) gamePlay.set({ game: e.data.game }); finish("The game has ended"); }
     } finally { reporting.current = false; }
-  }, [uid, getReplayTime]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [uid, barTime]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // The player's game ends: the last numbers go in, the replay closes, and the panel shows the results
   const finish = useCallback((why: string) => {
@@ -229,7 +234,8 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     const est = engine.inReplay() && p.game ? (gameStats(engine.getState(), p.game.starting_balance, null).equity ?? p.game.starting_balance) - p.game.starting_balance : 0;
     void report(true).finally(() => {
       gamePlay.set({ phase: "over" });
-      if (engine.inReplay()) stopReplay();
+      if (engine.inLiveGame()) engine.endReplaySession();
+      else if (engine.inReplay()) stopReplay();
       if (beforeSymbol.current) { const b = beforeSymbol.current; beforeSymbol.current = null; setTimeout(() => onSymbol(b), 300); }
       const g = gamePlay.get().game || p.game;
       if (g) showGameStage({ kind: "leave", game: g, why, pnl: g.me?.stats?.net ?? est });
@@ -250,7 +256,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
 
   // Leaving the replay, or picking another bar, ends it
   useEffect(() => {
-    if (phase !== "playing") return;
+    if (phase !== "playing" || engine.inLiveGame()) return;
     if (mode === "selecting") finish("You picked another bar, which ends your game");
     else if (mode === "idle") finish("You left the replay, which ends your game");
   }, [mode, phase, finish]);
@@ -258,8 +264,9 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   // The rules: the last bar, order size, stop-losses
   useEffect(() => {
     if (phase !== "playing" || !game) return;
-    const t = getReplayTime();
-    if (game.end_time && t !== null && t >= game.end_time) { finish("The chart reached the game's last bar"); return; }
+    const t = barTime();
+    if (game.end_time && t !== null && t >= game.end_time) { finish(game.kind === "live" ? "The game's time is up" : "The chart reached the game's last bar"); return; }
+    const tick = game.kind === "live" ? Math.floor(Date.now() / 60000) : replayIndex;   // (bars of a minute in a live game)
     if (violation.current || !engine.inReplay()) return;
     const views = positionViews(es);
     if (game.max_qty) {
@@ -272,8 +279,8 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
         const key = `${p.symbol}|${p.side}`;
         seen.add(key);
         if (p.slOrders.length) { noSlSince.current.delete(key); continue; }
-        if (!noSlSince.current.has(key)) { noSlSince.current.set(key, replayIndex); toast("This game needs a stop-loss on every position: add one"); continue; }
-        if (replayIndex - noSlSince.current.get(key)! >= NO_SL_BARS) {
+        if (!noSlSince.current.has(key)) { noSlSince.current.set(key, tick); toast("This game needs a stop-loss on every position: add one"); continue; }
+        if (tick - noSlSince.current.get(key)! >= NO_SL_BARS) {
           violation.current = "A position without a stop-loss";
           toast(`Disqualified: ${violation.current}`);
           void report();
@@ -282,7 +289,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       }
       for (const k of Array.from(noSlSince.current.keys())) if (!seen.has(k)) noSlSince.current.delete(k);
     }
-  }, [phase, game, es, replayIndex, getReplayTime, finish, report]);
+  }, [phase, game, es, replayIndex, barTime, finish, report, now]);
 
   // The time limit (on the server's clock)
   useEffect(() => {

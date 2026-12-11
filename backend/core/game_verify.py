@@ -142,7 +142,10 @@ def _clean_trade(r):
         raise Rejected('A trade the game couldn\'t read')
 
 
-def _check_price(game, price, t, last_bar, span):
+LIVE_WAIT_S = 600   # a live-market game: how long a trade's bar may take to reach the price store
+
+
+def _check_price(game, price, t, last_bar, span, pending=None):
     if t < game.start_time - 1:
         raise Rejected('A trade before the game\'s first bar')
     if t >= last_bar + span + 1:
@@ -150,6 +153,10 @@ def _check_price(game, price, t, last_bar, span):
     if game.end_time and t >= game.end_time + span:
         raise Rejected('A trade after the game\'s last bar')
     bar = bar_at(game.symbol, game.interval, t)
+    if bar is None and pending is not None and game.kind == 'live' and t > time.time() - LIVE_WAIT_S:
+        # (a live-market game: the bar the trade was on isn't stored yet; checked once it is)
+        pending.append([float(price), float(t)])
+        return
     if bar is None:
         raise Rejected('A trade at a time the market had no prices')
     lo, hi = bar[3], bar[2]
@@ -181,7 +188,17 @@ def _same_stop(a, b):
         (a[k] is None and b[k] is None) or (a[k] is not None and b[k] is not None and abs(a[k] - b[k]) < 1e-9) for k in ('sl', 'tp'))
 
 
-def verify(game, member, trades, bar_time, stops=None):
+def check_pending(game, pending):
+    """A live-market game's trades whose bars weren't stored yet: checked again; the ones still
+    waiting come back"""
+    span = _span(*parse_interval(game.interval))
+    left = []
+    for price, t in pending or []:
+        _check_price(game, price, t, int(time.time()), span, left)
+    return left
+
+
+def verify(game, member, trades, bar_time, stops=None, pending=None):
     """Checks a report's trades, stop-losses / take-profits and bar against the chart and what was
     accepted before. Returns (ledger, bar, stops) to keep; raises Rejected with the reason when it
     doesn't match."""
@@ -237,11 +254,11 @@ def verify(game, member, trades, bar_time, stops=None):
         elif lot(t) not in had:
             if t['entry_time'] < earliest:
                 raise Rejected('A trade placed on a bar already passed')
-            _check_price(game, t['entry'], t['entry_time'], bar_time, span)
+            _check_price(game, t['entry'], t['entry_time'], bar_time, span, pending)
         if 'exit' in t:
             if t['exit_time'] < t['entry_time'] or t['exit_time'] < earliest:
                 raise Rejected('A trade closed on a bar already passed')
-            _check_price(game, t['exit'], t['exit_time'], bar_time, span)
+            _check_price(game, t['exit'], t['exit_time'], bar_time, span, pending)
         if game.max_qty and t['qty'] > game.max_qty + 1e-9:
             raise Rejected(f'Position size {t["qty"]:g} over the game\'s {game.max_qty:g}')
     _check_margin(game, new)

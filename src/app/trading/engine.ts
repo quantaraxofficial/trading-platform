@@ -307,7 +307,8 @@ export class PaperTradingEngine {
       // Live prices during replay are kept for the real accounts, away from the replay's
       const lp = this.live.quotes[symbol];
       this.live = { ...this.live, quotes: { ...this.live.quotes, [symbol]: { price, time: Math.max(time, lp?.time || 0) } } };
-      return;
+      // (a live-market game's session trades on the real prices, on the wall clock)
+      if (!this.liveGame) return;
     }
     const prev = this.state.quotes[symbol];
     if (prev && prev.price === price && time <= prev.time) return;
@@ -332,8 +333,15 @@ export class PaperTradingEngine {
 
   // Bar replay trades in a fresh "Replay Trading" account (TradingView keeps replay trades
   // apart from real ones); the real accounts come back untouched when the session ends
+  // A live-market trading game (components/games/GamePlayer): the same separate account, but on the
+  // real quotes and the wall clock, with no replay running
+  private liveGame = false;
+  inLiveGame = () => this.live !== null && this.liveGame;
+  startLiveGameSession() { this.startReplaySession(); this.liveGame = this.live !== null; }
+
   startReplaySession() {
     if (this.live) return;
+    this.liveGame = false;
     const live = this.state;
     const src = live.accounts.find(a => a.id === live.activeAccountId);
     // A backtest session being resumed carries on in its own saved account
@@ -389,6 +397,7 @@ export class PaperTradingEngine {
     this.state = this.live;
     this.live = null;
     this.clock = null;
+    this.liveGame = false;
     this.listeners.forEach(l => l());
   }
 

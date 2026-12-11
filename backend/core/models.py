@@ -1466,7 +1466,8 @@ class TradingGame(models.Model):
     # The kind of game: trading the bars as they form, or predicting where the price goes next (from the
     # chart up to start_time, over horizon_minutes) - scored at the end against the real bars
     # ('algo': each player's strategy script runs once over the game's bars: core/game_algo.py)
-    KINDS = [('trade', 'Trading'), ('predict', 'Prediction'), ('algo', 'Algo')]
+    # ('live': traded on the real market as it moves, from when the organiser starts it)
+    KINDS = [('trade', 'Trading'), ('predict', 'Prediction'), ('algo', 'Algo'), ('live', 'Live market')]
     kind = models.CharField(max_length=10, choices=KINDS, default='trade')
     horizon_minutes = models.PositiveIntegerField(null=True, blank=True)
     # The timeframes players may switch to (the game's and smaller); empty: any of those

@@ -516,7 +516,7 @@ def _clean_settings(data, game=None):
         v = data.get('max_qty')
         out['max_qty'] = max(0.0, _num(v)) or None if v not in (None, '') else None
     if 'kind' in data:
-        out['kind'] = data.get('kind') if data.get('kind') in ('predict', 'algo') else 'trade'
+        out['kind'] = data.get('kind') if data.get('kind') in ('predict', 'algo', 'live') else 'trade'
     if 'race' in data:
         out['race'] = clean_race(data.get('race'))
     if 'horizon_minutes' in data:
@@ -579,6 +579,8 @@ def games(request, uid):
             # (the start bar: one of its candles; else a third of the way in)
             fields['start_time'] = custom[len(custom) // 3][0]
         fields['end_time'] = None if fields.get('end_time') is None or fields['end_time'] > custom[-1][0] else fields['end_time']
+    if fields.get('kind') == 'live' and request.data.get('custom_bars') is not None:
+        return Response({'error': "A live-market game is played on a real market's chart, not your own candles"}, status=status.HTTP_400_BAD_REQUEST)
     if fields.get('kind') == 'algo' and not fields.get('end_time'):
         return Response({'error': 'An algo game needs its last bar: the scripts run from the first bar to it'}, status=status.HTTP_400_BAD_REQUEST)
     if not fields.get('symbol') or not fields.get('interval') or fields.get('start_time') is None:
@@ -924,6 +926,12 @@ def game_start(request, uid, token):
     if not any(is_player(m) for m in game.members.all()):
         return Response({'error': 'Add at least one player first'}, status=status.HTTP_400_BAD_REQUEST)
     game.status, game.started_at = 'running', now
+    if game.kind == 'live':
+        # A live-market game starts now, on the real chart, and lasts its time
+        span = game_verify._span(*game_verify.parse_interval(game.interval))
+        t = int(now.timestamp())
+        game.start_time = t - t % span
+        game.end_time = t + game.duration_minutes * 60 if game.duration_minutes else None
     game.ends_at = now + timedelta(minutes=game.duration_minutes) if game.duration_minutes else None
     game.save()
     return Response(game_json(game, me))
@@ -1076,7 +1084,13 @@ def game_play(request, uid, token):
     # browser says about its profit isn't used (core/game_verify.py)
     if not mine.disqualified:
         try:
-            ledger, bar, stops = game_verify.verify(game, mine, request.data.get('ledger') or [], request.data.get('bar_time'), request.data.get('stops'))
+            # (a live-market game: the moment is the server's clock, not the page's; trades whose bars
+            # aren't stored yet wait in 'pending' and are checked on a later report)
+            live_game = game.kind == 'live'
+            pending = game_verify.check_pending(game, (mine.live or {}).get('pending')) if live_game else None
+            ledger, bar, stops = game_verify.verify(game, mine, request.data.get('ledger') or [],
+                                                    int(now.timestamp()) if live_game else request.data.get('bar_time'),
+                                                    request.data.get('stops'), pending)
             mine.ledger, mine.verified_bar, mine.stops = ledger, bar, stops
             mine.stats = game_verify.stats_from(game, ledger, bar)
         except game_verify.Rejected as e:
@@ -1087,7 +1101,9 @@ def game_play(request, uid, token):
             return Response({'error': 'The prices to check this against are unavailable. Retrying…', 'game': game_json(game, me)},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
     closed = [t for t in mine.ledger if 'exit' in t]
-    mine.live = {'positions': _clean_rows(request.data.get('positions'), MAX_POSITIONS),
+    waiting = pending if game.kind == 'live' and not mine.disqualified and 'pending' in locals() and pending is not None \
+        else (mine.live or {}).get('pending') or []
+    mine.live = {'pending': waiting[-500:], 'positions': _clean_rows(request.data.get('positions'), MAX_POSITIONS),
                  'trades': [{'side': t['side'], 'qty': t['qty'], 'entry': t['entry'], 'exit': t['exit'], 'pnl': round(game_verify.pnl_of(t), 2),
                              'entry_time': t['entry_time'], 'exit_time': t['exit_time'], 'how': t.get('how', 'manual')}
                             for t in sorted(closed, key=lambda t: -t['exit_time'])[:MAX_LOG]]}

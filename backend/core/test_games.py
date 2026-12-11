@@ -1,5 +1,6 @@
 """Trading games (core/games.py): creating one, joining by link, adding people, controllers'
 permissions, teams, starting, reports, ranking, time limits, premium only"""
+import time
 from datetime import timedelta
 from unittest import mock
 
@@ -323,6 +324,31 @@ class GameTests(TestCase):
         self.assertIn("strategy", self.api("own", f"{tok}/algo-verify/?member=ann").json()["code"])
         self.assertTrue(self.api("own", f"{tok}/algo-verify/", "post", {"member": "ann", "trades": 1, "net": 10}).json()["verified"])
         self.assertFalse(self.api("own", f"{tok}/algo-verify/", "post", {"member": "ann", "trades": 2, "net": 30}).json()["verified"])
+
+    def test_live_game(self):
+        # Starts now on the real chart; the server's clock is the game's moment
+        r = self.api("own", method="post", body={"name": "L", "symbol": "XAU/USD", "interval": "15min", "start_time": START, "kind": "live",
+                                                 "custom_bars": [[START, 1, 2, 0.5, 1.5, 1]] * 3})
+        self.assertEqual(r.status_code, 400)
+        tok = self.make(kind="live", duration_minutes=30)
+        self.join("ann", tok)
+        g = self.api("own", f"{tok}/start/", "post").json()
+        now = int(time.time())
+        self.assertLessEqual(abs(g["start_time"] - (now - now % 900)), 900)
+        self.assertAlmostEqual(g["end_time"], now + 1800, delta=5)
+        T = lambda s: (now - s) * 1000
+        trade = lambda i, entry, ex: {"id": f"l{i}", "side": "buy", "qty": 1, "entry": entry, "entry_time": T(60), "exit": ex, "exit_time": T(30)}
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [trade(0, 2000, 2010)], "bar_time": START}).json()
+        me = next(r for r in g["leaderboard"] if r["uid"] == "ann")
+        self.assertEqual(me["stats"]["net"], 10)
+        # the newest bar not stored yet: the trade waits, and a made-up price is caught once it's there
+        with mock.patch("core.game_verify.query_bars", return_value=[]):
+            game_verify._bars.clear()
+            self.api("ann", f"{tok}/play/", "post", {"ledger": [trade(0, 2000, 2010), trade(1, 1800, 2010)]})
+        m = GameMember.objects.get(game__token=tok, profile__uid="ann")
+        self.assertEqual((m.disqualified, len(m.live["pending"])), ("", 2))
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [trade(0, 2000, 2010), trade(1, 1800, 2010)]}).json()
+        self.assertEqual(next(r for r in g["leaderboard"] if r["uid"] == "ann")["reason"], "A trade price that wasn't on the chart then")
 
     def test_own_candles(self):
         # 100 candles from START, 15 minutes apart: 1000 + i, each 1 above and below

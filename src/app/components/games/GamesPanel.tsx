@@ -193,19 +193,19 @@ type Rules = {
   look: GameLook; restrict: GameRestrict;
   mode: "individual" | "team"; team_scoring: string; min_trades: string; max_trades: string; max_qty: string;
   require_sl: boolean; hide_ranks: boolean; players_see_live: boolean; late_join: boolean; link_access: "join" | "restricted"; owner_plays: boolean;
-  kind: "trade" | "predict" | "algo"; horizon: string; allowed_intervals: string[];
+  kind: "trade" | "predict" | "algo" | "live"; horizon: string; allowed_intervals: string[];
   race_on: boolean; race_metric: string; race_target: string; race_winners: string;
 };
 const rulesBody = (r: Rules) => ({
   name: r.name, symbol: r.symbol, interval: r.interval, interval_label: r.interval_label,
-  start_time: fromLocalInput(r.start), end_time: fromLocalInput(r.end), duration_minutes: r.duration ? Number(r.duration) : null,
+  start_time: r.kind === "live" ? Math.floor(Date.now() / 1000) : fromLocalInput(r.start), end_time: fromLocalInput(r.end), duration_minutes: r.duration ? Number(r.duration) : null,
   starting_balance: Number(r.balance) || 10000, mode: r.mode, team_scoring: r.team_scoring,
   criteria: r.criteria, combine: r.combine, description: r.description, prize: r.prize, preview_parts: r.preview_parts,
   look: r.look, restrict: r.restrict,
   min_trades: Number(r.min_trades) || 0, max_trades: r.max_trades ? Number(r.max_trades) : null, max_qty: r.max_qty ? Number(r.max_qty) : null,
   require_sl: r.require_sl, hide_ranks: r.hide_ranks, players_see_live: r.players_see_live, late_join: r.late_join, link_access: r.link_access, owner_plays: r.owner_plays,
   kind: r.kind, horizon_minutes: r.kind === "predict" ? Number(r.horizon) || 60 : null, allowed_intervals: r.allowed_intervals,
-  race: r.kind === "trade" && r.race_on && Number(r.race_target) > 0 ? { metric: r.race_metric, target: Number(r.race_target), winners: Math.max(1, Number(r.race_winners) || 1) } : {},
+  race: (r.kind === "trade" || r.kind === "live") && r.race_on && Number(r.race_target) > 0 ? { metric: r.race_metric, target: Number(r.race_target), winners: Math.max(1, Number(r.race_winners) || 1) } : {},
 });
 
 function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<Rules>) => void; lockChart?: boolean; custom?: boolean }) {
@@ -241,6 +241,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       }}>
         <option value="trade">Trading: trade the bars as they form</option>
         <option value="predict">Prediction: see the chart up to a bar, call what comes next</option>
+        <option value="live">Live market: trade the real market as it moves, from when you start the game</option>
         <option value="algo">Algo: players write a strategy script; it trades the bars by itself</option>
       </select>
       {r.kind === "algo" && <>
@@ -261,11 +262,13 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       {!custom && <>
       <label style={S.label}>Chart {lockChart ? "" : "(the one open now; change the chart first to use another)"}</label>
       <div style={{ ...S.input, opacity: .8 }} data-name="game-chart">{r.symbol} · {r.interval_label || r.interval}</div>
+      {r.kind === "live" ? <div style={S.muted} data-name="game-live-note">Live market: everyone trades the real chart as it moves, from the moment you start the game until its time is up (or, with no time limit, until every player has finished). Every trade is checked against the market's real prices.</div> : <>
       <label style={S.label}>{r.kind === "predict" ? "The chart is shown up to this bar" : "Everyone starts on this bar"}</label>
       <div style={{ display: "flex", gap: 6 }}>
         <input type="datetime-local" style={S.input} value={r.start} onChange={e => set({ start: e.target.value })} data-name="game-start-bar" />
         <button type="button" style={S.btn2} onClick={randomStart} title="A random bar (nobody knows what comes next)">Random</button>
       </div>
+      </>}
       {r.kind === "algo" && <>
         <label style={S.label}>Last bar (needed: the script trades up to here)</label>
         <input type="datetime-local" style={S.input} value={r.end} onChange={e => set({ end: e.target.value })} data-name="game-end-bar" />
@@ -278,7 +281,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       <label style={S.label}>{r.kind === "predict" ? "Time to make the call, in minutes (optional)" : "Time to play, in minutes (optional)"}</label>
       <input type="number" min={1} style={S.input} value={r.duration} placeholder="No time limit" onChange={e => set({ duration: e.target.value })} data-name="game-duration" />
       {!r.duration && <div style={S.muted}>No time limit: the game ends when every player has finished.</div>}
-      {r.kind === "trade" && <>
+      {(r.kind === "trade" || r.kind === "live") && <>
         <label style={S.label}>Starting balance ($)</label>
         <input type="number" min={100} style={S.input} value={r.balance} onChange={e => set({ balance: e.target.value })} />
       </>}
@@ -308,7 +311,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         </div>
         {r.restrict.replay_live && <div style={S.muted}>On charts with tick history (gold and the other live-replay symbols), for players with live replay; others see bar by bar.</div>}
       </>}
-      {r.kind === "trade" && <div data-name="game-race" style={{ marginTop: 10 }}>
+      {(r.kind === "trade" || r.kind === "live") && <div data-name="game-race" style={{ marginTop: 10 }}>
         <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
           <input type="checkbox" checked={r.race_on} onChange={e => set({ race_on: e.target.checked, ...(e.target.checked ? { duration: "" } : {}) })} />
           <b>Race to a goal</b><span style={S.muted}>(the first players to reach it win)</span>
@@ -322,19 +325,19 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
           <div style={{ ...S.muted, gridColumn: "1 / -1" }}>First {Number(r.race_winners) > 1 ? `${r.race_winners} players` : "player"} to reach it win{Number(r.race_winners) > 1 ? "" : "s"}; the game ends then. Leave the time limit empty for no time limit.</div>
         </div>}
       </div>}
-      {!(r.kind === "trade" && r.race_on) && <CriteriaEditor r={r} set={set} />}
-      {r.kind === "trade" && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
+      {!((r.kind === "trade" || r.kind === "live") && r.race_on) && <CriteriaEditor r={r} set={set} />}
+      {(r.kind === "trade" || r.kind === "live") && <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 6 }}>
         <div><label style={S.label}>Min trades</label><input type="number" min={0} style={S.input} value={r.min_trades} onChange={e => set({ min_trades: e.target.value })} /></div>
         <div><label style={S.label}>Max trades</label><input type="number" min={1} style={S.input} value={r.max_trades} placeholder="Any" onChange={e => set({ max_trades: e.target.value })} /></div>
         <div><label style={S.label}>Max size</label><input type="number" min={0} step="any" style={S.input} value={r.max_qty} placeholder="Any" onChange={e => set({ max_qty: e.target.value })} /></div>
       </div>}
-      {r.kind === "trade" && check("require_sl", "Every position needs a stop-loss")}
+      {(r.kind === "trade" || r.kind === "live") && check("require_sl", "Every position needs a stop-loss")}
       {check("hide_ranks", "Hide the leaderboard until the end")}
       {check("players_see_live", "Players see each other's progress live (positions, trades, P&L)")}
       {check("late_join", "Players can start after the game begins")}
       {check("owner_plays", "I play too")}
       <GameLookForm r={r} set={set} />
-      {r.kind === "trade" && <>
+      {(r.kind === "trade" || r.kind === "live") && <>
         <label style={S.label}>Timeframes players may switch to (none ticked: any up to the game's)</label>
         <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px" }} data-name="game-intervals">
           {INTERVAL_CHOICES.filter(c => c[2] <= intervalSecs(r.interval)).map(([iv, l]) => (
@@ -507,6 +510,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
   const own = source === "own";
   useEffect(() => {
     registerVoiceCommands("game-create-source", [{ id: "game-use-own-candles", run: () => setSource("own") }, { id: "game-use-real-market", run: () => setSource("market") },
+      { id: "game-make-live", run: () => setR(p => ({ ...p, kind: "live", duration: p.duration || "30" })) },
       { id: "game-make-algo", run: () => setR(p => ({ ...p, kind: "algo", race_on: false, restrict: { ...p.restrict, algo_tries: p.restrict.algo_tries || 3 } })) }]);
     registerVoiceFunctions("game-create-race", [{
       name: "game_race",
@@ -661,7 +665,7 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
           <div><b>Chart</b>{g.symbol.startsWith("GAMEDATA.") ? "Own candles" : g.symbol} · {g.interval_label || g.interval}</div>
           <div><b>Balance</b>${g.starting_balance.toLocaleString()}</div>
           <div><b>Time</b>{g.duration_minutes ? `${g.duration_minutes} min` : "No limit"}</div>
-          <div><b>Mode</b>{g.mode === "team" ? "Teams" : "Solo"}{g.restrict?.strict ? " · 🔒 strict" : ""}{g.restrict?.camera ? " · 📷" : ""}</div>
+          <div><b>Mode</b>{g.kind === "live" ? "📡 Live market · " : g.kind === "algo" ? "🤖 Algo · " : ""}{g.mode === "team" ? "Teams" : "Solo"}{g.restrict?.strict ? " · 🔒 strict" : ""}{g.restrict?.camera ? " · 📷" : ""}</div>
           <div style={{ gridColumn: "1 / -1" }}><b>Winner</b>{g.scoring_label}</div>
         </div>
         {rules.slice(3).map((t, i) => <div key={i} style={S.muted}>{t}</div>)}
@@ -1075,6 +1079,8 @@ const NO_RESTRICT: GameRestrict = { indicators: false, drawings: false, pine: fa
 type Template = { id: string; icon: string; title: string; blurb: string; apply: (r: Rules) => Partial<Rules> };
 const base = (r: Rules): Partial<Rules> => ({ race_on: false, kind: "trade", end: "", min_trades: "1", max_trades: "", max_qty: "", require_sl: false, mode: "individual", combine: "priority", restrict: { ...NO_RESTRICT, away_limit: r.restrict.away_limit } });
 export const GAME_TEMPLATES: Template[] = [
+  { id: "live", icon: "📡", title: "Live market", blurb: "Trade the real market as it moves, for 30 minutes from the start",
+    apply: r => ({ ...base(r), kind: "live", name: r.name || "Live market showdown", duration: "30", criteria: [{ id: "net_pnl", weight: 1 }, { id: "max_drawdown", weight: 1 }] }) },
   { id: "algo", icon: "🤖", title: "Algo battle", blurb: "Players write a strategy script; the best result over the same bars wins",
     apply: r => { const d = weekdayAt(9); d.setDate(d.getDate() - 7); const e = new Date(d); e.setDate(e.getDate() + 5); return { ...base(r), kind: "algo", name: r.name || "Algo battle", start: toLocalInput(d.getTime() / 1000), end: toLocalInput(e.getTime() / 1000), duration: "60", min_trades: "1", restrict: { ...base(r).restrict!, algo_tries: 3 }, criteria: [{ id: "net_pnl", weight: 1 }, { id: "max_drawdown", weight: 1 }] }; } },
   { id: "goal", icon: "🏎️", title: "First to the goal", blurb: "No time limit: the first players to reach a profit target win",
