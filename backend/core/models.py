@@ -1463,6 +1463,13 @@ class TradingGame(models.Model):
     require_sl = models.BooleanField(default=False)             # every position needs a stop-loss
     hide_ranks = models.BooleanField(default=False)             # leaderboard hidden until the end
     players_see_live = models.BooleanField(default=False)       # players see each other's positions / trades / P&L live
+    # The kind of game: trading the bars as they form, or predicting where the price goes next (from the
+    # chart up to start_time, over horizon_minutes) - scored at the end against the real bars
+    KINDS = [('trade', 'Trading'), ('predict', 'Prediction')]
+    kind = models.CharField(max_length=10, choices=KINDS, default='trade')
+    horizon_minutes = models.PositiveIntegerField(null=True, blank=True)
+    # The timeframes players may switch to (the game's and smaller); empty: any of those
+    allowed_intervals = models.JSONField(default=list, blank=True)
     late_join = models.BooleanField(default=True)               # players may start after it began
     link_access = models.CharField(max_length=12, choices=LINK_ACCESS, default='join')
     status = models.CharField(max_length=10, choices=STATUSES, default='lobby')
@@ -1504,6 +1511,8 @@ class GameMember(models.Model):
     stops = models.JSONField(default=list, blank=True)    # every stop-loss / take-profit level set, with its bar
     started_at = models.DateTimeField(null=True, blank=True)    # when they began playing
     done = models.BooleanField(default=False)                   # finished (or left the replay)
+    # A prediction game's call: {direction: up|down, target: price|None, at: iso}
+    prediction = models.JSONField(null=True, blank=True)
     lobby_seen = models.DateTimeField(null=True, blank=True)   # last seen in the waiting zone (there now: seen moments ago)
     disqualified = models.CharField(max_length=200, blank=True, default='')
     joined_at = models.DateTimeField(auto_now_add=True)

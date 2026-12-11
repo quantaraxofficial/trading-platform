@@ -765,3 +765,6 @@ ul {
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 
 .tv-rt-scroll::-webkit-scrollbar { display: none; }
+
+/* A trading game that hides its dates: the news flash gives the day away */
+body.tv-game-hide-dates [data-name="live-news-flash"], body.tv-game-hide-dates [data-name="live-news-popup"] { display: none !important; }

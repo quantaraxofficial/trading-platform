@@ -5,6 +5,7 @@ import React, { createContext, useContext, useState, useRef, useCallback, useEff
 import { requireFeature, useExtra } from "@/lib/access";
 import { LiveReplayFeed, liveReplaySupported, ticksFrom, type ReplayStep } from "../lib/replayLive";
 import { getChartInfo } from "../lib/chartBars";
+import { gameRules } from "../lib/games";
 
 export interface CandleData {
   time: number;
@@ -397,6 +398,7 @@ export function ReplayProvider({ children }: { children: React.ReactNode }) {
 
   const togglePlay = useCallback(() => {
     setIsPlaying(prev => {
+      if (!prev && gameRules.replayFrozen()) return prev;   // (a prediction game: the chart stays on its bar)
       if (prev) { stopInterval(); return false; }
       startInterval();
       return true;
@@ -424,6 +426,7 @@ export function ReplayProvider({ children }: { children: React.ReactNode }) {
   }, [applyDataUpToIndex]);
 
   const stepForward = useCallback(() => {
+    if (gameRules.replayFrozen()) return;
     stopInterval();
     setIsPlaying(false);
     // live: the forming candle finishes at once (the next one forms from its end)

@@ -208,7 +208,8 @@ export default function GameStage() {
             <div className="tvg-title" style={{ marginTop: 8 }}>You're out of {event.game.name}</div>
             <div className="tvg-muted">{event.why}</div>
             <div style={{ fontSize: 34, fontWeight: 800, margin: "14px 0 4px", color: event.pnl >= 0 ? "#089981" : "#f23645", animation: "tvg-bounce .7s .2s both" }}>
-              {event.pnl >= 0 ? "+" : ""}{formatScore("net_pnl", event.pnl)}
+              {event.game.kind === "predict" ? (event.game.me?.prediction ? `Your call: ${event.game.me.prediction.direction === "up" ? "▲ Up" : "▼ Down"}${event.game.me.prediction.target ? ` to ${event.game.me.prediction.target}` : ""}` : "No call made")
+                : `${event.pnl >= 0 ? "+" : ""}${formatScore("net_pnl", event.pnl)}`}
             </div>
             <div className="tvg-muted">{event.game.status === "finished" ? "The results are in." : "The winners are announced when the game ends."}</div>
             <button type="button" className="tvg-btn" onClick={() => setEvent(null)}>OK</button>

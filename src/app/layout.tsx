@@ -25,6 +25,7 @@ import DeviceLimitDialog from "./components/DeviceLimitDialog";
 import { AlertsProvider } from "@/context/AlertsContext";
 import { PaperTradingProvider } from "@/context/PaperTradingContext";
 import CloudSync from "./components/CloudSync";
+import GameTabGuard from "./components/games/GameTabGuard";
 import VisitPing from "./components/VisitPing";
 import LagReporter from "./components/LagReporter";
 import PresencePing from "./components/PresencePing";
@@ -52,6 +53,7 @@ export default function RootLayout({
       <body>
         <AuthProvider>
           <CloudSync />
+          <GameTabGuard />
           <PresencePing />
           <VisitPing />
           <LagReporter />

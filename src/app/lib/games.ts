@@ -32,7 +32,7 @@ export const DEFAULT_PREVIEW: PreviewParts = { description: true, prize: true, o
 // Before joining: only the parts the organiser shows
 export type GamePreview = Partial<Game> & { preview: true; token: string; name: string; status: GameStatus; can_join: boolean; join_error: string | null; shown: PreviewParts; players?: number; player_names?: string[] };
 // The game chart's look for every player, and the features switched off while playing (set by the organiser)
-export type GameLook = { theme: "" | "light" | "dark"; up?: string; down?: string; background?: string; grid?: boolean; clean?: boolean };
+export type GameLook = { theme: "" | "light" | "dark"; up?: string; down?: string; background?: string; grid?: boolean; clean?: boolean; hide_dates?: boolean };
 export type Restrictable = "indicators" | "drawings" | "pine" | "timeframe" | "settings" | "alerts";
 export const RESTRICTABLE: [Restrictable, string][] = [
   ["indicators", "Indicators"], ["drawings", "Drawing tools"], ["pine", "Pine Editor"], ["timeframe", "Changing the timeframe"],
@@ -41,7 +41,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
@@ -55,9 +55,9 @@ export type Game = {
   late_join: boolean; link_access: "restricted" | "join"; status: GameStatus; owner_name: string; owner_uid: string;
   started_at: string | null; ends_at: string | null; server_now: string;
   members: GameMember[]; member_count: number;
-  me: null | { role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
+  me: null | { prediction?: { direction: string; target: number | null; at: string } | null; role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
     perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
-  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean;
+  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict"; horizon_minutes?: number | null; allowed_intervals?: string[];
   lobby?: GameLobby | null;
 };
 export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
@@ -75,7 +75,23 @@ export const SCORINGS: { id: string; label: string; higher: boolean }[] = [
   { id: "max_drawdown", label: "Smallest drawdown", higher: false },
   { id: "best_trade", label: "Biggest single win", higher: true },
   { id: "most_trades", label: "Most trades", higher: true },
+  // (prediction games)
+  { id: "right_direction", label: "Right direction", higher: true },
+  { id: "closest_price", label: "Closest to the price", higher: false },
 ];
+export const PREDICT_SCORINGS = new Set(["right_direction", "closest_price"]);
+// The timeframes an organiser can allow (the game's own and smaller: a bigger one would show prices
+// from later in the bar, which the checks refuse)
+export const INTERVAL_CHOICES: [string, string, number][] = [
+  ["30s", "30s", 30], ["1min", "1m", 60], ["3min", "3m", 180], ["5min", "5m", 300], ["15min", "15m", 900], ["30min", "30m", 1800],
+  ["45min", "45m", 2700], ["1h", "1h", 3600], ["2h", "2h", 7200], ["4h", "4h", 14400], ["1day", "1D", 86400],
+];
+export const intervalSecs = (iv: string): number => {
+  const c = INTERVAL_CHOICES.find(x => x[0] === iv);
+  if (c) return c[2];
+  const m = iv.match(/^(\d+)(s|min|h|day)$/);
+  return m ? Number(m[1]) * ({ s: 1, min: 60, h: 3600, day: 86400 } as Record<string, number>)[m[2]] : 0;
+};
 export const scoringLabel = (id: string) => SCORINGS.find(s => s.id === id)?.label ?? id;
 
 export async function gamesApi<T = any>(uid: string, path: string, init?: { method?: string; body?: any }): Promise<T> {
@@ -194,7 +210,20 @@ function allowed(rules: UseRules | undefined, counts: Record<string, number>, na
   void what;
   return true;
 }
+let replayFrozen = false;
 export const gameRules = {
+  // (a prediction game: the chart stays on its bar)
+  freezeReplay(on: boolean) { replayFrozen = on; },
+  replayFrozen(): boolean {
+    if (replayFrozen) say("The chart stays on this bar until the game ends: make your prediction");
+    return replayFrozen;
+  },
+  // A timeframe the game allows (the game's own always)
+  allowInterval(iv: string, gameInterval: string, allowed: string[] | undefined): boolean {
+    if (iv === gameInterval || !allowed || !allowed.length || allowed.includes(iv)) return true;
+    say(`That timeframe isn't allowed in this game (${allowed.map(a => INTERVAL_CHOICES.find(c => c[0] === a)?.[1] ?? a).join(", ")})`);
+    return false;
+  },
   // (a new game: its rules, and nothing used yet)
   set(r: Partial<GameRestrict>) { blocked = { ...r }; used = { indicators: {}, tools: {} }; blockSubs.forEach(f => f()); },
   get: () => blocked,

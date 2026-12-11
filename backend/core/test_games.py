@@ -187,6 +187,42 @@ class GameTests(TestCase):
         self.api("own", f"{tok}/", "patch", {"players_see_live": True})   # (changeable while it runs)
         self.assertTrue(ann("ben").get("positions"))
 
+    def test_prediction_game(self):
+        # The mock chart: every bar 1990-2010, closing at 2005 - so from the first bar to the horizon the price is flat
+        tok = self.make(kind="predict", horizon_minutes=60, criteria=[{"id": "right_direction"}, {"id": "closest_price"}],
+                        allowed_intervals=["15min", "5min"])
+        g = self.api("own", f"{tok}/").json()
+        self.assertEqual((g["kind"], g["horizon_minutes"], g["allowed_intervals"]), ("predict", 60, ["15min", "5min"]))
+        for u in ("ann", "ben", "cat"):
+            self.join(u, tok)
+        self.assertEqual(self.api("ann", f"{tok}/predict/", "post", {"direction": "up"}).status_code, 409)   # not started
+        self.api("own", f"{tok}/start/", "post")
+        self.assertEqual(self.api("ann", f"{tok}/play/", "post", {"ledger": []}).status_code, 400)            # no trades here
+        self.assertEqual(self.api("ann", f"{tok}/predict/", "post", {"direction": "sideways"}).status_code, 400)
+        self.api("ann", f"{tok}/predict/", "post", {"direction": "up", "target": 2010})
+        self.api("ben", f"{tok}/predict/", "post", {"direction": "down", "target": 2004})
+        self.assertEqual(self.api("ben", f"{tok}/predict/", "post", {"direction": "up"}).status_code, 400)  # one call each
+        board = {r["uid"]: r for r in self.api("own", f"{tok}/").json()["leaderboard"]}
+        self.assertEqual((board["ann"]["reason"], board["cat"]["reason"]), ("Revealed at the end", "Not started"))
+        # A flat price: neither direction right; Ben's target (2004) is closest to the 2005 close
+        self.api("own", f"{tok}/start/", "post", {"action": "end"})
+        board = {r["uid"]: r for r in self.api("own", f"{tok}/").json()["leaderboard"]}
+        self.assertEqual((board["ben"]["rank"], board["ann"]["rank"]), (1, 2))
+        self.assertEqual((board["ben"]["stats"]["error"], board["ann"]["stats"]["error"], board["ann"]["stats"]["correct"]), (1.0, 5.0, 0))
+
+    def test_leaving_the_game_window(self):
+        tok = self.make(restrict={"away_limit": 3})
+        self.join("ann", tok)
+        self.api("own", f"{tok}/start/", "post")
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"count": 2, "seconds": 40, "tabs": 1}}).json()
+        self.assertEqual(g["me"]["disqualified"], "")
+        live = next(r for r in self.api("own", f"{tok}/").json()["leaderboard"] if r["uid"] == "ann")["live"]
+        self.assertEqual(live["away"], {"count": 2, "seconds": 40, "tabs": 1})
+        # (a smaller count later doesn't lower it)
+        self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"count": 0}})
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"count": 3, "seconds": 55}}).json()
+        self.assertEqual(g["me"]["disqualified"], "Left the game window 3 times")
+
     def test_time_limit_min_trades_hidden_ranks_and_max_trades(self):
         tok = self.make(duration_minutes=10, min_trades=2, hide_ranks=True, max_trades=5)
         self.join("ann", tok); self.join("ben", tok)

@@ -673,6 +673,7 @@ function AppLayout() {
     // (a trading game that keeps everyone on its timeframe)
     const gp = gamePlay.get();
     if (gp.phase === "playing" && gp.game && interval !== gp.game.interval && gameRules.blocks("timeframe")) return;
+    if (gp.phase === "playing" && gp.game && !gameRules.allowInterval(interval, gp.game.interval, gp.game.allowed_intervals)) return;
     setSelectedInterval(interval);
     if (label) setIntervalLabel(label);
   };

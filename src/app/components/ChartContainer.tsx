@@ -232,7 +232,14 @@ function getZonedDateParts(unixSeconds: number, tz: string) {
 
 // Utility: "Wed 02 Sep '26  00:09" style formatting, shared by the crosshair label and the replay split-line label.
 // Without a `tz`, keeps the original local-browser-time behavior for callers that don't care about the timezone selector.
+// A trading game that hides its dates: "Day n" from the game's first bar (day 1), and the time of day
+const gameDay = (unixSeconds: number): string | null => {
+  const start = typeof window !== 'undefined' ? (window as any).__gameHideDates : null;
+  return typeof start === 'number' ? `Day ${Math.floor((unixSeconds - start) / 86400) + (unixSeconds >= start ? 1 : 0)}` : null;
+};
 function formatCrosshairTime(unixSeconds: number, tz?: string): string {
+  const hidden = gameDay(unixSeconds);
+  if (hidden) { const q = getZonedDateParts(unixSeconds, tz || Intl.DateTimeFormat().resolvedOptions().timeZone); return `${hidden}  ${formatClock(q.hour, q.minute)}`; }
   const p = tz ? getZonedDateParts(unixSeconds, tz) : (() => {
     const d = new Date(unixSeconds * 1000);
     return {
@@ -269,6 +276,8 @@ function formatClock(hour: string, minute: string, second?: string): string {
 // Formats a time-axis tick mark, timezone-aware, matching lightweight-charts' own tick-granularity switching.
 function formatTickMark(unixSeconds: number, tickMarkType: TickMarkType, tz: string): string {
   const p = getZonedDateParts(unixSeconds, tz);
+  const hidden = gameDay(unixSeconds);
+  if (hidden && (tickMarkType === TickMarkType.Year || tickMarkType === TickMarkType.Month || tickMarkType === TickMarkType.DayOfMonth)) return hidden;
   switch (tickMarkType) {
     case TickMarkType.Year: return p.year;
     case TickMarkType.Month: return `${MONTH_ABBR[p.month]} '${p.year.slice(-2)}`;
@@ -1273,7 +1282,7 @@ export default function ChartContainer({
   const [econHover, setEconHover] = useState<{ mark: EventMark; left: number; top: number } | null>(null);
   useEffect(() => {
     if (!series || series !== candleSeriesRef.current || !chart) return;
-    const ee = new EconomicEvents(() => ({ visible: csRef.current.economicEvents, countdown: csRef.current.newsCountdown !== false, onlyFuture: csRef.current.onlyFutureEvents, breaks: csRef.current.eventsBreaks, breaksStyle: csRef.current.eventsBreaksStyle }));
+    const ee = new EconomicEvents(() => ({ visible: csRef.current.economicEvents && typeof (window as any).__gameHideDates !== 'number', countdown: csRef.current.newsCountdown !== false, onlyFuture: csRef.current.onlyFutureEvents, breaks: csRef.current.eventsBreaks, breaksStyle: csRef.current.eventsBreaksStyle }));
     series.attachPrimitive(ee as any);
     econEventsRef.current = ee;
     const onMove = (param: any) => {

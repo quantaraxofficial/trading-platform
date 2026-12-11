@@ -39,7 +39,11 @@ SCORINGS = {
     'max_drawdown': ('Smallest drawdown', False),
     'best_trade': ('Biggest single win', True),
     'most_trades': ('Most trades', True),
+    # (prediction games)
+    'right_direction': ('Right direction', True),
+    'closest_price': ('Closest to the price', False),
 }
+PREDICT_SCORINGS = ('right_direction', 'closest_price')
 TEAM_SCORINGS = ('average', 'sum', 'best')
 # Features the organiser can switch off for the players while they play
 RESTRICTABLE = ('indicators', 'drawings', 'pine', 'timeframe', 'settings', 'alerts')
@@ -53,7 +57,7 @@ def clean_look(v):
     for k in ('up', 'down', 'background'):
         if isinstance(v.get(k), str) and HEX.match(v[k]):
             out[k] = v[k]
-    for k in ('grid', 'clean'):
+    for k in ('grid', 'clean', 'hide_dates'):
         if k in v:
             out[k] = bool(v[k])
     return out
@@ -121,6 +125,34 @@ def finish_if_due(game):
         game.finished_at = game.ends_at
         game.save(update_fields=['status', 'finished_at', 'updated_at'])
         game.members.filter(done=False).update(done=True)
+        settle_predictions(game)
+
+
+def settle_predictions(game):
+    """A prediction game's calls against the real bars: the price at the last bar shown (start_time)
+    and at the end of the horizon; right direction, and how far a target price was off"""
+    if game.kind != 'predict' or not game.horizon_minutes:
+        return
+    kind, n = game_verify.parse_interval(game.interval)
+    span = game_verify._span(kind, n)
+    try:
+        first = game_verify.bar_at(game.symbol, game.interval, game.start_time)
+        last = game_verify.bar_at(game.symbol, game.interval, game.start_time + game.horizon_minutes * 60 - span)
+    except Exception:
+        return
+    if not first or not last:
+        return
+    p0, p1 = float(first[4]), float(last[4])
+    move = p1 - p0
+    for m in game.members.filter(prediction__isnull=False):
+        pr = m.prediction or {}
+        up = pr.get('direction') == 'up'
+        correct = 1 if (move > 0 and up) or (move < 0 and not up) else 0
+        target = pr.get('target')
+        m.stats = {**(m.stats or {}), 'trades': 1, 'correct': correct, 'from': p0, 'to': p1, 'move': round(move, 6),
+                   'direction': pr.get('direction'), 'target': target,
+                   'error': round(abs(float(target) - p1), 6) if isinstance(target, (int, float)) else None}
+        m.save(update_fields=['stats', 'updated_at'])
 
 
 def _num(v, default=0.0):
@@ -158,6 +190,10 @@ def metric(game, s, key=None):
         return _num(s.get('best'))
     if key == 'most_trades':
         return trades
+    if key == 'right_direction':
+        return _num(s.get('correct'))
+    if key == 'closest_price':
+        return _num(s.get('error'), 1e12) if s.get('error') is not None else 1e12
     return net
 
 
@@ -207,6 +243,10 @@ def leaderboard(game):
             reason = m.disqualified
         elif not m.started_at:
             reason = 'Not started'
+        elif game.kind == 'predict' and not m.prediction:
+            reason = 'No prediction yet'
+        elif game.kind == 'predict' and game.status != 'finished':
+            reason = 'Revealed at the end'
         elif trades < game.min_trades:
             reason = f'Needs {game.min_trades} trade{"s" if game.min_trades != 1 else ""}'
         rows.append({
@@ -297,7 +337,8 @@ def game_json(game, me):
         'criteria': criteria_of(game), 'combine': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else 'priority',
         'score_kind': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else criteria_of(game)[0]['id'],
         'min_trades': game.min_trades, 'max_trades': game.max_trades, 'max_qty': game.max_qty, 'require_sl': game.require_sl,
-        'hide_ranks': game.hide_ranks, 'ranks_hidden': hidden, 'players_see_live': game.players_see_live, 'late_join': game.late_join, 'link_access': game.link_access,
+        'hide_ranks': game.hide_ranks, 'ranks_hidden': hidden, 'players_see_live': game.players_see_live,
+        'kind': game.kind, 'horizon_minutes': game.horizon_minutes, 'allowed_intervals': game.allowed_intervals or [], 'late_join': game.late_join, 'link_access': game.link_access,
         'status': game.status, 'owner_name': display_name(game.owner), 'owner_uid': game.owner.uid,
         'started_at': game.started_at.isoformat() if game.started_at else None,
         'ends_at': game.ends_at.isoformat() if game.ends_at else None,
@@ -305,7 +346,7 @@ def game_json(game, me):
         'members': [member_json(m) for m in game.members.select_related('profile').order_by('joined_at')] if perms['manage'] or not hidden else [],
         'member_count': game.members.count(),
         'me': ({'role': mine.role, 'plays': is_player(mine), 'team': mine.team, 'perms': perms, 'started': bool(mine.started_at),
-                'done': mine.done, 'disqualified': mine.disqualified, 'stats': mine.stats} if mine else None),
+                'done': mine.done, 'disqualified': mine.disqualified, 'stats': mine.stats, 'prediction': mine.prediction} if mine else None),
         'leaderboard': players, 'teams': teams,
         'teams_list': sorted({m.team for m in game.members.all() if m.team}),
         'lobby': lobby_json(game, perms['manage']),
@@ -443,6 +484,14 @@ def _clean_settings(data, game=None):
     if 'max_qty' in data:
         v = data.get('max_qty')
         out['max_qty'] = max(0.0, _num(v)) or None if v not in (None, '') else None
+    if 'kind' in data:
+        out['kind'] = 'predict' if data.get('kind') == 'predict' else 'trade'
+    if 'horizon_minutes' in data:
+        v = data.get('horizon_minutes')
+        out['horizon_minutes'] = max(1, min(int(_num(v)), 60 * 24 * 90)) if v not in (None, '', 0, '0') else None
+    if 'allowed_intervals' in data:
+        v = data.get('allowed_intervals') if isinstance(data.get('allowed_intervals'), list) else []
+        out['allowed_intervals'] = [str(x)[:20] for x in v if str(x).strip()][:30]
     for k in ('require_sl', 'hide_ranks', 'late_join', 'players_see_live'):
         if k in data:
             out[k] = bool(data.get(k))
@@ -568,6 +617,7 @@ def clean_restrict(r):
     out = {k: bool(r.get(k)) for k in RESTRICTABLE}
     out['indicator_rules'] = _clean_rules(r.get('indicator_rules'))
     out['tool_rules'] = _clean_rules(r.get('tool_rules'))
+    out['away_limit'] = max(0, min(int(_num(r.get('away_limit'))), 100))
     return out
 
 
@@ -595,7 +645,7 @@ def preview_json(game):
         'limits': {'min_trades': game.min_trades, 'max_trades': game.max_trades, 'max_qty': game.max_qty, 'require_sl': game.require_sl,
                    'hide_ranks': game.hide_ranks, 'late_join': game.late_join,
                    'restrict': clean_restrict(game.restrict)},
-        'mode': {'mode': game.mode, 'team_scoring': game.team_scoring},
+        'mode': {'mode': game.mode, 'team_scoring': game.team_scoring, 'kind': game.kind, 'horizon_minutes': game.horizon_minutes},
         'players': {'players': len(players)},
         'player_names': {'player_names': [display_name(m.profile) for m in players][:100]},
     }
@@ -682,6 +732,7 @@ def game_start(request, uid, token):
         game.status, game.finished_at = 'finished', now
         game.save()
         game.members.filter(done=False).update(done=True)
+        settle_predictions(game)
         return Response(game_json(game, me))
     if game.status != 'lobby':
         return Response({'error': 'The game has already started'}, status=status.HTTP_400_BAD_REQUEST)
@@ -784,6 +835,37 @@ def game_member(request, uid, token, member_uid):
 
 
 @api_view(['POST'])
+def game_predict(request, uid, token):
+    """A prediction game's call: {direction: up|down, target?: price}. One per player, while it runs;
+    it ends their game (the results come at the end, against the real bars)."""
+    me, game, mine, err = _game_and_member(request, uid, token)
+    if err:
+        return err
+    finish_if_due(game)
+    if game.kind != 'predict':
+        return Response({'error': "This game isn't a prediction game"}, status=status.HTTP_400_BAD_REQUEST)
+    if not is_player(mine):
+        return Response({'error': "You're not a player in this game"}, status=status.HTTP_403_FORBIDDEN)
+    if game.status != 'running':
+        return Response({'error': "The game isn't running"}, status=status.HTTP_409_CONFLICT)
+    if mine.prediction:
+        return Response({'error': 'Your prediction is already in'}, status=status.HTTP_400_BAD_REQUEST)
+    direction = request.data.get('direction')
+    if direction not in ('up', 'down'):
+        return Response({'error': 'Up or down?'}, status=status.HTTP_400_BAD_REQUEST)
+    t = request.data.get('target')
+    target = _num(t, None) if t not in (None, '') else None
+    if target is not None and target <= 0:
+        return Response({'error': 'The target price must be above 0'}, status=status.HTTP_400_BAD_REQUEST)
+    now = timezone.now()
+    mine.prediction = {'direction': direction, 'target': target, 'at': now.isoformat()}
+    mine.started_at = mine.started_at or now
+    mine.done = True
+    mine.save(update_fields=['prediction', 'started_at', 'done', 'updated_at'])
+    return Response(game_json(game, me))
+
+
+@api_view(['POST'])
 def game_play(request, uid, token):
     """A player's progress: {stats: {...}, done?: bool, violation?: "…"}. The first report marks
     them as started (refused once the game has finished, or if it began and late joining is off)."""
@@ -791,6 +873,8 @@ def game_play(request, uid, token):
     if err:
         return err
     finish_if_due(game)
+    if game.kind == 'predict':
+        return Response({'error': 'A prediction game takes a prediction, not trades'}, status=status.HTTP_400_BAD_REQUEST)
     if not is_player(mine):
         return Response({'error': "You're not playing in this game"}, status=status.HTTP_403_FORBIDDEN)
     now = timezone.now()
@@ -818,6 +902,17 @@ def game_play(request, uid, token):
                  'trades': [{'side': t['side'], 'qty': t['qty'], 'entry': t['entry'], 'exit': t['exit'], 'pnl': round(game_verify.pnl_of(t), 2),
                              'entry_time': t['entry_time'], 'exit_time': t['exit_time'], 'how': t.get('how', 'manual')}
                             for t in sorted(closed, key=lambda t: -t['exit_time'])[:MAX_LOG]]}
+    # Leaving the game window (another tab, app or window), as the browser counted it; only up
+    away = request.data.get('away') if isinstance(request.data.get('away'), dict) else {}
+    before = (mine.live or {}).get('away') if isinstance(mine.live, dict) else None
+    before = before if isinstance(before, dict) else {}
+    count = max(int(_num(before.get('count'))), min(int(_num(away.get('count'))), 100000))
+    secs = max(int(_num(before.get('seconds'))), min(int(_num(away.get('seconds'))), 10 ** 7))
+    tabs = max(int(_num(before.get('tabs'))), min(int(_num(away.get('tabs'))), 100000))
+    mine.live['away'] = {'count': count, 'seconds': secs, 'tabs': tabs}
+    limit = int(_num((game.restrict or {}).get('away_limit')))
+    if limit and count >= limit and not mine.disqualified:
+        mine.disqualified = f'Left the game window {count} time{"s" if count != 1 else ""}'
     if not mine.started_at:
         mine.started_at = now
     if game.max_trades and _num(mine.stats.get('trades')) > game.max_trades and not mine.disqualified:

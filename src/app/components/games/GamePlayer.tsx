@@ -42,6 +42,9 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   // Every stop-loss / take-profit level, with the bar it was set on (the server checks them against the chart)
   const stopsRef = useRef<{ t: number; sl: number | null; tp: number | null }[]>([]);
   const ending = useRef(false);
+  // Leaving the game window while playing: how often, for how long, other TradePilot tabs opened
+  const awayRef = useRef({ count: 0, seconds: 0, tabs: 0 });
+  const awaySince = useRef<number | null>(null);
   const [clockSkew, setClockSkew] = useState(0);   // server time − this computer's
   const [now, setNow] = useState(Date.now());
 
@@ -126,20 +129,46 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (!g) return;
     applyGameLook(g.look || { theme: "" });
     gameRules.set(g.restrict || {});
-    return () => { gameRules.set({}); restoreGameLook(); };
-  }, [playing]);
+    gameRules.freezeReplay(g.kind === "predict");
+    // (dates hidden: the chart says "Day n" and the time; news marks, which give the date away, go)
+    const w = window as any;
+    w.__gameHideDates = g.look?.hide_dates ? g.start_time : null;
+    document.body.classList.toggle("tv-game-hide-dates", !!g.look?.hide_dates);
+    window.dispatchEvent(new Event("resize"));
+    // Away from the game window: counted (the organiser sees it; their rule may disqualify)
+    awayRef.current = { count: 0, seconds: 0, tabs: 0 };
+    const goAway = () => { if (awaySince.current === null) { awaySince.current = Date.now(); awayRef.current = { ...awayRef.current, count: awayRef.current.count + 1 }; toast("You left the game window: it's counted"); } };
+    const comeBack = () => { if (awaySince.current !== null) { awayRef.current = { ...awayRef.current, seconds: awayRef.current.seconds + Math.round((Date.now() - awaySince.current) / 1000) }; awaySince.current = null; void report(); } };
+    const onVis = () => (document.visibilityState === "hidden" ? goAway() : comeBack());
+    window.addEventListener("blur", goAway);
+    window.addEventListener("focus", comeBack);
+    document.addEventListener("visibilitychange", onVis);
+    // Other TradePilot tabs: told a game is on (they lock), and say when one is opened
+    let bc: BroadcastChannel | null = null;
+    try { bc = new BroadcastChannel("tp-game"); } catch { bc = null; }
+    const beat = () => bc?.postMessage({ type: "playing", token: g.token, name: g.name });
+    beat();
+    const beatTimer = setInterval(beat, 2000);
+    if (bc) bc.onmessage = ev => { if (ev.data?.type === "other-tab") { awayRef.current = { ...awayRef.current, tabs: awayRef.current.tabs + 1 }; toast("Another TradePilot tab was opened: it's locked, and counted"); void report(); } };
+    return () => {
+      window.removeEventListener("blur", goAway); window.removeEventListener("focus", comeBack); document.removeEventListener("visibilitychange", onVis);
+      clearInterval(beatTimer); bc?.postMessage({ type: "ended" }); bc?.close();
+      gameRules.freezeReplay(false);
+      gameRules.set({}); restoreGameLook(); w.__gameHideDates = null; document.body.classList.remove("tv-game-hide-dates"); window.dispatchEvent(new Event("resize")); };
+  }, [playing]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (gamePlay.get().phase === "idle") restoreGameLook(); }, []);
 
   // ---- reporting
   const report = useCallback(async (done = false) => {
     const p = gamePlay.get();
     if (!uid || !p.game || reporting.current && !done) return;
+    if (p.game.kind === "predict") return;   // (a prediction game takes the call, not trades)
     reporting.current = true;
     try {
       // (the trades; the server checks them against the chart and works the results out itself)
       const st = engine.getState();
       const g = await gamesApi<Game>(uid, `${encodeURIComponent(p.game.token)}/play/`, {
-        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: getReplayTime(), positions: gameLive(st).positions, done },
+        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: getReplayTime(), positions: gameLive(st).positions, done, away: awayRef.current },
       });
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
       if (g.me?.done && gamePlay.get().phase === "playing") finish(g.status === "finished" ? "The game has ended" : "Your game is over");
@@ -226,12 +255,26 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   const left = endsAt ? endsAt - (now + clockSkew) : null;
   useEffect(() => { if (phase === "playing" && left !== null && left <= 0) finish("Time's up"); }, [phase, left, finish]);
 
+  // A prediction game's call
+  const [call, setCall] = useState<{ direction: "up" | "down" | null; target: string; busy: boolean }>({ direction: null, target: "", busy: false });
+  const sendCall = async () => {
+    const g = gamePlay.get().game;
+    if (!uid || !g || !call.direction) return;
+    setCall(c => ({ ...c, busy: true }));
+    try {
+      const ng = await gamesApi<Game>(uid, `${encodeURIComponent(g.token)}/predict/`, { method: "POST", body: { direction: call.direction, target: call.target ? Number(call.target) : null } });
+      gamePlay.set({ game: ng });
+      finish(`Your call is in: ${call.direction === "up" ? "up" : "down"}${call.target ? ` to ${call.target}` : ""}`);
+    } catch (e: any) { toast(e?.message || "Couldn't send your call"); setCall(c => ({ ...c, busy: false })); }
+  };
+
   // Voice: "finish my game"
   useEffect(() => {
     if (phase !== "playing") { registerVoiceCommands("game-play", null); return; }
     const g = gamePlay.get().game;
     const team = g && g.mode === "team" && g.me?.team && uid ? [{ id: "game-team-room", run: () => { void openTeamRoom(uid, g.token).catch(e => toast(e?.message || "Couldn't open the team room")); } }] : [];
-    registerVoiceCommands("game-play", [{ id: "game-finish", run: () => finish("You finished your game"), confirm: () => "End your game now? Your results so far will count." }, ...team]);
+    const calls = g?.kind === "predict" ? (["up", "down"] as const).map(d => ({ id: `game-call-${d}`, run: () => setCall(c => ({ ...c, direction: d })) })) : [];
+    registerVoiceCommands("game-play", [{ id: "game-finish", run: () => finish("You finished your game"), confirm: () => "End your game now? Your results so far will count." }, ...team, ...calls]);
     return () => registerVoiceCommands("game-play", null);
   }, [phase, finish, uid]);
 
@@ -248,8 +291,21 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       <span style={{ fontSize: 16 }} aria-hidden>🏁</span>
       <b style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }}>{game.name}</b>
       {phase !== "playing" ? <span>Opening the game's chart…</span> : <>
-        <span title="Profit / loss, open trades included" style={{ fontWeight: 700, color: pnl >= 0 ? "#089981" : "#F23645", fontVariantNumeric: "tabular-nums" }}>{pnl >= 0 ? "+" : ""}{formatScore("net_pnl", pnl)}</span>
-        <span title={game.scoring_label}>{mine?.rank ? `Rank ${mine.rank} of ${ranked}` : game.ranks_hidden ? "Ranks at the end" : mine?.reason || "Unranked"}</span>
+        {game.kind === "predict" ? <span data-name="game-call" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <span>Next {game.horizon_minutes && game.horizon_minutes >= 1440 ? `${Math.round(game.horizon_minutes / 1440)} day${game.horizon_minutes >= 2880 ? "s" : ""}` : game.horizon_minutes && game.horizon_minutes >= 60 ? `${Math.round(game.horizon_minutes / 60)} h` : `${game.horizon_minutes} min`}:</span>
+          {(["up", "down"] as const).map(d => (
+            <button key={d} type="button" data-name={`game-call-${d}`} onClick={() => setCall(c => ({ ...c, direction: d }))} aria-pressed={call.direction === d}
+              style={{ border: `1px solid ${d === "up" ? "#089981" : "#F23645"}`, background: call.direction === d ? (d === "up" ? "#089981" : "#F23645") : "none", color: call.direction === d ? "#fff" : d === "up" ? "#089981" : "#F23645", borderRadius: 6, padding: "2px 10px", cursor: "pointer", fontWeight: 700 }}>
+              {d === "up" ? "▲ Up" : "▼ Down"}</button>
+          ))}
+          <input type="number" step="any" min={0} placeholder="Price (optional)" value={call.target} onChange={e => setCall(c => ({ ...c, target: e.target.value }))} aria-label="Your price for the end"
+            style={{ width: 120, background: "var(--tv-color-pane-bg, #131722)", color: "inherit", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, padding: "2px 6px" }} />
+          <button type="button" data-name="game-call-send" disabled={!call.direction || call.busy} onClick={() => void sendCall()}
+            style={{ background: "#2962ff", color: "#fff", border: "none", borderRadius: 6, padding: "3px 10px", cursor: call.direction ? "pointer" : "not-allowed", opacity: call.direction ? 1 : .5 }}>{call.busy ? "Sending…" : "Lock in"}</button>
+        </span> : <>
+          <span title="Profit / loss, open trades included" style={{ fontWeight: 700, color: pnl >= 0 ? "#089981" : "#F23645", fontVariantNumeric: "tabular-nums" }}>{pnl >= 0 ? "+" : ""}{formatScore("net_pnl", pnl)}</span>
+          <span title={game.scoring_label}>{mine?.rank ? `Rank ${mine.rank} of ${ranked}` : game.ranks_hidden ? "Ranks at the end" : mine?.reason || "Unranked"}</span>
+        </>}
         {left !== null && <span title="Time left" style={{ fontVariantNumeric: "tabular-nums", color: left < 60000 ? "#F23645" : undefined }}>⏱ {fmtLeft(left)}</span>}
         {violation.current && <span style={{ color: "#F23645" }}>Disqualified</span>}
         {game.mode === "team" && game.me?.team && uid && <button type="button" data-name="game-hud-team" title="Your team's room: chat, voice, a shared chart"

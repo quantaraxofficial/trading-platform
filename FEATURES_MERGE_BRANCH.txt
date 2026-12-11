@@ -1237,3 +1237,12 @@ Posting signals out
     "Players see each other's progress live": the organiser lets players open the Live tab (everyone's P&L, open
     positions and trades as they happen); off by default, changeable while the game runs, not while ranks are hidden.
     A game starts with no indicators on the chart (so the indicator rules hold); the player's own come back after.
+    Game types to start from (New game): Profit race, Session sprint (9:00-16:00), Risk master, Sniper, Scalper,
+    Win-rate challenge, Price action only, Blind chart, Team battle, Call the next hour, Call tomorrow - each fills
+    the form, then everything can be changed.
+    Prediction games: players see the chart up to a bar (replay frozen there) and call up or down, optionally a
+    price, for the next 15 min to 1 week; one call each; at the end the real bars decide (right direction, then the
+    closest price). Allowed timeframes: the organiser ticks which (the game's and smaller) players may switch to.
+    Hide the dates: the chart shows Day 1, Day 2... and the time of day, news marks go.
+    Leaving the game window: counted (how often, how long, other TradePilot tabs opened) and shown to the
+    organiser; their rule can disqualify after 1, 3 or 5 times. Other TradePilot tabs lock while a game is played.

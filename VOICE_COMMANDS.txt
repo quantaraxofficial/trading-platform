@@ -226,6 +226,7 @@ Knowledge:
   In a team game while playing: "open the team room" (your team's chat, voice and shared chart).
   A finished game open in the Games panel: "show the winners" (the winners screen again).
   A game not started yet (players): "enter the waiting zone".
+  A prediction game while playing: "call up" / "call down" (then Lock in).
 - Pages: "open analytics".
 
 
