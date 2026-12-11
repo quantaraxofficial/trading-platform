@@ -5,6 +5,7 @@
 // their own permissions, spectators; teams), its rules, Start / End, Play, and the leaderboard.
 // A game's link (/chart?game=<token>) opens it here. Playing is components/games/GamePlayer.
 
+import { AlgoSubmit, AlgoVerify } from "./GameAlgo";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { announceWinnersOnce, showGameStage } from "./GameStage";
 import { registerVoiceCommands, registerVoiceFunctions } from "@/app/lib/voice/registry";
@@ -192,7 +193,7 @@ type Rules = {
   look: GameLook; restrict: GameRestrict;
   mode: "individual" | "team"; team_scoring: string; min_trades: string; max_trades: string; max_qty: string;
   require_sl: boolean; hide_ranks: boolean; players_see_live: boolean; late_join: boolean; link_access: "join" | "restricted"; owner_plays: boolean;
-  kind: "trade" | "predict"; horizon: string; allowed_intervals: string[];
+  kind: "trade" | "predict" | "algo"; horizon: string; allowed_intervals: string[];
   race_on: boolean; race_metric: string; race_target: string; race_winners: string;
 };
 const rulesBody = (r: Rules) => ({
@@ -240,7 +241,15 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       }}>
         <option value="trade">Trading: trade the bars as they form</option>
         <option value="predict">Prediction: see the chart up to a bar, call what comes next</option>
+        <option value="algo">Algo: players write a strategy script; it trades the bars by itself</option>
       </select>
+      {r.kind === "algo" && <>
+        <label style={S.label}>Runs each player may submit (the last one counts)</label>
+        <select style={S.input} value={String(r.restrict.algo_tries || 1)} data-name="game-algo-tries" onChange={e => set({ restrict: { ...r.restrict, algo_tries: Number(e.target.value) } })}>
+          {[1, 2, 3, 5, 10, 20].map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <div style={S.muted}>Players write a strategy in Pine Script, Python, MQL5 or JavaScript. It runs on the game's bars from the start bar to the last bar; every trade is checked against the real prices, and you can re-run each script to confirm its result.</div>
+      </>}
       {r.kind === "predict" && <>
         <label style={S.label}>Predict how far ahead (minutes of chart time)</label>
         <select style={S.input} value={r.horizon} onChange={e => set({ horizon: e.target.value })} data-name="game-horizon">
@@ -257,6 +266,10 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <input type="datetime-local" style={S.input} value={r.start} onChange={e => set({ start: e.target.value })} data-name="game-start-bar" />
         <button type="button" style={S.btn2} onClick={randomStart} title="A random bar (nobody knows what comes next)">Random</button>
       </div>
+      {r.kind === "algo" && <>
+        <label style={S.label}>Last bar (needed: the script trades up to here)</label>
+        <input type="datetime-local" style={S.input} value={r.end} onChange={e => set({ end: e.target.value })} data-name="game-end-bar" />
+      </>}
       {r.kind === "trade" && <>
         <label style={S.label}>Last bar (optional: the chart stops there, e.g. a 9:00-16:00 session)</label>
         <input type="datetime-local" style={S.input} value={r.end} onChange={e => set({ end: e.target.value })} />
@@ -493,7 +506,8 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
   const [custom, setCustom] = useState<CustomData | null>(null);
   const own = source === "own";
   useEffect(() => {
-    registerVoiceCommands("game-create-source", [{ id: "game-use-own-candles", run: () => setSource("own") }, { id: "game-use-real-market", run: () => setSource("market") }]);
+    registerVoiceCommands("game-create-source", [{ id: "game-use-own-candles", run: () => setSource("own") }, { id: "game-use-real-market", run: () => setSource("market") },
+      { id: "game-make-algo", run: () => setR(p => ({ ...p, kind: "algo", race_on: false, restrict: { ...p.restrict, algo_tries: p.restrict.algo_tries || 3 } })) }]);
     registerVoiceFunctions("game-create-race", [{
       name: "game_race",
       signature: "game_race(target, winners?, metric?: net_pnl|return_pct|best_trade|most_tp|most_trades|win_rate|profit_factor) makes the new game a race with no time limit: the first `winners` players to reach the target win",
@@ -512,7 +526,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
     try {
       const label = own && custom ? (INTERVAL_CHOICES.find(c => c[0] === custom.interval)?.[1] ?? custom.interval) : "";
       const body = own && custom
-        ? { ...rulesBody(r), symbol: "GAMEDATA.NEW", interval: custom.interval, interval_label: label, start_time: custom.rows[custom.startIndex][0], end_time: null,
+        ? { ...rulesBody(r), symbol: "GAMEDATA.NEW", interval: custom.interval, interval_label: label, start_time: custom.rows[custom.startIndex][0], end_time: r.kind === "algo" ? custom.rows[custom.rows.length - 1][0] : null,
             custom_bars: custom.rows }
         : rulesBody(r);
       const g = await gamesApi<Game>(uid, "", { method: "POST", body });
@@ -622,7 +636,8 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
   const me = g.me;
   const perms = me?.perms;
   const playingHere = play.game?.token === g.token && (play.phase === "playing" || play.phase === "starting" || play.phase === "waiting");
-  const canPlay = g.status === "running" && !!me?.plays && !me.done && !playingHere;
+  const isAlgo = g.kind === "algo";
+  const canPlay = !isAlgo && g.status === "running" && !!me?.plays && !me.done && !playingHere;
   const copy = () => { navigator.clipboard?.writeText(gameLink(g.token)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); };
   const rules = [
     `${g.symbol} · ${g.interval_label || g.interval} from ${fmtTime(g.start_time)}${g.end_time ? ` to ${fmtTime(g.end_time)}` : ""}`,
@@ -666,6 +681,8 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         </>}
         {g.status === "finished" && <button type="button" style={{ ...S.btn2, marginBottom: 8 }} data-name="game-show-winners" onClick={() => showGameStage({ kind: "winners", game: g })}>🏆 Show the winners</button>}
         {me?.disqualified && <div style={S.err}>Disqualified: {me.disqualified}</div>}
+        {isAlgo && g.status === "running" && me?.plays && !me.done && !me.disqualified && <AlgoSubmit uid={uid} g={g} onDone={ng => ng && setG(ng)} />}
+        {isAlgo && perms?.manage && g.status !== "lobby" && <AlgoVerify uid={uid} g={g} onDone={() => { act(""); }} />}
         {error && <div style={S.err}>{error}</div>}
         <div className="tpg-tabs" role="tablist">
           {(["board", ...(perms?.manage || (g.players_see_live && !g.ranks_hidden) ? ["live"] as const : []), "people", ...(perms?.settings ? ["rules"] as const : [])] as const).map(t => (
@@ -1058,6 +1075,8 @@ const NO_RESTRICT: GameRestrict = { indicators: false, drawings: false, pine: fa
 type Template = { id: string; icon: string; title: string; blurb: string; apply: (r: Rules) => Partial<Rules> };
 const base = (r: Rules): Partial<Rules> => ({ race_on: false, kind: "trade", end: "", min_trades: "1", max_trades: "", max_qty: "", require_sl: false, mode: "individual", combine: "priority", restrict: { ...NO_RESTRICT, away_limit: r.restrict.away_limit } });
 export const GAME_TEMPLATES: Template[] = [
+  { id: "algo", icon: "🤖", title: "Algo battle", blurb: "Players write a strategy script; the best result over the same bars wins",
+    apply: r => { const d = weekdayAt(9); d.setDate(d.getDate() - 7); const e = new Date(d); e.setDate(e.getDate() + 5); return { ...base(r), kind: "algo", name: r.name || "Algo battle", start: toLocalInput(d.getTime() / 1000), end: toLocalInput(e.getTime() / 1000), duration: "60", min_trades: "1", restrict: { ...base(r).restrict!, algo_tries: 3 }, criteria: [{ id: "net_pnl", weight: 1 }, { id: "max_drawdown", weight: 1 }] }; } },
   { id: "goal", icon: "🏎️", title: "First to the goal", blurb: "No time limit: the first players to reach a profit target win",
     apply: r => ({ ...base(r), name: r.name || "First to $500", duration: "", race_on: true, race_metric: "net_pnl", race_target: "500", race_winners: "3", criteria: [{ id: "net_pnl", weight: 1 }] }) },
   { id: "race", icon: "💰", title: "Profit race", blurb: "Most money made wins; smallest drawdown breaks ties",

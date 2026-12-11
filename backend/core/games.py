@@ -230,6 +230,15 @@ def _points(game, rows, crit):
         r['points'] = round(r['points'], 2)
 
 
+def _public_live(live):
+    """A player's live data for the board: an algo player's script stays out (only the organiser gets
+    it, through algo-verify/)"""
+    live = dict(live or {})
+    if isinstance(live.get('algo'), dict):
+        live['algo'] = {k: v for k, v in live['algo'].items() if k != 'code'}
+    return live
+
+
 def leaderboard(game):
     """Players ranked (and teams, in a team game). Unranked: too few trades, disqualified, or not
     started yet."""
@@ -245,6 +254,8 @@ def leaderboard(game):
             reason = m.disqualified
         elif not m.started_at:
             reason = 'Not started'
+        elif game.kind == 'algo' and not (m.live or {}).get('algo'):
+            reason = 'No strategy run yet'
         elif game.kind == 'predict' and not m.prediction:
             reason = 'No prediction yet'
         elif game.kind == 'predict' and game.status != 'finished':
@@ -258,7 +269,7 @@ def leaderboard(game):
             'values': {c['id']: round(metric(game, s, c['id']), 4) for c in crit},
             'ranked': not reason, 'reason': reason, 'done': m.done, 'playing': bool(m.started_at) and not m.done,
             'updated_at': m.updated_at.isoformat() if m.started_at else None,
-            'live': m.live or {}, 'goal_at': m.goal_at.isoformat() if m.goal_at else None,
+            'live': _public_live(m.live), 'goal_at': m.goal_at.isoformat() if m.goal_at else None,
         })
     ranked = [r for r in rows if r['ranked']]
     if game.race:
@@ -505,7 +516,7 @@ def _clean_settings(data, game=None):
         v = data.get('max_qty')
         out['max_qty'] = max(0.0, _num(v)) or None if v not in (None, '') else None
     if 'kind' in data:
-        out['kind'] = 'predict' if data.get('kind') == 'predict' else 'trade'
+        out['kind'] = data.get('kind') if data.get('kind') in ('predict', 'algo') else 'trade'
     if 'race' in data:
         out['race'] = clean_race(data.get('race'))
     if 'horizon_minutes' in data:
@@ -568,6 +579,8 @@ def games(request, uid):
             # (the start bar: one of its candles; else a third of the way in)
             fields['start_time'] = custom[len(custom) // 3][0]
         fields['end_time'] = None if fields.get('end_time') is None or fields['end_time'] > custom[-1][0] else fields['end_time']
+    if fields.get('kind') == 'algo' and not fields.get('end_time'):
+        return Response({'error': 'An algo game needs its last bar: the scripts run from the first bar to it'}, status=status.HTTP_400_BAD_REQUEST)
     if not fields.get('symbol') or not fields.get('interval') or fields.get('start_time') is None:
         return Response({'error': 'A symbol, a timeframe and a start bar are required'}, status=status.HTTP_400_BAD_REQUEST)
     # Only charts whose prices the server keeps: it checks every trade against them
@@ -638,6 +651,8 @@ def game_bars(request, uid, token):
         span = game_verify._span(*game_verify.parse_interval(game.interval))
         if game.kind == 'predict':
             until = game.start_time
+        elif game.kind == 'algo':   # a script runs over the whole game at once
+            until = game.end_time or 0
         else:
             until = max(game.start_time, mine.verified_bar or 0) + BARS_AHEAD * span
         shown = [b for b in bars if b[0] <= until]
@@ -782,7 +797,8 @@ def clean_restrict(r):
     # Strict: played in full screen; leaving the window or full screen disqualifies (losing the
     # internet doesn't: the game pauses until it's back)
     out['strict'] = r.get('strict') is True
-    out['replay_live'] = r.get('replay_live') is True   # candles form from the real ticks, like the live market
+    out['replay_live'] = r.get('replay_live') is True
+    out['algo_tries'] = max(1, min(int(_num(r.get('algo_tries'), 1)), 20))   # an algo game: runs each player gets   # candles form from the real ticks, like the live market
     # The camera (core/game_camera.py): on for the whole game; the AI watching it (another person or a
     # phone in an individual game disqualifies); players seeing each other's; recorded for the organiser
     for k in ('camera', 'camera_ai', 'camera_share', 'camera_record'):
@@ -1046,6 +1062,8 @@ def game_play(request, uid, token):
     finish_if_due(game)
     if game.kind == 'predict':
         return Response({'error': 'A prediction game takes a prediction, not trades'}, status=status.HTTP_400_BAD_REQUEST)
+    if game.kind == 'algo':
+        return Response({'error': 'An algo game takes a strategy script'}, status=status.HTTP_400_BAD_REQUEST)
     if not is_player(mine):
         return Response({'error': "You're not playing in this game"}, status=status.HTTP_403_FORBIDDEN)
     now = timezone.now()

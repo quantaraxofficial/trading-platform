@@ -1268,3 +1268,10 @@ Posting signals out
     Race games: no time limit; the first N players to reach a goal (profit, return %, one trade's win, take-profits,
     trades, win rate, profit factor) win, in the order they got there; the game ends then. A "First to the goal"
     template. No-time-limit games end when every player has finished.
+    Algo games: players write a strategy script (Pine Script, Python, MQL5 or JavaScript; a starter is filled in) that
+    trades the game's bars from the start bar to the last bar by itself; the organiser sets how many runs each player
+    gets (the last counts). Every trade is checked against the real prices on the server, other players never see
+    a script, and the organiser re-runs every script with one button: a different result disqualifies. Works on
+    real markets and on the organiser's own candles. An "Algo battle" template; voice "make it an algo game",
+    "run my strategy". In a game the replay-mode question isn't asked; the organiser can choose bar by bar or
+    "like the live market" (from the real ticks).

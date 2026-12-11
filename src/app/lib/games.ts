@@ -41,7 +41,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
@@ -57,7 +57,7 @@ export type Game = {
   members: GameMember[]; member_count: number;
   me: null | { prediction?: { direction: string; target: number | null; at: string } | null; role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
     perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
-  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict"; horizon_minutes?: number | null; race?: { metric?: string; target?: number; winners?: number }; allowed_intervals?: string[];
+  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict" | "algo"; horizon_minutes?: number | null; race?: { metric?: string; target?: number; winners?: number }; allowed_intervals?: string[];
   lobby?: GameLobby | null;
 };
 export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
@@ -323,6 +323,11 @@ export function playRules(g: Game): string[] {
   } else if (r.away_limit) out.push(`Leaving the game window (another tab, window or app) disqualifies you ${r.away_limit === 1 ? "the first time" : `after ${r.away_limit} times`}.`);
   else out.push("Leaving the game window is counted, and the organiser sees how often and how long.");
   out.push("Other TradePilot tabs are locked while you play.");
+  if (g.kind === "algo") {
+    out.push("Algo game: write a strategy script (Pine Script, Python, MQL5 or JavaScript). It runs on the game's bars from the start bar to the last bar and trades by itself.");
+    out.push(`You can submit ${r.algo_tries && r.algo_tries > 1 ? `${r.algo_tries} runs; the last one counts` : "one run"}. Positions still open at the last bar are closed there.`);
+    out.push("Every trade is checked against the real prices, and the organiser re-runs your script: a different result disqualifies you.");
+  }
   out.push(r.replay_live ? "The candles form like the live market: from the real ticks, at the market's own pace." : "The candles appear bar by bar.");
   if (r.camera) {
     out.push("Camera on for the whole game. Switching it off or covering it: 10 seconds to fix it, then you're disqualified.");

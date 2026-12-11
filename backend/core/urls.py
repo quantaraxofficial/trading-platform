@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera, game_algo
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -128,6 +128,8 @@ urlpatterns = [
     path('games/<str:uid>/<str:token>/play/', games.game_play, name='game_play'),
     path('games/<str:uid>/<str:token>/team-room/', games.game_team_room, name='game_team_room'),
     path('games/<str:uid>/<str:token>/cam/', game_camera.game_cam, name='game_cam'),
+    path('games/<str:uid>/<str:token>/algo/', game_algo.game_algo, name='game_algo'),
+    path('games/<str:uid>/<str:token>/algo-verify/', game_algo.game_algo_verify, name='game_algo_verify'),
     path('games/<str:uid>/<str:token>/cams/', game_camera.game_cams, name='game_cams'),
     path('games/<str:uid>/<str:token>/clip/', game_camera.game_clip, name='game_clip'),
     path('games/<str:uid>/<str:token>/recordings/', game_camera.game_recordings, name='game_recordings'),

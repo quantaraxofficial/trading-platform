@@ -298,6 +298,32 @@ class GameTests(TestCase):
         self.assertEqual((lb[0]["uid"], lb[0]["rank"]), ("ann", 1))
         self.assertEqual(next(r for r in lb if r["uid"] == "ben")["reason"], "Didn't reach the goal")
 
+    def test_algo_game(self):
+        # The scripts run from bar 0 to bar 10; one run each
+        r = self.api("own", method="post", body={"name": "Algo", "symbol": "XAU/USD", "interval": "15min", "start_time": START, "kind": "algo"})
+        self.assertIn("last bar", r.json()["error"])
+        tok = self.make(kind="algo", end_time=START + 900 * 10)
+        for p in ("ann", "ben"):
+            self.join(p, tok)
+        self.api("own", f"{tok}/start/", "post")
+        self.assertEqual(self.api("ann", f"{tok}/play/", "post", {"ledger": []}).status_code, 400)
+        T = lambda i: (START + 900 * i) * 1000
+        g = self.api("ann", f"{tok}/algo/", "post", {"code": "//@version=5\nstrategy('x')", "trades": [
+            {"side": "buy", "qty": 1, "entry": 1995, "entry_time": T(1), "exit": 2005, "exit_time": T(3)}]}).json()
+        me = next(r for r in g["leaderboard"] if r["uid"] == "ann")
+        self.assertEqual((me["stats"]["net"], me["done"]), (10, True))
+        self.assertNotIn("code", me["live"]["algo"])
+        self.assertEqual(self.api("ann", f"{tok}/algo/", "post", {"code": "x", "trades": []}).json()["error"], "No runs left")
+        # a price the bar never had, or after the last bar: out
+        g = self.api("ben", f"{tok}/algo/", "post", {"code": "x", "trades": [{"side": "buy", "qty": 1, "entry": 1800, "entry_time": T(1), "exit": 2005, "exit_time": T(3)}]}).json()
+        self.assertEqual(next(r for r in g["leaderboard"] if r["uid"] == "ben")["reason"], "A trade price that wasn't on the chart then")
+        self.assertEqual(g["status"], "finished")
+        # the organiser runs ann's script again: same trades -> verified; a player can't
+        self.assertEqual(self.api("ann", f"{tok}/algo-verify/?member=ann").status_code, 403)
+        self.assertIn("strategy", self.api("own", f"{tok}/algo-verify/?member=ann").json()["code"])
+        self.assertTrue(self.api("own", f"{tok}/algo-verify/", "post", {"member": "ann", "trades": 1, "net": 10}).json()["verified"])
+        self.assertFalse(self.api("own", f"{tok}/algo-verify/", "post", {"member": "ann", "trades": 2, "net": 30}).json()["verified"])
+
     def test_own_candles(self):
         # 100 candles from START, 15 minutes apart: 1000 + i, each 1 above and below
         bars = [[START + 900 * i, 1000 + i, 1001 + i, 999 + i, 1000.5 + i, 10] for i in range(100)]

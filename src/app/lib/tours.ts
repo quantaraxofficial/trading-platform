@@ -466,6 +466,16 @@ export const TOURS: Tour[] = [
     ],
   },
   {
+    id: "game-algo",
+    title: "Algo games",
+    page: "chart",
+    premium: true,
+    steps: [
+      { target: '[data-name="game-algo"]', title: "Write your strategy",
+        body: "In an algo game your script trades for you. Write a strategy in Pine Script, Python, MQL5 or JavaScript (a starter is filled in), then Run and submit: it runs on the game's bars and your result goes on the board. Or say \"run my strategy\"." },
+    ],
+  },
+  {
     id: "game-team-room",
     title: "Your team's room",
     page: "chart",
