@@ -88,6 +88,13 @@ export function positionDrawingAdded(d: PositionDrawing): Partial<PositionDrawin
   if (!p || !(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
   const price = engine.getState().quotes[symbol]?.price ?? 0;
   const type = orderType(p.side, p.entry, price);
+  // (a market order fills at the price now, not the drawn entry: sized from there, so the stop
+  // still loses the risk set — a game with a fixed risk checks it)
+  if (type === "market" && price > 0 && Math.abs(price - p.sl) > 0 && Math.abs(p.entry - p.sl) > 0) {
+    const step = !sized.qtyPrecision || sized.qtyPrecision === "Default" ? qtyStepOf(symbol) : Math.pow(10, -Number(sized.qtyPrecision));
+    p.qty = Math.floor(p.qty * Math.abs(p.entry - p.sl) / Math.abs(price - p.sl) / step + 1e-9) * step;
+    if (!(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
+  }
   // (good till cancelled, as TradingView's chart orders are: a Day order expired at the replay's midnight,
   // taking its stop loss and take profit with it)
   const r = engine.placeOrder({ symbol, side: p.side, type, qty: p.qty, price: type === "market" ? undefined : p.entry, levels: [{ qty: p.qty, tp: p.tp, sl: p.sl }], tif: "GTD", expiresAt: Date.UTC(2100, 0, 1) });

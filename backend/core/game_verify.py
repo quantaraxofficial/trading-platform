@@ -377,7 +377,8 @@ def _check_has_sl(t, stops, end, span):
 def _check_risk(game, trades, old_ids, stops, span):
     """The organiser's mandatory risk per trade: each new trade has a stop-loss (within its first bar),
     and what it loses there is one of the allowed % of the balance at the time (realised profit
-    included). The size is rounded down to the symbol's step, so a little under counts."""
+    included). The size is rounded down to the symbol's step, so a little under counts, and the fill
+    can slip, so up to 10% over does."""
     opts = [o for o in ((game.restrict or {}).get('risk_options') or []) if o > 0]
     if not opts:
         return
@@ -389,7 +390,8 @@ def _check_risk(game, trades, old_ids, stops, span):
             raise Rejected('A trade without a stop-loss (the game sets the risk per trade)')
         bal = game.starting_balance + sum(pnl_of(x) for x in trades if 'exit' in x and x['exit_time'] <= t['entry_time'])
         risk = abs(t['entry'] - sl) * t['qty'] / max(bal, 1e-9) * 100
-        if not any(o * 0.75 <= risk <= o * 1.02 for o in opts):
+        # (a little over for the fill's slippage from the price the size was worked out at)
+        if not any(o * 0.75 <= risk <= o * 1.1 for o in opts):
             allowed = ' or '.join(f'{o:g}%' for o in opts)
             raise Rejected(f'A trade risking {risk:.2f}% of the balance (the game allows {allowed})')
 
