@@ -1,7 +1,7 @@
 "use client";
 
 import { trackFeature } from "@/app/lib/featureUse";
-import { useState, useEffect, useRef, Suspense } from "react";
+import { useState, useEffect, useRef, useLayoutEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Info, Search, Clock3, RotateCcw, ListPlus, Download, Copy, Link2, Maximize, SunMoon, Globe, ArrowUpCircle, ArrowDownCircle, CloudUpload, Folder, Keyboard, MessageCircle } from "lucide-react";
 import styles from "./page.module.css";
@@ -1615,7 +1615,8 @@ function AppLayout() {
           return (
             <div data-chart-grid={grid.id} style={{ position: "absolute", inset: 0, background: multi ? "var(--tv-color-border)" : undefined }}>
               {multi && cells.map((c, i) => i === active ? null : (
-                <div key={`cell-${i}`} style={{ ...rect(i), background: "var(--tv-color-pane-bg)", overflow: "hidden" }}>
+                <div key={`cell-${i}`} data-chart-cell={i} style={{ ...rect(i), background: "var(--tv-color-pane-bg)", overflow: "hidden" }}>
+                  <CellFreeze index={i} />
                   <SecondaryChart index={i} symbol={c.symbol} interval={c.interval} intervalLabel={c.intervalLabel} theme={theme} chartType={c.chartType}
                     showVolume={activeIndicators.some(ind => ind.name === "Volume" && (ind as any).visible !== false)}
                     onActivate={(idx) => {
@@ -1626,6 +1627,13 @@ function AppLayout() {
                       const grab = (chart: any, n: number) => { const r = chart?.timeScale().getVisibleLogicalRange(); return r && n ? { fromEnd: n - 1 - r.from, toEnd: n - 1 - r.to } : null; };
                       try { const v = grab(w.__chartInstance, (w.__chartFullData || []).length); if (v) views[active] = v; } catch { /* no chart yet */ }
                       try { const s = w.__secondaryCharts?.[idx]; const v = grab(s?.chart, s?.bars?.() ?? 0); if (v) views[idx] = v; } catch { /* no chart yet */ }
+                      // (frozen copies of both panes as they are now: shown until the charts in their new
+                      // places have drawn, so neither pane blinks blank on the switch)
+                      try {
+                        const main = document.querySelector('[data-active-chart]') as HTMLElement | null;
+                        const clicked = document.querySelector(`[data-chart-cell="${idx}"]`) as HTMLElement | null;
+                        w.__switchSnap = { toActive: clicked ? frozenCopy(clicked) : null, toCell: main ? frozenCopy(main) : null, cell: active };
+                      } catch { w.__switchSnap = null; }
                       layouts.update({ active: idx });
                     }} />
                 </div>
@@ -1935,9 +1943,40 @@ const PANEL_TITLES: Record<string, string> = {
 // Right after another chart of a layout is clicked, the full chart moves into that pane and loads
 // its symbol: until it has, the pane's own chart stays on top (no candles of the previous symbol
 // under the new name, no blank pane)
+// A pane's look frozen: its DOM copied, with each canvas's pixels (a clone's canvases are blank)
+function frozenCopy(el: HTMLElement): HTMLElement {
+  const copy = el.cloneNode(true) as HTMLElement;
+  const from = el.querySelectorAll('canvas'), to = copy.querySelectorAll('canvas');
+  to.forEach((c, i) => { const src = from[i]; if (!src) return; c.width = src.width; c.height = src.height; try { c.getContext('2d')?.drawImage(src, 0, 0); } catch { /* tainted */ } });
+  copy.removeAttribute('data-active-chart'); copy.removeAttribute('data-chart-cell');
+  copy.querySelectorAll('[data-active-chart],[data-chart-cell],[id]').forEach(n => { n.removeAttribute('data-active-chart'); n.removeAttribute('data-chart-cell'); n.removeAttribute('id'); });
+  Object.assign(copy.style, { position: 'absolute', left: '0', top: '0', width: `${el.clientWidth}px`, height: `${el.clientHeight}px`, pointerEvents: 'none' });
+  return copy;
+}
+
+// The pane just left: the full chart's frozen look over it until its own chart has drawn
+function CellFreeze({ index }: { index: number }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const [on, setOn] = useState(() => (window as any).__switchSnap?.cell === index && !!(window as any).__switchSnap?.toCell);
+  useLayoutEffect(() => {
+    if (!on) return;
+    const w = window as any;
+    const snap = w.__switchSnap?.toCell as HTMLElement | null;
+    w.__switchSnap.toCell = null;
+    if (snap && holder.current) holder.current.appendChild(snap);
+    const t = setTimeout(() => setOn(false), 700);
+    return () => clearTimeout(t);
+  }, [on]);
+  if (!on) return null;
+  return <div ref={holder} style={{ position: "absolute", inset: 0, zIndex: 30, pointerEvents: "none", overflow: "hidden", background: "var(--tv-color-pane-bg)" }} />;
+}
+
 function SwitchCover({ index, cell, style, theme }: { index: number; cell: { symbol: string; interval: string; intervalLabel?: string; chartType?: string }; style: React.CSSProperties; theme: any }) {
   const want = `${cell.symbol}|${cell.interval}`;
-  const [on, setOn] = useState(() => (window as any).__chartDataKey !== want);
+  const [snap] = useState<HTMLElement | null>(() => { const w = window as any; const v = w.__switchSnap?.toActive ?? null; if (w.__switchSnap) w.__switchSnap.toActive = null; return v; });
+  const [on, setOn] = useState(() => !!snap || (window as any).__chartDataKey !== want);
+  const holder = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (snap && holder.current) holder.current.appendChild(snap); }, [snap]);
   useEffect(() => {
     if (!on) return;
     const started = Date.now();
@@ -1962,7 +2001,8 @@ function SwitchCover({ index, cell, style, theme }: { index: number; cell: { sym
   if (!on) return null;
   return (
     <div style={{ ...style, zIndex: 40, pointerEvents: "none", background: "var(--tv-color-pane-bg)", overflow: "hidden" }} data-name="layout-switch-cover">
-      <SecondaryChart index={100 + index} symbol={cell.symbol} interval={cell.interval} intervalLabel={cell.intervalLabel || ""} theme={theme} chartType={cell.chartType as any} onActivate={() => {}} />
+      {snap ? <div ref={holder} style={{ position: "absolute", inset: 0 }} />
+        : <SecondaryChart index={100 + index} symbol={cell.symbol} interval={cell.interval} intervalLabel={cell.intervalLabel || ""} theme={theme} chartType={cell.chartType as any} onActivate={() => {}} />}
     </div>
   );
 }
