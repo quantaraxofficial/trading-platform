@@ -596,6 +596,9 @@ def clean_custom_bars(rows, interval):
     return out, None
 
 
+BARS_AHEAD = 300   # candles a player's browser gets past their game's bar
+
+
 @api_view(['GET'])
 def game_bars(request, uid, token):
     """A game's own candles, for the people in it"""
@@ -604,7 +607,19 @@ def game_bars(request, uid, token):
         return err
     if mine is None and game.owner_id != me.id:
         return Response({'error': "You're not in this game"}, status=status.HTTP_403_FORBIDDEN)
-    return Response({'symbol': game.symbol, 'interval': game.interval, 'bars': game.custom_bars or []})
+    bars = game.custom_bars or []
+    # A player gets the candles only a little past where their game is (the server moves that on as
+    # their replay does): the future can't be read out of the page. A prediction game's stop at the
+    # start bar until the game's over. The organiser and watchers get them all.
+    if is_player(mine) and game.status != 'finished' and not mine.done:
+        span = game_verify._span(*game_verify.parse_interval(game.interval))
+        if game.kind == 'predict':
+            until = game.start_time
+        else:
+            until = max(game.start_time, mine.verified_bar or 0) + BARS_AHEAD * span
+        shown = [b for b in bars if b[0] <= until]
+        return Response({'symbol': game.symbol, 'interval': game.interval, 'bars': shown, 'complete': len(shown) == len(bars)})
+    return Response({'symbol': game.symbol, 'interval': game.interval, 'bars': bars, 'complete': True})
 
 
 CANDLE_PATTERNS = ["doji", "hammer", "shooting_star", "pin_bar", "bullish_engulfing", "bearish_engulfing", "morning_star", "evening_star",
@@ -734,6 +749,9 @@ def clean_restrict(r):
     out['indicator_rules'] = _clean_rules(r.get('indicator_rules'))
     out['tool_rules'] = _clean_rules(r.get('tool_rules'))
     out['away_limit'] = max(0, min(int(_num(r.get('away_limit'))), 100))
+    # Strict: played in full screen; leaving the window or full screen disqualifies (losing the
+    # internet doesn't: the game pauses until it's back)
+    out['strict'] = r.get('strict') is True
     return out
 
 
@@ -1018,6 +1036,8 @@ def game_play(request, uid, token):
                  'trades': [{'side': t['side'], 'qty': t['qty'], 'entry': t['entry'], 'exit': t['exit'], 'pnl': round(game_verify.pnl_of(t), 2),
                              'entry_time': t['entry_time'], 'exit_time': t['exit_time'], 'how': t.get('how', 'manual')}
                             for t in sorted(closed, key=lambda t: -t['exit_time'])[:MAX_LOG]]}
+    # (when this player's browser last reported, every few seconds: the organiser sees a lost connection)
+    mine.live['seen'] = int(now.timestamp())
     # Leaving the game window (another tab, app or window), as the browser counted it; only up
     away = request.data.get('away') if isinstance(request.data.get('away'), dict) else {}
     before = (mine.live or {}).get('away') if isinstance(mine.live, dict) else None
@@ -1025,10 +1045,17 @@ def game_play(request, uid, token):
     count = max(int(_num(before.get('count'))), min(int(_num(away.get('count'))), 100000))
     secs = max(int(_num(before.get('seconds'))), min(int(_num(away.get('seconds'))), 10 ** 7))
     tabs = max(int(_num(before.get('tabs'))), min(int(_num(away.get('tabs'))), 100000))
-    mine.live['away'] = {'count': count, 'seconds': secs, 'tabs': tabs}
+    keep = lambda k, top: max(int(_num(before.get(k))), min(int(_num(away.get(k))), top))
+    fs_out, offline, offline_secs = keep('fs_out', 100000), keep('offline', 100000), keep('offline_seconds', 10 ** 7)
+    mine.live['away'] = {'count': count, 'seconds': secs, 'tabs': tabs, 'fs_out': fs_out, 'offline': offline, 'offline_seconds': offline_secs}
     limit = int(_num((game.restrict or {}).get('away_limit')))
     if limit and count >= limit and not mine.disqualified:
         mine.disqualified = f'Left the game window {count} time{"s" if count != 1 else ""}'
+    if (game.restrict or {}).get('strict') is True and not mine.disqualified:
+        why = ('Left the game window (strict game)' if count else 'Opened another TradePilot tab (strict game)' if tabs
+               else 'Left full screen (strict game)' if fs_out else None)
+        if why:
+            mine.disqualified, mine.done = why, True
     if not mine.started_at:
         mine.started_at = now
     if game.max_trades and _num(mine.stats.get('trades')) > game.max_trades and not mine.disqualified:

@@ -1252,3 +1252,9 @@ Posting signals out
     candle in it read from the pixels: bodies, wicks, colours; the top and bottom price given). A preview, and the candle play starts on.
     Then the candles can be edited: click one (Ctrl+click or drag a box for several) and drag them up or down, or
     nudge with the arrow keys. Trades are checked against those candles the same way.
+    Strict mode (premium): the game is played in full screen (the chart stays covered until then), Esc and F11
+    locked; leaving full screen gives 10 s to come back, then disqualified; switching tab / window / app
+    disqualifies at once. Losing the internet doesn't: the game pauses (chart covered, replay frozen) and the
+    organiser sees "No connection for Ns" and how often / how long it was lost. The rules are listed in the waiting
+    zone and in a Rules panel beside the chart while playing. Own candles reach a player only up to 300 candles past
+    their game's bar (a prediction game's: up to the start until the end), so the future can't be read from the page.

@@ -15,27 +15,37 @@ const owners = new Map<string, { uid: string; token: string }>();
 const loaded = new Map<string, Promise<Candle[]>>();
 export function registerGameData(symbol: string, uid: string, token: string) { owners.set(symbol.toUpperCase(), { uid, token }); }
 
+// (a player's are only those up to a little past their game's bar, so they're asked for again as
+// the replay moves on; kept once the server says it sent them all)
+const LOAD_AGAIN_MS = 2000;
+const loadedAt = new Map<string, number>();
 function load(symbol: string): Promise<Candle[]> {
   const key = symbol.toUpperCase();
   let p = loaded.get(key);
-  if (!p) {
+  const at = loadedAt.get(key);
+  if (!p || (at !== undefined && at > 0 && Date.now() - at > LOAD_AGAIN_MS)) {
     const who = owners.get(key);
     if (!who) return Promise.resolve([]);
+    const prev = p;
     p = fetch(`${BACKEND_URL}/api/users/games/${encodeURIComponent(who.uid)}/${encodeURIComponent(who.token)}/bars/?session_key=${encodeURIComponent(sessionKey())}`)
-      .then(r => (r.ok ? r.json() : { bars: [] }))
-      .then(d => (d.bars || []).map((b: CandleRow) => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5] || 0 })))
-      .catch(() => { loaded.delete(key); return []; });
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(d => {
+        loadedAt.set(key, d.complete === false ? Date.now() : 0);
+        return (d.bars || []).map((b: CandleRow) => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], volume: b[5] || 0 }));
+      })
+      .catch(() => { if (prev) { loaded.set(key, prev); return prev; } loaded.delete(key); return []; });
     loaded.set(key, p);
+    loadedAt.set(key, Date.now());
   }
   return p;
 }
 
 // The candles up to a date (the chart asking for history before what it has: those before it)
-export async function gameDataCandles(symbol: string, endDate?: string): Promise<Candle[]> {
+const dateSecs = (d: string) => Date.parse(d.replace(" ", "T") + (d.length <= 10 ? "T00:00:00Z" : "Z")) / 1000;
+export async function gameDataCandles(symbol: string, endDate?: string, startDate?: string): Promise<Candle[]> {
   const all = await load(symbol);
-  if (!endDate) return all.map(c => ({ ...c }));
-  const until = Date.parse(endDate.replace(" ", "T") + (endDate.length <= 10 ? "T00:00:00Z" : "Z")) / 1000;
-  return (Number.isFinite(until) ? all.filter(c => c.time < until) : all).map(c => ({ ...c }));
+  const until = endDate ? dateSecs(endDate) : NaN, from = startDate ? dateSecs(startDate) : NaN;
+  return all.filter(c => (!Number.isFinite(until) || c.time <= until) && (!Number.isFinite(from) || c.time >= from)).map(c => ({ ...c }));
 }
 
 // ---------------------------------------------------------------- making them

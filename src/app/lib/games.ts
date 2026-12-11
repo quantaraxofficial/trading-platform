@@ -41,7 +41,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
@@ -305,3 +305,36 @@ export const gameLobby = {
   subscribe: (f: () => void) => { lobbySubs.add(f); return () => { lobbySubs.delete(f); }; },
 };
 export const useGameLobby = () => useSyncExternalStore(gameLobby.subscribe, gameLobby.get, () => null);
+
+// The rules a player plays by, in plain words: shown in the waiting zone and beside the chart while
+// playing (GameStage, GamePlayer)
+export function playRules(g: Game): string[] {
+  const r = g.restrict || ({} as GameRestrict);
+  const out: string[] = [];
+  if (r.strict) {
+    out.push("Strict game: played in full screen. Esc and F11 are locked.");
+    out.push("Leaving full screen: 10 seconds to come back, then you're disqualified.");
+    out.push("Switching to another tab, window or app disqualifies you at once.");
+    out.push("Losing the internet doesn't: the game pauses until you're back online (the organiser sees it).");
+  } else if (r.away_limit) out.push(`Leaving the game window (another tab, window or app) disqualifies you ${r.away_limit === 1 ? "the first time" : `after ${r.away_limit} times`}.`);
+  else out.push("Leaving the game window is counted, and the organiser sees how often and how long.");
+  out.push("Other TradePilot tabs are locked while you play.");
+  if (g.kind === "predict") out.push("Make one call: up or down (and a price if you like) for what comes next. The real bars decide at the end.");
+  if (g.duration_minutes) out.push(`${g.duration_minutes} minutes to play.`);
+  if (g.min_trades) out.push(`At least ${g.min_trades} trade${g.min_trades > 1 ? "s" : ""} to be ranked.`);
+  if (g.max_trades) out.push(`At most ${g.max_trades} trades.`);
+  if (g.max_qty) out.push(`Position size up to ${g.max_qty}.`);
+  if (g.require_sl) out.push("Every position needs a stop-loss.");
+  const off = RESTRICTABLE.filter(([k]) => r[k]).map(([, l]) => l);
+  if (off.length) out.push(`Switched off: ${off.join(", ")}.`);
+  const rule = (u: UseRules | undefined, what: string) => {
+    if (!u) return;
+    if (u.mode === "only") out.push(`${what} allowed: only ${Object.keys(u.limits || {}).length ? Object.keys(u.limits).join(", ") : "none"}.`);
+    const lim = Object.entries(u.limits || {}).filter(([, n]) => typeof n === "number" && n > 0);
+    if (lim.length) out.push(`${what} limits: ${lim.map(([k, n]) => `${k} ${n}×`).join(", ")}.`);
+  };
+  rule(r.indicator_rules, "Indicators"); rule(r.tool_rules, "Drawing tools");
+  if (g.allowed_intervals?.length) out.push(`Timeframes you may switch to: ${[g.interval, ...g.allowed_intervals.filter(i => i !== g.interval)].join(", ")}.`);
+  out.push("Every trade is checked against the chart's real prices on the server: a trade on a bar already passed, or at a price that wasn't there, disqualifies.");
+  return out;
+}

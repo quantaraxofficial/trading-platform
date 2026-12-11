@@ -391,7 +391,7 @@ export function fetchStockData(symbol: string = 'AAPL', interval: string = '1min
   // (the sketch board's made-up candles: lib/sketch)
   if (isSketch(symbol)) return Promise.resolve(sketchCandles(interval, endDate));
   // (a trading game's own candles: lib/gameData)
-  if (isGameData(symbol)) return gameDataCandles(symbol, endDate);
+  if (isGameData(symbol)) return gameDataCandles(symbol, endDate, startDate);
   const key = getCacheKey(symbol, interval, endDate, startDate);
   let pending = inflightStockFetches.get(key);
   if (!pending) {

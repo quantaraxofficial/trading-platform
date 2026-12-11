@@ -241,6 +241,10 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <option value="5">Disqualified after 5 times</option>
       </select>
       <div style={S.muted}>Other TradePilot tabs are locked while a game is played. Other websites can't be seen by any site, so leaving the window is what's tracked.</div>
+      <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 8, cursor: "pointer" }} data-name="game-strict">
+        <input type="checkbox" checked={!!r.restrict.strict} onChange={e => set({ restrict: { ...r.restrict, strict: e.target.checked } })} style={{ marginTop: 3 }} />
+        <span><b>Strict mode</b><div style={S.muted}>Played in full screen with Esc and F11 locked. Leaving full screen (10 s to come back), the window or the tab disqualifies. Losing the internet doesn't: the game pauses and you see it here.</div></span>
+      </label>
       <label style={S.label}>Switched off while playing</label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 8px" }} data-name="game-restrict">
         {RESTRICTABLE.map(([k, text]) => (
@@ -636,6 +640,25 @@ function Preview({ p, onBack, onJoin, error }: { p: GamePreview; onBack: () => v
   );
 }
 
+// A player's connection, for the organiser: their browser reports every 3 s, so no report for a while
+// means the internet (or the page) went; and how often / how long it was gone
+function Connection({ live, done }: { live: any; done: boolean }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick(n => n + 1), 2000); return () => clearInterval(t); }, []);
+  if (!live?.seen) return null;
+  const gone = Math.round(Date.now() / 1000 - live.seen);
+  const a = live.away || {};
+  return (
+    <div data-name="game-live-connection" style={{ fontSize: 12 }}>
+      {!done && (gone > 12
+        ? <span style={{ color: "#F23645" }}>📡 No connection for {gone >= 120 ? `${Math.round(gone / 60)} min` : `${gone}s`}</span>
+        : <span style={{ color: "#089981" }}>● Online</span>)}
+      {a.offline > 0 && <span style={{ color: "#f7a600" }}> · lost the internet {a.offline}× ({a.offline_seconds || 0}s)</span>}
+      {a.fs_out > 0 && <span style={{ color: "#F23645" }}> · left full screen</span>}
+    </div>
+  );
+}
+
 // ---- the organiser's live view: every player as they trade
 function LiveView({ g }: { g: Game }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -670,6 +693,7 @@ function LiveView({ g }: { g: Game }) {
                 {s.trades ?? 0} trades{s.trades ? ` (${Math.round(((s.wins ?? 0) / s.trades) * 100)}% won)` : ""} · SL hit {s.sl_hits ?? 0} · TP hit {s.tp_hits ?? 0} · drawdown {money(s.max_dd)}<br />
                 {s.bar_time ? `Chart at ${fmtTime(s.bar_time)}` : ""}{seen !== null && !p.done ? ` · ${seen < 5000 ? "just now" : `${Math.round(seen / 1000)}s ago`}` : ""}{p.done ? " · finished" : ""}{!p.ranked && p.reason !== "Not started" ? ` · ${p.reason}` : ""}
               </>}
+              {g.me?.perms.manage && <Connection live={p.live as any} done={!!(p as any).done || g.status === "finished"} />}
               {g.me?.perms.manage && (p.live as any)?.away && ((p.live as any).away.count > 0 || (p.live as any).away.tabs > 0) && (
                 <div data-name="game-live-away" style={{ color: "#f7a600" }}>⚠ Left the game window {(p.live as any).away.count}× ({(p.live as any).away.seconds}s){(p.live as any).away.tabs ? ` · opened ${(p.live as any).away.tabs} other TradePilot tab${(p.live as any).away.tabs > 1 ? "s" : ""}` : ""}</div>
               )}

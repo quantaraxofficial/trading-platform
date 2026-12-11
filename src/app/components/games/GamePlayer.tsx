@@ -8,13 +8,14 @@
 // order size, a stop-loss on every position, the last bar and the time limit. Leaving the replay,
 // or picking another bar, ends the player's game (going back to look at the future isn't allowed).
 
+import GameStrict, { type StrictCounts } from "./GameStrict";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useReplay } from "../ReplayContext";
 import { engine, useEngineState } from "@/app/trading/store";
 import { positionViews } from "@/app/trading/engine";
 import { freshAccount } from "@/app/analytics/sessions";
-import { formatScore, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
+import { formatScore, playRules, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
 import { applyGameLook, restoreGameLook } from "@/app/lib/gameLook";
 import { showGameStage } from "./GameStage";
@@ -47,6 +48,9 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   // Leaving the game window while playing: how often, for how long, other TradePilot tabs opened
   const awayRef = useRef({ count: 0, seconds: 0, tabs: 0 });
   const awaySince = useRef<number | null>(null);
+  const strictRef = useRef<StrictCounts>({ fs_out: 0, offline: 0, offline_seconds: 0 });
+  const confirming = useRef(false);   // (the Finish question's own dialog isn't leaving the window)
+  const [showRules, setShowRules] = useState(false);
   const [clockSkew, setClockSkew] = useState(0);   // server time − this computer's
   const [now, setNow] = useState(Date.now());
 
@@ -133,7 +137,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (!g) return;
     applyGameLook(g.look || { theme: "" });
     gameRules.set(g.restrict || {});
-    gameRules.freezeReplay(g.kind === "predict");
+    gameRules.freezeReplay(g.kind === "predict" || !!g.restrict?.strict);   // (strict: until full screen: GameStrict)
     // (dates hidden: the chart says "Day n" and the time; news marks, which give the date away, go)
     const w = window as any;
     w.__gameHideDates = g.look?.hide_dates ? g.start_time : null;
@@ -141,7 +145,9 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     window.dispatchEvent(new Event("resize"));
     // Away from the game window: counted (the organiser sees it; their rule may disqualify)
     awayRef.current = { count: 0, seconds: 0, tabs: 0 };
-    const goAway = () => { if (awaySince.current === null) { awaySince.current = Date.now(); awayRef.current = { ...awayRef.current, count: awayRef.current.count + 1 }; toast("You left the game window: it's counted"); } };
+    strictRef.current = { fs_out: 0, offline: 0, offline_seconds: 0 };
+    const strict = !!g.restrict?.strict;
+    const goAway = () => { if (confirming.current) return; if (awaySince.current === null) { awaySince.current = Date.now(); awayRef.current = { ...awayRef.current, count: awayRef.current.count + 1 }; toast(strict ? "You left the game window: a strict game disqualifies that" : "You left the game window: it's counted"); if (strict) void report(); } };
     const comeBack = () => { if (awaySince.current !== null) { awayRef.current = { ...awayRef.current, seconds: awayRef.current.seconds + Math.round((Date.now() - awaySince.current) / 1000) }; awaySince.current = null; void report(); } };
     const onVis = () => (document.visibilityState === "hidden" ? goAway() : comeBack());
     window.addEventListener("blur", goAway);
@@ -153,7 +159,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     const beat = () => bc?.postMessage({ type: "playing", token: g.token, name: g.name });
     beat();
     const beatTimer = setInterval(beat, 2000);
-    if (bc) bc.onmessage = ev => { if (ev.data?.type === "other-tab") { awayRef.current = { ...awayRef.current, tabs: awayRef.current.tabs + 1 }; toast("Another TradePilot tab was opened: it's locked, and counted"); void report(); } };
+    if (bc) bc.onmessage = ev => { if (ev.data?.type === "other-tab") { awayRef.current = { ...awayRef.current, tabs: awayRef.current.tabs + 1 }; toast(strict ? "Another TradePilot tab was opened: a strict game disqualifies that" : "Another TradePilot tab was opened: it's locked, and counted"); void report(); } };
     return () => {
       window.removeEventListener("blur", goAway); window.removeEventListener("focus", comeBack); document.removeEventListener("visibilitychange", onVis);
       clearInterval(beatTimer); bc?.postMessage({ type: "ended" }); bc?.close();
@@ -172,7 +178,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       // (the trades; the server checks them against the chart and works the results out itself)
       const st = engine.getState();
       const g = await gamesApi<Game>(uid, `${encodeURIComponent(p.game.token)}/play/`, {
-        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: getReplayTime(), positions: gameLive(st).positions, done, away: awayRef.current },
+        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: getReplayTime(), positions: gameLive(st).positions, done, away: { ...awayRef.current, ...strictRef.current } },
       });
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
       if (g.me?.done && gamePlay.get().phase === "playing") finish(g.status === "finished" ? "The game has ended" : "Your game is over");
@@ -277,9 +283,10 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   useEffect(() => {
     if (phase !== "playing") { registerVoiceCommands("game-play", null); return; }
     const g = gamePlay.get().game;
+    const rulesCmd = [{ id: "game-show-rules", run: () => setShowRules(true) }];
     const team = g && g.mode === "team" && g.me?.team && uid ? [{ id: "game-team-room", run: () => { void openTeamRoom(uid, g.token).catch(e => toast(e?.message || "Couldn't open the team room")); } }] : [];
     const calls = g?.kind === "predict" ? (["up", "down"] as const).map(d => ({ id: `game-call-${d}`, run: () => setCall(c => ({ ...c, direction: d })) })) : [];
-    registerVoiceCommands("game-play", [{ id: "game-finish", run: () => finish("You finished your game"), confirm: () => "End your game now? Your results so far will count." }, ...team, ...calls]);
+    registerVoiceCommands("game-play", [{ id: "game-finish", run: () => finish("You finished your game"), confirm: () => "End your game now? Your results so far will count." }, ...team, ...calls, ...rulesCmd]);
     return () => registerVoiceCommands("game-play", null);
   }, [phase, finish, uid]);
 
@@ -289,7 +296,17 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   const mine = game.leaderboard.find(r => r.uid === uid);
   const ranked = game.leaderboard.filter(r => r.ranked).length;
   const fmtLeft = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`; };
-  return (
+  return (<>
+    {phase === "playing" && game.restrict?.strict && <GameStrict counts={strictRef} onChange={() => { void report(); }} frozenByGame={game.kind === "predict"} />}
+    {phase === "playing" && showRules && (
+      <div data-name="game-rules-panel" role="complementary" aria-label="The game's rules"
+        style={{ position: "fixed", top: 90, right: 60, zIndex: 2499, width: 300, maxHeight: "70vh", overflow: "auto", padding: "10px 14px", borderRadius: 8, fontSize: 13, lineHeight: 1.5,
+          background: "var(--tv-color-pane-bg, #1e222d)", color: "var(--tv-color-text, #d1d4dc)", border: `1px solid ${game.restrict?.strict ? "rgba(242,54,69,.5)" : "var(--tv-color-border, #363a45)"}`, boxShadow: "0 4px 18px rgba(0,0,0,.3)" }}>
+        <div style={{ display: "flex", alignItems: "center" }}><b style={{ flex: 1 }}>{game.restrict?.strict ? "🔒 Strict game: the rules" : "📋 The rules"}</b>
+          <button type="button" onClick={() => setShowRules(false)} aria-label="Close the rules" style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: 16 }}>×</button></div>
+        <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{playRules(game).map((t, i) => <li key={i}>{t}</li>)}</ul>
+      </div>
+    )}
     <div data-name="game-hud" role="status"
       style={{ position: "fixed", top: 46, left: "50%", transform: "translateX(-50%)", zIndex: 2500, display: "flex", alignItems: "center", gap: 14, padding: "6px 12px", borderRadius: 8,
         background: "var(--tv-color-pane-bg, #1e222d)", color: "var(--tv-color-text, #d1d4dc)", border: "1px solid var(--tv-color-border, #363a45)", boxShadow: "0 4px 18px rgba(0,0,0,.3)", fontSize: 13, whiteSpace: "nowrap" }}>
@@ -316,9 +333,11 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
         {game.mode === "team" && game.me?.team && uid && <button type="button" data-name="game-hud-team" title="Your team's room: chat, voice, a shared chart"
           onClick={() => { openTeamRoom(uid, game.token).catch(e => toast(e?.message || "Couldn't open the team room")); }}
           style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>👥 Team</button>}
-        <button type="button" data-name="game-finish" onClick={() => { if (window.confirm("End your game now? Your results so far will count.")) finish("You finished your game"); }}
+        <button type="button" data-name="game-rules-toggle" onClick={() => setShowRules(v => !v)} aria-pressed={showRules} title="The game's rules"
+          style={{ background: showRules ? "rgba(41,98,255,.25)" : "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>📋 Rules</button>
+        <button type="button" data-name="game-finish" onClick={() => { confirming.current = true; const yes = window.confirm("End your game now? Your results so far will count."); setTimeout(() => { confirming.current = false; }, 500); if (yes) finish("You finished your game"); }}
           style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>Finish</button>
       </>}
     </div>
-  );
+  </>);
 }

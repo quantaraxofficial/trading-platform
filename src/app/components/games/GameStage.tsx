@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { DEFAULT_PREVIEW, formatScore, gameLobby, gamesApi, PLAY_GAME_EVENT, useGameLobby, useGamePlay, type Game, type LobbyPerson, type PreviewParts } from "@/app/lib/games";
+import { DEFAULT_PREVIEW, formatScore, gameLobby, gamesApi, PLAY_GAME_EVENT, playRules, useGameLobby, useGamePlay, type Game, type LobbyPerson, type PreviewParts } from "@/app/lib/games";
 import { BACKEND_URL } from "@/lib/backend";
 
 export const GAME_STAGE_EVENT = "tv:game-stage";
@@ -93,6 +93,17 @@ function details(g: Game): [string, string][] {
   if (show.players) out.push(["Players", String(g.leaderboard?.length ?? g.member_count)]);
   if (show.player_names && g.leaderboard?.length) out.push(["Playing", g.leaderboard.map(r => r.name).join(", ")]);
   return out;
+}
+
+// The rules, read before the game starts (and beside the chart while playing: GamePlayer)
+function RulesBox({ g }: { g: Game }) {
+  const rules = playRules(g);
+  return (
+    <div data-name="game-zone-rules" style={{ marginTop: 14, padding: "10px 12px", borderRadius: 8, background: g.restrict?.strict ? "rgba(242,54,69,.10)" : "rgba(255,255,255,.05)", border: `1px solid ${g.restrict?.strict ? "rgba(242,54,69,.4)" : "rgba(255,255,255,.1)"}`, fontSize: 13, textAlign: "left" }}>
+      <b>{g.restrict?.strict ? "🔒 Strict game: the rules" : "📋 The rules"}</b>
+      <ul style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.5 }}>{rules.map((t, i) => <li key={i}>{t}</li>)}</ul>
+    </div>
+  );
 }
 
 function Confetti() {
@@ -191,6 +202,7 @@ export default function GameStage() {
               <div style={{ marginTop: 8 }}>
                 {details(g).map(([k, v], i) => <div key={k} className="tvg-row" style={{ animationDelay: `${0.2 + i * 0.06}s` }}><b>{k}</b><span>{v}</span></div>)}
               </div>
+              <RulesBox g={g} />
               <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 10 }} className="tvg-muted">
                 <span className="tvg-dots" aria-hidden><span /><span /><span /></span>
                 {play.phase === "playing" ? "Ready: get set…" : "Opening the game's chart at its first bar…"}
@@ -356,6 +368,7 @@ function Lobby({ uid, token }: { uid: string; token: string }) {
           {(g.preview_parts?.prize ?? true) && g.prize && <div style={{ margin: "14px 0 4px", padding: "8px 12px", borderRadius: 8, background: "rgba(255,193,7,.12)", color: "#ffca28" }}>🏆 {g.prize}</div>}
           {(g.preview_parts?.description ?? true) && g.description && <div style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: "10px 0" }}>{g.description}</div>}
           <div>{details(g).filter(([k]) => k !== "Players" && k !== "Playing").map(([k, v], i) => <div key={k} className="tvg-row" style={{ animationDelay: `${i * 0.05}s` }}><b>{k}</b><span>{v}</span></div>)}</div>
+          <RulesBox g={g} />
           {lobby && (
             <div style={{ marginTop: 14 }} data-name="game-lobby-players">
               <div className="tvg-muted"><b style={{ color: "#e6e9f0" }}>{lobby.here_count}</b> of {lobby.count} player{lobby.count === 1 ? "" : "s"} in the waiting zone</div>

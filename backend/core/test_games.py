@@ -217,11 +217,27 @@ class GameTests(TestCase):
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"count": 2, "seconds": 40, "tabs": 1}}).json()
         self.assertEqual(g["me"]["disqualified"], "")
         live = next(r for r in self.api("own", f"{tok}/").json()["leaderboard"] if r["uid"] == "ann")["live"]
-        self.assertEqual(live["away"], {"count": 2, "seconds": 40, "tabs": 1})
+        self.assertEqual(live["away"], {"count": 2, "seconds": 40, "tabs": 1, "fs_out": 0, "offline": 0, "offline_seconds": 0})
         # (a smaller count later doesn't lower it)
         self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"count": 0}})
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"count": 3, "seconds": 55}}).json()
         self.assertEqual(g["me"]["disqualified"], "Left the game window 3 times")
+
+    def test_strict_mode(self):
+        tok = self.make(restrict={"strict": True})
+        for p in ("ann", "ben", "cat"):
+            self.join(p, tok)
+        self.api("own", f"{tok}/start/", "post")
+        # Losing the internet isn't held against anyone
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"offline": 2, "offline_seconds": 90}}).json()
+        self.assertEqual(g["me"]["disqualified"], "")
+        self.assertFalse(g["me"]["done"])
+        # Leaving the window once, or full screen once: out, and their game is over
+        g = self.api("ben", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"count": 1}}).json()
+        self.assertEqual(g["me"]["disqualified"], "Left the game window (strict game)")
+        self.assertTrue(g["me"]["done"])
+        g = self.api("cat", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"fs_out": 1}}).json()
+        self.assertEqual(g["me"]["disqualified"], "Left full screen (strict game)")
 
     def test_own_candles(self):
         # 100 candles from START, 15 minutes apart: 1000 + i, each 1 above and below
@@ -233,13 +249,22 @@ class GameTests(TestCase):
         self.assertEqual(g["start_time"], (START + 900 * 50) - (START + 900 * 50) % 900)
         tok = g["token"]
         self.join("ann", tok)
-        self.assertEqual(len(self.api("ann", f"{tok}/bars/").json()["bars"]), 100)
+        # (before it starts: everything; a player in a running game: only up to 300 bars past their bar)
+        self.assertEqual(len(self.api("own", f"{tok}/bars/").json()["bars"]), 100)
         self.assertEqual(self.api("zed", f"{tok}/bars/").status_code, 403)
         self.api("own", f"{tok}/start/", "post")
         # Checked against the game's own candles: a buy at 1050.5 on bar 50 is fine, 1200 isn't
         T = lambda i: (START + 900 * i) * 1000
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{"id": "a", "side": "buy", "qty": 1, "entry": 1050.5, "entry_time": T(50)}], "bar_time": START + 900 * 51}).json()
         self.assertEqual(g["me"]["disqualified"], "")
+        from core import games as games_mod
+        games_mod.BARS_AHEAD = 10
+        try:
+            d = self.api("ann", f"{tok}/bars/").json()
+            self.assertEqual((len(d["bars"]), d["complete"]), (62, False))   # up to bar 51 + 10
+            self.assertTrue(self.api("own", f"{tok}/bars/").json()["complete"])
+        finally:
+            games_mod.BARS_AHEAD = 300
         self.join("ben", tok)
         g = self.api("ben", f"{tok}/play/", "post", {"ledger": [{"id": "b", "side": "buy", "qty": 1, "entry": 1200, "entry_time": T(50)}], "bar_time": START + 900 * 51}).json()
         self.assertEqual(g["me"]["disqualified"], "A trade price that wasn't on the chart then")
