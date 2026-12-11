@@ -5,6 +5,7 @@
 // drawn on a blank canvas (lib/gameData candlesFromPath). A preview, and the candle play starts on
 // (the ones before it are what players see first).
 
+import TvSelect from "@/app/components/ui/TvSelect";
 import { useEffect, useRef, useState } from "react";
 import { BACKEND_URL, sessionKey } from "@/lib/backend";
 import { registerVoiceFunctions } from "@/app/lib/voice/registry";
@@ -272,14 +273,14 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
       <div style={{ display: "flex", gap: 6, marginTop: 6 }}>{tab("file", "📄 File")}{tab("image", "🖼️ Screenshot")}{tab("ai", "✨ Describe")}{tab("draw", "✏️ Draw")}{tab("ticks", "⚡ Ticks")}</div>
       {how === "ticks" && <>
         <label style={label}>Simulated live market: a file of ticks (time, price on each row), played at real speed</label>
-        <select style={box} value={iv} onChange={e => setIv(e.target.value)} aria-label="Candle timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 1 && c[2] <= 3600).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <TvSelect style={box} value={iv} onChange={e => setIv(e.target.value)} aria-label="Candle timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 1 && c[2] <= 3600).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</TvSelect>
         <input type="file" accept=".csv,.txt" onChange={e => void fromTicks(e.target.files?.[0])} style={{ fontSize: 12, marginTop: 6 }} data-name="game-ticks-file" />
         <div style={muted}>Times as dates (2024-03-05 09:15:02.250) or unix seconds / milliseconds. The candles form from these ticks like the live market, at their own pace: players can't pause or skip ahead.</div>
       </>}
       {(how === "ai" || how === "draw") && <>
         <label style={label}>Timeframe of each candle · how many candles</label>
         <div style={{ display: "flex", gap: 6 }}>
-          <select style={box} value={iv} onChange={e => setIv(e.target.value)}>{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          <TvSelect style={box} value={iv} onChange={e => setIv(e.target.value)}>{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</TvSelect>
           <input style={box} type="number" min={20} max={5000} value={count} onChange={e => setCount(e.target.value)} aria-label="How many candles" />
         </div>
       </>}
@@ -295,7 +296,7 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
           <input style={box} type="number" step="any" value={range.low} onChange={e => setRange(r => ({ ...r, low: e.target.value }))} aria-label="Bottom price" />
         </div>
         <label style={label}>Timeframe of each candle</label>
-        <select style={box} value={iv} onChange={e => setIv(e.target.value)}>{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <TvSelect style={box} value={iv} onChange={e => setIv(e.target.value)}>{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</TvSelect>
         <div data-name="game-candles-paste" style={{ marginTop: 8, padding: 14, textAlign: "center", border: "1px dashed var(--tv-color-border, #434651)", borderRadius: 6, ...muted }}
           onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void fromImage(e.dataTransfer.files?.[0]); }}>
           {busy ? "Reading the candles…" : "Paste (Ctrl+V) or drop a screenshot here, or "}

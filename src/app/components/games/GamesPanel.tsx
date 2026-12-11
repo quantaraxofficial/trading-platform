@@ -5,6 +5,7 @@
 // their own permissions, spectators; teams), its rules, Start / End, Play, and the leaderboard.
 // A game's link (/chart?game=<token>) opens it here. Playing is components/games/GamePlayer.
 
+import TvSelect from "@/app/components/ui/TvSelect";
 import { readCandleFile } from "@/app/lib/gameData";
 import { AlgoSubmit, AlgoVerify } from "./GameAlgo";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -25,43 +26,50 @@ import {
 
 const POLL_MS = 5000;
 const S = {
-  wrap: { display: "flex", flexDirection: "column", height: "100%", fontSize: 13, color: "var(--tv-color-text, #d1d4dc)" } as React.CSSProperties,
-  head: { display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderBottom: "1px solid var(--tv-color-border, #2a2e39)" } as React.CSSProperties,
-  body: { flex: 1, overflowY: "auto", padding: 12 } as React.CSSProperties,
-  btn: { background: "#2962ff", color: "#fff", border: "none", borderRadius: 6, padding: "6px 12px", cursor: "pointer", fontSize: 13 } as React.CSSProperties,
-  btn2: { background: "none", color: "inherit", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontSize: 13 } as React.CSSProperties,
-  input: { width: "100%", boxSizing: "border-box", background: "var(--tv-color-pane-bg, #131722)", color: "inherit", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, padding: "6px 8px", fontSize: 13 } as React.CSSProperties,
-  label: { display: "block", fontSize: 11, color: "var(--tv-legend-args, #787b86)", margin: "10px 0 4px" } as React.CSSProperties,
-  muted: { color: "var(--tv-legend-args, #787b86)", fontSize: 12 } as React.CSSProperties,
-  card: { padding: "8px 10px", borderRadius: 8, background: "var(--tv-hover-neutral, rgba(120,123,134,.12))", marginBottom: 8, cursor: "pointer" } as React.CSSProperties,
+  // The settings dialogs' look (Fib retracement and the rest): their colours, 34 px fields with a
+  // purple focus ring, a solid Ok-style button and an outlined Cancel-style one
+  wrap: { display: "flex", flexDirection: "column", height: "100%", fontSize: 13, color: "var(--tv-sub-text, #d1d4dc)", background: "var(--tv-sub-bg, #1e222d)" } as React.CSSProperties,
+  head: { display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: "1px solid var(--tv-sub-border, #434651)", fontSize: 16, fontWeight: 600 } as React.CSSProperties,
+  body: { flex: 1, overflowY: "auto", padding: "12px 16px" } as React.CSSProperties,
+  btn: { background: "var(--tv-sub-text, #d1d4dc)", color: "var(--tv-sub-bg, #1e222d)", border: "none", borderRadius: 4, padding: "0 16px", height: 34, cursor: "pointer", fontSize: 14, fontWeight: 500 } as React.CSSProperties,
+  btn2: { background: "var(--tv-sub-bg, #1e222d)", color: "var(--tv-sub-text, #d1d4dc)", border: "1px solid var(--tv-sub-text, #d1d4dc)", borderRadius: 4, padding: "0 12px", height: 34, cursor: "pointer", fontSize: 14, fontWeight: 500 } as React.CSSProperties,
+  input: { width: "100%", boxSizing: "border-box", minHeight: 34, background: "var(--tv-sub-bg, #1e222d)", color: "var(--tv-sub-text, #d1d4dc)", border: "1px solid var(--tv-sub-border, #434651)", borderRadius: 6, padding: "6px 12px", fontSize: 14 } as React.CSSProperties,
+  label: { display: "block", fontSize: 13, color: "var(--tv-sub-text, #d1d4dc)", margin: "14px 0 6px" } as React.CSSProperties,
+  muted: { color: "var(--tv-color-text-muted, #787b86)", fontSize: 12 } as React.CSSProperties,
+  card: { padding: "8px 10px", borderRadius: 6, background: "var(--tv-sub-hover, #2a2e39)", marginBottom: 8, cursor: "pointer" } as React.CSSProperties,
   err: { color: "#F23645", fontSize: 12, margin: "8px 0" } as React.CSSProperties,
 };
 // The panel's look: hover / focus states, section headings, pills, the header (inline styles can't)
 const GAMES_CSS = `
-.tpg { --tpg-accent: #2962ff; }
+.tpg { --tpg-accent: #7c3aed; }
 .tpg button { transition: filter .15s, background .15s, border-color .15s, transform .1s; }
-.tpg button:hover:not(:disabled) { filter: brightness(1.12); }
+.tpg button:hover:not(:disabled) { filter: brightness(1.08); }
 .tpg button:active:not(:disabled) { transform: translateY(1px); }
 .tpg button:disabled { opacity: .5; cursor: not-allowed; }
-.tpg input:not([type=checkbox]):not([type=range]):not([type=file]):focus, .tpg select:focus, .tpg textarea:focus { outline: none; border-color: var(--tpg-accent) !important; box-shadow: 0 0 0 3px rgba(41,98,255,.18); }
-.tpg input[type=checkbox] { accent-color: var(--tpg-accent); width: 14px; height: 14px; }
-.tpg-hero { margin: 0 0 12px; padding: 14px; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #2962ff 0%, #7b2ff7 60%, #f23645 130%); box-shadow: 0 6px 20px rgba(41,98,255,.25); }
+.tpg input:not([type=checkbox]):not([type=range]):not([type=file]):focus, .tpg select:focus, .tpg textarea:focus { outline: none; border-color: var(--tpg-accent) !important; }
+.tpg input[type=checkbox] { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 18px; height: 18px; margin: 0; border-radius: 3px; border: 1px solid var(--tv-sub-muted, #5d606b); background: var(--tv-sub-bg, #1e222d) center / 12px no-repeat; cursor: pointer; vertical-align: middle; }
+.tpg input[type=checkbox]:checked { border-color: transparent; background-color: var(--tv-sub-text, #d1d4dc); background-image: var(--tpg-tick); }
+.tpg input[type=checkbox]:disabled { opacity: .5; cursor: default; }
+.tpg input[type=range] { accent-color: var(--tv-sub-text, #d1d4dc); }
+.tpg { --tpg-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e222d' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E"); }
+:root:not([data-theme="dark"]) .tpg { --tpg-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E"); }
+.tpg-hero { margin: 0 0 12px; padding: 14px; border-radius: 6px; background: var(--tv-sub-hover, #2a2e39); color: var(--tv-sub-text, #d1d4dc) !important; border: 1px solid var(--tv-sub-border, #434651); }
 .tpg-hero h3 { margin: 0 0 4px; font-size: 16px; }
 .tpg-hero p { margin: 0; font-size: 12px; opacity: .9; line-height: 1.45; }
-.tpg-card { position: relative; padding: 10px 12px 10px 14px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; border: 1px solid var(--tv-color-border, #2a2e39); background: var(--tv-hover-neutral, rgba(120,123,134,.08)); transition: border-color .15s, transform .15s, box-shadow .15s; overflow: hidden; }
+.tpg-card { position: relative; padding: 10px 12px 10px 14px; border-radius: 6px; margin-bottom: 8px; cursor: pointer; border: 1px solid var(--tv-sub-border, #434651); background: var(--tv-sub-bg, #1e222d); transition: border-color .15s, transform .15s, box-shadow .15s; overflow: hidden; }
 .tpg-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--tpg-bar, #787b86); }
-.tpg-card:hover { border-color: var(--tpg-accent); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.tpg-card:hover { background: var(--tv-sub-hover, #2a2e39); }
 .tpg-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
 .tpg-pill.running { background: rgba(8,153,129,.16); color: #089981; }
 .tpg-pill.running::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #089981; animation: tpg-pulse 1.4s infinite; }
 .tpg-pill.lobby { background: rgba(255,152,0,.16); color: #ff9800; }
 .tpg-pill.finished { background: rgba(120,123,134,.18); color: #9598a1; }
 @keyframes tpg-pulse { 50% { opacity: .3; } }
-.tpg-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; color: inherit; background: transparent; border: 1px solid var(--tv-color-border, #434651); }
-.tpg-chip[aria-pressed=true] { background: rgba(41,98,255,.18); border-color: var(--tpg-accent); color: var(--tpg-accent); font-weight: 600; }
+.tpg-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; color: inherit; background: transparent; border: 1px solid var(--tv-sub-border, #434651); }
+.tpg-chip[aria-pressed=true] { background: var(--tv-sub-text, #d1d4dc); border-color: transparent; color: var(--tv-sub-bg, #1e222d); font-weight: 600; }
 .tpg-tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; background: rgba(120,123,134,.16); margin-right: 4px; }
-.tpg-sec { display: flex; align-items: center; gap: 8px; margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid var(--tv-color-border, #2a2e39); font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--tv-color-text, #d1d4dc); }
-.tpg-sec span.i { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: rgba(41,98,255,.15); font-size: 12px; }
+.tpg-sec { display: flex; align-items: center; gap: 8px; margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid var(--tv-sub-border, #434651); font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--tv-color-text, #d1d4dc); }
+.tpg-sec span.i { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: var(--tv-sub-hover, #2a2e39); font-size: 12px; }
 .tpg-sec:first-child { border-top: none; margin-top: 4px; padding-top: 0; }
 .tpg-tabs { display: flex; gap: 2px; margin: 12px 0; padding: 3px; border-radius: 9px; background: rgba(120,123,134,.12); }
 .tpg-tabs button { flex: 1; border: none; background: none; color: inherit; padding: 6px 4px; border-radius: 7px; cursor: pointer; font-size: 12px; }
@@ -244,7 +252,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       <input style={S.input} maxLength={300} value={r.prize} placeholder="e.g. A month of premium for the winner" onChange={e => set({ prize: e.target.value })} data-name="game-prize" />
       <Sec icon="🎮" title="Game type" />
       <label style={S.label}>Game type</label>
-      <select style={S.input} value={r.kind} data-name="game-kind" onChange={e => {
+      <TvSelect style={S.input} value={r.kind} data-name="game-kind" onChange={e => {
         const kind = e.target.value as Rules["kind"];
         set({ kind, criteria: kind === "predict" ? [{ id: "right_direction", weight: 1 }, { id: "closest_price", weight: 1 }] : [{ id: "net_pnl", weight: 1 }],
           min_trades: kind === "predict" ? "0" : r.min_trades });
@@ -253,24 +261,24 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <option value="predict">Prediction: see the chart up to a bar, call what comes next</option>
         <option value="live">Live market: trade the real market as it moves, from when you start the game</option>
         <option value="algo">Algo: players write a strategy script; it trades the bars by itself</option>
-      </select>
+      </TvSelect>
       {r.kind === "algo" && <>
         <label style={S.label}>Runs each player may submit (the last one counts)</label>
-        <select style={S.input} value={String(r.restrict.algo_tries || 1)} data-name="game-algo-tries" onChange={e => set({ restrict: { ...r.restrict, algo_tries: Number(e.target.value) } })}>
+        <TvSelect style={S.input} value={String(r.restrict.algo_tries || 1)} data-name="game-algo-tries" onChange={e => set({ restrict: { ...r.restrict, algo_tries: Number(e.target.value) } })}>
           {[1, 2, 3, 5, 10, 20].map(n => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </TvSelect>
         <label style={S.label}>Strategies each player may run together (their trades add up in one account)</label>
-        <select style={S.input} value={String(r.restrict.algo_scripts || 1)} data-name="game-algo-scripts" onChange={e => set({ restrict: { ...r.restrict, algo_scripts: Number(e.target.value) } })}>
+        <TvSelect style={S.input} value={String(r.restrict.algo_scripts || 1)} data-name="game-algo-scripts" onChange={e => set({ restrict: { ...r.restrict, algo_scripts: Number(e.target.value) } })}>
           {[1, 2, 3, 4, 5, 6, 8, 10].map(n => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </TvSelect>
         <RiskRules r={r} set={set} algo />
         <div style={S.muted}>Players write a strategy in Pine Script, Python, MQL5 or JavaScript. It runs on the game's bars from the start bar to the last bar; every trade is checked against the real prices, and you can re-run each script to confirm its result.</div>
       </>}
       {r.kind === "predict" && <>
         <label style={S.label}>Predict how far ahead (minutes of chart time)</label>
-        <select style={S.input} value={r.horizon} onChange={e => set({ horizon: e.target.value })} data-name="game-horizon">
+        <TvSelect style={S.input} value={r.horizon} onChange={e => set({ horizon: e.target.value })} data-name="game-horizon">
           {[["15", "15 minutes"], ["30", "30 minutes"], ["60", "1 hour"], ["120", "2 hours"], ["240", "4 hours"], ["480", "8 hours"], ["1440", "1 day"], ["4320", "3 days"], ["10080", "1 week"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
+        </TvSelect>
         <div style={S.muted}>Players see the chart up to the start bar and call up or down (and, if they like, the price). The real bars decide at the end.</div>
       </>}
       <Sec icon="📈" title="Chart and time" />
@@ -302,25 +310,25 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       </>}
       <Sec icon="🏆" title="Players and winners" />
       <label style={S.label}>Play</label>
-      <select style={S.input} value={r.mode} onChange={e => set({ mode: e.target.value as Rules["mode"] })} data-name="game-mode">
+      <TvSelect style={S.input} value={r.mode} onChange={e => set({ mode: e.target.value as Rules["mode"] })} data-name="game-mode">
         <option value="individual">Individually</option>
         <option value="team">In teams</option>
-      </select>
+      </TvSelect>
       {r.mode === "team" && <>
         <label style={S.label}>A team's score</label>
-        <select style={S.input} value={r.team_scoring} onChange={e => set({ team_scoring: e.target.value })}>
+        <TvSelect style={S.input} value={r.team_scoring} onChange={e => set({ team_scoring: e.target.value })}>
           <option value="average">Its players' average</option>
           <option value="sum">Its players' total</option>
           <option value="best">Its best player's</option>
-        </select>
+        </TvSelect>
       </>}
       {r.kind === "trade" && <>
         <label style={S.label}>How the candles form</label>
         <div style={{ display: "flex", gap: 6 }} data-name="game-replay-mode">
           {([[false, "📊 Bar by bar", "Whole candles, one at a time"], [true, "⚡ Like the live market", "From the real ticks, at the market's pace"]] as const).map(([v, t, d]) => (
             <button key={String(v)} type="button" aria-pressed={!!r.restrict.replay_live === v} onClick={() => set({ restrict: { ...r.restrict, replay_live: v } })}
-              style={{ flex: 1, textAlign: "left", padding: "6px 8px", borderRadius: 8, cursor: "pointer", color: "inherit", fontSize: 12,
-                background: !!r.restrict.replay_live === v ? "rgba(41,98,255,.18)" : "transparent", border: `1px solid ${!!r.restrict.replay_live === v ? "#2962ff" : "var(--tv-color-border, #434651)"}` }}>
+              style={{ flex: 1, textAlign: "left", padding: "6px 8px", borderRadius: 8, cursor: "pointer", fontSize: 12,
+                background: !!r.restrict.replay_live === v ? "var(--tv-sub-text, #d1d4dc)" : "transparent", color: !!r.restrict.replay_live === v ? "var(--tv-sub-bg, #1e222d)" : "inherit", border: `1px solid ${!!r.restrict.replay_live === v ? "transparent" : "var(--tv-sub-border, #434651)"}` }}>
               <b>{t}</b><div style={{ ...S.muted, fontSize: 11 }}>{d}</div></button>
           ))}
         </div>
@@ -332,9 +340,9 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
           <b>Race to a goal</b><span style={S.muted}>(the first players to reach it win)</span>
         </label>
         {r.race_on && <div style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr", gap: 6, marginTop: 6 }}>
-          <select style={S.input} value={r.race_metric} onChange={e => set({ race_metric: e.target.value })} aria-label="The goal">
+          <TvSelect style={S.input} value={r.race_metric} onChange={e => set({ race_metric: e.target.value })} aria-label="The goal">
             {[["net_pnl", "Profit ($)"], ["return_pct", "Return (%)"], ["best_trade", "One trade's win ($)"], ["most_tp", "Take-profits hit"], ["most_trades", "Trades"], ["win_rate", "Win rate (%)"], ["profit_factor", "Profit factor"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          </TvSelect>
           <input style={S.input} type="number" min={0} step="any" value={r.race_target} onChange={e => set({ race_target: e.target.value })} aria-label="Target" placeholder="Target" />
           <input style={S.input} type="number" min={1} max={100} value={r.race_winners} onChange={e => set({ race_winners: e.target.value })} aria-label="How many winners" title="How many winners" />
           <div style={{ ...S.muted, gridColumn: "1 / -1" }}>First {Number(r.race_winners) > 1 ? `${r.race_winners} players` : "player"} to reach it win{Number(r.race_winners) > 1 ? "" : "s"}; the game ends then. Leave the time limit empty for no time limit.</div>
@@ -366,12 +374,12 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       </>}
       <Sec icon="🛡️" title="Fair play" />
       <label style={S.label}>Leaving the game window (another tab, app or window)</label>
-      <select style={S.input} value={String(r.restrict.away_limit ?? 0)} data-name="game-away" onChange={e => set({ restrict: { ...r.restrict, away_limit: Number(e.target.value) } })}>
+      <TvSelect style={S.input} value={String(r.restrict.away_limit ?? 0)} data-name="game-away" onChange={e => set({ restrict: { ...r.restrict, away_limit: Number(e.target.value) } })}>
         <option value="0">Tracked: you see how often and how long</option>
         <option value="1">Disqualified the first time</option>
         <option value="3">Disqualified after 3 times</option>
         <option value="5">Disqualified after 5 times</option>
-      </select>
+      </TvSelect>
       <div style={S.muted}>Other TradePilot tabs are locked while a game is played. Other websites can't be seen by any site, so leaving the window is what's tracked.</div>
       <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 8, cursor: "pointer" }} data-name="game-strict">
         <input type="checkbox" checked={!!r.restrict.strict} onChange={e => set({ restrict: { ...r.restrict, strict: e.target.checked } })} style={{ marginTop: 3 }} />
@@ -407,10 +415,10 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       <div style={S.muted}>Pine Editor off also stops published scripts being added. Limits count each time it's added or drawn during the game.</div>
       <Sec icon="🔗" title="Joining" />
       <label style={S.label}>The link</label>
-      <select style={S.input} value={r.link_access} onChange={e => set({ link_access: e.target.value as Rules["link_access"] })}>
+      <TvSelect style={S.input} value={r.link_access} onChange={e => set({ link_access: e.target.value as Rules["link_access"] })}>
         <option value="join">Anyone with the link can join as a player</option>
         <option value="restricted">Only people I add</option>
-      </select>
+      </TvSelect>
       <label style={S.label}>Before joining, people see</label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 8px" }} data-name="game-preview-parts">
         {PREVIEW_PARTS.map(([k, text]) => (
@@ -440,11 +448,11 @@ function GameLookForm({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }
   return (
     <div data-name="game-look">
       <label style={S.label}>The game chart's look (for every player while they play)</label>
-      <select style={S.input} value={look.theme} onChange={e => put({ theme: e.target.value as GameLook["theme"] })}>
+      <TvSelect style={S.input} value={look.theme} onChange={e => put({ theme: e.target.value as GameLook["theme"] })}>
         <option value="">Each player's own theme</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
-      </select>
+      </TvSelect>
       <div style={{ display: "flex", gap: 14, marginTop: 6 }}>
         {color("up", "Up candles", "#089981")}
         {color("down", "Down candles", "#f23645")}
@@ -477,9 +485,9 @@ function CriteriaEditor({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void
       {crit.map((c, i) => (
         <div key={c.id} style={{ display: "flex", gap: 4, alignItems: "center", marginBottom: 4 }}>
           <span style={{ ...S.muted, width: 16 }}>{i + 1}.</span>
-          <select style={S.input} value={c.id} aria-label={`Criterion ${i + 1}`} onChange={e => put(crit.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)))}>
+          <TvSelect style={S.input} value={c.id} aria-label={`Criterion ${i + 1}`} onChange={e => put(crit.map((x, j) => (j === i ? { ...x, id: e.target.value } : x)))}>
             {fits.filter(s => s.id === c.id || !crit.some(x => x.id === s.id)).map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
+          </TvSelect>
           {r.combine === "points" && crit.length > 1 && (
             <input type="number" min={0.1} step={0.5} style={{ ...S.input, width: 58 }} value={c.weight} title="Weight" aria-label="Weight"
               onChange={e => put(crit.map((x, j) => (j === i ? { ...x, weight: Number(e.target.value) || 1 } : x)))} />
@@ -489,17 +497,17 @@ function CriteriaEditor({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void
         </div>
       ))}
       {unused.length > 0 && (
-        <select style={S.input} value="" data-name="game-criteria-add" onChange={e => { if (e.target.value) put([...crit, { id: e.target.value, weight: 1 }]); }}>
+        <TvSelect style={S.input} value="" data-name="game-criteria-add" onChange={e => { if (e.target.value) put([...crit, { id: e.target.value, weight: 1 }]); }}>
           <option value="">+ Add another…</option>
           {unused.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-        </select>
+        </TvSelect>
       )}
       {crit.length > 1 && <>
         <label style={S.label}>Combined</label>
-        <select style={S.input} value={r.combine} onChange={e => set({ combine: e.target.value as Rules["combine"] })} data-name="game-combine">
+        <TvSelect style={S.input} value={r.combine} onChange={e => set({ combine: e.target.value as Rules["combine"] })} data-name="game-combine">
           <option value="priority">In this order: the first decides, the next ones break ties</option>
           <option value="points">As points: each gives 0-100 points (best player 100), weighted</option>
-        </select>
+        </TvSelect>
       </>}
     </div>
   );
@@ -568,8 +576,8 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
         <div style={{ display: "flex", gap: 6 }} data-name="game-source">
           {([["market", "📈 A real market"], ["own", "🎨 My own candles"]] as const).map(([k, t]) => (
             <button key={k} type="button" onClick={() => setSource(k)} aria-pressed={source === k} data-name={`game-source-${k}`}
-              style={{ flex: 1, padding: "6px 0", borderRadius: 6, cursor: "pointer", color: "inherit", fontSize: 12,
-                background: source === k ? "rgba(41,98,255,.18)" : "transparent", border: `1px solid ${source === k ? "#2962ff" : "var(--tv-color-border, #434651)"}` }}>{t}</button>
+              style={{ flex: 1, padding: "6px 0", borderRadius: 6, cursor: "pointer", fontSize: 12,
+                background: source === k ? "var(--tv-sub-text, #d1d4dc)" : "transparent", color: source === k ? "var(--tv-sub-bg, #1e222d)" : "inherit", border: `1px solid ${source === k ? "transparent" : "var(--tv-sub-border, #434651)"}` }}>{t}</button>
           ))}
         </div>
         {own && <CustomCandles uid={uid} interval={interval} value={custom} onChange={setCustom} />}
@@ -581,8 +589,8 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
             {GAME_TEMPLATES.map(t => (
               <button key={t.id} type="button" data-name={`game-template-${t.id}`} title={t.blurb}
                 onClick={() => { setTemplate(t.id); setR(prev => ({ ...prev, ...t.apply(prev) })); }}
-                style={{ textAlign: "left", padding: "6px 8px", borderRadius: 6, cursor: "pointer", color: "inherit", fontSize: 12,
-                  background: template === t.id ? "rgba(41,98,255,.18)" : "transparent", border: `1px solid ${template === t.id ? "#2962ff" : "var(--tv-color-border, #434651)"}` }}>
+                style={{ textAlign: "left", padding: "6px 8px", borderRadius: 6, cursor: "pointer", fontSize: 12,
+                  background: template === t.id ? "var(--tv-sub-text, #d1d4dc)" : "transparent", color: template === t.id ? "var(--tv-sub-bg, #1e222d)" : "inherit", border: `1px solid ${template === t.id ? "transparent" : "var(--tv-sub-border, #434651)"}` }}>
                 <div style={{ fontWeight: 600 }}>{t.icon} {t.title}</div>
                 <div style={{ ...S.muted, fontSize: 11 }}>{t.blurb}</div>
               </button>
@@ -697,10 +705,10 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         {rules.slice(3).map((t, i) => <div key={i} style={S.muted}>{t}</div>)}
         <div style={{ ...S.muted, marginTop: 4 }}>Organised by {g.owner_name}{me ? ` · you're ${me.role === "owner" && me.plays ? "the organiser and a player" : ROLE_TEXT[me.role].toLowerCase()}${me.team ? ` in ${me.team}` : ""}` : ""}</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>
-          {canPlay && gameCharts(g).length > 1 && <select style={{ ...S.input, width: "auto", margin: 0 }} data-name="game-pick-chart" aria-label="Your chart"
+          {canPlay && gameCharts(g).length > 1 && <TvSelect style={{ ...S.input, width: "auto", margin: 0 }} data-name="game-pick-chart" aria-label="Your chart"
             defaultValue={String(pickedChart(g).n)} onChange={e => pickChart(g.token, Number(e.target.value))}>
             {gameCharts(g).map(c => <option key={c.n} value={c.n}>{chartLabel(c)}</option>)}
-          </select>}
+          </TvSelect>}
           {canPlay && <button type="button" style={{ ...S.btn, background: "#089981" }} data-name="game-play" onClick={() => window.dispatchEvent(new CustomEvent(PLAY_GAME_EVENT, { detail: { token: g.token } }))}>{me?.started ? "Carry on playing" : "Play"}</button>}
           {playingHere && <span style={{ ...S.muted, alignSelf: "center" }}>Playing on this chart</span>}
           {perms?.start && g.status === "lobby" && <button type="button" style={S.btn} data-name="game-start" onClick={() => act("start/", { method: "POST", body: {} })}>Start the game</button>}
@@ -762,7 +770,7 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
         <div style={{ fontWeight: 600, margin: "4px 0" }}>Teams</div>
         <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 12 }}><tbody>
           {g.teams.map(t => (
-            <tr key={t.team} style={{ borderTop: "1px solid var(--tv-color-border, #2a2e39)" }}>
+            <tr key={t.team} style={{ borderTop: "1px solid var(--tv-sub-border, #434651)" }}>
               <td style={{ padding: "5px 4px", width: 24 }}>{t.rank === 1 && g.status === "finished" ? "🏆" : t.rank ?? "–"}</td>
               <td style={{ padding: "5px 4px" }}>{t.team}<div style={S.muted}>{t.counted}/{t.players} ranked</div></td>
               <td style={cell}>{formatScore(g.score_kind, t.score)}</td>
@@ -777,7 +785,7 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
             {g.leaderboard.map(r => {
               const s = r.stats || {};
               return (
-                <tr key={r.uid} data-name="game-row" style={{ borderTop: "1px solid var(--tv-color-border, #2a2e39)", background: r.uid === uid ? "rgba(41,98,255,.12)" : undefined }}>
+                <tr key={r.uid} data-name="game-row" style={{ borderTop: "1px solid var(--tv-sub-border, #434651)", background: r.uid === uid ? "var(--tv-sub-hover, #2a2e39)" : undefined }}>
                   <td style={{ padding: "5px 4px" }}>{r.rank === 1 && g.status === "finished" ? "🏆" : r.rank ?? "–"}</td>
                   <td style={{ padding: "5px 4px" }}>
                     <PlayerName r={r as any} token={g.token} />{r.team ? <span style={S.muted}> · {r.team}</span> : null}
@@ -999,9 +1007,9 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
           <label style={S.label}>Add people by email</label>
           <input style={S.input} value={emails} placeholder="name@example.com, …" onChange={e => setEmails(e.target.value)} onKeyDown={e => { if (e.key === "Enter") add(); }} data-name="game-add-emails" />
           <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-            <select style={S.input} value={role} onChange={e => setRole(e.target.value as GameRole)} data-name="game-add-role">
+            <TvSelect style={S.input} value={role} onChange={e => setRole(e.target.value as GameRole)} data-name="game-add-role">
               {roleOptions(true)}
-            </select>
+            </TvSelect>
             {g.mode === "team" && role === "player" && <input style={S.input} list="game-teams" value={team} placeholder="Team" onChange={e => setTeam(e.target.value)} />}
             <button type="button" style={S.btn} onClick={add} data-name="game-add">Add</button>
           </div>
@@ -1017,7 +1025,7 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
           return (
             <button key={c.label} type="button" title={c.hint} onClick={() => setOnly(c.key)} data-name={`game-role-chip-${c.key || "all"}`}
               style={{ display: "flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 14, fontSize: 12, cursor: "pointer",
-                border: `1px solid ${on ? "transparent" : "var(--tv-color-border, #2a2e39)"}`, background: on ? "var(--tv-color-text, #d1d4dc)" : "transparent",
+                border: `1px solid ${on ? "transparent" : "var(--tv-sub-border, #434651)"}`, background: on ? "var(--tv-color-text, #d1d4dc)" : "transparent",
                 color: on ? "var(--tv-color-bg, #131722)" : n ? "inherit" : "#787b86" }}>
               {c.color && <span style={{ width: 8, height: 8, borderRadius: 4, background: c.color, opacity: n ? 1 : 0.4 }} />}{c.label}{c.key && n ? ` ${n}` : ""}
             </button>
@@ -1028,16 +1036,16 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
         const chip = ROLE_CHIPS.find(c => c.key === chipOf(m));
         const canRole = m.role !== "owner" && (perms?.invite || perms?.remove) && (isOwner || (m.role !== "admin" && (boss || m.role !== "controller")));
         return (
-          <div key={m.uid} data-name="game-member" style={{ padding: "8px 0", borderTop: "1px solid var(--tv-color-border, #2a2e39)" }}>
+          <div key={m.uid} data-name="game-member" style={{ padding: "8px 0", borderTop: "1px solid var(--tv-sub-border, #434651)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{m.name}{m.uid === uid ? " (you)" : ""}</div>
                 <div style={S.muted}>{chip && <span style={{ display: "inline-block", width: 7, height: 7, borderRadius: 4, background: chip.color, marginRight: 5 }} />}{m.role === "owner" && m.plays ? "Organiser, playing" : ROLE_TEXT[m.role]}{m.started ? (m.done ? " · finished" : " · playing") : ""}{m.disqualified ? ` · disqualified (${m.disqualified})` : ""}</div>
               </div>
               {canRole ? (
-                <select style={{ ...S.input, width: "auto" }} value={m.role} onChange={e => patch(m, { role: e.target.value })} aria-label={`${m.name}'s role`}>
+                <TvSelect style={{ ...S.input, width: "auto" }} value={m.role} onChange={e => patch(m, { role: e.target.value })} aria-label={`${m.name}'s role`}>
                   {roleOptions(false)}
-                </select>
+                </TvSelect>
               ) : null}
               {m.role !== "owner" && perms?.remove && (
                 <button type="button" style={{ ...S.btn2, padding: "3px 7px" }} title="Remove" aria-label={`Remove ${m.name}`} onClick={() => { if (window.confirm(`Remove ${m.name} from the game?`)) act(`members/${encodeURIComponent(m.uid)}/`, { method: "DELETE" }); }}>✕</button>
@@ -1120,10 +1128,10 @@ function UseRulesEditor({ title, what, rules, options, off, onChange }: {
   return (
     <div data-name={`game-${what}-rules`} style={{ marginTop: 6 }}>
       <label style={S.label}>{title}</label>
-      <select style={S.input} value={rules.mode} onChange={e => onChange({ mode: e.target.value as UseRules["mode"], limits: rules.limits })} aria-label={title}>
+      <TvSelect style={S.input} value={rules.mode} onChange={e => onChange({ mode: e.target.value as UseRules["mode"], limits: rules.limits })} aria-label={title}>
         <option value="all">All of them{listed.length ? " (with the limits below)" : ""}</option>
         <option value="only">Only the ones below</option>
-      </select>
+      </TvSelect>
       {listed.map(([k, n]) => (
         <div key={k} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, fontSize: 12 }}>
           <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={label(k)}>{label(k)}</span>
@@ -1138,7 +1146,7 @@ function UseRulesEditor({ title, what, rules, options, off, onChange }: {
         <input style={S.input} value={q} onChange={e => setQ(e.target.value)} placeholder={rules.mode === "only" ? `Add an allowed ${what}…` : `Limit an ${what === "indicator" ? "indicator" : "tool"} to n times…`}
           onKeyDown={e => { if (e.key === "Enter" && matches[0]) { e.preventDefault(); setLimit(matches[0][0], rules.mode === "only" ? 0 : 1); setQ(""); } }} />
         {matches.length > 0 && (
-          <div style={{ position: "absolute", left: 0, right: 0, top: "100%", zIndex: 5, background: "var(--tv-color-pane-bg, #1e222d)", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, maxHeight: 200, overflow: "auto" }}>
+          <div style={{ position: "absolute", left: 0, right: 0, top: "100%", zIndex: 5, background: "var(--tv-color-pane-bg, #1e222d)", border: "1px solid var(--tv-sub-border, #434651)", borderRadius: 6, maxHeight: 200, overflow: "auto" }}>
             {matches.map(([k, l]) => <button key={k} type="button" onClick={() => { setLimit(k, rules.mode === "only" ? 0 : 1); setQ(""); }}
               style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", color: "inherit", padding: "5px 8px", fontSize: 12, cursor: "pointer" }}>{l}</button>)}
           </div>
@@ -1223,8 +1231,8 @@ function RiskRules({ r, set, algo }: { r: Rules; set: (p: Partial<Rules>) => voi
       <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginLeft: 22 }}>
         {Array.from(new Set([...RISK_CHOICES, ...opts])).sort((a, b) => a - b).map(v => (
           <button key={v} type="button" aria-pressed={opts.includes(v)} onClick={() => toggle(v)} data-name={`game-risk-${v}`}
-            style={{ padding: "2px 8px", borderRadius: 12, cursor: "pointer", color: "inherit", background: opts.includes(v) ? "rgba(41,98,255,.25)" : "transparent",
-              border: `1px solid ${opts.includes(v) ? "#2962ff" : "var(--tv-color-border, #434651)"}` }}>{v}%</button>
+            style={{ padding: "2px 8px", borderRadius: 12, cursor: "pointer", color: opts.includes(v) ? "var(--tv-sub-bg, #1e222d)" : "inherit", background: opts.includes(v) ? "var(--tv-sub-text, #d1d4dc)" : "transparent",
+              border: `1px solid ${opts.includes(v) ? "transparent" : "var(--tv-sub-border, #434651)"}` }}>{v}%</button>
         ))}
         <input type="number" min={0.01} max={100} step={0.05} placeholder="Other %" style={{ ...S.input, width: 80, margin: 0 }}
           onKeyDown={e => { const v = Number((e.target as HTMLInputElement).value); if (e.key === "Enter" && v > 0 && v <= 100) { e.preventDefault(); if (!opts.includes(v)) toggle(v); (e.target as HTMLInputElement).value = ""; } }} />
@@ -1304,10 +1312,10 @@ function MoreCharts({ extra, setExtra, r, set, live }: { extra: ExtraChart[]; se
         <button type="button" style={{ ...S.btn2, padding: "1px 8px" }} aria-label="Remove the chart" onClick={() => setExtra(l => l.filter((_, j) => j !== i))}>✕</button>
       </div>))}
     {<div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-      <select style={{ ...S.input, width: 110, margin: 0 }} value={sym} onChange={e => setSym(e.target.value)} aria-label="Market">{GAME_MARKETS.map(m => <option key={m}>{m}</option>)}</select>
-      <select style={{ ...S.input, width: 90, margin: 0 }} value={iv} onChange={e => setIv(e.target.value)} aria-label="Timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-      {!live && <select style={{ ...S.input, width: 90, margin: 0 }} value={liveMode ? "live" : "replay"} onChange={e => setLiveMode(e.target.value === "live")} aria-label="Replay or live" data-name="game-chart-mode">
-        <option value="replay">Replay</option><option value="live">Live</option></select>}
+      <TvSelect style={{ ...S.input, width: 110, margin: 0 }} value={sym} onChange={e => setSym(e.target.value)} aria-label="Market">{GAME_MARKETS.map(m => <option key={m}>{m}</option>)}</TvSelect>
+      <TvSelect style={{ ...S.input, width: 90, margin: 0 }} value={iv} onChange={e => setIv(e.target.value)} aria-label="Timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</TvSelect>
+      {!live && <TvSelect style={{ ...S.input, width: 90, margin: 0 }} value={liveMode ? "live" : "replay"} onChange={e => setLiveMode(e.target.value === "live")} aria-label="Replay or live" data-name="game-chart-mode">
+        <option value="replay">Replay</option><option value="live">Live</option></TvSelect>}
       <button type="button" style={S.btn2} data-name="game-add-market" onClick={() => setExtra(l => [...l, { symbol: sym, interval: iv, interval_label: label(iv), live: live || liveMode }])}>＋ Market</button>
       {!live && <label style={{ ...S.btn2, cursor: "pointer" }} data-name="game-add-ticks">＋ Own ticks<input type="file" accept=".csv,.txt" style={{ display: "none" }} onChange={e => { void addTicks(e.target.files?.[0]); e.target.value = ""; }} /></label>}
       {!live && <label style={{ ...S.btn2, cursor: "pointer" }} data-name="game-add-own">＋ Own candles<input type="file" accept=".csv,.txt,.xlsx" style={{ display: "none" }} onChange={e => { void addFile(e.target.files?.[0]); e.target.value = ""; }} /></label>}

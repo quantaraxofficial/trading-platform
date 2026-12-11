@@ -10,6 +10,7 @@
 // player's drawings, their positions and orders as lines and their cursor; a bar at the top to
 // switch to another player. Nothing here is saved: the drawings are the player's, shown only.
 
+import TvSelect from "@/app/components/ui/TvSelect";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useReplay } from "../ReplayContext";
@@ -276,12 +277,12 @@ export default function GameWatcher({ symbol, interval, onSymbol, onInterval }: 
         <span aria-hidden>👁</span>
         {error ? <span style={{ color: "#F23645" }}>{error}</span> : <>
           <span>Watching</span>
-          <select value={who || ""} onChange={e => { setWho(e.target.value); const u = new URL(window.location.href); u.searchParams.set("watch", e.target.value); window.history.replaceState(null, "", u.toString()); }}
+          <TvSelect value={who || ""} onChange={e => { setWho(e.target.value); const u = new URL(window.location.href); u.searchParams.set("watch", e.target.value); window.history.replaceState(null, "", u.toString()); }}
             aria-label="Player to watch" data-name="game-watch-player"
             style={{ background: "var(--tv-color-pane-bg, #1e222d)", color: "inherit", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, padding: "2px 6px" }}>
             {players.map(p => <option key={p.uid} value={p.uid}>{p.name}{p.rank ? ` (#${p.rank})` : ""}</option>)}
             {!players.some(p => p.uid === who) && <option value={who || ""}>{name}</option>}
-          </select>
+          </TvSelect>
           {state ? <>
             <span title="P&L, open trades included" style={{ fontWeight: 700, color: state.pnl >= 0 ? "#089981" : "#F23645" }}>{state.pnl >= 0 ? "+" : ""}{formatScore("net_pnl", state.pnl)}</span>
             {state.bar_time != null && <span>{new Date(state.bar_time * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>}

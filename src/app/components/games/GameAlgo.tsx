@@ -5,6 +5,7 @@
 // browser; the trades it made go to the server, which checks each against the chart and scores them.
 // The organiser's browser runs every submitted script again on the same bars to verify it.
 
+import TvSelect from "@/app/components/ui/TvSelect";
 import { useEffect, useRef, useState } from "react";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
 import { fetchStockData } from "../ChartContainer";
@@ -100,9 +101,9 @@ export function AlgoSubmit({ uid, g, onDone }: { uid: string; g: Game; onDone: (
           <div key={i} style={{ marginBottom: 8 }} data-name="game-algo-script">
             <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
               {most > 1 && <b style={{ fontSize: 12 }}>Strategy {i + 1}</b>}
-              <select style={{ ...box, flex: 1 }} value={sc.language} onChange={e => edit(i, { language: asLanguage(e.target.value) })} aria-label="Language">
+              <TvSelect style={{ ...box, flex: 1 }} value={sc.language} onChange={e => edit(i, { language: asLanguage(e.target.value) })} aria-label="Language">
                 {LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </select>
+              </TvSelect>
               {scripts.length > 1 && <button type="button" onClick={() => setScripts(l => l.filter((_, j) => j !== i))} aria-label={`Remove strategy ${i + 1}`}
                 style={{ background: "none", border: "1px solid var(--tv-color-border, #434651)", color: "inherit", borderRadius: 6, padding: "3px 8px", cursor: "pointer" }}>✕</button>}
             </div>
