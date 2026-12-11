@@ -11,7 +11,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { DEFAULT_PREVIEW, formatScore, gameLobby, gamesApi, PLAY_GAME_EVENT, playRules, useGameLobby, useGamePlay, type Game, type LobbyPerson, type PreviewParts } from "@/app/lib/games";
+import { DEFAULT_PREVIEW, fmtTook, PlayerName, formatScore, gameLobby, gamesApi, PLAY_GAME_EVENT, playRules, useGameLobby, useGamePlay, type Game, type LobbyPerson, type PreviewParts } from "@/app/lib/games";
 import { BACKEND_URL } from "@/lib/backend";
 
 export const GAME_STAGE_EVENT = "tv:game-stage";
@@ -262,6 +262,22 @@ function Winners({ g, onClose }: { g: Game; onClose: () => void }) {
                 <span style={{ color: "#8f96a8" }}>{formatScore(g.score_kind, r.score)}</span>
               </div>
             ))}
+          </div>
+        )}
+        {g.leaderboard.length > 0 && (
+          <div data-name="game-final-board" style={{ marginTop: 16, maxHeight: 240, overflowY: "auto", textAlign: "left" }}>
+            <div className="tvg-muted" style={{ textTransform: "uppercase", letterSpacing: 2, fontSize: 11, marginBottom: 4 }}>Leaderboard</div>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+              <thead><tr className="tvg-muted" style={{ fontSize: 11 }}><th style={{ textAlign: "left" }}>#</th><th style={{ textAlign: "left" }}>Player</th><th style={{ textAlign: "right" }}>Score</th><th style={{ textAlign: "right" }}>Trades</th><th style={{ textAlign: "right" }}>{g.race?.metric ? "Time to goal" : "Time"}</th></tr></thead>
+              <tbody>{g.leaderboard.map(r => (
+                <tr key={r.uid} style={{ borderTop: "1px solid rgba(255,255,255,.08)" }}>
+                  <td style={{ padding: "3px 4px" }}>{r.rank ?? "–"}</td>
+                  <td style={{ padding: "3px 4px" }}><PlayerName r={r as any} token={g.token} />{!r.ranked && r.reason ? <div className="tvg-muted" style={{ fontSize: 11 }}>{r.reason}</div> : null}</td>
+                  <td style={{ padding: "3px 4px", textAlign: "right" }}>{r.ranked ? formatScore(g.score_kind, r.score) : "–"}</td>
+                  <td style={{ padding: "3px 4px", textAlign: "right" }}>{r.stats?.trades ?? 0}</td>
+                  <td style={{ padding: "3px 4px", textAlign: "right" }}>{fmtTook((r as any).took_s)}</td>
+                </tr>))}</tbody>
+            </table>
           </div>
         )}
         {team && (g.teams?.length ?? 0) > 1 && (

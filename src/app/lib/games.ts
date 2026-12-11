@@ -2,7 +2,7 @@
 // replay account, and which game this tab is playing (components/games/GamePlayer plays it,
 // components/games/GamesPanel shows it). Premium with the extras.
 
-import { useSyncExternalStore } from "react";
+import { createElement, useSyncExternalStore } from "react";
 import { BACKEND_URL, sessionKey } from "@/lib/backend";
 import { positionViews, type EngineState } from "@/app/trading/engine";
 
@@ -211,6 +211,20 @@ export function useGamePlay(): PlayState {
   return useSyncExternalStore(gamePlay.subscribe, gamePlay.get, () => play);
 }
 export const PLAY_GAME_EVENT = "tv:game-play";
+// A time taken, e.g. 4m 05s / 1h 02m / 38s
+// A player's public profile from a leaderboard (not while playing this game: another tab is leaving it)
+export function PlayerName({ r, token }: { r: { name: string; username?: string | null }; token?: string }) {
+  const p = useGamePlay();
+  const playing = !!token && p.token === token && (p.phase === "playing" || p.phase === "starting");
+  if (!r.username || playing) return r.name as any;
+  return createElement("a", { href: `/u/${encodeURIComponent(r.username)}`, target: "_blank", rel: "noopener", "data-name": "game-player-link",
+    title: `${r.name}'s profile`, style: { color: "inherit", textDecoration: "underline dotted" }, onClick: (e: any) => e.stopPropagation() }, r.name);
+}
+export function fmtTook(s: number | null | undefined): string {
+  if (s == null) return "–";
+  const t = Math.round(s), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : m ? `${m}m ${String(sec).padStart(2, "0")}s` : `${sec}s`;
+}
 
 // ---- while playing: the features the game switches off (ChartApp and the toolbars check these)
 let blocked: Partial<GameRestrict> = {};

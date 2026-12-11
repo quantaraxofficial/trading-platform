@@ -241,6 +241,18 @@ def _paced(game, mine, now, bar_time):
     return min(game_verify._secs(bar_time), game.start_time + since + 2 * span)
 
 
+def _took(game, m):
+    if not m.started_at:
+        return None
+    if game.race:
+        end = m.goal_at
+    elif m.done:
+        end = m.updated_at
+    else:
+        end = game.finished_at if game.status == 'finished' and game.finished_at else timezone.now()
+    return round(max((end - m.started_at).total_seconds(), 0), 1) if end else None
+
+
 RACE_TIE_S = 2   # race: reaching the goal this close together counts as the same moment
 
 
@@ -280,12 +292,13 @@ def leaderboard(game):
             reason = 'Goal not reached yet' if game.status != 'finished' else 'Didn\'t reach the goal'
         rows.append({
             'uid': m.profile.uid, 'name': display_name(m.profile), 'team': m.team, 'stats': s,
+            'username': m.profile.username or None,   # (their public profile, /u/<username>, when they have one)
             'values': {c['id']: round(metric(game, s, c['id']), 4) for c in crit},
             'ranked': not reason, 'reason': reason, 'done': m.done, 'playing': bool(m.started_at) and not m.done,
             'updated_at': m.updated_at.isoformat() if m.started_at else None,
             'live': _public_live(m.live), 'goal_at': m.goal_at.isoformat() if m.goal_at else None,
-            # (a race: how long they took, from their own start)
-            'took_s': round((m.goal_at - m.started_at).total_seconds(), 1) if m.goal_at and m.started_at else None,
+            # (how long they took, from their own start: to the goal in a race, else the time they played)
+            'took_s': _took(game, m),
         })
     ranked = [r for r in rows if r['ranked']]
     if game.race:

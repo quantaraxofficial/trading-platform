@@ -19,7 +19,7 @@ import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
 import CustomCandles, { type CustomData } from "./CustomCandles";
 import { CameraGrid, CameraReview } from "./GameCamera";
 import {
-  DEFAULT_PREVIEW, RESTRICTABLE, INTERVAL_CHOICES, intervalSecs, PREDICT_SCORINGS, CURSOR_TOOLS, NO_RULES, type GameRestrict, type UseRules, watchLink, openTeamRoom, gameCharts, pickedChart, pickChart, chartLabel, gameLobby, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
+  DEFAULT_PREVIEW, RESTRICTABLE, INTERVAL_CHOICES, intervalSecs, PREDICT_SCORINGS, CURSOR_TOOLS, NO_RULES, type GameRestrict, type UseRules, watchLink, openTeamRoom, fmtTook, PlayerName, gameCharts, pickedChart, pickChart, chartLabel, gameLobby, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
   type Criterion, type GameLook, type Restrictable, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
 } from "@/app/lib/games";
 
@@ -747,7 +747,7 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
       </>}
       {!g.leaderboard.length ? <div style={S.muted}>No players yet.</div> : (
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <thead><tr style={S.muted}><th style={{ textAlign: "left", padding: 4 }}>#</th><th style={{ textAlign: "left", padding: 4 }}>Player</th><th style={{ ...cell, fontWeight: 400 }}>Score</th><th style={{ ...cell, fontWeight: 400 }}>P&amp;L</th><th style={{ ...cell, fontWeight: 400 }}>Trades</th><th style={{ ...cell, fontWeight: 400 }} title="Stop-losses hit">SL</th></tr></thead>
+          <thead><tr style={S.muted}><th style={{ textAlign: "left", padding: 4 }}>#</th><th style={{ textAlign: "left", padding: 4 }}>Player</th><th style={{ ...cell, fontWeight: 400 }}>Score</th><th style={{ ...cell, fontWeight: 400 }}>P&amp;L</th><th style={{ ...cell, fontWeight: 400 }}>Trades</th><th style={{ ...cell, fontWeight: 400 }} title="Stop-losses hit">SL</th><th style={{ ...cell, fontWeight: 400 }} title={g.race?.metric ? "Time to reach the goal, from their start" : "Time played"}>Time</th></tr></thead>
           <tbody>
             {g.leaderboard.map(r => {
               const s = r.stats || {};
@@ -755,13 +755,14 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
                 <tr key={r.uid} data-name="game-row" style={{ borderTop: "1px solid var(--tv-color-border, #2a2e39)", background: r.uid === uid ? "rgba(41,98,255,.12)" : undefined }}>
                   <td style={{ padding: "5px 4px" }}>{r.rank === 1 && g.status === "finished" ? "🏆" : r.rank ?? "–"}</td>
                   <td style={{ padding: "5px 4px" }}>
-                    {r.name}{r.team ? <span style={S.muted}> · {r.team}</span> : null}
+                    <PlayerName r={r as any} token={g.token} />{r.team ? <span style={S.muted}> · {r.team}</span> : null}
                     <div style={S.muted}>{r.ranked ? (r.done ? "Finished" : r.playing ? "Playing" : "") : r.reason}</div>
                   </td>
                   <td style={cell}>{r.ranked ? formatScore(g.score_kind, r.score) : "–"}</td>
                   <td style={{ ...cell, color: (s.net ?? 0) >= 0 ? "#089981" : "#F23645" }}>{money(s.net)}</td>
                   <td style={cell}>{s.trades ?? 0}{s.trades ? <div style={S.muted}>{Math.round(((s.wins ?? 0) / s.trades) * 100)}% won</div> : null}</td>
                   <td style={cell}>{s.sl_hits ?? 0}</td>
+                  <td style={cell} data-name="game-row-time">{fmtTook((r as any).took_s)}</td>
                 </tr>
               );
             })}

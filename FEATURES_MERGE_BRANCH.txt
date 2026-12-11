@@ -1270,6 +1270,8 @@ Posting signals out
     template. No-time-limit games end when every player has finished.
     Race ties: players reaching the goal at the same moment (within 2 s) rank by fewer trades, then by less
     time from their own start.
+    Leaderboards show each player's time (to the goal in a race, else time played) and link their names to their
+    public profiles (not while you're playing that game). The final screen shows the whole leaderboard.
     Live-market games: played on the real chart as it moves, from when the organiser starts the game until its
     time is up (no time limit: until every player has finished). Players trade in a separate game account on the
     real prices; the server keeps the time itself and checks every trade against the market's stored bars (a
