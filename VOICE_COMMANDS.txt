@@ -278,3 +278,4 @@ Knowledge:
   "turn on flow radar alerts", "turn off flow radar alerts".
 - Earnings and dividend marks (premium, stocks): "show earnings", "hide earnings and dividends".
 - Past trading games (account page): "show my past games", "open my game history".
+- Trading game roles (admin / controller / editor / player / viewer): "make Ann an admin", "add ben@x.com as an editor".

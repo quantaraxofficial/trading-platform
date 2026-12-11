@@ -1308,3 +1308,8 @@ Posting signals out
     watched, with your place, P&L, trades and time, and the full final leaderboard (players link to their pages).
     A snapshot of each game is kept for good when it ends; the game itself and its trades are deleted only when the
     organiser deletes it, and the snapshot stays. Voice "show my past games".
+
+- Trading game roles, like collabs: Admin (runs everything with the organiser; only the organiser deletes the game
+    or makes admins), Controller (what each may do ticked one by one; added by the organiser or an admin), Editor
+    (the settings, rules and teams), Player, Viewer (was Spectator). Coloured role chips with counts filter the
+    People list. Every game setting can now be changed mid-game too (once finished, only how it is shown).

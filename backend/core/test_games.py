@@ -17,7 +17,7 @@ START = 1_700_000_000
 class GameTests(TestCase):
     def setUp(self):
         self.c = APIClient()
-        for u in ("own", "ann", "ben", "cat", "ctl", "zed"):
+        for u in ("own", "ann", "ben", "cat", "ctl", "zed", "adm", "edi"):
             p = TraderProfile.objects.create(uid=u, name=u.title(), email=f"{u}@example.com")
             UserSession.objects.create(user=p, session_key=f"sk-{u}")
         # The chart's bars: every 15 minutes, 1990-2010, closing at 2005
@@ -93,8 +93,9 @@ class GameTests(TestCase):
         self.report("ann", tok, net=250, max_dd=50)
         g = self.report("ben", tok, net=400, max_dd=300).json()
         self.assertEqual([(r["uid"], r.get("rank")) for r in g["leaderboard"]], [("ben", 1), ("ann", 2)])
-        # Scored by drawdown instead (lowest wins); rules can't change once running
-        self.assertEqual(self.api("own", f"{tok}/", "patch", {"scoring": "max_drawdown"}).json()["scoring"], "net_pnl")
+        # Scored by drawdown instead (lowest wins); rules can change mid-game too
+        self.assertEqual(self.api("own", f"{tok}/", "patch", {"scoring": "max_drawdown"}).json()["scoring"], "max_drawdown")   # rules change mid-game too
+        self.api("own", f"{tok}/", "patch", {"scoring": "net_pnl"})
         g = self.api("own", f"{tok}/start/", "post", {"action": "end"}).json()
         self.assertEqual(g["status"], "finished")
         self.assertEqual(self.report("ann", tok, net=9999).status_code, 409)
@@ -443,6 +444,23 @@ class GameTests(TestCase):
         GameMember.objects.filter(game__token=tok, profile__uid="ann").update(goal_at=t - timedelta(seconds=30))
         order = [r["uid"] for r in self.api("own", f"{tok}/").json()["leaderboard"] if r["ranked"]]
         self.assertEqual(order, ["ann", "ben", "cat"])   # ann first by 30 s; ben (1 trade) before cat (2) at the same moment
+
+    def test_admin_editor_roles(self):
+        tok = self.make()
+        self.join("ann", tok)
+        self.assertEqual(self.api("ann", f"{tok}/members/", "post", {"people": ["ben"], "role": "admin"}).status_code, 403)
+        add = lambda who, uid, role: self.api(who, f"{tok}/members/", "post", {"people": [uid], "role": role})
+        self.assertEqual(add("own", "adm", "admin").status_code, 200)
+        self.assertEqual(add("adm", "ctl", "controller").status_code, 200)    # an admin adds controllers
+        self.assertEqual(add("adm", "edi", "editor").status_code, 200)
+        self.assertEqual(add("adm", "ben", "admin").status_code, 403)         # but not admins
+        self.assertEqual(self.api("edi", f"{tok}/", "patch", {"prize": "A mug"}).status_code, 200)   # an editor edits
+        self.assertEqual(add("edi", "cat", "player").status_code, 403)        # but doesn't add people
+        self.assertEqual(self.api("edi", f"{tok}/start/", "post").status_code, 403)
+        self.assertEqual(self.api("adm", f"{tok}/", "delete").status_code, 403)  # only the organiser deletes
+        self.assertEqual(self.api("adm", f"{tok}/start/", "post").status_code, 200)
+        # every setting can change mid-game
+        self.assertEqual(self.api("edi", f"{tok}/", "patch", {"starting_balance": 5000, "restrict": {"risk_options": [1]}}).json()["starting_balance"], 5000)
 
     def test_history(self):
         tok = self.make()

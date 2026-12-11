@@ -73,7 +73,16 @@ const GAMES_CSS = `
 const Sec = ({ icon, title }: { icon: string; title: string }) => <div className="tpg-sec"><span className="i" aria-hidden>{icon}</span>{title}</div>;
 const STATUS_ICON: Record<string, string> = { lobby: "⏳", running: "🔴", finished: "🏁" };
 const STATUS_TEXT: Record<string, string> = { lobby: "Waiting to start", running: "Running", finished: "Finished" };
-const ROLE_TEXT: Record<GameRole, string> = { owner: "Organiser", controller: "Controller", player: "Player", spectator: "Spectator" };
+const ROLE_TEXT: Record<GameRole, string> = { owner: "Organiser", admin: "Admin", controller: "Controller", editor: "Editor", player: "Player", spectator: "Viewer" };
+// The people roles as coloured chips (the collab list's colours), which also filter the People list
+const ROLE_CHIPS: { key: "admin" | "controller" | "editor" | "player" | "spectator"; label: string; color: string; hint: string }[] = [
+  { key: "admin", label: "Admin", color: "#f5a000", hint: "Runs the whole game with the organiser (only the organiser deletes it or makes admins)" },
+  { key: "controller", label: "Controller", color: "#9c27b0", hint: "Helps run the game: what each may do is ticked one by one" },
+  { key: "editor", label: "Editor", color: "#7c3aed", hint: "Edits the game's settings, rules and teams" },
+  { key: "player", label: "Player", color: "#2962ff", hint: "Plays the game" },
+  { key: "spectator", label: "Viewer", color: "#787b86", hint: "Watches the game" },
+];
+const chipOf = (m: GameMember) => (m.role === "owner" ? "admin" : m.role);
 const PERM_TEXT: [keyof GameMember["perms"], string][] = [
   ["can_start", "Start / end"], ["can_invite", "Add people"], ["can_remove", "Remove / disqualify"], ["can_settings", "Change rules"], ["can_teams", "Teams"],
 ];
@@ -936,6 +945,12 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
   };
   const patch = (m: GameMember, body: any) => act(`members/${encodeURIComponent(m.uid)}/`, { method: "PATCH", body });
   const teams = useMemo(() => Array.from(new Set([...g.teams_list, "Team A", "Team B"])), [g.teams_list]);
+  const boss = g.me?.role === "owner" || g.me?.role === "admin";
+  const [only, setOnly] = useState<string | null>(null);
+  const roleOptions = (verb: boolean) => [
+    ["player", verb ? "As players" : "Player"], ["spectator", verb ? "As viewers" : "Viewer"], ["editor", verb ? "As editors (don't play)" : "Editor"],
+    ...(boss ? [["controller", verb ? "As controllers (don't play)" : "Controller"]] : []), ...(isOwner ? [["admin", verb ? "As admins (don't play)" : "Admin"]] : []),
+  ].map(([v, t]) => <option key={v} value={v}>{t}</option>);
   return (
     <div data-name="game-people">
       {perms?.invite && (
@@ -944,9 +959,7 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
           <input style={S.input} value={emails} placeholder="name@example.com, …" onChange={e => setEmails(e.target.value)} onKeyDown={e => { if (e.key === "Enter") add(); }} data-name="game-add-emails" />
           <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
             <select style={S.input} value={role} onChange={e => setRole(e.target.value as GameRole)} data-name="game-add-role">
-              <option value="player">As players</option>
-              <option value="spectator">As spectators</option>
-              {isOwner && <option value="controller">As controllers (don't play)</option>}
+              {roleOptions(true)}
             </select>
             {g.mode === "team" && role === "player" && <input style={S.input} list="game-teams" value={team} placeholder="Team" onChange={e => setTeam(e.target.value)} />}
             <button type="button" style={S.btn} onClick={add} data-name="game-add">Add</button>
@@ -956,20 +969,33 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
         </div>
       )}
       <datalist id="game-teams">{teams.map(t => <option key={t} value={t} />)}</datalist>
-      {g.members.map(m => {
-        const canRole = m.role !== "owner" && (perms?.invite || perms?.remove) && (isOwner || m.role !== "controller");
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, margin: "4px 0 8px" }} data-name="game-role-chips">
+        {[{ key: null as string | null, label: "All", color: "", hint: "Everyone" }, ...ROLE_CHIPS].map(c => {
+          const n = c.key ? g.members.filter(m => chipOf(m) === c.key).length : g.members.length;
+          const on = only === c.key;
+          return (
+            <button key={c.label} type="button" title={c.hint} onClick={() => setOnly(c.key)} data-name={`game-role-chip-${c.key || "all"}`}
+              style={{ display: "flex", alignItems: "center", gap: 5, padding: "3px 10px", borderRadius: 14, fontSize: 12, cursor: "pointer",
+                border: `1px solid ${on ? "transparent" : "var(--tv-color-border, #2a2e39)"}`, background: on ? "var(--tv-color-text, #d1d4dc)" : "transparent",
+                color: on ? "var(--tv-color-bg, #131722)" : n ? "inherit" : "#787b86" }}>
+              {c.color && <span style={{ width: 8, height: 8, borderRadius: 4, background: c.color, opacity: n ? 1 : 0.4 }} />}{c.label}{c.key && n ? ` ${n}` : ""}
+            </button>
+          );
+        })}
+      </div>
+      {g.members.filter(m => !only || chipOf(m) === only).map(m => {
+        const chip = ROLE_CHIPS.find(c => c.key === chipOf(m));
+        const canRole = m.role !== "owner" && (perms?.invite || perms?.remove) && (isOwner || (m.role !== "admin" && (boss || m.role !== "controller")));
         return (
           <div key={m.uid} data-name="game-member" style={{ padding: "8px 0", borderTop: "1px solid var(--tv-color-border, #2a2e39)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{m.name}{m.uid === uid ? " (you)" : ""}</div>
-                <div style={S.muted}>{m.role === "owner" && m.plays ? "Organiser, playing" : ROLE_TEXT[m.role]}{m.started ? (m.done ? " · finished" : " · playing") : ""}{m.disqualified ? ` · disqualified (${m.disqualified})` : ""}</div>
+                <div style={S.muted}>{chip && <span style={{ display: "inline-block", width: 7, height: 7, borderRadius: 4, background: chip.color, marginRight: 5 }} />}{m.role === "owner" && m.plays ? "Organiser, playing" : ROLE_TEXT[m.role]}{m.started ? (m.done ? " · finished" : " · playing") : ""}{m.disqualified ? ` · disqualified (${m.disqualified})` : ""}</div>
               </div>
               {canRole ? (
                 <select style={{ ...S.input, width: "auto" }} value={m.role} onChange={e => patch(m, { role: e.target.value })} aria-label={`${m.name}'s role`}>
-                  <option value="player">Player</option>
-                  <option value="spectator">Spectator</option>
-                  {isOwner && <option value="controller">Controller</option>}
+                  {roleOptions(false)}
                 </select>
               ) : null}
               {m.role !== "owner" && perms?.remove && (
@@ -985,8 +1011,8 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
             {m.role === "controller" && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 12px", marginTop: 6 }} data-name="game-controller-perms">
                 {PERM_TEXT.map(([k, text]) => (
-                  <label key={k} style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 12, cursor: isOwner ? "pointer" : "default" }}>
-                    <input type="checkbox" checked={m.perms[k]} disabled={!isOwner} onChange={e => patch(m, { perms: { [k]: e.target.checked } })} />{text}
+                  <label key={k} style={{ display: "flex", gap: 4, alignItems: "center", fontSize: 12, cursor: boss ? "pointer" : "default" }}>
+                    <input type="checkbox" checked={m.perms[k]} disabled={!boss} onChange={e => patch(m, { perms: { [k]: e.target.checked } })} />{text}
                   </label>
                 ))}
               </div>
@@ -1022,7 +1048,8 @@ function EditRules({ g, act }: { g: Game; act: (path: string, init?: { method?: 
   };
   return (
     <div data-name="game-rules">
-      {g.status !== "lobby" && <div style={S.muted}>The game has started: only its name, rules text, prize, what the preview shows, the link, late joining and hiding the leaderboard can change.</div>}
+      {g.status === "running" && <div style={S.muted}>The game is running: every change applies at once, to every player.</div>}
+      {g.status === "finished" && <div style={S.muted}>The game has finished: only its name, rules text, prize, what the preview shows, the link and hiding the leaderboard can change.</div>}
       <RulesForm r={r} set={p => setR(prev => ({ ...prev, ...p }))} lockChart />
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
         <button type="button" style={S.btn} onClick={save}>{saved ? "Saved" : "Save"}</button>

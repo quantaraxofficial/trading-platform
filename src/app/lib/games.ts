@@ -7,7 +7,7 @@ import { BACKEND_URL, sessionKey } from "@/lib/backend";
 import { positionViews, type EngineState } from "@/app/trading/engine";
 
 export type GameStatus = "lobby" | "running" | "finished";
-export type GameRole = "owner" | "controller" | "player" | "spectator";
+export type GameRole = "owner" | "admin" | "controller" | "editor" | "player" | "spectator";
 export type ControllerPerms = { can_start: boolean; can_invite: boolean; can_remove: boolean; can_settings: boolean; can_teams: boolean };
 export type GameStats = {
   net?: number; equity?: number; trades?: number; wins?: number; losses?: number; gross_win?: number; gross_loss?: number;

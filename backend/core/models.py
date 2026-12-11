@@ -1502,7 +1502,7 @@ class GameMember(models.Model):
     """Someone in a trading game: its owner, a controller (helps run it, doesn't play; what each
     controller may do is set one by one), a player, or a spectator. `stats` are the player's replay
     account's numbers, as last reported."""
-    ROLES = [('owner', 'Owner'), ('controller', 'Controller'), ('player', 'Player'), ('spectator', 'Spectator')]
+    ROLES = [('owner', 'Owner'), ('admin', 'Admin'), ('controller', 'Controller'), ('editor', 'Editor'), ('player', 'Player'), ('spectator', 'Viewer')]
     game = models.ForeignKey(TradingGame, on_delete=models.CASCADE, related_name='members')
     profile = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='games')
     role = models.CharField(max_length=12, choices=ROLES, default='player')

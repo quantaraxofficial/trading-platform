@@ -4,7 +4,8 @@ link or adds people, and starts it. Every player then trades the same chart from
 bar replay with the same balance, and their replay account's numbers come here as they trade
 (`play`); the leaderboard ranks them, or their teams, by the game's scoring.
 
-Roles: the owner (may also play), controllers (help run it and don't play; each one's
+Roles: the owner (may also play), admins (run everything but can't delete the game), editors
+(settings, rules, teams), controllers (help run it and don't play; each one's
 permissions are set separately), players and spectators.
 
 Premium with the extras (core/urls.py _guard_extras). Every endpoint takes the caller's user id
@@ -69,7 +70,9 @@ def clean_look(v):
 PREVIEW_PARTS = {'description': True, 'prize': True, 'organiser': True, 'chart': True, 'dates': False, 'time_limit': True,
                  'balance': True, 'scoring': True, 'limits': True, 'mode': True, 'players': True, 'player_names': False}
 CONTROLLER_PERMS = ('can_start', 'can_invite', 'can_remove', 'can_settings', 'can_teams')
-ROLES = ('controller', 'player', 'spectator')
+ROLES = ('admin', 'controller', 'editor', 'player', 'spectator')
+# Roles only the organiser hands out or takes back (an admin runs everything else)
+BOSS_ROLES = ('owner', 'admin')
 MAX_ADD = 50
 MAX_MEMBERS = 300
 GRACE = timedelta(seconds=30)    # reports arriving just after the end still count
@@ -104,16 +107,19 @@ def perms_of(m):
     """What a member may do in running the game"""
     if m is None:
         return {k: False for k in ('start', 'invite', 'remove', 'settings', 'teams', 'manage')}
-    owner = m.role == 'owner'
+    # admin: everything the organiser does except deleting the game and handing out admin;
+    # controller: what the organiser ticks; editor: the game's settings, rules and teams
+    owner = m.role in BOSS_ROLES
     ctl = m.role == 'controller'
+    ed = m.role == 'editor'
     p = {
         'start': owner or (ctl and m.can_start),
         'invite': owner or (ctl and m.can_invite),
         'remove': owner or (ctl and m.can_remove),
-        'settings': owner or (ctl and m.can_settings),
-        'teams': owner or (ctl and m.can_teams),
+        'settings': owner or ed or (ctl and m.can_settings),
+        'teams': owner or ed or (ctl and m.can_teams),
     }
-    p['manage'] = owner or ctl
+    p['manage'] = owner or ctl or ed
     return p
 
 
@@ -1080,7 +1086,9 @@ def game(request, uid, token):
     fields, e = _clean_settings(request.data, game)
     if e:
         return Response({'error': e}, status=status.HTTP_400_BAD_REQUEST)
-    if game.status != 'lobby':
+    # Every setting can change before the start and mid-game (the organiser's call); once the game
+    # has finished only how it's shown can
+    if game.status == 'finished':
         fields = {k: v for k, v in fields.items() if k in ('name', 'description', 'prize', 'preview_parts', 'hide_ranks', 'players_see_live', 'link_access', 'late_join')}
     if 'name' in fields and not fields['name']:
         fields.pop('name')
@@ -1136,8 +1144,10 @@ def game_members(request, uid, token):
     if not perms_of(mine)['invite']:
         return Response({'error': "You can't add people to this game"}, status=status.HTTP_403_FORBIDDEN)
     role = request.data.get('role') if request.data.get('role') in ROLES else 'player'
-    if role == 'controller' and mine.role != 'owner':
-        return Response({'error': 'Only the organiser can add controllers'}, status=status.HTTP_403_FORBIDDEN)
+    if role == 'admin' and mine.role != 'owner':
+        return Response({'error': 'Only the organiser can add admins'}, status=status.HTTP_403_FORBIDDEN)
+    if role == 'controller' and mine.role not in BOSS_ROLES:
+        return Response({'error': 'Only the organiser or an admin can add controllers'}, status=status.HTTP_403_FORBIDDEN)
     people = request.data.get('people') if isinstance(request.data.get('people'), list) else []
     team = str(request.data.get('team') or '').strip()[:40] if game.mode == 'team' else ''
     added, errors = [], []
@@ -1173,8 +1183,10 @@ def game_member(request, uid, token, member_uid):
             return Response({'error': "The organiser can't be removed"}, status=status.HTTP_400_BAD_REQUEST)
         if target.id != mine.id and not perms['remove']:
             return Response({'error': "You can't remove people"}, status=status.HTTP_403_FORBIDDEN)
-        if target.role == 'controller' and target.id != mine.id and mine.role != 'owner':
-            return Response({'error': 'Only the organiser can remove a controller'}, status=status.HTTP_403_FORBIDDEN)
+        if target.role == 'admin' and target.id != mine.id and mine.role != 'owner':
+            return Response({'error': 'Only the organiser can remove an admin'}, status=status.HTTP_403_FORBIDDEN)
+        if target.role == 'controller' and target.id != mine.id and mine.role not in BOSS_ROLES:
+            return Response({'error': 'Only the organiser or an admin can remove a controller'}, status=status.HTTP_403_FORBIDDEN)
         from . import game_camera
         game_camera.delete_member_files(game, target)
         target.delete()
@@ -1192,8 +1204,10 @@ def game_member(request, uid, token, member_uid):
         new = data.get('role')
         if new not in ROLES:
             return Response({'error': 'Unknown role'}, status=status.HTTP_400_BAD_REQUEST)
-        if (new == 'controller' or target.role == 'controller') and mine.role != 'owner':
-            return Response({'error': 'Only the organiser can make or unmake controllers'}, status=status.HTTP_403_FORBIDDEN)
+        if (new == 'admin' or target.role == 'admin') and mine.role != 'owner':
+            return Response({'error': 'Only the organiser can make or unmake admins'}, status=status.HTTP_403_FORBIDDEN)
+        if (new == 'controller' or target.role == 'controller') and mine.role not in BOSS_ROLES:
+            return Response({'error': 'Only the organiser or an admin can make or unmake controllers'}, status=status.HTTP_403_FORBIDDEN)
         if not perms['invite'] and not perms['remove']:
             return Response({'error': "You can't change roles"}, status=status.HTTP_403_FORBIDDEN)
         if game.status != 'lobby' and (new == 'player') != (target.role == 'player') and target.started_at:
@@ -1201,8 +1215,8 @@ def game_member(request, uid, token, member_uid):
         target.role = new
         changed.append('role')
     if isinstance(data.get('perms'), dict):
-        if mine.role != 'owner':
-            return Response({'error': "Only the organiser sets controllers' permissions"}, status=status.HTTP_403_FORBIDDEN)
+        if mine.role not in BOSS_ROLES:
+            return Response({'error': "Only the organiser or an admin sets controllers' permissions"}, status=status.HTTP_403_FORBIDDEN)
         for k in CONTROLLER_PERMS:
             if k in data['perms']:
                 setattr(target, k, bool(data['perms'][k]))
