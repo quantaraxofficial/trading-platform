@@ -639,6 +639,13 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
   }, [g]);
   // While this tab plays it, the player's reports bring the newest state
   useEffect(() => { if (play.game?.token === token) setG(play.game); }, [play.game, token]);
+  // Voice: "run this game again" (the button asks first)
+  const canRerun = g?.status === "finished" && (g?.me?.role === "owner" || g?.me?.role === "admin");
+  useEffect(() => {
+    if (!canRerun) return;
+    registerVoiceCommands("game-rerun", [{ id: "game-run-again", run: () => (document.querySelector('[data-name="game-rerun"]') as HTMLButtonElement | null)?.click() }]);
+    return () => registerVoiceCommands("game-rerun", null);
+  }, [canRerun]);
 
   const act = async (path: string, init?: { method?: string; body?: any }) => {
     try {
