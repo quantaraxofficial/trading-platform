@@ -17,38 +17,94 @@ const box: React.CSSProperties = { width: "100%", boxSizing: "border-box", backg
 const muted: React.CSSProperties = { color: "var(--tv-legend-args, #787b86)", fontSize: 12 };
 const label: React.CSSProperties = { display: "block", fontSize: 11, color: "var(--tv-legend-args, #787b86)", margin: "10px 0 4px" };
 
-function Preview({ rows, start }: { rows: CandleRow[]; start: number }) {
+// The candles, editable: click a candle (Ctrl+click adds / removes, drag a box on the empty space for
+// several), then drag them up or down; arrow keys nudge. A long chart shows 150 at a time with a slider.
+const VIEW = 150;
+function Editor({ rows, start, onRows }: { rows: CandleRow[]; start: number; onRows: (r: CandleRow[]) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [from, setFrom] = useState(() => Math.max(0, Math.min(rows.length - VIEW, start - VIEW / 3)));
+  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [box, setBox] = useState<{ x0: number; x1: number; y0: number; y1: number } | null>(null);
+  const drag = useRef<{ y: number; base: CandleRow[]; moved: boolean } | null>(null);
+  const H = 220;
+  const n = Math.min(VIEW, rows.length), lo0 = Math.max(0, Math.min(from, rows.length - n));
+  const shown = rows.slice(lo0, lo0 + n);
+  // (the price scale stays put while dragging, so the candle follows the mouse)
+  const scale = useRef<{ hi: number; lo: number } | null>(null);
+  const live = { hi: Math.max(...shown.map(r => r[2])), lo: Math.min(...shown.map(r => r[3])) };
+  const sc = drag.current && scale.current ? scale.current : live;
+  const pad = (sc.hi - sc.lo) * 0.08 || 1;
+  const hi = sc.hi + pad, lo = sc.lo - pad;
+  const w = () => ref.current?.clientWidth || 400;
+  const yOf = (p: number) => (1 - (p - lo) / (hi - lo)) * H;
+  const pOf = (y: number) => hi - (y / H) * (hi - lo);
+  const idxAt = (x: number) => lo0 + Math.floor(x / (w() / n));
   useEffect(() => {
-    const c = ref.current;
-    if (!c || !rows.length) return;
-    const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = 120;
-    c.width = w * dpr; c.height = h * dpr;
-    const g = c.getContext("2d")!;
-    g.scale(dpr, dpr);
-    g.clearRect(0, 0, w, h);
-    // (at most ~300 candles drawn: a long file is sampled)
-    const stepN = Math.max(1, Math.ceil(rows.length / 300));
-    const shown: CandleRow[] = [];
-    for (let i = 0; i < rows.length; i += stepN) {
-      const part = rows.slice(i, i + stepN);
-      shown.push([part[0][0], part[0][1], Math.max(...part.map(r => r[2])), Math.min(...part.map(r => r[3])), part[part.length - 1][4], 0]);
-    }
-    const hi = Math.max(...shown.map(r => r[2])), lo = Math.min(...shown.map(r => r[3]));
-    const y = (p: number) => 6 + (1 - (p - lo) / Math.max(1e-9, hi - lo)) * (h - 12);
-    const cw = w / shown.length;
-    shown.forEach((r, i) => {
-      const x = i * cw + cw / 2;
+    const c = ref.current; if (!c) return;
+    const dpr = window.devicePixelRatio || 1, cw = c.clientWidth;
+    c.width = cw * dpr; c.height = H * dpr;
+    const g = c.getContext("2d")!; g.scale(dpr, dpr); g.clearRect(0, 0, cw, H);
+    const bw = cw / n;
+    if (start >= lo0 && start < lo0 + n) { const sx = (start - lo0) * bw; g.fillStyle = "rgba(41,98,255,.10)"; g.fillRect(sx, 0, cw - sx, H); g.strokeStyle = "#2962ff"; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(sx, 0); g.lineTo(sx, H); g.stroke(); g.setLineDash([]); }
+    else if (start < lo0) { g.fillStyle = "rgba(41,98,255,.10)"; g.fillRect(0, 0, cw, H); }
+    shown.forEach((r, k) => {
+      const x = k * bw + bw / 2, i = lo0 + k;
+      if (sel.has(i)) { g.fillStyle = "rgba(255,183,77,.22)"; g.fillRect(k * bw, 0, bw, H); }
       g.strokeStyle = g.fillStyle = r[4] >= r[1] ? "#089981" : "#f23645";
-      g.beginPath(); g.moveTo(x, y(r[2])); g.lineTo(x, y(r[3])); g.stroke();
-      g.fillRect(x - Math.max(0.5, cw * 0.35), Math.min(y(r[1]), y(r[4])), Math.max(1, cw * 0.7), Math.max(1, Math.abs(y(r[1]) - y(r[4]))));
+      g.beginPath(); g.moveTo(x, yOf(r[2])); g.lineTo(x, yOf(r[3])); g.stroke();
+      g.fillRect(x - Math.max(0.5, bw * 0.35), Math.min(yOf(r[1]), yOf(r[4])), Math.max(1, bw * 0.7), Math.max(1, Math.abs(yOf(r[1]) - yOf(r[4]))));
     });
-    // where play starts
-    const sx = (start / stepN) * cw;
-    g.fillStyle = "rgba(41,98,255,.12)"; g.fillRect(sx, 0, w - sx, h);
-    g.strokeStyle = "#2962ff"; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(sx, 0); g.lineTo(sx, h); g.stroke(); g.setLineDash([]);
-  }, [rows, start]);
-  return <canvas ref={ref} style={{ width: "100%", height: 120, display: "block", borderRadius: 6, background: "rgba(120,123,134,.08)" }} aria-label="The candles" />;
+    if (box) { g.strokeStyle = "#ffb74d"; g.setLineDash([3, 3]); g.strokeRect(Math.min(box.x0, box.x1), Math.min(box.y0, box.y1), Math.abs(box.x1 - box.x0), Math.abs(box.y1 - box.y0)); g.setLineDash([]); }
+  });
+  const move = (base: CandleRow[], idx: Set<number>, dp: number) => base.map((r, i) => idx.has(i) ? [r[0], r[1] + dp, r[2] + dp, r[3] + dp, r[4] + dp, r[5]] as CandleRow : r);
+  const pt = (e: React.PointerEvent) => { const r = ref.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const down = (e: React.PointerEvent) => {
+    const { x, y } = pt(e), i = idxAt(x), r = rows[i];
+    ref.current!.setPointerCapture(e.pointerId); ref.current!.focus();
+    const onCandle = r && y >= yOf(r[2]) - 4 && y <= yOf(r[3]) + 4;
+    if (!onCandle) { if (!e.ctrlKey && !e.metaKey) setSel(new Set()); setBox({ x0: x, x1: x, y0: y, y1: y }); return; }
+    let next = sel;
+    if (e.ctrlKey || e.metaKey) { next = new Set(sel); if (next.has(i)) next.delete(i); else next.add(i); }
+    else if (!sel.has(i)) next = new Set([i]);
+    setSel(next);
+    if (next.has(i)) { scale.current = live; drag.current = { y, base: rows, moved: false }; }
+  };
+  const moveP = (e: React.PointerEvent) => {
+    const { x, y } = pt(e);
+    if (box) { setBox({ ...box, x1: x, y1: y }); return; }
+    const d = drag.current; if (!d) return;
+    d.moved = true;
+    onRows(move(d.base, sel, pOf(y) - pOf(d.y)));
+  };
+  const up = (e: React.PointerEvent) => {
+    if (box) {
+      const a = idxAt(Math.min(box.x0, box.x1)), b = idxAt(Math.max(box.x0, box.x1));
+      const add = new Set(e.ctrlKey || e.metaKey ? sel : []);
+      for (let i = Math.max(0, a); i <= Math.min(rows.length - 1, b); i++) add.add(i);
+      if (Math.abs(box.x1 - box.x0) > 3) setSel(add);
+      setBox(null);
+    }
+    drag.current = null; scale.current = null;
+  };
+  const key = (e: React.KeyboardEvent) => {
+    if (!sel.size) return;
+    if (e.key === "Escape") { e.stopPropagation(); setSel(new Set()); return; }
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    const step = (hi - lo) / (e.shiftKey ? 20 : 100) * (e.key === "ArrowUp" ? 1 : -1);
+    onRows(move(rows, sel, step));
+  };
+  return (
+    <div data-name="game-candles-editor">
+      <canvas ref={ref} tabIndex={0} onPointerDown={down} onPointerMove={moveP} onPointerUp={up} onKeyDown={key}
+        style={{ width: "100%", height: H, display: "block", borderRadius: 6, background: "rgba(120,123,134,.08)", cursor: drag.current ? "ns-resize" : "pointer", touchAction: "none", outline: "none" }} aria-label="The candles: select and drag up or down" />
+      {rows.length > VIEW && <input type="range" min={0} max={rows.length - VIEW} value={lo0} onChange={e => setFrom(Number(e.target.value))} style={{ width: "100%" }} aria-label="Scroll the candles" />}
+      <div style={{ ...muted, display: "flex", gap: 8, alignItems: "center" }}>
+        <span style={{ flex: 1 }}>{sel.size ? `${sel.size} selected: drag up / down or use the arrow keys (Shift: bigger steps)` : "Click a candle (Ctrl+click for more, or drag a box) and drag it up or down"}</span>
+        {sel.size > 0 && <button type="button" onClick={() => setSel(new Set())} style={{ ...muted, background: "none", border: "none", cursor: "pointer" }}>Clear selection</button>}
+      </div>
+    </div>
+  );
 }
 
 // A blank canvas to draw the chart's shape on (mouse, pen or finger)
@@ -220,7 +276,7 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
       {error && <div style={{ color: "#F23645", fontSize: 12, marginTop: 6 }}>{error}</div>}
       {value && <>
         <div style={{ ...muted, margin: "8px 0 4px" }}>{value.label} · {value.rows.length.toLocaleString()} candles · {INTERVAL_CHOICES.find(c => c[0] === value.interval)?.[1] ?? value.interval}</div>
-        <Preview rows={value.rows} start={value.startIndex} />
+        <Editor key={value.label + value.rows.length} rows={value.rows} start={value.startIndex} onRows={rows => onChange({ ...value, rows })} />
         <label style={label}>Play starts at candle {value.startIndex + 1} (players first see the {value.startIndex} before it)</label>
         <input type="range" min={1} max={value.rows.length - 2} value={value.startIndex} style={{ width: "100%" }} data-name="game-candles-start"
           onChange={e => onChange({ ...value, startIndex: Number(e.target.value) })} />

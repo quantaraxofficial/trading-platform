@@ -1250,4 +1250,5 @@ Posting signals out
     high, low, close), describe it to the AI (it plans trends and patterns, the candles are drawn from that), or draw
     the path on a blank canvas (top and bottom price, how many candles), or paste / drop a chart screenshot (every
     candle in it read from the pixels: bodies, wicks, colours; the top and bottom price given). A preview, and the candle play starts on.
-    Trades are checked against those candles the same way.
+    Then the candles can be edited: click one (Ctrl+click or drag a box for several) and drag them up or down, or
+    nudge with the arrow keys. Trades are checked against those candles the same way.
