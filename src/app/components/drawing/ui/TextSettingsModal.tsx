@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import CoordinatesTab from "./CoordinatesTab";
 import { useDrawing, useSettingsSession } from '../core/DrawingContext';
 import { DualRangeSlider } from './DualRangeSlider';
 import { useEscapeClose } from "../../../lib/useEscapeClose";
@@ -101,7 +102,7 @@ export function TextSettingsModal({ onClose, initialPosition }: TextSettingsModa
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }, [isDragging, dragStart]);
 
-  const tabs = ['Text', 'Visibility'];
+  const tabs = ['Text', 'Coordinates', 'Visibility'];
 
   return (
     <div data-tv-settings-dialog 
@@ -202,6 +203,8 @@ export function TextSettingsModal({ onClose, initialPosition }: TextSettingsModa
             </div>
           </div>
         )}
+
+        {activeTab === 'Coordinates' && <CoordinatesTab drawing={selectedShape} update={updateDrawing} />}
 
         {activeTab === 'Visibility' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

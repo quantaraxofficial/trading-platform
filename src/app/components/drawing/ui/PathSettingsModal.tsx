@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import CoordinatesTab from "./CoordinatesTab";
 import { useDrawing, useSettingsSession } from '../core/DrawingContext';
 import { DualRangeSlider } from './DualRangeSlider';
 import { ColorPickerPopup } from './ColorPickerPopup';
@@ -96,7 +97,7 @@ export function PathSettingsModal({ onClose }: PathSettingsModalProps) {
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
   }, [isDragging, dragStart]);
 
-  const tabs = ['Style', 'Visibility'];
+  const tabs = ['Style', 'Coordinates', 'Visibility'];
 
   return (
     <div data-tv-settings-dialog
@@ -253,6 +254,8 @@ export function PathSettingsModal({ onClose }: PathSettingsModalProps) {
         )}
 
         {/* VISIBILITY */}
+        {activeTab === 'Coordinates' && <CoordinatesTab drawing={selectedShape} update={updateDrawing} />}
+
         {activeTab === 'Visibility' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div style={{ display: 'flex', alignItems: 'center' }}>

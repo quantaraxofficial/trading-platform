@@ -176,7 +176,7 @@ export default function Watchlist({ symbol, onSymbolChange, quotes }: { symbol: 
       {/* Columns and symbol display */}
       <Popover anchor={moreBtn.current} open={moreMenu} onClose={() => setMoreMenu(false)} align="right" width={230}>
         <MenuHeading>Customize columns</MenuHeading>
-        <CheckRow label="Trend (24 h)" on={cols.spark !== false} onToggle={() => wl.setColumns({ spark: cols.spark === false })} />
+        <CheckRow label="Line graph (last 24 h)" on={cols.spark !== false} onToggle={() => wl.setColumns({ spark: cols.spark === false })} />
         <CheckRow label="Last" on={cols.last} onToggle={() => wl.setColumns({ last: !cols.last })} />
         <CheckRow label="Change" on={cols.change} onToggle={() => wl.setColumns({ change: !cols.change })} />
         <CheckRow label="Change %" on={cols.changePct} onToggle={() => wl.setColumns({ changePct: !cols.changePct })} />

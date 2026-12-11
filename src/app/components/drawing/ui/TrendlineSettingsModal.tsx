@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect } from 'react';
+import CoordinatesTab from "./CoordinatesTab";
 import { useDrawing, useSettingsSession } from '../core/DrawingContext';
 import { DualRangeSlider } from './DualRangeSlider';
 import { useEscapeClose } from "../../../lib/useEscapeClose";
@@ -176,9 +177,7 @@ export function TrendlineSettingsModal({ onClose, initialPosition }: TrendlineSe
         )}
 
         {activeTab === 'Coordinates' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <span style={{ fontSize: '13px', color: '#787b86' }}>Interactive point placement</span>
-          </div>
+          <CoordinatesTab drawing={drawing} update={updateDrawing} />
         )}
 
         {activeTab === 'Visibility' && (
