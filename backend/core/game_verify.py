@@ -380,14 +380,26 @@ def _check_risk(game, trades, old_ids, stops, span):
     included). The size is rounded down to the symbol's step, so a little under counts, and the fill
     can slip, so up to 10% over does."""
     opts = [o for o in ((game.restrict or {}).get('risk_options') or []) if o > 0]
-    if not opts:
+    rr = (game.restrict or {}).get('rr') or {}
+    if not opts and not rr:
         return
     for t in trades:
         if (round(t['entry'], 8), round(t['entry_time'], 3)) in old_ids:   # (accepted before, or a piece of one partly closed)
             continue
-        sl = _levels_before(stops, t['entry_time'] + span)['sl']
+        lv = _levels_before(stops, t['entry_time'] + span)
+        sl, tp = lv['sl'], lv['tp']
         if sl is None:
-            raise Rejected('A trade without a stop-loss (the game sets the risk per trade)')
+            raise Rejected('A trade without a stop-loss (the game sets the risk per trade)' if opts else 'A trade without a stop-loss (the game sets the risk:reward)')
+        if rr:
+            # (the take profit's distance over the stop's, from the fill; a little either side for slippage)
+            want = f"1:{rr['min']:g}" + (f" to 1:{rr['max']:g}" if rr['max'] != rr['min'] else '')
+            if tp is None:
+                raise Rejected(f'A trade without a take-profit (the game sets the risk:reward, {want})')
+            ratio = abs(tp - t['entry']) / max(abs(t['entry'] - sl), 1e-12)
+            if not rr['min'] * 0.9 <= ratio <= rr['max'] * 1.1:
+                raise Rejected(f'A trade at 1:{ratio:.2f} risk:reward (the game allows {want})')
+        if not opts:
+            continue
         bal = game.starting_balance + sum(pnl_of(x) for x in trades if 'exit' in x and x['exit_time'] <= t['entry_time'])
         risk = abs(t['entry'] - sl) * t['qty'] / max(bal, 1e-9) * 100
         # (a little over for the fill's slippage from the price the size was worked out at)

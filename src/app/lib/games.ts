@@ -41,7 +41,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number; algo_scripts?: number; position_orders?: boolean; risk_options?: number[] };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number; algo_scripts?: number; position_orders?: boolean; risk_options?: number[]; rr?: { min?: number; max?: number } };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
@@ -329,6 +329,7 @@ export function playRules(g: Game): string[] {
     out.push(`You can submit ${r.algo_tries && r.algo_tries > 1 ? `${r.algo_tries} runs; the last one counts` : "one run"}. Positions still open at the last bar are closed there.`);
     out.push("Every trade is checked against the real prices, and the organiser re-runs your script: a different result disqualifies you.");
   }
+  if (r.rr?.min && g.kind !== "algo" && g.kind !== "predict") out.push(`Risk:reward: every trade needs a stop-loss and a take-profit, at 1:${r.rr.min}${r.rr.max && r.rr.max !== r.rr.min ? ` to 1:${r.rr.max}` : ""} (the take-profit's distance over the stop's).`);
   if (r.risk_options?.length && g.kind === "algo") out.push(`Risk limit: no trade may lose more than ${Math.max(...r.risk_options)}% of the balance.`);
   else if (r.risk_options?.length) out.push(`Fixed risk per trade: every trade needs a stop-loss, and the loss there must be ${r.risk_options.map(v => `${v}%`).join(" or ")} of your balance (pick it with 📐 Risk on the game bar; the order ticket sizes to it).`);
   if (r.position_orders && g.kind !== "predict" && g.kind !== "algo") out.push("Drawing a Long or Short Position places that trade (entry, take profit, stop loss), sized by the 📐 Risk % on the game bar; Book moves its levels.");

@@ -804,6 +804,10 @@ def clean_restrict(r):
     # the risk per trade the organiser makes mandatory: one value or a few to pick from (% of the balance)
     opts = r.get('risk_options') if isinstance(r.get('risk_options'), list) else []
     out['risk_options'] = sorted({round(min(max(_num(v), 0.01), 100), 2) for v in opts[:8] if _num(v) > 0})
+    # a risk:reward rule, 1:n with n one number or a range: {min, max}
+    rr = r.get('rr') if isinstance(r.get('rr'), dict) else {}
+    lo, hi = _num(rr.get('min')), _num(rr.get('max')) or _num(rr.get('min'))
+    out['rr'] = {'min': round(min(max(min(lo, hi), 0.1), 50), 2), 'max': round(min(max(lo, hi), 50), 2)} if lo > 0 else {}
     out['algo_scripts'] = max(1, min(int(_num(r.get('algo_scripts'), 1)), 10))   # an algo game: strategies each player may run together
     out['algo_tries'] = max(1, min(int(_num(r.get('algo_tries'), 1)), 20))   # an algo game: runs each player gets   # candles form from the real ticks, like the live market
     # The camera (core/game_camera.py): on for the whole game; the AI watching it (another person or a

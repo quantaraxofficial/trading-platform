@@ -1141,6 +1141,7 @@ function RiskRules({ r, set, algo }: { r: Rules; set: (p: Partial<Rules>) => voi
         onChange={e => set({ restrict: { ...r.restrict, risk_options: e.target.checked ? [1] : [] } })} />
       {algo ? "Risk limit per trade (no trade may lose more than this)" : "Fixed risk per trade (needs a stop-loss on every trade)"}
     </label>
+    {!algo && <RrRule r={r} set={set} />}
     {on && <>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginLeft: 22 }}>
         {Array.from(new Set([...RISK_CHOICES, ...opts])).sort((a, b) => a - b).map(v => (
@@ -1153,5 +1154,26 @@ function RiskRules({ r, set, algo }: { r: Rules; set: (p: Partial<Rules>) => voi
       </div>
       <div style={{ ...S.muted, marginLeft: 22 }}>{algo ? `No trade a script makes may lose more than ${Math.max(...opts)}% of the balance (checked by the server).` : opts.length > 1 ? `Players pick ${opts.map(v => `${v}%`).join(", ")} for each trade` : `Every trade risks ${opts[0]}% of the balance`}: the loss at its stop-loss must be that share of the balance (checked by the server).</div>
     </>}
+  </div>);
+}
+
+// Optional: every trade's risk:reward 1:n, n one number or a range (the server checks each trade's
+// take-profit and stop-loss from its fill)
+function RrRule({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }) {
+  const rr = r.restrict.rr || {};
+  const on = !!rr.min;
+  const put = (p: { min?: number; max?: number }) => set({ restrict: { ...r.restrict, rr: { ...rr, ...p } } });
+  return (<div data-name="game-rr-rule">
+    <label style={{ display: "flex", gap: 6, alignItems: "center", margin: "4px 0" }}>
+      <input type="checkbox" checked={on} data-name="game-rr-on" onChange={e => set({ restrict: { ...r.restrict, rr: e.target.checked ? { min: 2, max: 2 } : {} } })} />
+      Risk:reward rule (needs a stop-loss and a take-profit on every trade)
+    </label>
+    {on && <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: 22, flexWrap: "wrap" }}>
+      1 :<input type="number" min={0.1} max={50} step={0.1} value={rr.min ?? ""} style={{ ...S.input, width: 70, margin: 0 }} data-name="game-rr-min" aria-label="Reward from"
+        onChange={e => { const v = Number(e.target.value); put({ min: v, max: rr.max && rr.max >= v ? rr.max : v }); }} />
+      to 1 :<input type="number" min={0.1} max={50} step={0.1} value={rr.max ?? ""} style={{ ...S.input, width: 70, margin: 0 }} data-name="game-rr-max" aria-label="Reward up to"
+        onChange={e => put({ max: Number(e.target.value) })} />
+      <span style={S.muted}>{rr.max && rr.max !== rr.min ? `Any trade from 1:${rr.min} to 1:${rr.max}` : `Every trade at 1:${rr.min}`} (same number twice: exactly that)</span>
+    </div>}
   </div>);
 }

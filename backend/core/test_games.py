@@ -365,6 +365,18 @@ class GameTests(TestCase):
         self.assertIn("risking 5.00%", reason("ben", 50, sl))
         self.assertIn("without a stop-loss", reason("cat", 10, []))
 
+    def test_risk_reward(self):
+        tok = self.make(restrict={"rr": {"min": 3, "max": 1.5}})
+        self.assertEqual(self.api("own", f"{tok}/").json()["restrict"]["rr"], {"min": 1.5, "max": 3})
+        for u in ("ann", "ben", "cat"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        tr = [{"id": "a", "side": "buy", "qty": 1, "entry": 2000, "entry_time": START * 1000}]
+        reason = lambda u, tp: next(r for r in self.api(u, f"{tok}/play/", "post", {"ledger": tr, "stops": [{"t": START * 1000, "sl": 1995, "tp": tp}], "bar_time": START}).json()["leaderboard"] if r["uid"] == u)["reason"]
+        self.assertEqual(reason("ann", 2010), "")                      # 1:2
+        self.assertIn("1:5.00", reason("ben", 2025))
+        self.assertIn("without a take-profit", reason("cat", None))
+
     def test_algo_risk(self):
         tok = self.make(kind="algo", end_time=START + 900 * 10, restrict={"risk_options": [1]})
         self.join("ann", tok); self.join("ben", tok)
