@@ -19,7 +19,13 @@
 	}
 	@backend path /api/users/* /ws/* /admin /admin/*
 	handle @backend {
-		reverse_proxy backend:8000
+		# While the backend restarts (a deploy takes about a minute) requests wait for it instead of
+		# failing with 502: Caddy keeps trying to connect for up to 90 s (only connections that never
+		# reached it are retried, so nothing runs twice)
+		reverse_proxy backend:8000 {
+			lb_try_duration 90s
+			lb_try_interval 500ms
+		}
 	}
 	handle {
 		# Cloud Run answers for its own host name only, over HTTPS; the visitor's address goes along
