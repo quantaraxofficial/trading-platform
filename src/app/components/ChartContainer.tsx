@@ -4244,7 +4244,9 @@ export default function ChartContainer({
               
               // (the newest bar was on screen: the newest bars, or e.g. 1h → 1m would end days
               // back, at the old view's middle plus the padding, with only the live bar after it)
-              if (liveEdgeGap === null && Date.now() - (targetTimestamp * 1000) > paddingMs) {
+              // (never on a new symbol: the old symbol's scrolled-back view would load the new one's
+              // past — e.g. gold weeks ago at an old price — as a historic, non-live chart)
+              if (liveEdgeGap === null && prevSymbolRef.current === symbol && Date.now() - (targetTimestamp * 1000) > paddingMs) {
                 const fetchEndTimestamp = (targetTimestamp * 1000) + paddingMs;
                 const d = new Date(fetchEndTimestamp);
                 const pad = (n: number) => n.toString().padStart(2, '0');
