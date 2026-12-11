@@ -72,8 +72,8 @@ export default function GameStrict({ counts, onChange, frozenByGame }: { counts:
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const blocked = !online || !full;
-  useEffect(() => { gameRules.freezeReplay(frozenByGame || blocked); }, [blocked, frozenByGame]);
-  useEffect(() => () => gameRules.freezeReplay(frozenByGame), []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { gameRules.holdReplay("strict", blocked); }, [blocked]);
+  useEffect(() => () => gameRules.holdReplay("strict", false), []);
 
   if (!blocked) return null;
   const goFull = () => { void document.documentElement.requestFullscreen({ navigationUI: "hide" } as any).catch(() => {}); };

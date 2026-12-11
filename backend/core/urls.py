@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -127,6 +127,10 @@ urlpatterns = [
     path('games/<str:uid>/<str:token>/members/<str:member_uid>/', games.game_member, name='game_member'),
     path('games/<str:uid>/<str:token>/play/', games.game_play, name='game_play'),
     path('games/<str:uid>/<str:token>/team-room/', games.game_team_room, name='game_team_room'),
+    path('games/<str:uid>/<str:token>/cam/', game_camera.game_cam, name='game_cam'),
+    path('games/<str:uid>/<str:token>/cams/', game_camera.game_cams, name='game_cams'),
+    path('games/<str:uid>/<str:token>/clip/', game_camera.game_clip, name='game_clip'),
+    path('games/<str:uid>/<str:token>/recordings/', game_camera.game_recordings, name='game_recordings'),
     path('games/<str:uid>/<str:token>/predict/', games.game_predict, name='game_predict'),
     path('games/<str:uid>/<str:token>/bars/', games.game_bars, name='game_bars'),
     # Collab charts (the live part is the WebSocket in consumers.py)

@@ -9,6 +9,7 @@
 // or picking another bar, ends the player's game (going back to look at the future isn't allowed).
 
 import GameStrict, { type StrictCounts } from "./GameStrict";
+import GameCamera, { CameraGrid } from "./GameCamera";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useReplay } from "../ReplayContext";
@@ -137,7 +138,9 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (!g) return;
     applyGameLook(g.look || { theme: "" });
     gameRules.set(g.restrict || {});
-    gameRules.freezeReplay(g.kind === "predict" || !!g.restrict?.strict);   // (strict: until full screen: GameStrict)
+    gameRules.freezeReplay(g.kind === "predict");
+    gameRules.holdReplay("strict", !!g.restrict?.strict && !document.fullscreenElement);   // (until full screen: GameStrict)
+    gameRules.holdReplay("camera", !!g.restrict?.camera);   // (until it's on: GameCamera)
     // (dates hidden: the chart says "Day n" and the time; news marks, which give the date away, go)
     const w = window as any;
     w.__gameHideDates = g.look?.hide_dates ? g.start_time : null;
@@ -163,7 +166,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     return () => {
       window.removeEventListener("blur", goAway); window.removeEventListener("focus", comeBack); document.removeEventListener("visibilitychange", onVis);
       clearInterval(beatTimer); bc?.postMessage({ type: "ended" }); bc?.close();
-      gameRules.freezeReplay(false);
+      gameRules.freezeReplay(false); gameRules.holdReplay("strict", false); gameRules.holdReplay("camera", false);
       gameRules.set({}); restoreGameLook(); w.__gameHideDates = null; document.body.classList.remove("tv-game-hide-dates"); window.dispatchEvent(new Event("resize")); };
   }, [playing]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (gamePlay.get().phase === "idle") restoreGameLook(); }, []);
@@ -181,7 +184,10 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
         method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: getReplayTime(), positions: gameLive(st).positions, done, away: { ...awayRef.current, ...strictRef.current } },
       });
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
-      if (g.me?.done && gamePlay.get().phase === "playing") finish(g.status === "finished" ? "The game has ended" : "Your game is over");
+      if (g.me?.done && gamePlay.get().phase === "playing") {
+        const won = g.race?.metric && (g.leaderboard.find(r => r.uid === uid) as any)?.goal_at;
+        finish(won ? "🏁 You reached the goal!" : g.status === "finished" ? "The game has ended" : "Your game is over");
+      }
     } catch (e: any) {
       // (503: the prices to check against are unavailable for a moment; the next report retries)
       if (e?.status === 409) { if (e.data?.game) gamePlay.set({ game: e.data.game }); finish("The game has ended"); }
@@ -298,6 +304,12 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   const fmtLeft = (ms: number) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`; };
   return (<>
     {phase === "playing" && game.restrict?.strict && <GameStrict counts={strictRef} onChange={() => { void report(); }} frozenByGame={game.kind === "predict"} />}
+    {phase === "playing" && game.restrict?.camera && uid && <GameCamera uid={uid} game={game} frozenByGame={game.kind === "predict"} />}
+    {phase === "playing" && game.restrict?.camera_share && uid && (
+      <div data-name="game-cameras-strip" style={{ position: "fixed", right: 60, bottom: 40, zIndex: 2497, width: 150, maxHeight: "55vh", overflow: "auto", padding: 6, borderRadius: 8, background: "var(--tv-color-pane-bg, #1e222d)", border: "1px solid var(--tv-color-border, #363a45)", color: "var(--tv-color-text, #d1d4dc)" }}>
+        <CameraGrid uid={uid} token={game.token} compact />
+      </div>
+    )}
     {phase === "playing" && showRules && (
       <div data-name="game-rules-panel" role="complementary" aria-label="The game's rules"
         style={{ position: "fixed", top: 90, right: 60, zIndex: 2499, width: 300, maxHeight: "70vh", overflow: "auto", padding: "10px 14px", borderRadius: 8, fontSize: 13, lineHeight: 1.5,
@@ -328,6 +340,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
           <span title="Profit / loss, open trades included" style={{ fontWeight: 700, color: pnl >= 0 ? "#089981" : "#F23645", fontVariantNumeric: "tabular-nums" }}>{pnl >= 0 ? "+" : ""}{formatScore("net_pnl", pnl)}</span>
           <span title={game.scoring_label}>{mine?.rank ? `Rank ${mine.rank} of ${ranked}` : game.ranks_hidden ? "Ranks at the end" : mine?.reason || "Unranked"}</span>
         </>}
+        {game.race?.metric && <span data-name="game-hud-goal" title={game.scoring_label}>🏎️ Goal {game.race.metric === "net_pnl" || game.race.metric === "best_trade" ? "$" : ""}{game.race.target}{game.race.metric === "return_pct" || game.race.metric === "win_rate" ? "%" : ""} · {game.leaderboard.filter(r => (r as any).goal_at).length}/{game.race.winners ?? 1} there</span>}
         {left !== null && <span title="Time left" style={{ fontVariantNumeric: "tabular-nums", color: left < 60000 ? "#F23645" : undefined }}>⏱ {fmtLeft(left)}</span>}
         {violation.current && <span style={{ color: "#F23645" }}>Disqualified</span>}
         {game.mode === "team" && game.me?.team && uid && <button type="button" data-name="game-hud-team" title="Your team's room: chat, voice, a shared chart"

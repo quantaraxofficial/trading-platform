@@ -44,6 +44,8 @@ SCORINGS = {
     'closest_price': ('Closest to the price', False),
 }
 PREDICT_SCORINGS = ('right_direction', 'closest_price')
+# What a race can be to (the first N players to reach the target win)
+RACE_METRICS = ('net_pnl', 'return_pct', 'most_tp', 'best_trade', 'most_trades', 'win_rate', 'profit_factor')
 TEAM_SCORINGS = ('average', 'sum', 'best')
 # Features the organiser can switch off for the players while they play
 RESTRICTABLE = ('indicators', 'drawings', 'pine', 'timeframe', 'settings', 'alerts')
@@ -249,15 +251,22 @@ def leaderboard(game):
             reason = 'Revealed at the end'
         elif trades < game.min_trades:
             reason = f'Needs {game.min_trades} trade{"s" if game.min_trades != 1 else ""}'
+        elif game.race and not m.goal_at:
+            reason = 'Goal not reached yet' if game.status != 'finished' else 'Didn\'t reach the goal'
         rows.append({
             'uid': m.profile.uid, 'name': display_name(m.profile), 'team': m.team, 'stats': s,
             'values': {c['id']: round(metric(game, s, c['id']), 4) for c in crit},
             'ranked': not reason, 'reason': reason, 'done': m.done, 'playing': bool(m.started_at) and not m.done,
             'updated_at': m.updated_at.isoformat() if m.started_at else None,
-            'live': m.live or {},
+            'live': m.live or {}, 'goal_at': m.goal_at.isoformat() if m.goal_at else None,
         })
     ranked = [r for r in rows if r['ranked']]
-    if game.combine == 'points' and len(crit) > 1:
+    if game.race:
+        # (a race: who got there first)
+        ranked.sort(key=lambda r: r['goal_at'])
+        for r in rows:
+            r['score'] = round(metric(game, r['stats'], game.race['metric']), 4)
+    elif game.combine == 'points' and len(crit) > 1:
         _points(game, ranked, crit)
         ranked.sort(key=lambda r: -r['points'])
         for r in rows:
@@ -294,7 +303,16 @@ def leaderboard(game):
     return players, teams
 
 
+RACE_UNITS = {'net_pnl': ('$', ''), 'return_pct': ('', '%'), 'win_rate': ('', '%'), 'best_trade': ('$', '')}
+RACE_NAMES = {'net_pnl': 'profit', 'return_pct': 'return', 'most_tp': 'take-profits hit', 'best_trade': 'single win',
+              'most_trades': 'trades', 'win_rate': 'win rate', 'profit_factor': 'profit factor'}
+
+
 def scoring_label(game):
+    if game.race:
+        pre, post = RACE_UNITS.get(game.race['metric'], ('', ''))
+        n = game.race.get('winners', 1)
+        return f"First {'player' if n == 1 else f'{n} players'} to reach {pre}{game.race['target']:g}{post} {RACE_NAMES.get(game.race['metric'], '')}"
     crit = criteria_of(game)
     names = [SCORINGS[c['id']][0] for c in crit]
     if len(crit) == 1:
@@ -338,7 +356,7 @@ def game_json(game, me):
         'score_kind': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else criteria_of(game)[0]['id'],
         'min_trades': game.min_trades, 'max_trades': game.max_trades, 'max_qty': game.max_qty, 'require_sl': game.require_sl,
         'hide_ranks': game.hide_ranks, 'ranks_hidden': hidden, 'players_see_live': game.players_see_live,
-        'kind': game.kind, 'horizon_minutes': game.horizon_minutes, 'allowed_intervals': game.allowed_intervals or [], 'late_join': game.late_join, 'link_access': game.link_access,
+        'kind': game.kind, 'horizon_minutes': game.horizon_minutes, 'race': game.race or {}, 'allowed_intervals': game.allowed_intervals or [], 'late_join': game.late_join, 'link_access': game.link_access,
         'status': game.status, 'owner_name': display_name(game.owner), 'owner_uid': game.owner.uid,
         'started_at': game.started_at.isoformat() if game.started_at else None,
         'ends_at': game.ends_at.isoformat() if game.ends_at else None,
@@ -428,6 +446,8 @@ def _game_deleted(sender, instance, **kwargs):
             room.delete()
     for k in [k for k in list(game_watch.LATEST) if k[0] == instance.id]:
         game_watch.LATEST.pop(k, None)
+    from . import game_camera
+    game_camera.delete_game_files(instance)
 
 
 def _clean_settings(data, game=None):
@@ -486,6 +506,8 @@ def _clean_settings(data, game=None):
         out['max_qty'] = max(0.0, _num(v)) or None if v not in (None, '') else None
     if 'kind' in data:
         out['kind'] = 'predict' if data.get('kind') == 'predict' else 'trade'
+    if 'race' in data:
+        out['race'] = clean_race(data.get('race'))
     if 'horizon_minutes' in data:
         v = data.get('horizon_minutes')
         out['horizon_minutes'] = max(1, min(int(_num(v)), 60 * 24 * 90)) if v not in (None, '', 0, '0') else None
@@ -596,6 +618,7 @@ def clean_custom_bars(rows, interval):
     return out, None
 
 
+CAMERA_SILENT_S = 30   # a camera game's camera quiet this long while the game reports: out
 BARS_AHEAD = 300   # candles a player's browser gets past their game's bar
 
 
@@ -743,6 +766,13 @@ def _clean_rules(v):
     return {'mode': mode, 'limits': limits}
 
 
+def clean_race(r):
+    """{metric, target, winners} or {} (not a race)"""
+    if not isinstance(r, dict) or r.get('metric') not in RACE_METRICS or _num(r.get('target')) <= 0:
+        return {}
+    return {'metric': r['metric'], 'target': round(_num(r.get('target')), 4), 'winners': max(1, min(int(_num(r.get('winners'), 1)), 100))}
+
+
 def clean_restrict(r):
     r = r if isinstance(r, dict) else {}
     out = {k: bool(r.get(k)) for k in RESTRICTABLE}
@@ -752,6 +782,10 @@ def clean_restrict(r):
     # Strict: played in full screen; leaving the window or full screen disqualifies (losing the
     # internet doesn't: the game pauses until it's back)
     out['strict'] = r.get('strict') is True
+    # The camera (core/game_camera.py): on for the whole game; the AI watching it (another person or a
+    # phone in an individual game disqualifies); players seeing each other's; recorded for the organiser
+    for k in ('camera', 'camera_ai', 'camera_share', 'camera_record'):
+        out[k] = r.get(k) is True and (k == 'camera' or r.get('camera') is True)
     return out
 
 
@@ -926,6 +960,8 @@ def game_member(request, uid, token, member_uid):
             return Response({'error': "You can't remove people"}, status=status.HTTP_403_FORBIDDEN)
         if target.role == 'controller' and target.id != mine.id and mine.role != 'owner':
             return Response({'error': 'Only the organiser can remove a controller'}, status=status.HTTP_403_FORBIDDEN)
+        from . import game_camera
+        game_camera.delete_member_files(game, target)
         target.delete()
         sync_team_rooms(game)
         return Response(game_json(game, me))
@@ -1051,6 +1087,12 @@ def game_play(request, uid, token):
     limit = int(_num((game.restrict or {}).get('away_limit')))
     if limit and count >= limit and not mine.disqualified:
         mine.disqualified = f'Left the game window {count} time{"s" if count != 1 else ""}'
+    # A camera game: the page reports and plays, but its camera stopped sending (switched off in a
+    # way the page didn't say): out. (Losing the internet stops both, so it isn't this.)
+    cam = mine.camera if isinstance(mine.camera, dict) else {}
+    if (game.restrict or {}).get('camera') and not mine.disqualified and mine.started_at and cam.get('seen') \
+            and now.timestamp() - cam['seen'] > CAMERA_SILENT_S:
+        mine.disqualified, mine.done = 'Camera switched off or blocked', True
     if (game.restrict or {}).get('strict') is True and not mine.disqualified:
         why = ('Left the game window (strict game)' if count else 'Opened another TradePilot tab (strict game)' if tabs
                else 'Left full screen (strict game)' if fs_out else None)
@@ -1060,10 +1102,19 @@ def game_play(request, uid, token):
         mine.started_at = now
     if game.max_trades and _num(mine.stats.get('trades')) > game.max_trades and not mine.disqualified:
         mine.disqualified = f'More than {game.max_trades} trades'
+    # A race: reaching the goal ends their game (and the race, once enough have)
+    if game.race and not mine.disqualified and not mine.goal_at and mine.started_at \
+            and _num((mine.stats or {}).get('trades')) >= max(1, game.min_trades) \
+            and metric(game, mine.stats or {}, game.race['metric']) >= game.race['target']:
+        mine.goal_at, mine.done = now, True
     # Past the game's last bar, or they said they're done
     if request.data.get('done') or (game.end_time and (mine.verified_bar or 0) >= game.end_time):
         mine.done = True
     mine.save()
+    if game.race and game.status == 'running' and mine.goal_at and \
+            game.members.filter(goal_at__isnull=False, disqualified='').count() >= game.race.get('winners', 1):
+        game.status, game.finished_at = 'finished', now
+        game.save(update_fields=['status', 'finished_at', 'updated_at'])
     # Everyone who started has finished, and nobody's left to start: the game is over
     if game.status == 'running' and not game.late_join:
         players = [m for m in game.members.all() if is_player(m)]

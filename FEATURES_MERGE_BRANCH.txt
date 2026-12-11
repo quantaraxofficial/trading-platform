@@ -1258,3 +1258,13 @@ Posting signals out
     organiser sees "No connection for Ns" and how often / how long it was lost. The rules are listed in the waiting
     zone and in a Rules panel beside the chart while playing. Own candles reach a player only up to 300 candles past
     their game's bar (a prediction game's: up to the start until the end), so the future can't be read from the page.
+    Camera games (premium): the organiser can make the camera required for the whole game (switched off or covered:
+    10 s, then disqualified; the server also disqualifies if the page plays on but its camera stops sending); an AI
+    (COCO-SSD, run in the player's browser, weights served by the site) disqualifies for another person or a phone /
+    device in an individual game, and flags a fallen / moved camera or nobody in view with a snapshot for the
+    organiser to judge; players can see each other's cameras (a frame about every second); the cameras can be
+    recorded (15-second pieces, organiser only, deleted with the game). Players are told all of it in the waiting
+    zone and the Rules panel. The organiser's Live tab shows every camera, flags, snapshots and the recording.
+    Race games: no time limit; the first N players to reach a goal (profit, return %, one trade's win, take-profits,
+    trades, win rate, profit factor) win, in the order they got there; the game ends then. A "First to the goal"
+    template. No-time-limit games end when every player has finished.

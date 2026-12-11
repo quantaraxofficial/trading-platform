@@ -228,6 +228,8 @@ Knowledge:
   A game not started yet (players): "enter the waiting zone".
   A prediction game while playing: "call up" / "call down" (then Lock in).
   While playing: "show the rules" (the game's rules beside the chart).
+  Making a game: pick "First to the goal" (or say "make a race to 500 dollars, first 3 win" while the form is open:
+    ticks Race to a goal).
   Making a game: "use my own candles" / "use a real market"; "make candles that range, sweep the lows, then
     trend up into a double top" (the AI makes them; say how many candles if you like).
 - Pages: "open analytics".

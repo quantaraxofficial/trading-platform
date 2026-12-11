@@ -41,7 +41,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
@@ -57,7 +57,7 @@ export type Game = {
   members: GameMember[]; member_count: number;
   me: null | { prediction?: { direction: string; target: number | null; at: string } | null; role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
     perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
-  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict"; horizon_minutes?: number | null; allowed_intervals?: string[];
+  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict"; horizon_minutes?: number | null; race?: { metric?: string; target?: number; winners?: number }; allowed_intervals?: string[];
   lobby?: GameLobby | null;
 };
 export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
@@ -211,12 +211,16 @@ function allowed(rules: UseRules | undefined, counts: Record<string, number>, na
   return true;
 }
 let replayFrozen = false;
+const holds = new Set<string>();
 export const gameRules = {
   // (a prediction game: the chart stays on its bar)
   freezeReplay(on: boolean) { replayFrozen = on; },
+  // (strict mode until full screen, the camera until it's on: each holds the replay for its reason)
+  holdReplay(why: string, on: boolean) { if (on) holds.add(why); else holds.delete(why); },
   replayFrozen(): boolean {
     if (replayFrozen) say("The chart stays on this bar until the game ends: make your prediction");
-    return replayFrozen;
+    else if (holds.size) say("The game is paused: see the message on the screen");
+    return replayFrozen || holds.size > 0;
   },
   // A timeframe the game allows (the game's own always)
   allowInterval(iv: string, gameInterval: string, allowed: string[] | undefined): boolean {
@@ -319,8 +323,16 @@ export function playRules(g: Game): string[] {
   } else if (r.away_limit) out.push(`Leaving the game window (another tab, window or app) disqualifies you ${r.away_limit === 1 ? "the first time" : `after ${r.away_limit} times`}.`);
   else out.push("Leaving the game window is counted, and the organiser sees how often and how long.");
   out.push("Other TradePilot tabs are locked while you play.");
+  if (r.camera) {
+    out.push("Camera on for the whole game. Switching it off or covering it: 10 seconds to fix it, then you're disqualified.");
+    if (r.camera_ai && g.mode !== "team") out.push("An AI watches the camera: another person, or a phone or other device, in view disqualifies you.");
+    out.push("If the camera falls or something unusual happens, it's flagged with a snapshot and the organiser decides; you aren't disqualified for that by itself.");
+    if (r.camera_share) out.push("Players see each other's cameras.");
+    if (r.camera_record) out.push("Your camera is recorded for the organiser to check later.");
+  }
+  if (g.race?.metric) out.push(`Race: ${g.scoring_label}. Reaching it ends your game as a winner; the game ends when ${g.race.winners && g.race.winners > 1 ? `${g.race.winners} players have` : "someone has"}.`);
   if (g.kind === "predict") out.push("Make one call: up or down (and a price if you like) for what comes next. The real bars decide at the end.");
-  if (g.duration_minutes) out.push(`${g.duration_minutes} minutes to play.`);
+  out.push(g.duration_minutes ? `${g.duration_minutes} minutes to play.` : "No time limit: the game ends when every player has finished.");
   if (g.min_trades) out.push(`At least ${g.min_trades} trade${g.min_trades > 1 ? "s" : ""} to be ranked.`);
   if (g.max_trades) out.push(`At most ${g.max_trades} trades.`);
   if (g.max_qty) out.push(`Position size up to ${g.max_qty}.`);

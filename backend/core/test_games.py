@@ -36,6 +36,9 @@ class GameTests(TestCase):
     def api(self, uid, rest="", method="get", body=None):
         return getattr(self.c, method)(f"/api/users/games/{uid}/{rest}{'&' if '?' in rest else '?'}session_key=sk-{uid}", body or {}, format="json")
 
+    def url(self, uid, rest):
+        return f"/api/users/games/{uid}/{rest}{'&' if '?' in rest else '?'}session_key=sk-{uid}"
+
     def make(self, **kw):
         body = {"name": "Gold sprint", "symbol": "XAU/USD", "interval": "15min", "interval_label": "15m", "start_time": START,
                 "starting_balance": 10000, "scoring": "net_pnl",
@@ -238,6 +241,62 @@ class GameTests(TestCase):
         self.assertTrue(g["me"]["done"])
         g = self.api("cat", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"fs_out": 1}}).json()
         self.assertEqual(g["me"]["disqualified"], "Left full screen (strict game)")
+
+    def test_camera(self):
+        import base64, tempfile
+        from django.test import override_settings
+        jpg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff" + b"x" * 100).decode()
+        with tempfile.TemporaryDirectory() as tmp, override_settings(COLLAB_FILES_ROOT=tmp + "/collab"):
+            tok = self.make(restrict={"camera": True, "camera_ai": True, "camera_record": True})
+            for p in ("ann", "ben", "cat"):
+                self.join(p, tok)
+            self.api("own", f"{tok}/start/", "post")
+            # A frame: the organiser sees it; players don't (not shared)
+            self.assertTrue(self.api("ann", f"{tok}/cam/", "post", {"frame": jpg}).json()["ok"])
+            cams = self.api("own", f"{tok}/cams/").json()["cameras"]
+            self.assertTrue(next(c for c in cams if c["uid"] == "ann")["frame"])
+            self.assertEqual(self.api("ben", f"{tok}/cams/").status_code, 403)
+            # Something unusual: a flag with its snapshot, not out
+            r = self.api("ann", f"{tok}/cam/", "post", {"event": {"kind": "moved", "detail": "The camera moved"}, "snapshot": jpg}).json()
+            self.assertEqual(r["disqualified"], "")
+            files = self.api("own", f"{tok}/recordings/?member=ann").json()["files"]
+            self.assertEqual(len(files), 1)
+            fr = self.c.get(self.url("own", f"{tok}/recordings/?member=ann&name={files[0]['name']}"))
+            self.assertEqual(fr.status_code, 200)
+            fr.close()
+            self.assertEqual(self.api("ben", f"{tok}/recordings/?member=ann").status_code, 403)
+            # Another person (an individual game, the AI on): out; the camera switched off: out
+            self.assertEqual(self.api("ben", f"{tok}/cam/", "post", {"event": {"kind": "people"}}).json()["disqualified"], "Another person on camera (individual game)")
+            self.assertEqual(self.api("cat", f"{tok}/cam/", "post", {"event": {"kind": "off"}}).json()["disqualified"], "Camera switched off or blocked")
+            # A video piece is kept
+            r = self.c.post(self.url("ann", f"{tok}/clip/?seq=0&session=1"), data=b"\x1a\x45\xdf\xa3" + b"v" * 50, content_type="video/webm")
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertEqual(len(self.api("own", f"{tok}/recordings/?member=ann").json()["files"]), 2)
+            # Deleting the game deletes the files
+            self.api("own", f"{tok}/", "delete")
+            import os
+            self.assertFalse(os.path.exists(os.path.join(tmp, "games")) and os.listdir(os.path.join(tmp, "games")))
+
+    def test_race(self):
+        # First 1 player to make $5 wins; no time limit
+        tok = self.make(race={"metric": "net_pnl", "target": 5, "winners": 1})
+        for p in ("ann", "ben"):
+            self.join(p, tok)
+        g = self.api("own", f"{tok}/start/", "post").json()
+        self.assertIn("First player to reach $5 profit", g["scoring_label"])
+        T = lambda i: (START + 900 * i) * 1000
+        # ann: bought at bar 0's close, sold at bar 3's: +3 (not there yet)
+        self.assertEqual(self.api("ann", f"{tok}/").json()["leaderboard"][0]["reason"], "Not started")
+        self.api("ben", f"{tok}/play/", "post", {"ledger": [], "bar_time": START})
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{"id": "a", "side": "buy", "qty": 1, "entry": 1995, "entry_time": T(0), "exit": 1998, "exit_time": T(3)}], "bar_time": START + 900 * 4}).json()
+        self.assertFalse(g["me"]["done"])
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{"id": "a", "side": "buy", "qty": 1, "entry": 1995, "entry_time": T(0), "exit": 1998, "exit_time": T(3)},
+                                                                {"id": "b", "side": "buy", "qty": 1, "entry": 2000, "entry_time": T(4), "exit": 2003, "exit_time": T(7)}], "bar_time": START + 900 * 8}).json()
+        self.assertTrue(g["me"]["done"])
+        self.assertEqual(g["status"], "finished")
+        lb = g["leaderboard"]
+        self.assertEqual((lb[0]["uid"], lb[0]["rank"]), ("ann", 1))
+        self.assertEqual(next(r for r in lb if r["uid"] == "ben")["reason"], "Didn't reach the goal")
 
     def test_own_candles(self):
         # 100 candles from START, 15 minutes apart: 1000 + i, each 1 above and below

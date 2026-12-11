@@ -1473,6 +1473,7 @@ class TradingGame(models.Model):
     # The game's own candles instead of a market's ([time, open, high, low, close, volume] at its
     # timeframe; uploaded from a CSV / Excel file, or made from a description): symbol GAMEDATA.<id>
     custom_bars = models.JSONField(null=True, blank=True)
+    race = models.JSONField(default=dict, blank=True)     # a race: {metric, target, winners}: the first N to reach it win
     late_join = models.BooleanField(default=True)               # players may start after it began
     link_access = models.CharField(max_length=12, choices=LINK_ACCESS, default='join')
     status = models.CharField(max_length=10, choices=STATUSES, default='lobby')
@@ -1517,6 +1518,8 @@ class GameMember(models.Model):
     # A prediction game's call: {direction: up|down, target: price|None, at: iso}
     prediction = models.JSONField(null=True, blank=True)
     lobby_seen = models.DateTimeField(null=True, blank=True)   # last seen in the waiting zone (there now: seen moments ago)
+    camera = models.JSONField(default=dict, blank=True)    # a camera game: on, its flags (core/game_camera.py)
+    goal_at = models.DateTimeField(null=True, blank=True)   # a race: when they reached the goal
     disqualified = models.CharField(max_length=200, blank=True, default='')
     joined_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
