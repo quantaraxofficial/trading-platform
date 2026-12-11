@@ -41,7 +41,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
@@ -323,6 +323,7 @@ export function playRules(g: Game): string[] {
   } else if (r.away_limit) out.push(`Leaving the game window (another tab, window or app) disqualifies you ${r.away_limit === 1 ? "the first time" : `after ${r.away_limit} times`}.`);
   else out.push("Leaving the game window is counted, and the organiser sees how often and how long.");
   out.push("Other TradePilot tabs are locked while you play.");
+  out.push(r.replay_live ? "The candles form like the live market: from the real ticks, at the market's own pace." : "The candles appear bar by bar.");
   if (r.camera) {
     out.push("Camera on for the whole game. Switching it off or covering it: 10 seconds to fix it, then you're disqualified.");
     if (r.camera_ai && g.mode !== "team") out.push("An AI watches the camera: another person, or a phone or other device, in view disqualifies you.");

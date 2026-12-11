@@ -782,6 +782,7 @@ def clean_restrict(r):
     # Strict: played in full screen; leaving the window or full screen disqualifies (losing the
     # internet doesn't: the game pauses until it's back)
     out['strict'] = r.get('strict') is True
+    out['replay_live'] = r.get('replay_live') is True   # candles form from the real ticks, like the live market
     # The camera (core/game_camera.py): on for the whole game; the AI watching it (another person or a
     # phone in an individual game disqualifies); players seeing each other's; recorded for the organiser
     for k in ('camera', 'camera_ai', 'camera_share', 'camera_record'):

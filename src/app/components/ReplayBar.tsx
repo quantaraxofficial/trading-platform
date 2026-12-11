@@ -14,6 +14,7 @@ import { getSavedReplay, type SavedReplay } from "../lib/savedReplay";
 import { useAuth } from "@/context/AuthContext";
 import { getActiveSession, getSessionUi, listSessions, subscribeActiveSession, subscribeSessionUi, OPEN_SESSION_EVENT, type BacktestSession } from "../analytics/sessions";
 import { collab, useCollab } from "../lib/collab/session";
+import { useGamePlay } from "../lib/games";
 
 const SPEED_OPTIONS = [
   { label: "10x", desc: "10 upd per 1 sec", value: 10 },
@@ -48,6 +49,14 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
   // Replaying like the live market: premium accounts, on symbols with second-by-second history
   const premium = useExtra("live_replay");
   const liveAvailable = premium && liveReplaySupported(symbol);
+  // (a trading game doesn't ask: the organiser chose, the same for every player)
+  const play = useGamePlay();
+  const inGame = play.phase !== "idle";
+  const gameLive = !!play.game?.restrict?.replay_live;
+  useEffect(() => {
+    if (!inGame || !askLive) return;
+    if (gameLive && liveAvailable) void setLive(true); else dismissAskLive();
+  }, [inGame, askLive, gameLive, liveAvailable, dismissAskLive, setLive]);
   // In a collab: the replay everyone follows, and whether this person is driving or following it
   const { status: collabStatus, replay: shared, replayDetached, you } = useCollab();
   const inCollab = collabStatus === "live";
@@ -436,7 +445,7 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
         </svg>
       </IconButton>
 
-      {askLive && liveAvailable && <LiveChoice onPick={live => { if (live) void setLive(true); else dismissAskLive(); }} />}
+      {askLive && liveAvailable && !inGame && <LiveChoice onPick={live => { if (live) void setLive(true); else dismissAskLive(); }} />}
       {liveError && (
         <div role="status" data-testid="replay-live-error" style={{ position: "absolute", bottom: "100%", left: "50%", transform: "translateX(-50%)", marginBottom: 8, padding: "6px 12px", borderRadius: 6, fontSize: 12, whiteSpace: "nowrap", background: "var(--tv-color-pane-bg)", color: "var(--tv-hdr-text)", border: "1px solid var(--tv-color-border)", boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>{liveError}</div>
       )}

@@ -283,6 +283,18 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
           <option value="best">Its best player's</option>
         </select>
       </>}
+      {r.kind === "trade" && <>
+        <label style={S.label}>How the candles form</label>
+        <div style={{ display: "flex", gap: 6 }} data-name="game-replay-mode">
+          {([[false, "📊 Bar by bar", "Whole candles, one at a time"], [true, "⚡ Like the live market", "From the real ticks, at the market's pace"]] as const).map(([v, t, d]) => (
+            <button key={String(v)} type="button" aria-pressed={!!r.restrict.replay_live === v} onClick={() => set({ restrict: { ...r.restrict, replay_live: v } })}
+              style={{ flex: 1, textAlign: "left", padding: "6px 8px", borderRadius: 8, cursor: "pointer", color: "inherit", fontSize: 12,
+                background: !!r.restrict.replay_live === v ? "rgba(41,98,255,.18)" : "transparent", border: `1px solid ${!!r.restrict.replay_live === v ? "#2962ff" : "var(--tv-color-border, #434651)"}` }}>
+              <b>{t}</b><div style={{ ...S.muted, fontSize: 11 }}>{d}</div></button>
+          ))}
+        </div>
+        {r.restrict.replay_live && <div style={S.muted}>On charts with tick history (gold and the other live-replay symbols), for players with live replay; others see bar by bar.</div>}
+      </>}
       {r.kind === "trade" && <div data-name="game-race" style={{ marginTop: 10 }}>
         <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer" }}>
           <input type="checkbox" checked={r.race_on} onChange={e => set({ race_on: e.target.checked, ...(e.target.checked ? { duration: "" } : {}) })} />
