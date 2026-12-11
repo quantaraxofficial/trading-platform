@@ -100,7 +100,7 @@ export default function SecondaryChart({ index, symbol, intervalLabel, interval,
       setRawVersion(v => v + 1);   // drawn per the chart type below
       // the view this pane had (or the full chart's, when this pane was the active one)
       const v = (window as any).__paneViews?.[index >= 100 ? index - 100 : index];
-      if (v) setTimeout(() => { if (alive) { try { chart.timeScale().setVisibleRange(v); } catch { /* off the data */ } } }, 30);
+      if (v) setTimeout(() => { if (alive) { try { const n = barsRef.current.length; chart.timeScale().setVisibleLogicalRange({ from: n - 1 - v.fromEnd, to: n - 1 - v.toEnd }); } catch { /* no chart */ } } }, 30);
     };
     // Bars already here (the full chart's own, when this pane was the active one a moment ago, or
     // a recent fetch) are drawn at once, so switching the active chart doesn't blank this pane;
@@ -120,7 +120,7 @@ export default function SecondaryChart({ index, symbol, intervalLabel, interval,
     const detach = attachLayoutSync(chart, series, () => barsRef.current, `cell-${index}`);
     // read-only, for checks (like window.__chartInstance)
     const reg = ((window as any).__secondaryCharts ||= {});
-    reg[index] = { chart, series };
+    reg[index] = { chart, series, bars: () => barsRef.current.length };
     const ro = new ResizeObserver(() => { chart.applyOptions({ width: el.clientWidth, height: el.clientHeight }); setSize({ width: el.clientWidth, height: el.clientHeight }); });
     ro.observe(el);
     setApi({ chart, series });

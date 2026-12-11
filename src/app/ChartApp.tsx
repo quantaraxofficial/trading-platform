@@ -1622,8 +1622,10 @@ function AppLayout() {
                       // each pane keeps its own view (the dates on screen): the full chart's goes to the
                       // pane it leaves, the clicked pane's comes to the full chart
                       const w = window as any, views = (w.__paneViews ||= {});
-                      try { const r = w.__chartInstance?.timeScale().getVisibleRange(); if (r) views[active] = r; } catch { /* no chart yet */ }
-                      try { const r = w.__secondaryCharts?.[idx]?.chart.timeScale().getVisibleRange(); if (r) views[idx] = r; } catch { /* no chart yet */ }
+                      // (kept as bars back from the last one, so the empty space past it comes too)
+                      const grab = (chart: any, n: number) => { const r = chart?.timeScale().getVisibleLogicalRange(); return r && n ? { fromEnd: n - 1 - r.from, toEnd: n - 1 - r.to } : null; };
+                      try { const v = grab(w.__chartInstance, (w.__chartFullData || []).length); if (v) views[active] = v; } catch { /* no chart yet */ }
+                      try { const s = w.__secondaryCharts?.[idx]; const v = grab(s?.chart, s?.bars?.() ?? 0); if (v) views[idx] = v; } catch { /* no chart yet */ }
                       layouts.update({ active: idx });
                     }} />
                 </div>
@@ -1947,7 +1949,8 @@ function SwitchCover({ index, cell, style, theme }: { index: number; cell: { sym
         // settles its own first view as its data arrives)
         setTimeout(() => {
           const v = w.__paneViews?.[index];
-          try { if (v && w.__chartDataKey === want) w.__chartInstance?.timeScale().setVisibleRange(v); } catch { /* range off the data */ }
+          const n = (w.__chartFullData || []).length;
+          try { if (v && n && w.__chartDataKey === want) w.__chartInstance?.timeScale().setVisibleLogicalRange({ from: n - 1 - v.fromEnd, to: n - 1 - v.toEnd }); } catch { /* no chart */ }
           setTimeout(() => setOn(false), 60);
         }, 150);
       }
