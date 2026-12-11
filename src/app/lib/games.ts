@@ -43,7 +43,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only" | "except"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number; algo_scripts?: number; position_orders?: boolean; risk_options?: number[]; rr?: { min?: number; max?: number }; multi_chart?: boolean; sim?: boolean };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number; algo_scripts?: number; position_orders?: boolean; risk_options?: number[]; rr?: { min?: number; max?: number }; multi_chart?: boolean; sim?: boolean; role_perms?: Partial<Record<"controller" | "editor" | "spectator", Record<string, boolean>>> };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);

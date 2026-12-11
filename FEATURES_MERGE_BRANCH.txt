@@ -1324,3 +1324,5 @@ Posting signals out
     format, status-line labels and margins, each set or left to the player; "Copy my chart" takes the organiser's own.
 - Game rules: "All except the ones below" for indicators and drawing tools (banned lists); the camera options can
     be ticked straight away (ticking one switches the camera on).
+- Game roles settings (Rules -> Roles): what Controllers (their starting permissions), Editors and Viewers may do
+    across the game: start / end, add people, remove, settings, teams, watching players live.

@@ -135,21 +135,28 @@ def display_name(p):
 def perms_of(m):
     """What a member may do in running the game"""
     if m is None:
-        return {k: False for k in ('start', 'invite', 'remove', 'settings', 'teams', 'manage')}
+        return {k: False for k in ('start', 'invite', 'remove', 'settings', 'teams', 'manage', 'watch')}
     # admin: everything the organiser does except deleting the game and handing out admin;
-    # controller: what the organiser ticks; editor: the game's settings, rules and teams
+    # controller: what the organiser ticks for each one; editor and viewer: what the game's Roles
+    # settings give the role (restrict.role_perms)
     owner = m.role in BOSS_ROLES
     ctl = m.role == 'controller'
-    ed = m.role == 'editor'
-    p = {
-        'start': owner or (ctl and m.can_start),
-        'invite': owner or (ctl and m.can_invite),
-        'remove': owner or (ctl and m.can_remove),
-        'settings': owner or ed or (ctl and m.can_settings),
-        'teams': owner or ed or (ctl and m.can_teams),
-    }
-    p['manage'] = owner or ctl or ed
+    rp = _role_perms_for(m.game, m.role) if m.role in ('editor', 'spectator') else {}
+    p = {k: owner or (ctl and getattr(m, f'can_{k}')) or bool(rp.get(k)) for k in ('start', 'invite', 'remove', 'settings', 'teams')}
+    p['manage'] = owner or ctl or m.role == 'editor'
+    p['watch'] = owner or ctl or bool(rp.get('watch'))   # the live view of the players
     return p
+
+
+# What the editor and viewer roles may do unless the organiser says otherwise (Rules → Roles)
+ROLE_DEFAULTS = {'editor': {'settings': True, 'teams': True, 'watch': True},
+                 'spectator': {'watch': False}}
+ROLE_KEYS = {'editor': ('start', 'invite', 'remove', 'settings', 'teams', 'watch'), 'spectator': ('watch',),
+             'controller': ('start', 'invite', 'remove', 'settings', 'teams')}
+
+
+def _role_perms_for(game, role):
+    return {**ROLE_DEFAULTS.get(role, {}), **(((game.restrict or {}).get('role_perms') or {}).get(role) or {})}
 
 
 def is_player(m):
@@ -428,7 +435,7 @@ def game_json(game, me):
         teams = []
     # Open positions and recent trades: for whoever runs the game, each player's own, and everyone's
     # to everyone in it when the organiser lets players see each other's progress (not while ranks are hidden)
-    if not perms['manage'] and not (game.players_see_live and not hidden):
+    if not perms['manage'] and not perms['watch'] and not (game.players_see_live and not hidden):
         for p in players:
             if p['uid'] != (me.uid if me else None):
                 p['live'] = {}
@@ -1015,6 +1022,9 @@ def clean_restrict(r):
     out['strict'] = r.get('strict') is True
     out['replay_live'] = r.get('replay_live') is True
     out['sim'] = r.get('sim') is True   # simulated live: the organiser's ticks at real speed
+    rp = r.get('role_perms') if isinstance(r.get('role_perms'), dict) else {}
+    out['role_perms'] = {role: {k: bool((rp.get(role) or {}).get(k)) for k in keys if isinstance(rp.get(role), dict) and k in rp[role]}
+                         for role, keys in ROLE_KEYS.items() if isinstance(rp.get(role), dict)}
     out['multi_chart'] = r.get('multi_chart') is True   # trades on several of the game's charts (else one)
     out['position_orders'] = r.get('position_orders') is True   # Long / Short Position drawings place orders
     # the risk per trade the organiser makes mandatory: one value or a few to pick from (% of the balance)
@@ -1188,7 +1198,8 @@ def game_members(request, uid, token):
         if game.members.count() >= MAX_MEMBERS:
             errors.append({'query': q, 'error': 'The game is full'})
             continue
-        m, created = GameMember.objects.get_or_create(game=game, profile=p, defaults={'role': role, 'team': team})
+        extra = {f'can_{k}': v for k, v in _role_perms_for(game, 'controller').items()} if role == 'controller' else {}
+        m, created = GameMember.objects.get_or_create(game=game, profile=p, defaults={'role': role, 'team': team, **extra})
         if not created:
             errors.append({'query': q, 'error': 'Already in the game'})
             continue
@@ -1273,6 +1284,10 @@ def game_member(request, uid, token, member_uid):
             return Response({'error': "You can't change roles"}, status=status.HTTP_403_FORBIDDEN)
         if game.status != 'lobby' and (new == 'player') != (target.role == 'player') and target.started_at:
             return Response({'error': "Someone who has started playing stays a player"}, status=status.HTTP_400_BAD_REQUEST)
+        if new == 'controller' and target.role != 'controller':
+            for k, v in _role_perms_for(game, 'controller').items():
+                setattr(target, f'can_{k}', bool(v))
+                changed.append(f'can_{k}')
         target.role = new
         changed.append('role')
     if isinstance(data.get('perms'), dict):

@@ -91,4 +91,4 @@ class GameWatchConsumer(AsyncJsonWebsocketConsumer):
         m = GameMember.objects.filter(game=game, profile=session.user).first()
         if not m:
             return None
-        return game.id, uid, is_player(m), perms_of(m)['manage']
+        return game.id, uid, is_player(m), perms_of(m)['watch']

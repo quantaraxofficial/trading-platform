@@ -479,6 +479,16 @@ class GameTests(TestCase):
         self.assertEqual(self.api("own", f"{tok}/rerun/", "post").json()["token"], f"{tok}.3")
         self.assertEqual(self.api("own", f"{tok}/", "patch", {"name": "Renamed"}).json()["name"], "Renamed")   # renamed any time
 
+    def test_role_settings(self):
+        tok = self.make(restrict={"role_perms": {"editor": {"start": True, "settings": False}, "spectator": {"watch": True}, "controller": {"invite": True}}})
+        self.api("own", f"{tok}/members/", "post", {"people": ["edi"], "role": "editor"})
+        self.api("own", f"{tok}/members/", "post", {"people": ["zed"], "role": "spectator"})
+        g = self.api("own", f"{tok}/members/", "post", {"people": ["ctl"], "role": "controller"}).json()["game"]
+        self.assertTrue(next(m for m in g["members"] if m["uid"] == "ctl")["perms"]["can_invite"])   # controllers start with the role's defaults
+        me = lambda u: self.api(u, f"{tok}/").json()["me"]["perms"]
+        self.assertEqual((me("edi")["start"], me("edi")["settings"], me("edi")["teams"]), (True, False, True))
+        self.assertEqual((me("zed")["watch"], me("zed")["settings"]), (True, False))
+
     def test_history(self):
         tok = self.make()
         for u in ("ann", "ben"):

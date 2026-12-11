@@ -392,6 +392,8 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
           </label>
         ))}
       </div>
+      <Sec icon="👥" title="Roles" />
+      <RoleSettings r={r} set={set} />
       <Sec icon="🧰" title="Tools players can use" />
       <label style={S.label}>Switched off while playing</label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 8px" }} data-name="game-restrict">
@@ -422,6 +424,41 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       </div>
       <div style={{ ...S.muted, marginTop: 4 }}>The game's name is always shown. Showing the dates lets people look up what happened next.</div>
     </>
+  );
+}
+
+// What each helper role may do across the game (Admin: everything but deleting the game; Player:
+// plays). Controllers start with these and can be changed one by one in People.
+const ROLE_PERM_TEXT: [string, string][] = [["start", "Start and end the game"], ["invite", "Add people"], ["remove", "Remove and disqualify players"],
+  ["settings", "Change the settings and rules"], ["teams", "Change teams"], ["watch", "See every player's positions and trades live"]];
+const ROLE_PERM_DEFAULTS: Record<string, Record<string, boolean>> = { controller: {}, editor: { settings: true, teams: true, watch: true }, spectator: { watch: false } };
+function RoleSettings({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }) {
+  const rp = r.restrict.role_perms || {};
+  const get = (role: string, k: string) => { const v = (rp as any)[role]?.[k]; return v === undefined ? !!ROLE_PERM_DEFAULTS[role][k] : !!v; };
+  const put = (role: string, k: string, v: boolean) => set({ restrict: { ...r.restrict, role_perms: { ...rp, [role]: { ...((rp as any)[role] || {}), [k]: v } } } });
+  const rows: [string, string, string, string[]][] = [
+    ["admin", "Admin", "#f5a000", []], ["controller", "Controller", "#9c27b0", ["start", "invite", "remove", "settings", "teams"]],
+    ["editor", "Editor", "#7c3aed", ["start", "invite", "remove", "settings", "teams", "watch"]], ["spectator", "Viewer", "#787b86", ["watch"]],
+  ];
+  return (
+    <div data-name="game-role-settings" style={{ display: "grid", gap: 10 }}>
+      {rows.map(([role, name, color, keys]) => (
+        <div key={role} style={{ border: "1px solid var(--tv-sub-border, #434651)", borderRadius: 6, padding: "8px 10px" }} data-name={`game-role-${role}`}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}><span style={{ width: 8, height: 8, borderRadius: 4, background: color }} />{name}</div>
+          {role === "admin"
+            ? <div style={{ ...S.muted, marginTop: 4 }}>Everything the organiser can do, except deleting the game and making admins.</div>
+            : <div style={{ display: "grid", gap: 4, marginTop: 6 }}>
+                {ROLE_PERM_TEXT.filter(([k]) => keys.includes(k)).map(([k, text]) => (
+                  <label key={k} style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontSize: 12 }}>
+                    <input type="checkbox" checked={get(role, k)} onChange={e => put(role, k, e.target.checked)} />{text}
+                  </label>
+                ))}
+                {role === "controller" && <div style={S.muted}>New controllers start with these; each one can be changed in People.</div>}
+              </div>}
+        </div>
+      ))}
+      <div style={S.muted}>Players play the game. Add people in a role from the People tab.</div>
+    </div>
   );
 }
 
@@ -772,14 +809,14 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         {isAlgo && perms?.manage && g.status !== "lobby" && <AlgoVerify uid={uid} g={g} onDone={() => { act(""); }} />}
         {error && <div style={S.err}>{error}</div>}
         <div className="tpg-tabs" role="tablist">
-          {(["board", ...(perms?.manage || (g.players_see_live && !g.ranks_hidden) ? ["live"] as const : []), "people", ...(perms?.settings ? ["rules"] as const : [])] as const).map(t => (
+          {(["board", ...(perms?.manage || (perms as any)?.watch || (g.players_see_live && !g.ranks_hidden) ? ["live"] as const : []), "people", ...(perms?.settings ? ["rules"] as const : [])] as const).map(t => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} data-name={`game-tab-${t}`} onClick={() => setTab(t)}>
               {t === "board" ? "🏆 Board" : t === "live" ? "🔴 Live" : t === "people" ? `👥 ${g.member_count}` : "⚙️ Rules"}
             </button>
           ))}
         </div>
         {tab === "board" && <Leaderboard g={g} uid={uid} />}
-        {tab === "live" && (perms?.manage || (g.players_see_live && !g.ranks_hidden)) && <LiveView g={g} uid={uid} />}
+        {tab === "live" && (perms?.manage || (perms as any)?.watch || (g.players_see_live && !g.ranks_hidden)) && <LiveView g={g} uid={uid} />}
         {tab === "people" && <People g={g} uid={uid} act={act} />}
         {tab === "rules" && perms?.settings && <EditRules g={g} act={act} />}
         {g.status === "finished" && (me?.role === "owner" || me?.role === "admin") && (
