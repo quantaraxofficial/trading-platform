@@ -55,8 +55,12 @@ export default function SecondaryChart({ index, symbol, intervalLabel, interval,
   const [api, setApi] = useState<{ chart: IChartApi; series: ISeriesApi<"Candlestick"> } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [barsVersion, setBarsVersion] = useState(0);
-  const side = sideOfPlacement(chartSettings.useValue().scalesPlacement);
+  const settings = chartSettings.useValue();
+  const side = sideOfPlacement(settings.scalesPlacement);
   const { drawings, symbol: drawingSymbol } = useDrawing();
+  useEffect(() => {
+    try { api?.series.priceScale().applyOptions({ scaleMargins: { top: settings.marginTop / 100, bottom: settings.marginBottom / 100 } }); } catch { /* chart removed */ }
+  }, [api, settings.marginTop, settings.marginBottom]);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -78,6 +82,10 @@ export default function SecondaryChart({ index, symbol, intervalLabel, interval,
       borderUpColor: candle.borderUpColor || candle.upColor || "#089981", borderDownColor: candle.borderDownColor || candle.downColor || "#f23645",
       wickUpColor: candle.wickUpColor || candle.upColor || "#089981", wickDownColor: candle.wickDownColor || candle.downColor || "#f23645",
     });
+    // the price margins of Settings → Canvas, as the full chart has them (or a pane switch would
+    // stretch the candles vertically when the full chart takes the pane over)
+    const st = chartSettings.get();
+    series.priceScale().applyOptions({ scaleMargins: { top: st.marginTop / 100, bottom: st.marginBottom / 100 } });
     // Volume (when the Volume indicator is on), as the main chart draws it: an overlay in the bottom fifth
     const volume = showVolume ? chart.addSeries(HistogramSeries, { priceScaleId: "", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false }) : null;
     volume?.priceScale().applyOptions({ scaleMargins: { top: 0.75, bottom: 0 } });   // the bottom quarter, as on TradingView
