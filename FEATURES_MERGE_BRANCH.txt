@@ -1286,6 +1286,9 @@ Posting signals out
     with "Players may trade on several of the charts" they can trade on each (in a replay, one at a time, with no
     position open while switching: the replay carries on there at the game's moment, same account). Every trade
     says its chart and is checked against that chart's prices.
+    Each chart its own way, mixed in one game and one account: replay (from the start bar, sharing the game's
+    moment), live (the real market now, on the server's clock) or the organiser's ticks at real speed (simulated
+    live). Live-to-live switches keep positions open; switching to or from a replay chart needs none open.
     Simulated live games: the organiser uploads ticks (time, price), the candles form from them like the live
     market at real speed; players can't pause, skip or speed up, and the server holds each player to the time
     gone by since they started.

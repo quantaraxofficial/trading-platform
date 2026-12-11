@@ -185,9 +185,9 @@ export function gameLive(s: EngineState): { positions: LiveRow[]; trades: LiveRo
 // The game this tab plays (GamePlayer takes it from here; GamesPanel's Play button sets it)
 // A game's charts (the first is the game's own symbol / timeframe); the one a player picked is kept
 // per game in this browser
-export type GameChart = { n: number; symbol: string; interval: string; interval_label?: string; custom?: boolean; name?: string };
+export type GameChart = { n: number; symbol: string; interval: string; interval_label?: string; custom?: boolean; name?: string; live?: boolean; sim?: boolean };
 export function gameCharts(g: Game): GameChart[] {
-  return g.charts?.length ? g.charts : [{ n: 0, symbol: g.symbol, interval: g.interval, interval_label: g.interval_label, custom: g.symbol.startsWith("GAMEDATA.") }];
+  return g.charts?.length ? g.charts : [{ n: 0, symbol: g.symbol, interval: g.interval, interval_label: g.interval_label, custom: g.symbol.startsWith("GAMEDATA."), live: g.kind === "live", sim: !!g.restrict?.sim }];
 }
 const CHART_KEY = (token: string) => `tv:gameChart:${token}`;
 export function pickedChart(g: Game): GameChart {
@@ -197,7 +197,7 @@ export function pickedChart(g: Game): GameChart {
   return list.find(c => c.n === n) || list[0];
 }
 export function pickChart(token: string, n: number) { try { localStorage.setItem(CHART_KEY(token), String(n)); } catch { /* storage off */ } }
-export const chartLabel = (c: GameChart) => `${c.custom ? (c.name || "Own candles") : c.symbol} · ${c.interval_label || c.interval}`;
+export const chartLabel = (c: GameChart) => `${c.live ? "📡 " : c.sim ? "⚡ " : ""}${c.custom ? (c.name || "Own candles") : c.symbol} · ${c.interval_label || c.interval}${c.live ? " · live" : c.sim ? " · simulated live" : ""}`;
 
 type PlayState = { token: string | null; game: Game | null; chart?: GameChart | null; phase: "idle" | "loading" | "waiting" | "starting" | "playing" | "over"; error: string | null };
 let play: PlayState = { token: null, game: null, phase: "idle", error: null };

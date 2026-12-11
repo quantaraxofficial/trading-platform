@@ -1188,11 +1188,31 @@ function RrRule({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }) {
 
 // More charts for the game: real markets (the ones the site keeps prices for) or own candles from a
 // file. Players pick one; with "trade on several" they can switch and trade on each.
-type ExtraChart = { symbol: string; interval: string; interval_label: string; custom_bars?: number[][]; name?: string };
+type ExtraChart = { symbol: string; interval: string; interval_label: string; custom_bars?: number[][]; custom_ticks?: [number, number][]; name?: string; live?: boolean };
 const GAME_MARKETS = ["XAU/USD", "XAG/USD", "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "USD/CAD", "AUD/USD"];
 function MoreCharts({ extra, setExtra, r, set, live }: { extra: ExtraChart[]; setExtra: (f: (l: ExtraChart[]) => ExtraChart[]) => void; r: Rules; set: (p: Partial<Rules>) => void; live: boolean }) {
   const [sym, setSym] = useState(GAME_MARKETS[1]);
   const [iv, setIv] = useState("15min");
+  const [liveMode, setLiveMode] = useState(false);
+  const addTicks = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(null);
+    try {
+      const text = await f.text();
+      const ticks: [number, number][] = [];
+      for (const line of text.split(/\r?\n/)) {
+        const c = line.split(/[,;\t]/).map(x => x.trim().replace(/^"|"$/g, ""));
+        if (c.length < 2) continue;
+        let t = Number(c[0]);
+        if (!isFinite(t)) { const d = Date.parse(c[0].replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(c[0]) ? "" : "Z")); if (!isFinite(d)) continue; t = d; } else if (t < 1e11) t *= 1000;
+        const p = Number(c[1]);
+        if (p > 0) ticks.push([Math.round(t), p]);
+      }
+      ticks.sort((a, b) => a[0] - b[0]);
+      if (ticks.length < 20) throw new Error("At least 20 ticks are needed (time, price on each row)");
+      setExtra(l => [...l, { symbol: "", interval: iv, interval_label: label(iv), custom_ticks: ticks.slice(0, 300000), name: f.name.replace(/\.[^.]+$/, "").slice(0, 40) }]);
+    } catch (e: any) { setErr(e?.message || "Couldn't read the ticks"); }
+  };
   const [err, setErr] = useState<string | null>(null);
   const label = (v: string) => INTERVAL_CHOICES.find(c => c[0] === v)?.[1] ?? v;
   const addFile = async (f: File | undefined) => {
@@ -1211,16 +1231,20 @@ function MoreCharts({ extra, setExtra, r, set, live }: { extra: ExtraChart[]; se
     <label style={S.label}>More charts (optional): players pick the one they like</label>
     {extra.map((c, i) => (
       <div key={i} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, margin: "2px 0" }}>
-        <span style={{ flex: 1 }}>{i + 2}. {c.custom_bars ? `🎨 ${c.name || "Own candles"}` : c.symbol} · {c.interval_label}</span>
+        <span style={{ flex: 1 }}>{i + 2}. {c.custom_ticks ? `⚡ ${c.name || "Own ticks"} (simulated live)` : c.custom_bars ? `🎨 ${c.name || "Own candles"} (replay)` : `${c.live ? "📡 " : ""}${c.symbol} (${c.live ? "live" : "replay"})`} · {c.interval_label}</span>
         <button type="button" style={{ ...S.btn2, padding: "1px 8px" }} aria-label="Remove the chart" onClick={() => setExtra(l => l.filter((_, j) => j !== i))}>✕</button>
       </div>))}
     {<div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
       <select style={{ ...S.input, width: 110, margin: 0 }} value={sym} onChange={e => setSym(e.target.value)} aria-label="Market">{GAME_MARKETS.map(m => <option key={m}>{m}</option>)}</select>
       <select style={{ ...S.input, width: 90, margin: 0 }} value={iv} onChange={e => setIv(e.target.value)} aria-label="Timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-      <button type="button" style={S.btn2} data-name="game-add-market" onClick={() => setExtra(l => [...l, { symbol: sym, interval: iv, interval_label: label(iv) }])}>＋ Market</button>
+      {!live && <select style={{ ...S.input, width: 90, margin: 0 }} value={liveMode ? "live" : "replay"} onChange={e => setLiveMode(e.target.value === "live")} aria-label="Replay or live" data-name="game-chart-mode">
+        <option value="replay">Replay</option><option value="live">Live</option></select>}
+      <button type="button" style={S.btn2} data-name="game-add-market" onClick={() => setExtra(l => [...l, { symbol: sym, interval: iv, interval_label: label(iv), live: live || liveMode }])}>＋ Market</button>
+      {!live && <label style={{ ...S.btn2, cursor: "pointer" }} data-name="game-add-ticks">＋ Own ticks<input type="file" accept=".csv,.txt" style={{ display: "none" }} onChange={e => { void addTicks(e.target.files?.[0]); e.target.value = ""; }} /></label>}
       {!live && <label style={{ ...S.btn2, cursor: "pointer" }} data-name="game-add-own">＋ Own candles<input type="file" accept=".csv,.txt,.xlsx" style={{ display: "none" }} onChange={e => { void addFile(e.target.files?.[0]); e.target.value = ""; }} /></label>}
     </div>}
     {err && <div style={S.err}>{err}</div>}
+    {extra.length > 0 && <div style={S.muted}>Replay charts start on the game's start bar and share its moment; live charts trade the real market now; own ticks play at real speed.</div>}
     {extra.length > 0 && <label style={{ display: "flex", gap: 6, alignItems: "center", margin: "6px 0" }}>
       <input type="checkbox" checked={!!r.restrict.multi_chart} data-name="game-multi-chart" onChange={e => set({ restrict: { ...r.restrict, multi_chart: e.target.checked } })} />
       Players may trade on several of the charts (else each trades on the one they pick)

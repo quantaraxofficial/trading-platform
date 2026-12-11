@@ -338,7 +338,7 @@ class GameTests(TestCase):
         self.assertLessEqual(abs(g["start_time"] - (now - now % 900)), 900)
         self.assertAlmostEqual(g["end_time"], now + 1800, delta=5)
         # (inside the game: from its first bar, which began at most a bar ago)
-        a0 = max(g["start_time"], now - 60)
+        a0 = now - 2   # (after the game began)
         trade = lambda i, entry, ex: {"id": f"l{i}", "side": "buy", "qty": 1, "entry": entry, "entry_time": a0 * 1000, "exit": ex, "exit_time": max(a0, now - 1) * 1000}
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [trade(0, 2000, 2010)], "bar_time": START}).json()
         me = next(r for r in g["leaderboard"] if r["uid"] == "ann")
@@ -408,6 +408,26 @@ class GameTests(TestCase):
         self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": g["start_time"]})
         me = next(r for r in self.api("ann", f"{tok}/play/", "post", {"ledger": led, "bar_time": late // 1000}).json()["leaderboard"] if r["uid"] == "ann")
         self.assertEqual(me["reason"], "A trade on a bar not reached yet")
+
+    def test_mixed_live_and_replay(self):
+        # gold replayed from START, EUR/USD live now, own ticks played at real speed
+        ticks = [[(START + 10 * i) * 1000, 50] for i in range(300)]
+        tok = self.make(charts=[{"symbol": "EUR/USD", "interval": "15min", "live": True},
+                                {"custom_ticks": ticks, "interval": "1min", "name": "Sim"}], restrict={"multi_chart": True})
+        g = self.api("own", f"{tok}/").json()
+        self.assertEqual([(c["live"], c["sim"]) for c in g["charts"]], [(False, False), (True, False), (False, True)])
+        self.assertEqual(len(self.api("own", f"{tok}/ticks/?chart=2&start={START}").json()["ticks"]), 300)
+        self.join("ann", tok); self.join("ben", tok)
+        self.api("own", f"{tok}/start/", "post")
+        now = int(time.time())
+        replay = {"id": "r", "side": "buy", "qty": 1, "entry": 2000, "entry_time": START * 1000, "exit": 2005, "exit_time": (START + 900) * 1000, "symbol": "XAU/USD"}
+        live = {"id": "l", "side": "buy", "qty": 1, "entry": 2000, "entry_time": (now - 1) * 1000, "exit": 2010, "exit_time": now * 1000, "symbol": "EUR/USD"}
+        play = lambda u, led: next(r for r in self.api(u, f"{tok}/play/", "post", {"ledger": led, "bar_time": START + 900}).json()["leaderboard"] if r["uid"] == u)
+        me = play("ann", [replay, live])
+        self.assertEqual((me["reason"], me["stats"].get("net")), ("", 15))
+        # a live trade dated back to an old price: out
+        old = {**live, "id": "o", "entry_time": (START + 900) * 1000, "exit_time": (START + 1800) * 1000}
+        self.assertIn("already passed", play("ben", [old])["reason"])
 
     def test_risk_reward(self):
         tok = self.make(restrict={"rr": {"min": 3, "max": 1.5}})

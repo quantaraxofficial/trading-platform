@@ -25,7 +25,7 @@ export async function fetchGameTicks(symbol: string, start: number, end?: number
   const who = owners.get(symbol.toUpperCase());
   if (!who) return null;
   try {
-    const r = await fetch(`${BACKEND_URL}/api/users/games/${encodeURIComponent(who.uid)}/${encodeURIComponent(who.token)}/ticks/?start=${start}${end ? `&end=${end}` : ""}&session_key=${encodeURIComponent(sessionKey())}`, { cache: "no-store" });
+    const r = await fetch(`${BACKEND_URL}/api/users/games/${encodeURIComponent(who.uid)}/${encodeURIComponent(who.token)}/ticks/?start=${start}${end ? `&end=${end}` : ""}${chartNo(symbol) ? `&chart=${chartNo(symbol)}` : ""}&session_key=${encodeURIComponent(sessionKey())}`, { cache: "no-store" });
     if (!r.ok) return null;
     const d = await r.json();
     return Array.isArray(d?.ticks) ? d : null;

@@ -234,7 +234,7 @@ def _points(game, rows, crit):
 def _paced(game, mine, now, bar_time):
     """A simulated live game plays at real speed: a player is no further into it than the time since
     they started (a bar or two over, for the page's lag)"""
-    if not (game.restrict or {}).get('sim') or bar_time is None:
+    if not (game.restrict or {}).get('sim') and not any(isinstance(c, dict) and c.get('sim') for c in (game.charts or [])) or bar_time is None:
         return bar_time
     span = game_verify._span(*game_verify.parse_interval(game.interval))
     since = (now - mine.started_at).total_seconds() if mine.started_at else 0
@@ -617,7 +617,20 @@ def games(request, uid):
             continue
         iv = str(c.get('interval') or fields['interval'])[:20]
         row = {'symbol': str(c.get('symbol') or '')[:40], 'interval': iv, 'interval_label': str(c.get('interval_label') or iv)[:20]}
+        # (each chart its own way: live — the real market now, or the organiser's ticks at real speed —
+        # or replay from the start bar)
+        row['live'] = bool(c.get('live'))
+        if fields.get('kind') == 'live' and not row['live']:
+            return Response({'error': "A live-market game's first chart is live: put a replay chart first, then add the live ones"}, status=status.HTTP_400_BAD_REQUEST)
+        if c.get('custom_ticks') is not None:
+            tk, err = clean_ticks(c.get('custom_ticks'))
+            if err:
+                return Response({'error': f'Chart {len(extra) + 2}: {err}'}, status=status.HTTP_400_BAD_REQUEST)
+            c = {**c, 'custom_bars': bars_from_ticks(tk, iv)}
+            row['ticks'], row['sim'], row['live'] = tk, True, False   # (played like the live market, at real speed)
         if c.get('custom_bars') is not None:
+            if row['live']:
+                return Response({'error': f"Chart {len(extra) + 2}: a live chart is a real market's (own data plays live from ticks)"}, status=status.HTTP_400_BAD_REQUEST)
             if fields.get('kind') == 'live':
                 return Response({'error': "A live-market game is played on real markets' charts, not your own candles"}, status=status.HTTP_400_BAD_REQUEST)
             bars, err = clean_custom_bars(c.get('custom_bars'), iv)
@@ -693,6 +706,12 @@ def game_ticks(request, uid, token):
     if mine is None and game.owner_id != me.id:
         return Response({'error': "You're not in this game"}, status=status.HTTP_403_FORBIDDEN)
     ticks = game.custom_ticks or []
+    try:   # (?chart=n: one of the game's other charts' ticks)
+        n = int(request.GET.get('chart') or 0)
+    except ValueError:
+        n = 0
+    if n and n - 1 < len(game.charts or []):
+        ticks = game.charts[n - 1].get('ticks') or []
     try:
         start = float(request.GET.get('start') or 0)
         end = float(request.GET.get('end') or 0) or start + TICK_WINDOW_S
@@ -717,9 +736,10 @@ MAX_CHARTS = 200   # (no real limit: a safety bound on one request)
 def charts_json(game):
     """Every chart of the game, the first one first (the candles themselves come from bars/?chart=n)"""
     first = {'n': 0, 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
-             'custom': game_verify.is_custom(game.symbol)}
+             'custom': game_verify.is_custom(game.symbol), 'live': game.kind == 'live', 'sim': bool((game.restrict or {}).get('sim'))}
     return [first] + [{'n': i + 1, 'symbol': c.get('symbol'), 'interval': c.get('interval'), 'interval_label': c.get('interval_label'),
-                       'custom': 'bars' in c, 'name': c.get('name')} for i, c in enumerate(game.charts or []) if isinstance(c, dict)]
+                       'custom': 'bars' in c, 'name': c.get('name'), 'live': bool(c.get('live')), 'sim': bool(c.get('sim'))}
+                      for i, c in enumerate(game.charts or []) if isinstance(c, dict)]
 
 
 def clean_custom_bars(rows, interval):
@@ -1228,10 +1248,14 @@ def game_play(request, uid, token):
             # (a live-market game: the moment is the server's clock, not the page's; trades whose bars
             # aren't stored yet wait in 'pending' and are checked on a later report)
             live_game = game.kind == 'live'
-            pending = game_verify.check_pending(game, (mine.live or {}).get('pending')) if live_game else None
+            any_live = live_game or any(isinstance(c, dict) and c.get('live') for c in (game.charts or []))
+            pending = game_verify.check_pending(game, (mine.live or {}).get('pending')) if any_live else None
+            # (a live chart's trades: no earlier than a little before this player's last report)
+            seen = (mine.live or {}).get('seen') if isinstance(mine.live, dict) else None
+            since = int(seen) - 30 if seen else int((mine.started_at or game.started_at or now).timestamp()) - 30
             ledger, bar, stops = game_verify.verify(game, mine, request.data.get('ledger') or [],
                                                     int(now.timestamp()) if live_game else _paced(game, mine, now, request.data.get('bar_time')),
-                                                    request.data.get('stops'), pending)
+                                                    request.data.get('stops'), pending, since)
             mine.ledger, mine.verified_bar, mine.stops = ledger, bar, stops
             mine.stats = game_verify.stats_from(game, ledger, bar)
         except game_verify.Rejected as e:
@@ -1242,7 +1266,7 @@ def game_play(request, uid, token):
             return Response({'error': 'The prices to check this against are unavailable. Retrying…', 'game': game_json(game, me)},
                             status=status.HTTP_503_SERVICE_UNAVAILABLE)
     closed = [t for t in mine.ledger if 'exit' in t]
-    waiting = pending if game.kind == 'live' and not mine.disqualified and 'pending' in locals() and pending is not None \
+    waiting = pending if not mine.disqualified and 'pending' in locals() and pending is not None \
         else (mine.live or {}).get('pending') or []
     mine.live = {'pending': waiting[-500:], 'positions': _clean_rows(request.data.get('positions'), MAX_POSITIONS),
                  'trades': [{'side': t['side'], 'qty': t['qty'], 'entry': t['entry'], 'exit': t['exit'], 'pnl': round(game_verify.pnl_of(t), 2),

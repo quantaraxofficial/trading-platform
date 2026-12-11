@@ -59,7 +59,17 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   const skewRef = useRef(0); skewRef.current = clockSkew;
   // The game's current moment (unix s): the replay's bar, or in a live-market game the real time now
   // (the server's clock: the server takes its own anyway)
-  const barTime = useCallback((): number | null => gamePlay.get().game?.kind === "live" ? Math.floor((Date.now() + skewRef.current) / 1000) : getReplayTime(), [getReplayTime]);
+  const lastReplay = useRef<number | null>(null);   // the replay's moment (kept while on a live chart)
+  const nowS = () => Math.floor((Date.now() + skewRef.current) / 1000);
+  const onLive = () => { const p = gamePlay.get(); return p.game?.kind === "live" || !!p.chart?.live; };
+  const barTime = useCallback((): number | null => {
+    if (onLive()) return nowS();
+    const t = getReplayTime();
+    if (t !== null) lastReplay.current = t;
+    return t;
+  }, [getReplayTime]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // (what the server's replay checks go by: the replay's moment; a live-market game's is the server's clock)
+  const reportBar = useCallback((): number | null => (gamePlay.get().game?.kind === "live" ? nowS() : onLive() ? lastReplay.current : barTime()), [barTime]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- Play: open the game's chart
   const start = useCallback(async (token: string) => {
@@ -80,9 +90,10 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       // (the chart the player picked, of the game's charts)
       const c = pickedChart(g);
       resumeAt.current = null;
+      lastReplay.current = null;
       gamePlay.set({ game: g, chart: c, phase: "waiting" });
       // (the game's own candles: the chart loads them from the game; the market shown before comes back after)
-      for (const x of gameCharts(g)) if (isGameData(x.symbol)) { registerGameData(x.symbol, uid, g.token); registerGameTicks(x.symbol, !!g.restrict?.sim); }
+      for (const x of gameCharts(g)) if (isGameData(x.symbol)) { registerGameData(x.symbol, uid, g.token); registerGameTicks(x.symbol, !!x.sim); }
       if (isGameData(c.symbol) && !isGameData(live.current.symbol)) beforeSymbol.current = live.current.symbol;
       if (live.current.symbol !== c.symbol) onSymbol(c.symbol);
       if (live.current.interval !== c.interval) onInterval(c.interval, c.interval_label || c.interval);
@@ -112,7 +123,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
         return;
       }
       engine.seedReplaySession({ account: freshAccount(`Game · ${game.name}`, game.starting_balance), book: {} as any });
-      if (game.kind === "live") { engine.startLiveGameSession(); gamePlay.set({ phase: "playing" }); return; }
+      if (game.kind === "live" || c.live) { engine.startLiveGameSession(); gamePlay.set({ phase: "playing" }); return; }
       gamePlay.set({ phase: "starting" });
       window.dispatchEvent(new CustomEvent("tv:replay-start", { detail: { kind: "saved", at: game.start_time } }));
     }, 400);
@@ -134,8 +145,8 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (phase !== "playing" && phase !== "starting") return;
     const note = () => {
       const g = gamePlay.get().game;
-      const bar = barTime();
-      if (!g || !engine.inReplay() || bar === null) return;
+      barTime();
+      if (!g || !engine.inReplay()) return;
       // (each chart's position: its changes carry the chart, c, so the server checks each on its own)
       const views = positionViews(engine.getState());
       const charts = gameCharts(g);
@@ -148,8 +159,10 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
         let mine: { sl: number | null; tp: number | null } | undefined;
         for (let i = list.length - 1; i >= 0; i--) if ((list[i].c || charts[0].symbol) === ch.symbol) { mine = list[i]; break; }
         if (mine ? mine.sl === sl && mine.tp === tp : sl === null && tp === null) continue;
-        const last = list[list.length - 1];
-        list.push({ t: Math.max(bar * 1000, last?.t ?? 0), sl, tp, ...(c ? { c } : {}) });
+        // (on that chart's clock: a live chart's the real time, a replay chart's the replay's moment)
+        const at = ch.live || g.kind === "live" ? nowS() : lastReplay.current;
+        if (at === null) continue;
+        list.push({ t: Math.max(at * 1000, (mine as any)?.t ?? 0), sl, tp, ...(c ? { c } : {}) });
       }
     };
     note();
@@ -181,7 +194,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     applyGameLook(g.look || { theme: "" });
     gameRules.set(g.restrict || {});
     gameRules.freezeReplay(g.kind === "predict");
-    gameRules.setSim(!!g.restrict?.sim);
+    gameRules.setSim(!!(gamePlay.get().chart ?? pickedChart(g)).sim);
     gameRules.holdReplay("strict", !!g.restrict?.strict && !document.fullscreenElement);   // (until full screen: GameStrict)
     gameRules.holdReplay("camera", !!g.restrict?.camera);   // (until it's on: GameCamera)
     // (dates hidden: the chart says "Day n" and the time; news marks, which give the date away, go)
@@ -238,10 +251,10 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
 
   // A simulated live game runs by itself, at real speed (like the market)
   useEffect(() => {
-    if (phase !== "playing" || !game?.restrict?.sim || mode !== "active" || isPlaying) return;
+    if (phase !== "playing" || !play.chart?.sim || mode !== "active" || isPlaying) return;
     const t = setTimeout(() => { if (!gameRules.replayFrozen()) togglePlay(); }, 1200);
     return () => clearTimeout(t);
-  }, [phase, game, mode, isPlaying, togglePlay]);
+  }, [phase, play.chart, mode, isPlaying, togglePlay]);
 
   // Another of the game's charts. A live-market game: the chart changes, the trades carry on. A replay
   // game: the replay starts again there at the game's moment, in the same account (with nothing open:
@@ -252,20 +265,31 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (!g || p.phase !== "playing" || p.chart?.n === c.n) return;
     if (!g.restrict?.multi_chart && gameLedger(engine.getState()).length) { toast("This game is played on one chart: you've traded on this one"); return; }
     const live = engine.inLiveGame();
-    if (!live && positionViews(engine.getState()).length) { toast("Close your positions first: a replay game trades one chart at a time"); return; }
+    // (live to live: trades go on everywhere. Anything with a replay: one chart at a time, nothing open —
+    // a position on a chart not playing couldn't fill its stop-loss / take-profit)
+    if (!(live && c.live) && positionViews(engine.getState()).length) { toast("Close your positions first: with a replay chart, you trade one chart at a time"); return; }
     pickChart(g.token, c.n);
-    if (live) {
+    gameRules.setSim(!!c.sim);
+    const show = () => { onSymbol(c.symbol); if (c.interval) onInterval(c.interval, c.interval_label || c.interval); };
+    if (live && c.live) { gamePlay.set({ chart: c }); show(); return; }
+    if (c.live) {
+      // (replay to live: the same account on the real clock)
+      barTime();
+      engine.keepSession = true;
       gamePlay.set({ chart: c });
-      onSymbol(c.symbol);
-      if (c.interval) onInterval(c.interval, c.interval_label || c.interval);
+      stopReplay();
+      engine.setLiveGame(true);
+      show();
+      setTimeout(() => { engine.keepSession = false; }, 1500);
       return;
     }
-    resumeAt.current = barTime();
+    // (to a replay chart: it starts again at the game's moment there)
+    resumeAt.current = live ? (lastReplay.current ?? g.start_time) : barTime();
     engine.keepSession = true;
+    if (live) engine.setLiveGame(false);
     gamePlay.set({ chart: c, phase: "waiting" });
-    stopReplay();
-    onSymbol(c.symbol);
-    if (c.interval) onInterval(c.interval, c.interval_label || c.interval);
+    if (!live) stopReplay();
+    show();
   }, [barTime, stopReplay, onSymbol, onInterval]);
 
   // ---- reporting
@@ -278,7 +302,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       // (the trades; the server checks them against the chart and works the results out itself)
       const st = engine.getState();
       const g = await gamesApi<Game>(uid, `${encodeURIComponent(p.game.token)}/play/`, {
-        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: barTime(), positions: gameLive(st).positions, done, away: { ...awayRef.current, ...strictRef.current } },
+        method: "POST", body: { ledger: gameLedger(st), stops: stopsRef.current, bar_time: reportBar(), positions: gameLive(st).positions, done, away: { ...awayRef.current, ...strictRef.current } },
       });
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
       if (g.me?.done && gamePlay.get().phase === "playing") {
@@ -289,7 +313,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       // (503: the prices to check against are unavailable for a moment; the next report retries)
       if (e?.status === 409) { if (e.data?.game) gamePlay.set({ game: e.data.game }); finish("The game has ended"); }
     } finally { reporting.current = false; }
-  }, [uid, barTime]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [uid, reportBar]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // The player's game ends: the last numbers go in, the replay closes, and the panel shows the results
   const finish = useCallback((why: string) => {
@@ -334,7 +358,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   // The rules: the last bar, order size, stop-losses
   useEffect(() => {
     if (phase !== "playing" || !game) return;
-    const t = barTime();
+    const t = reportBar();   // (the replay's moment: a live chart's real time isn't the replay's last bar)
     if (game.end_time && t !== null && t >= game.end_time) { finish(game.kind === "live" ? "The game's time is up" : "The chart reached the game's last bar"); return; }
     const tick = game.kind === "live" ? Math.floor(Date.now() / 60000) : replayIndex;   // (bars of a minute in a live game)
     if (violation.current || !engine.inReplay()) return;
@@ -359,7 +383,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       }
       for (const k of Array.from(noSlSince.current.keys())) if (!seen.has(k)) noSlSince.current.delete(k);
     }
-  }, [phase, game, es, replayIndex, barTime, finish, report, now]);
+  }, [phase, game, es, replayIndex, reportBar, finish, report, now]);
 
   // The time limit (on the server's clock)
   useEffect(() => {

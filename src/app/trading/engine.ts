@@ -340,6 +340,8 @@ export class PaperTradingEngine {
   // (a game switching to another of its charts: the replay restarts there, the account stays)
   keepSession = false;
   startLiveGameSession() { this.startReplaySession(); this.liveGame = this.live !== null; }
+  // (a game mixing live and replay charts: the same account goes over to the real clock, or back)
+  setLiveGame(on: boolean) { if (!this.live) return; this.liveGame = on; if (on) this.clock = null; }
 
   startReplaySession() {
     if (this.live) return;
