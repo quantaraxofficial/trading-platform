@@ -429,6 +429,21 @@ class GameTests(TestCase):
         old = {**live, "id": "o", "entry_time": (START + 900) * 1000, "exit_time": (START + 1800) * 1000}
         self.assertIn("already passed", play("ben", [old])["reason"])
 
+    def test_race_ties(self):
+        tok = self.make(race={"metric": "net_pnl", "target": 10, "winners": 3}, duration_minutes=None)
+        for u in ("ann", "ben", "cat"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        for u, n in (("ann", 3), ("ben", 1), ("cat", 2)):
+            self.api(u, f"{tok}/play/", "post", {"ledger": self.ledger(net=30, trades=n), "bar_time": START + 900 * n})
+        from django.utils import timezone as tz
+        t = tz.now()
+        # same moment: fewer trades first; cat and a later ann? ann and cat same trades... set times
+        GameMember.objects.filter(game__token=tok, profile__uid__in=["ann", "ben", "cat"]).update(goal_at=t)
+        GameMember.objects.filter(game__token=tok, profile__uid="ann").update(goal_at=t - timedelta(seconds=30))
+        order = [r["uid"] for r in self.api("own", f"{tok}/").json()["leaderboard"] if r["ranked"]]
+        self.assertEqual(order, ["ann", "ben", "cat"])   # ann first by 30 s; ben (1 trade) before cat (2) at the same moment
+
     def test_risk_reward(self):
         tok = self.make(restrict={"rr": {"min": 3, "max": 1.5}})
         self.assertEqual(self.api("own", f"{tok}/").json()["restrict"]["rr"], {"min": 1.5, "max": 3})

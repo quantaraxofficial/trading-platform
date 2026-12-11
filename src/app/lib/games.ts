@@ -365,7 +365,7 @@ export function playRules(g: Game): string[] {
     if (r.camera_share) out.push("Players see each other's cameras.");
     if (r.camera_record) out.push("Your camera is recorded for the organiser to check later.");
   }
-  if (g.race?.metric) out.push(`Race: ${g.scoring_label}. Reaching it ends your game as a winner; the game ends when ${g.race.winners && g.race.winners > 1 ? `${g.race.winners} players have` : "someone has"}.`);
+  if (g.race?.metric) out.push(`Race: ${g.scoring_label}. Reaching it ends your game as a winner; the game ends when ${g.race.winners && g.race.winners > 1 ? `${g.race.winners} players have` : "someone has"}. Players getting there at the same moment rank by fewer trades, then by less time taken.`);
   if (g.kind === "predict") out.push("Make one call: up or down (and a price if you like) for what comes next. The real bars decide at the end.");
   out.push(g.duration_minutes ? `${g.duration_minutes} minutes to play.` : "No time limit: the game ends when every player has finished.");
   if (g.min_trades) out.push(`At least ${g.min_trades} trade${g.min_trades > 1 ? "s" : ""} to be ranked.`);

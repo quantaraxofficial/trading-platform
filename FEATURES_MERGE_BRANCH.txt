@@ -1268,6 +1268,8 @@ Posting signals out
     Race games: no time limit; the first N players to reach a goal (profit, return %, one trade's win, take-profits,
     trades, win rate, profit factor) win, in the order they got there; the game ends then. A "First to the goal"
     template. No-time-limit games end when every player has finished.
+    Race ties: players reaching the goal at the same moment (within 2 s) rank by fewer trades, then by less
+    time from their own start.
     Live-market games: played on the real chart as it moves, from when the organiser starts the game until its
     time is up (no time limit: until every player has finished). Players trade in a separate game account on the
     real prices; the server keeps the time itself and checks every trade against the market's stored bars (a

@@ -13,7 +13,7 @@ in the path and needs one of their session keys.
 import bisect
 import re
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.db.models import Q
 from django.db.models.signals import pre_delete
@@ -241,6 +241,9 @@ def _paced(game, mine, now, bar_time):
     return min(game_verify._secs(bar_time), game.start_time + since + 2 * span)
 
 
+RACE_TIE_S = 2   # race: reaching the goal this close together counts as the same moment
+
+
 def _public_live(live):
     """A player's live data for the board: an algo player's script stays out (only the organiser gets
     it, through algo-verify/)"""
@@ -281,11 +284,24 @@ def leaderboard(game):
             'ranked': not reason, 'reason': reason, 'done': m.done, 'playing': bool(m.started_at) and not m.done,
             'updated_at': m.updated_at.isoformat() if m.started_at else None,
             'live': _public_live(m.live), 'goal_at': m.goal_at.isoformat() if m.goal_at else None,
+            # (a race: how long they took, from their own start)
+            'took_s': round((m.goal_at - m.started_at).total_seconds(), 1) if m.goal_at and m.started_at else None,
         })
     ranked = [r for r in rows if r['ranked']]
     if game.race:
-        # (a race: who got there first)
+        # (a race: who got there first. Players reaching it at the same moment — within RACE_TIE_S, the
+        # reports come every few seconds — rank by fewer trades, then by less time from their own start)
         ranked.sort(key=lambda r: r['goal_at'])
+        groups, out = [], []
+        for r in ranked:
+            at = datetime.fromisoformat(r['goal_at']).timestamp()
+            if groups and at - groups[-1][0] <= RACE_TIE_S:
+                groups[-1][1].append(r)
+            else:
+                groups.append((at, [r]))
+        for _, g in groups:
+            out += sorted(g, key=lambda r: (int(_num(r['stats'].get('trades'))), r['took_s'] if r['took_s'] is not None else 1e12))
+        ranked = out
         for r in rows:
             r['score'] = round(metric(game, r['stats'], game.race['metric']), 4)
     elif game.combine == 'points' and len(crit) > 1:
