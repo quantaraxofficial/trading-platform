@@ -1226,3 +1226,7 @@ Posting signals out
     leaving the replay) shows the player's result. When the game ends everyone in it sees the winner or winners
     (tied first places, or the winning team and its players) with a trophy, confetti, the podium and the prize -
     once per game; "Show the winners" in the panel (or by voice) shows it again. Escape or a click closes them.
+    The waiting zone before the start: players enter it from the panel (or by voice) and wait together; it shows
+    the game's details and, as far as the organiser's preview allows, the players - names and photos (Players'
+    names), or only how many (Number of players) - popping in as each one enters and fading out as they leave,
+    with a feed of who came and went. When the organiser starts the game it opens by itself, into 3-2-1-Go.

@@ -307,6 +307,7 @@ def game_json(game, me):
                 'done': mine.done, 'disqualified': mine.disqualified, 'stats': mine.stats} if mine else None),
         'leaderboard': players, 'teams': teams,
         'teams_list': sorted({m.team for m in game.members.all() if m.team}),
+        'lobby': lobby_json(game, perms['manage']),
         # (your team's room, if it has one: only the team's players see it)
         'team_room': (game.team_rooms or {}).get(mine.team) if mine and is_player(mine) and mine.team and game.mode == 'team' else None,
     }
@@ -517,6 +518,26 @@ def join_refusal(game):
     return None
 
 
+LOBBY_HERE_SECONDS = 10
+
+
+def lobby_json(game, manage):
+    """The waiting zone's players, as much as the organiser shows (who runs the game sees all): with
+    names and photos, only how many, or nothing"""
+    from .posts import avatar_url
+    show = preview_parts(game)
+    players = [m for m in game.members.select_related('profile').order_by('joined_at') if is_player(m)]
+    since = timezone.now() - timedelta(seconds=LOBBY_HERE_SECONDS)
+    here = [m for m in players if m.lobby_seen and m.lobby_seen >= since]
+    if manage or show['player_names']:
+        return {'count': len(players), 'here_count': len(here), 'people': [
+            {'uid': m.profile.uid, 'name': display_name(m.profile), 'avatar': avatar_url(m.profile), 'team': m.team,
+             'here': m in here} for m in players][:200]}
+    if show['players']:
+        return {'count': len(players), 'here_count': len(here)}
+    return None
+
+
 def preview_parts(game):
     saved = game.preview_parts if isinstance(game.preview_parts, dict) else {}
     return {k: bool(saved.get(k, d)) for k, d in PREVIEW_PARTS.items()}
@@ -579,6 +600,10 @@ def game(request, uid, token):
         if mine is None:
             # Not in it yet: a preview (its rules, prize, how winners are decided) to decide on
             return Response(preview_json(game))
+        # (?lobby=1: a player in the waiting zone, every few seconds)
+        if request.GET.get('lobby') == '1' and is_player(mine):
+            mine.lobby_seen = timezone.now()
+            mine.save(update_fields=['lobby_seen'])
         return Response(game_json(game, me))
 
     if mine is None:

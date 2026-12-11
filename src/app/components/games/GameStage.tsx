@@ -11,7 +11,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { DEFAULT_PREVIEW, formatScore, gamesApi, useGamePlay, type Game, type PreviewParts } from "@/app/lib/games";
+import { DEFAULT_PREVIEW, formatScore, gameLobby, gamesApi, PLAY_GAME_EVENT, useGameLobby, useGamePlay, type Game, type LobbyPerson, type PreviewParts } from "@/app/lib/games";
+import { BACKEND_URL } from "@/lib/backend";
 
 export const GAME_STAGE_EVENT = "tv:game-stage";
 export type StageEvent =
@@ -54,7 +55,18 @@ const CSS = `
   -webkit-background-clip: text; background-clip: text; color: transparent; animation: tvg-shine 3s linear infinite; }
 .tvg-confetti i { position: fixed; top: 0; width: 8px; height: 14px; border-radius: 2px; animation: tvg-confetti linear forwards; pointer-events: none; }
 .tvg-btn { margin-top: 16px; padding: 8px 18px; border-radius: 8px; border: none; background: #2962ff; color: #fff; font-weight: 600; cursor: pointer; }
+@keyframes tvg-join { 0% { opacity: 0; transform: scale(.3) translateY(20px) } 60% { opacity: 1; transform: scale(1.12) } 100% { transform: none } }
+@keyframes tvg-go { to { opacity: 0; transform: scale(.4) translateY(-20px) } }
+@keyframes tvg-feed { from { opacity: 0; transform: translateX(-16px) } to { opacity: 1; transform: none } }
+.tvg-people { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.tvg-person { width: 72px; text-align: center; font-size: 11px; animation: tvg-join .55s cubic-bezier(.2,.8,.2,1) both; }
+.tvg-person.away { opacity: .35; animation: none; }
+.tvg-person.gone { animation: tvg-go .6s ease-in forwards; }
+.tvg-face { width: 48px; height: 48px; margin: 0 auto 4px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; color: #fff; overflow: hidden; box-shadow: 0 0 0 2px rgba(255,255,255,.12); }
+.tvg-person:not(.away) .tvg-face { box-shadow: 0 0 0 2px #089981, 0 0 14px rgba(8,153,129,.5); }
+.tvg-feed div { font-size: 12px; padding: 2px 0; animation: tvg-feed .4s both; }
 @media (prefers-reduced-motion: reduce) {
+  .tvg-person, .tvg-person.gone, .tvg-feed div { animation-duration: .01s !important; }
   .tvg-card, .tvg-row, .tvg-trophy, .tvg-count { animation-duration: .01s !important; }
   .tvg-confetti, .tvg-winner { animation: none !important; }
 }
@@ -151,10 +163,12 @@ export default function GameStage() {
     return () => { gone = true; clearInterval(t); };
   }, [over, user]);
 
+  const lobby = useGameLobby();
   const g = play.game;
   return (
     <>
       <style>{CSS}</style>
+      {lobby && user && play.phase !== "loading" && play.phase !== "waiting" && play.phase !== "starting" && play.phase !== "playing" && <Lobby uid={user.uid} token={lobby} />}
       {zone && g && (
         <div className="tvg-veil" data-name="game-waiting-zone" role="dialog" aria-label={`${g.name}: getting ready`}
           style={{ background: "radial-gradient(circle at 50% 40%, rgba(41,98,255,.28), rgba(10,12,18,.94) 70%)",
@@ -246,6 +260,119 @@ function Winners({ g, onClose }: { g: Game; onClose: () => void }) {
           </div>
         )}
         <button type="button" className="tvg-btn" onClick={onClose} data-name="game-winners-close">Close</button>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the waiting zone before the start
+
+const COLORS = ["#2962ff", "#089981", "#ab47bc", "#ef6c00", "#00838f", "#c2185b", "#5d4037", "#3949ab"];
+const colorOf = (uid: string) => COLORS[uid.split("").reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const photo = (src: string) => (src && !src.startsWith("http") && BACKEND_URL.startsWith("http") ? BACKEND_URL + src : src);
+
+function Face({ p }: { p: { uid: string; name: string; avatar?: string } }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="tvg-face" style={{ background: colorOf(p.uid) }}>
+      {p.avatar && !broken ? <img src={photo(p.avatar)} alt="" width={48} height={48} style={{ objectFit: "cover" }} onError={() => setBroken(true)} />
+        : (p.name || "?").trim().charAt(0).toUpperCase()}
+    </div>
+  );
+}
+
+function Lobby({ uid, token }: { uid: string; token: string }) {
+  const [g, setG] = useState<Game | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [feed, setFeed] = useState<{ id: number; text: string; join: boolean }[]>([]);
+  const [gone, setGone] = useState<LobbyPerson[]>([]);   // just left: shown leaving for a moment
+  const prev = useRef<Map<string, LobbyPerson> | null>(null);
+  const prevCount = useRef<number | null>(null);
+  const feedId = useRef(0);
+  const [closing, setClosing] = useState(false);
+
+  const leave = () => { setClosing(true); setTimeout(() => gameLobby.set(null), 450); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") leave(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    let stop = false;
+    const note = (text: string, join: boolean) => setFeed(f => [{ id: ++feedId.current, text, join }, ...f].slice(0, 5));
+    const load = () => gamesApi<Game>(uid, `${encodeURIComponent(token)}/?lobby=1`).then(x => {
+      if (stop) return;
+      if ((x as any).preview || !x.me?.plays) { setError("Only the game's players wait here"); return; }
+      setG(x);
+      setError(null);
+      // The organiser started it: straight into the game (the countdown follows)
+      if (x.status === "running") { gameLobby.set(null); window.dispatchEvent(new CustomEvent(PLAY_GAME_EVENT, { detail: { token: x.token } })); return; }
+      if (x.status === "finished") { setError("This game has ended"); return; }
+      // Who came and went since the last look
+      const lobby = x.lobby;
+      if (lobby?.people) {
+        const now = new Map(lobby.people.filter(p => p.here).map(p => [p.uid, p] as [string, LobbyPerson]));
+        if (prev.current) {
+          now.forEach((p, k) => { if (!prev.current!.has(k)) note(`${k === uid ? "You" : p.name} joined the waiting zone`, true); });
+          const left: LobbyPerson[] = [];
+          prev.current.forEach((p, k) => { if (!now.has(k)) { left.push(p); note(`${p.name} left`, false); } });
+          if (left.length) { setGone(gs => [...gs, ...left]); setTimeout(() => setGone(gs => gs.filter(p => !left.includes(p))), 650); }
+        }
+        prev.current = now;
+      } else if (lobby) {
+        if (prevCount.current !== null && lobby.here_count !== prevCount.current) {
+          note(lobby.here_count > prevCount.current ? "A player joined the waiting zone" : "A player left", lobby.here_count > prevCount.current);
+        }
+        prevCount.current = lobby.here_count;
+      }
+    }).catch(e => { if (!stop) setError(e?.status === 404 ? "This game was deleted" : e?.message || "Couldn't reach the game"); });
+    load();
+    const t = setInterval(load, 2000);
+    return () => { stop = true; clearInterval(t); };
+  }, [uid, token]);
+
+  const lobby = g?.lobby;
+  const here = lobby?.people?.filter(p => p.here) || [];
+  const away = lobby?.people?.filter(p => !p.here) || [];
+  return (
+    <div className="tvg-veil" data-name="game-lobby" role="dialog" aria-label={g ? `${g.name}: the waiting zone` : "The waiting zone"}
+      style={{ background: "radial-gradient(circle at 50% 40%, rgba(41,98,255,.28), rgba(10,12,18,.94) 70%)", animation: closing ? "tvg-leave-out .45s forwards" : "tvg-fade-in .35s both" }}>
+      <div className="tvg-card" style={{ width: "min(620px, 94vw)" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <span style={{ fontSize: 30, display: "inline-block", animation: "tvg-flag 1.2s ease-in-out infinite", transformOrigin: "bottom left" }} aria-hidden>🏁</span>
+          <div style={{ flex: 1 }}>
+            <div className="tvg-title">{g?.name || "…"}</div>
+            <div className="tvg-muted">The waiting zone · the game starts when the organiser starts it</div>
+          </div>
+          <button type="button" onClick={leave} data-name="game-lobby-leave" style={{ background: "none", border: "1px solid rgba(255,255,255,.2)", color: "#e6e9f0", borderRadius: 8, padding: "4px 10px", cursor: "pointer" }}>Leave</button>
+        </div>
+        {error && <div style={{ color: "#f23645", marginTop: 12 }}>{error}</div>}
+        {g && <>
+          {(g.preview_parts?.prize ?? true) && g.prize && <div style={{ margin: "14px 0 4px", padding: "8px 12px", borderRadius: 8, background: "rgba(255,193,7,.12)", color: "#ffca28" }}>🏆 {g.prize}</div>}
+          {(g.preview_parts?.description ?? true) && g.description && <div style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: "10px 0" }}>{g.description}</div>}
+          <div>{details(g).filter(([k]) => k !== "Players" && k !== "Playing").map(([k, v], i) => <div key={k} className="tvg-row" style={{ animationDelay: `${i * 0.05}s` }}><b>{k}</b><span>{v}</span></div>)}</div>
+          {lobby && (
+            <div style={{ marginTop: 14 }} data-name="game-lobby-players">
+              <div className="tvg-muted"><b style={{ color: "#e6e9f0" }}>{lobby.here_count}</b> of {lobby.count} player{lobby.count === 1 ? "" : "s"} in the waiting zone</div>
+              {lobby.people ? (
+                <div className="tvg-people">
+                  {here.map(p => <div key={p.uid} className="tvg-person" title={p.team ? `${p.name} · ${p.team}` : p.name}><Face p={p} /><div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.uid === uid ? "You" : p.name}</div>{p.team && <div className="tvg-muted" style={{ fontSize: 10 }}>{p.team}</div>}</div>)}
+                  {gone.map(p => <div key={`gone-${p.uid}`} className="tvg-person gone"><Face p={p} /><div>{p.name}</div></div>)}
+                  {away.map(p => <div key={`away-${p.uid}`} className="tvg-person away" title={`${p.name}: joined the game, not here now`}><Face p={p} /><div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</div></div>)}
+                </div>
+              ) : (
+                <div className="tvg-people" aria-hidden>
+                  {Array.from({ length: Math.min(lobby.here_count, 40) }, (_, i) => <div key={i} className="tvg-person" style={{ width: 52 }}><div className="tvg-face" style={{ background: COLORS[i % COLORS.length] }}>👤</div></div>)}
+                </div>
+              )}
+            </div>
+          )}
+          {feed.length > 0 && <div className="tvg-feed" style={{ marginTop: 12 }} aria-live="polite">{feed.map(f => <div key={f.id} style={{ color: f.join ? "#26a69a" : "#8f96a8" }}>{f.join ? "→" : "←"} {f.text}</div>)}</div>}
+          <div style={{ marginTop: 16, display: "flex", alignItems: "center", gap: 10 }} className="tvg-muted">
+            <span className="tvg-dots" aria-hidden><span /><span /><span /></span> Waiting for the organiser to start…
+          </div>
+        </>}
       </div>
     </div>
   );

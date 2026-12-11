@@ -18,6 +18,9 @@ export type GameMember = { uid: string; name: string; email: string; role: GameR
 export type GameRow = { uid: string; name: string; team: string; stats: GameStats; score: number; tie: number; ranked: boolean; reason: string; done: boolean; playing: boolean; rank?: number;
   updated_at: string | null; live: { positions?: LiveRow[]; trades?: LiveRow[] } };
 export type TeamRow = { team: string; score: number | null; players: number; counted: number; net: number; rank?: number };
+export type LobbyPerson = { uid: string; name: string; avatar: string; team: string; here: boolean };
+// The waiting zone's players, as much as the organiser shows: names and photos, a count, or nothing
+export type GameLobby = { count: number; here_count: number; people?: LobbyPerson[] };
 export type Criterion = { id: string; weight: number };
 export type PreviewParts = Record<"description" | "prize" | "organiser" | "chart" | "dates" | "time_limit" | "balance" | "scoring" | "limits" | "mode" | "players" | "player_names", boolean>;
 export const PREVIEW_PARTS: [keyof PreviewParts, string][] = [
@@ -48,6 +51,7 @@ export type Game = {
   me: null | { role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
     perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
   leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null;
+  lobby?: GameLobby | null;
 };
 export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
 
@@ -225,3 +229,13 @@ export async function openTeamRoom(uid: string, token: string): Promise<void> {
     throw e;
   }
 }
+
+// The waiting zone this tab is in (a game not started yet): components/games/GameStage
+let lobbyToken: string | null = null;
+const lobbySubs = new Set<() => void>();
+export const gameLobby = {
+  get: () => lobbyToken,
+  set: (t: string | null) => { if (t !== lobbyToken) { lobbyToken = t; lobbySubs.forEach(f => f()); } },
+  subscribe: (f: () => void) => { lobbySubs.add(f); return () => { lobbySubs.delete(f); }; },
+};
+export const useGameLobby = () => useSyncExternalStore(gameLobby.subscribe, gameLobby.get, () => null);

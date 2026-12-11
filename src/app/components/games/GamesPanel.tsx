@@ -12,7 +12,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "@/app/lib/useEscapeClose";
 import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
 import {
-  DEFAULT_PREVIEW, RESTRICTABLE, watchLink, openTeamRoom, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
+  DEFAULT_PREVIEW, RESTRICTABLE, watchLink, openTeamRoom, gameLobby, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
   type Criterion, type GameLook, type Restrictable, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
 } from "@/app/lib/games";
 
@@ -362,6 +362,13 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
   }, [load, tab]);
   // The end: the winners, once (for everyone in the game)
   useEffect(() => { if (g && !(g as any).preview && (g as Game).me && g.status === "finished") announceWinnersOnce(g as Game); }, [g]);
+  // Voice: "enter the waiting zone" (a game not started yet, for its players)
+  useEffect(() => {
+    if (!g || (g as any).preview || g.status !== "lobby" || !(g as Game).me?.plays) return;
+    const t = g.token;
+    registerVoiceCommands("game-lobby", [{ id: "game-enter-waiting-zone", run: () => { gameLobby.set(t); } }]);
+    return () => registerVoiceCommands("game-lobby", null);
+  }, [g]);
   // Voice: "show the winners" (a finished game open in the panel)
   useEffect(() => {
     if (!g || (g as any).preview || g.status !== "finished") return;
@@ -421,7 +428,10 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
             onClick={() => { openTeamRoom(uid, g.token).catch(e => window.alert(e?.message || "Couldn't open the team room")); }}>👥 Team room{g.team_room ? "" : " (open)"}</button>}
           <button type="button" style={S.btn2} onClick={copy} data-name="game-copy-link">{copied ? "Link copied" : "Copy link"}</button>
         </div>
-        {g.status === "lobby" && me?.plays && <div style={S.muted}>When the organiser starts the game, Play opens the chart at the first bar.</div>}
+        {g.status === "lobby" && me?.plays && <>
+          <button type="button" style={{ ...S.btn, background: "#089981", marginBottom: 6 }} data-name="game-enter-lobby" onClick={() => gameLobby.set(g.token)}>Enter the waiting zone</button>
+          <div style={S.muted}>Wait there with the other players: the game opens by itself when the organiser starts it.</div>
+        </>}
         {g.status === "finished" && <button type="button" style={{ ...S.btn2, marginBottom: 8 }} data-name="game-show-winners" onClick={() => showGameStage({ kind: "winners", game: g })}>🏆 Show the winners</button>}
         {me?.disqualified && <div style={S.err}>Disqualified: {me.disqualified}</div>}
         {error && <div style={S.err}>{error}</div>}

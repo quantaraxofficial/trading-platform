@@ -34,7 +34,7 @@ class GameTests(TestCase):
         self.addCleanup(self.extras.stop)
 
     def api(self, uid, rest="", method="get", body=None):
-        return getattr(self.c, method)(f"/api/users/games/{uid}/{rest}?session_key=sk-{uid}", body or {}, format="json")
+        return getattr(self.c, method)(f"/api/users/games/{uid}/{rest}{'&' if '?' in rest else '?'}session_key=sk-{uid}", body or {}, format="json")
 
     def make(self, **kw):
         body = {"name": "Gold sprint", "symbol": "XAU/USD", "interval": "15min", "interval_label": "15m", "start_time": START,
@@ -150,6 +150,20 @@ class GameTests(TestCase):
         self.assertFalse(GameMember.objects.exists())
         self.assertFalse(CollabRoom.objects.filter(token__in=[room, bears]).exists())
         self.assertFalse(CollabMessage.objects.exists())
+
+    def test_waiting_zone_players_as_the_organiser_shows(self):
+        tok = self.make()
+        for u in ("ann", "ben"):
+            self.join(u, tok)
+        self.api("ann", f"{tok}/?lobby=1")   # Ann is in the waiting zone
+        # Names hidden by default: players see how many, the organiser sees everyone
+        self.assertEqual(self.api("ben", f"{tok}/").json()["lobby"], {"count": 2, "here_count": 1})
+        people = self.api("own", f"{tok}/").json()["lobby"]["people"]
+        self.assertEqual([(p["name"], p["here"]) for p in people], [("Ann", True), ("Ben", False)])
+        self.api("own", f"{tok}/", "patch", {"preview_parts": {"player_names": True}})
+        self.assertEqual(len(self.api("ben", f"{tok}/").json()["lobby"]["people"]), 2)
+        self.api("own", f"{tok}/", "patch", {"preview_parts": {"players": False, "player_names": False}})
+        self.assertIsNone(self.api("ben", f"{tok}/").json()["lobby"])
 
     def test_time_limit_min_trades_hidden_ranks_and_max_trades(self):
         tok = self.make(duration_minutes=10, min_trades=2, hide_ranks=True, max_trades=5)
