@@ -14,6 +14,23 @@ export type CandleRow = [number, number, number, number, number, number];
 const owners = new Map<string, { uid: string; token: string }>();
 const loaded = new Map<string, Promise<Candle[]>>();
 export function registerGameData(symbol: string, uid: string, token: string) { owners.set(symbol.toUpperCase(), { uid, token }); }
+// (GAMEDATA.<id>.<n>: the game's chart n, one of its other charts)
+const chartNo = (symbol: string) => Number(symbol.split(".")[2] || 0) || 0;
+
+// A simulated live game's ticks (the organiser's), for the replay "like the live market" (lib/replayLive)
+const tickSymbols = new Set<string>();
+export function registerGameTicks(symbol: string, on = true) { if (on) tickSymbols.add(symbol.toUpperCase()); else tickSymbols.delete(symbol.toUpperCase()); }
+export const hasGameTicks = (symbol: string) => tickSymbols.has((symbol || "").toUpperCase());
+export async function fetchGameTicks(symbol: string, start: number, end?: number): Promise<{ ticks: [number, number][]; to: number; next: number | null } | null> {
+  const who = owners.get(symbol.toUpperCase());
+  if (!who) return null;
+  try {
+    const r = await fetch(`${BACKEND_URL}/api/users/games/${encodeURIComponent(who.uid)}/${encodeURIComponent(who.token)}/ticks/?start=${start}${end ? `&end=${end}` : ""}&session_key=${encodeURIComponent(sessionKey())}`, { cache: "no-store" });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return Array.isArray(d?.ticks) ? d : null;
+  } catch { return null; }
+}
 
 // (a player's are only those up to a little past their game's bar, so they're asked for again as
 // the replay moves on; kept once the server says it sent them all)
@@ -27,7 +44,7 @@ function load(symbol: string): Promise<Candle[]> {
     const who = owners.get(key);
     if (!who) return Promise.resolve([]);
     const prev = p;
-    p = fetch(`${BACKEND_URL}/api/users/games/${encodeURIComponent(who.uid)}/${encodeURIComponent(who.token)}/bars/?session_key=${encodeURIComponent(sessionKey())}`)
+    p = fetch(`${BACKEND_URL}/api/users/games/${encodeURIComponent(who.uid)}/${encodeURIComponent(who.token)}/bars/?session_key=${encodeURIComponent(sessionKey())}${chartNo(key) ? `&chart=${chartNo(key)}` : ""}`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then(d => {
         loadedAt.set(key, d.complete === false ? Date.now() : 0);

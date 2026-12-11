@@ -1281,6 +1281,14 @@ Posting signals out
     and 1-10 strategies per player trading together in one account (each re-run by the organiser).
     Risk:reward rule (optional): every trade 1:n, n one number or a range (e.g. 1:1.5 to 1:3); each trade needs a
     stop-loss and a take-profit, the ratio is checked by the server from the fill.
+    Several charts in one game: real markets and the organiser's own candles together (up to 8), in live-market
+    and replay games. Each player picks the chart they like (before Play, or from the chart list on the game bar);
+    with "Players may trade on several of the charts" they can trade on each (in a replay, one at a time, with no
+    position open while switching: the replay carries on there at the game's moment, same account). Every trade
+    says its chart and is checked against that chart's prices.
+    Simulated live games: the organiser uploads ticks (time, price), the candles form from them like the live
+    market at real speed; players can't pause, skip or speed up, and the server holds each player to the time
+    gone by since they started.
     Algo games: players write a strategy script (Pine Script, Python, MQL5 or JavaScript; a starter is filled in) that
     trades the game's bars from the start bar to the last bar by itself; the organiser sets how many runs each player
     gets (the last counts). Every trade is checked against the real prices on the server, other players never see

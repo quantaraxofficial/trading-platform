@@ -10,6 +10,7 @@ permissions are set separately), players and spectators.
 Premium with the extras (core/urls.py _guard_extras). Every endpoint takes the caller's user id
 in the path and needs one of their session keys.
 """
+import bisect
 import re
 import secrets
 from datetime import timedelta
@@ -230,6 +231,16 @@ def _points(game, rows, crit):
         r['points'] = round(r['points'], 2)
 
 
+def _paced(game, mine, now, bar_time):
+    """A simulated live game plays at real speed: a player is no further into it than the time since
+    they started (a bar or two over, for the page's lag)"""
+    if not (game.restrict or {}).get('sim') or bar_time is None:
+        return bar_time
+    span = game_verify._span(*game_verify.parse_interval(game.interval))
+    since = (now - mine.started_at).total_seconds() if mine.started_at else 0
+    return min(game_verify._secs(bar_time), game.start_time + since + 2 * span)
+
+
 def _public_live(live):
     """A player's live data for the board: an algo player's script stays out (only the organiser gets
     it, through algo-verify/)"""
@@ -359,7 +370,7 @@ def game_json(game, me):
                 p['live'] = {}
     return {
         'token': game.token, 'name': game.name, 'description': game.description, 'prize': game.prize, 'preview_parts': preview_parts(game),
-        'look': clean_look(game.look), 'restrict': clean_restrict(game.restrict), 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
+        'look': clean_look(game.look), 'restrict': clean_restrict(game.restrict), 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label, 'charts': charts_json(game),
         'start_time': game.start_time, 'end_time': game.end_time, 'duration_minutes': game.duration_minutes,
         'starting_balance': game.starting_balance, 'mode': game.mode, 'team_scoring': game.team_scoring,
         'scoring': game.scoring, 'scoring_label': scoring_label(game), 'tiebreak': game.tiebreak,
@@ -567,6 +578,14 @@ def games(request, uid):
         return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
     # The organiser's own candles (uploaded or made from a description) instead of a market's
     custom = None
+    ticks = None
+    if request.data.get('custom_ticks') is not None:
+        ticks, err = clean_ticks(request.data.get('custom_ticks'))
+        if err:
+            return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
+        request.data['custom_bars'] = bars_from_ticks(ticks, fields.get('interval') or '1min')
+        # (played like the live market, at real speed)
+        fields['restrict'] = {**(fields.get('restrict') or {}), 'sim': True, 'replay_live': True}
     if request.data.get('custom_bars') is not None:
         custom, err = clean_custom_bars(request.data.get('custom_bars'), fields.get('interval'))
         if err:
@@ -590,16 +609,117 @@ def games(request, uid):
         return Response({'error': 'Games can be played on gold, silver, EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50 and BANK NIFTY '
                                   '(the charts whose prices the site keeps, so every trade can be checked). Open one of them first.'},
                         status=status.HTTP_400_BAD_REQUEST)
+    # More charts: real markets or the organiser's own candles; players pick one (or trade several,
+    # when the rules allow)
+    extra = []
+    for c in (request.data.get('charts') or [])[:MAX_CHARTS - 1] if isinstance(request.data.get('charts'), list) else []:
+        if not isinstance(c, dict):
+            continue
+        iv = str(c.get('interval') or fields['interval'])[:20]
+        row = {'symbol': str(c.get('symbol') or '')[:40], 'interval': iv, 'interval_label': str(c.get('interval_label') or iv)[:20]}
+        if c.get('custom_bars') is not None:
+            if fields.get('kind') == 'live':
+                return Response({'error': "A live-market game is played on real markets' charts, not your own candles"}, status=status.HTTP_400_BAD_REQUEST)
+            bars, err = clean_custom_bars(c.get('custom_bars'), iv)
+            if err:
+                return Response({'error': f'Chart {len(extra) + 2}: {err}'}, status=status.HTTP_400_BAD_REQUEST)
+            row['bars'], row['symbol'], row['name'] = bars, game_verify.CUSTOM_PREFIX + 'NEW', str(c.get('name') or f'Own candles {len(extra) + 2}')[:40]
+        elif not game_verify.verifiable(row['symbol'], iv):
+            return Response({'error': f"Chart {len(extra) + 2} ({row['symbol']}): games can be played on gold, silver, the major forex pairs, NIFTY 50 and BANK NIFTY"},
+                            status=status.HTTP_400_BAD_REQUEST)
+        extra.append(row)
     fields['name'] = fields.get('name') or ("My chart game" if custom else f"{fields['symbol']} trading game")
-    game = TradingGame.objects.create(token=secrets.token_urlsafe(12)[:16], owner=me, custom_bars=custom, **fields)
-    if custom:
-        game.symbol = f"{game_verify.CUSTOM_PREFIX}{game.id}"
-        game.save(update_fields=['symbol'])
+    game = TradingGame.objects.create(token=secrets.token_urlsafe(12)[:16], owner=me, custom_bars=custom, charts=extra, custom_ticks=ticks, **fields)
+    if custom or any('bars' in c for c in extra):
+        if custom:
+            game.symbol = f"{game_verify.CUSTOM_PREFIX}{game.id}"
+        for i, c in enumerate(extra):
+            if 'bars' in c:
+                c['symbol'] = f"{game_verify.CUSTOM_PREFIX}{game.id}.{i + 1}"
+        game.save(update_fields=['symbol', 'charts'])
     GameMember.objects.create(game=game, profile=me, role='owner', plays=bool(request.data.get('owner_plays')))
     return Response(game_json(game, me), status=status.HTTP_201_CREATED)
 
 
 MAX_CUSTOM_BARS = 20000
+MAX_TICKS = 300000
+TICK_WINDOW_S = 3600
+
+
+def clean_ticks(rows):
+    """The organiser's ticks: [[time, price], ...], time in unix s or ms, in order -> [[ms, price]]"""
+    if not isinstance(rows, list) or len(rows) < 20:
+        return None, 'At least 20 ticks are needed'
+    if len(rows) > MAX_TICKS:
+        return None, f'At most {MAX_TICKS:,} ticks'
+    out, last = [], None
+    for i, r in enumerate(rows):
+        try:
+            t, p = float(r[0]), float(r[1])
+        except (TypeError, ValueError, IndexError):
+            return None, f"Tick {i + 1} isn't time, price"
+        ms = int(t if t > 1e11 else t * 1000)
+        if not (p > 0 and p == p and p != float('inf')):
+            return None, f'Tick {i + 1}: the price must be a number above 0'
+        if last is not None and ms < last:
+            return None, f"Tick {i + 1} is earlier than the one before it (times must go forward)"
+        out.append([ms, round(p, 8)])
+        last = ms
+    return out, None
+
+
+def bars_from_ticks(ticks, interval):
+    """Candles of the game's timeframe from the ticks"""
+    span = game_verify._span(*game_verify.parse_interval(interval)) if game_verify.parse_interval(interval) else 60
+    bars = []
+    for ms, p in ticks:
+        t = int(ms // 1000)
+        t -= t % span
+        if bars and bars[-1][0] == t:
+            b = bars[-1]
+            b[2], b[3], b[4] = max(b[2], p), min(b[3], p), p
+        else:
+            bars.append([t, p, p, p, p, 0])
+    return bars
+
+
+@api_view(['GET'])
+def game_ticks(request, uid, token):
+    """A simulated live game's ticks from ?start (unix s), an hour at a time, in the live-replay feed's
+    shape: {ticks: [[ms, price]], to, next}. A player gets them only as far as their bars."""
+    me, game, mine, err = _game_and_member(request, uid, token)
+    if err:
+        return err
+    if mine is None and game.owner_id != me.id:
+        return Response({'error': "You're not in this game"}, status=status.HTTP_403_FORBIDDEN)
+    ticks = game.custom_ticks or []
+    try:
+        start = float(request.GET.get('start') or 0)
+        end = float(request.GET.get('end') or 0) or start + TICK_WINDOW_S
+    except ValueError:
+        return Response({'error': 'start'}, status=status.HTTP_400_BAD_REQUEST)
+    end = min(end, start + TICK_WINDOW_S)
+    cap = None
+    if is_player(mine) and game.status != 'finished' and not mine.done:
+        span = game_verify._span(*game_verify.parse_interval(game.interval))
+        cap = max(game.start_time, mine.verified_bar or 0) + BARS_AHEAD * span
+    upto = min(end, cap) if cap is not None else end
+    lo = bisect.bisect_left(ticks, [int(start * 1000)])
+    hi = bisect.bisect_left(ticks, [int(upto * 1000)])
+    rows = ticks[lo:hi]
+    later = ticks[hi][0] / 1000 if hi < len(ticks) else None
+    # (stopped at the player's limit: more once they get there)
+    nxt = (upto + 1 if cap is not None and upto < end and later is not None else later)
+    return Response({'ticks': rows, 'to': upto, 'next': nxt})
+MAX_CHARTS = 8
+
+
+def charts_json(game):
+    """Every chart of the game, the first one first (the candles themselves come from bars/?chart=n)"""
+    first = {'n': 0, 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
+             'custom': game_verify.is_custom(game.symbol)}
+    return [first] + [{'n': i + 1, 'symbol': c.get('symbol'), 'interval': c.get('interval'), 'interval_label': c.get('interval_label'),
+                       'custom': 'bars' in c, 'name': c.get('name')} for i, c in enumerate(game.charts or []) if isinstance(c, dict)]
 
 
 def clean_custom_bars(rows, interval):
@@ -645,7 +765,17 @@ def game_bars(request, uid, token):
         return err
     if mine is None and game.owner_id != me.id:
         return Response({'error': "You're not in this game"}, status=status.HTTP_403_FORBIDDEN)
-    bars = game.custom_bars or []
+    # (?chart=n: one of the game's other charts' own candles)
+    try:
+        n = int(request.GET.get('chart') or 0)
+    except ValueError:
+        n = 0
+    if n and n - 1 < len(game.charts or []):
+        c = game.charts[n - 1]
+        game = game_verify.chart_game(game, c.get('symbol'))
+        bars = c.get('bars') or []
+    else:
+        bars = game.custom_bars or []
     # A player gets the candles only a little past where their game is (the server moves that on as
     # their replay does): the future can't be read out of the page. A prediction game's stop at the
     # start bar until the game's over. The organiser and watchers get them all.
@@ -800,6 +930,8 @@ def clean_restrict(r):
     # internet doesn't: the game pauses until it's back)
     out['strict'] = r.get('strict') is True
     out['replay_live'] = r.get('replay_live') is True
+    out['sim'] = r.get('sim') is True   # simulated live: the organiser's ticks at real speed
+    out['multi_chart'] = r.get('multi_chart') is True   # trades on several of the game's charts (else one)
     out['position_orders'] = r.get('position_orders') is True   # Long / Short Position drawings place orders
     # the risk per trade the organiser makes mandatory: one value or a few to pick from (% of the balance)
     opts = r.get('risk_options') if isinstance(r.get('risk_options'), list) else []
@@ -1098,7 +1230,7 @@ def game_play(request, uid, token):
             live_game = game.kind == 'live'
             pending = game_verify.check_pending(game, (mine.live or {}).get('pending')) if live_game else None
             ledger, bar, stops = game_verify.verify(game, mine, request.data.get('ledger') or [],
-                                                    int(now.timestamp()) if live_game else request.data.get('bar_time'),
+                                                    int(now.timestamp()) if live_game else _paced(game, mine, now, request.data.get('bar_time')),
                                                     request.data.get('stops'), pending)
             mine.ledger, mine.verified_bar, mine.stops = ledger, bar, stops
             mine.stats = game_verify.stats_from(game, ledger, bar)

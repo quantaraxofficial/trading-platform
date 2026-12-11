@@ -337,6 +337,8 @@ export class PaperTradingEngine {
   // real quotes and the wall clock, with no replay running
   private liveGame = false;
   inLiveGame = () => this.live !== null && this.liveGame;
+  // (a game switching to another of its charts: the replay restarts there, the account stays)
+  keepSession = false;
   startLiveGameSession() { this.startReplaySession(); this.liveGame = this.live !== null; }
 
   startReplaySession() {

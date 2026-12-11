@@ -41,7 +41,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number; algo_scripts?: number; position_orders?: boolean; risk_options?: number[]; rr?: { min?: number; max?: number } };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number; algo_scripts?: number; position_orders?: boolean; risk_options?: number[]; rr?: { min?: number; max?: number }; multi_chart?: boolean; sim?: boolean };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
@@ -57,7 +57,7 @@ export type Game = {
   members: GameMember[]; member_count: number;
   me: null | { prediction?: { direction: string; target: number | null; at: string } | null; role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
     perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
-  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict" | "algo" | "live"; horizon_minutes?: number | null; race?: { metric?: string; target?: number; winners?: number }; allowed_intervals?: string[];
+  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean; kind?: "trade" | "predict" | "algo" | "live"; horizon_minutes?: number | null; race?: { metric?: string; target?: number; winners?: number }; charts?: GameChart[]; allowed_intervals?: string[];
   lobby?: GameLobby | null;
 };
 export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
@@ -159,7 +159,7 @@ export function gameLedger(s: EngineState): object[] {
   if (!acc || !book) return [];
   const roleOf = new Map(book.orders.map(o => [o.id, o.role]));
   return book.trades.map(t => ({
-    id: t.id, side: t.side, qty: t.qty, entry: t.entryPrice, entry_time: t.entryTime,
+    id: t.id, symbol: t.symbol, side: t.side, qty: t.qty, entry: t.entryPrice, entry_time: t.entryTime,
     ...(t.exitTime !== undefined ? { exit: t.exitPrice, exit_time: t.exitTime, how: t.exitOrderId ? (roleOf.get(t.exitOrderId) === "sl" ? "sl" : roleOf.get(t.exitOrderId) === "tp" ? "tp" : "manual") : "manual" } : {}),
   }));
 }
@@ -183,7 +183,23 @@ export function gameLive(s: EngineState): { positions: LiveRow[]; trades: LiveRo
 }
 
 // The game this tab plays (GamePlayer takes it from here; GamesPanel's Play button sets it)
-type PlayState = { token: string | null; game: Game | null; phase: "idle" | "loading" | "waiting" | "starting" | "playing" | "over"; error: string | null };
+// A game's charts (the first is the game's own symbol / timeframe); the one a player picked is kept
+// per game in this browser
+export type GameChart = { n: number; symbol: string; interval: string; interval_label?: string; custom?: boolean; name?: string };
+export function gameCharts(g: Game): GameChart[] {
+  return g.charts?.length ? g.charts : [{ n: 0, symbol: g.symbol, interval: g.interval, interval_label: g.interval_label, custom: g.symbol.startsWith("GAMEDATA.") }];
+}
+const CHART_KEY = (token: string) => `tv:gameChart:${token}`;
+export function pickedChart(g: Game): GameChart {
+  const list = gameCharts(g);
+  let n = 0;
+  try { n = Number(localStorage.getItem(CHART_KEY(g.token)) || 0); } catch { /* storage off */ }
+  return list.find(c => c.n === n) || list[0];
+}
+export function pickChart(token: string, n: number) { try { localStorage.setItem(CHART_KEY(token), String(n)); } catch { /* storage off */ } }
+export const chartLabel = (c: GameChart) => `${c.custom ? (c.name || "Own candles") : c.symbol} · ${c.interval_label || c.interval}`;
+
+type PlayState = { token: string | null; game: Game | null; chart?: GameChart | null; phase: "idle" | "loading" | "waiting" | "starting" | "playing" | "over"; error: string | null };
 let play: PlayState = { token: null, game: null, phase: "idle", error: null };
 const subs = new Set<() => void>();
 export const gamePlay = {
@@ -211,12 +227,17 @@ function allowed(rules: UseRules | undefined, counts: Record<string, number>, na
   return true;
 }
 let replayFrozen = false;
+let simLive = false;
 const holds = new Set<string>();
 export const gameRules = {
   // (a prediction game: the chart stays on its bar)
   freezeReplay(on: boolean) { replayFrozen = on; },
   // (strict mode until full screen, the camera until it's on: each holds the replay for its reason)
   holdReplay(why: string, on: boolean) { if (on) holds.add(why); else holds.delete(why); },
+  // (a simulated live game: the organiser's ticks at real speed — no pausing, skipping or speeding up)
+  setSim(on: boolean) { simLive = on; },
+  sim(): boolean { return simLive; },
+  simSays() { say("Simulated live market: it runs at real speed, like the market (no pausing or skipping)"); },
   replayFrozen(): boolean {
     if (replayFrozen) say("The chart stays on this bar until the game ends: make your prediction");
     else if (holds.size) say("The game is paused: see the message on the screen");
@@ -333,6 +354,8 @@ export function playRules(g: Game): string[] {
   if (r.risk_options?.length && g.kind === "algo") out.push(`Risk limit: no trade may lose more than ${Math.max(...r.risk_options)}% of the balance.`);
   else if (r.risk_options?.length) out.push(`Fixed risk per trade: every trade needs a stop-loss, and the loss there must be ${r.risk_options.map(v => `${v}%`).join(" or ")} of your balance (pick it with 📐 Risk on the game bar; the order ticket sizes to it).`);
   if (r.position_orders && g.kind !== "predict" && g.kind !== "algo") out.push("Drawing a Long or Short Position places that trade (entry, take profit, stop loss), sized by the 📐 Risk % on the game bar; Book moves its levels.");
+  if ((g.charts?.length || 0) > 1) out.push(r.multi_chart ? `${g.charts!.length} charts: pick one, switch with the chart list on the game bar, and trade on any of them${g.kind === "live" ? "" : " (in a replay, one at a time: close your positions to switch)"}.` : `${g.charts!.length} charts: pick the one you like; you trade on that one.`);
+  if (r.sim) out.push("Simulated live market: the candles form from the organiser's ticks at real speed. It can't be paused, skipped or sped up.");
   if (g.kind === "live") out.push("Live market: you trade the real chart as it moves, in a separate game account; every trade is checked against the market's real prices.");
   else out.push(r.replay_live ? "The candles form like the live market: from the real ticks, at the market's own pace." : "The candles appear bar by bar.");
   if (r.camera) {

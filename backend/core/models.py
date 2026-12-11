@@ -1475,6 +1475,12 @@ class TradingGame(models.Model):
     # The game's own candles instead of a market's ([time, open, high, low, close, volume] at its
     # timeframe; uploaded from a CSV / Excel file, or made from a description): symbol GAMEDATA.<id>
     custom_bars = models.JSONField(null=True, blank=True)
+    # the game's other charts, besides symbol / interval: [{symbol, interval, interval_label, bars?}]
+    # (bars: the organiser's own candles, symbol GAMEDATA.<id>.<n>)
+    charts = models.JSONField(default=list, blank=True)
+    # a simulated live game: the organiser's ticks [[ms, price], ...]; its candles (custom_bars) are made
+    # from them and the replay plays them at real speed
+    custom_ticks = models.JSONField(null=True, blank=True)
     race = models.JSONField(default=dict, blank=True)     # a race: {metric, target, winners}: the first N to reach it win
     late_join = models.BooleanField(default=True)               # players may start after it began
     link_access = models.CharField(max_length=12, choices=LINK_ACCESS, default='join')

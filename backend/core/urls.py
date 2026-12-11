@@ -135,6 +135,7 @@ urlpatterns = [
     path('games/<str:uid>/<str:token>/recordings/', game_camera.game_recordings, name='game_recordings'),
     path('games/<str:uid>/<str:token>/predict/', games.game_predict, name='game_predict'),
     path('games/<str:uid>/<str:token>/bars/', games.game_bars, name='game_bars'),
+    path('games/<str:uid>/<str:token>/ticks/', games.game_ticks, name='game_ticks'),
     # Collab charts (the live part is the WebSocket in consumers.py)
     # (before the collab/<uid>/… paths: "preview" would be taken for a uid)
     path('collab/preview/<str:token>/', collab.collab_preview, name='collab_preview'),

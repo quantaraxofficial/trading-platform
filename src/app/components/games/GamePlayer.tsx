@@ -17,11 +17,11 @@ import { useReplay } from "../ReplayContext";
 import { engine, useEngineState } from "@/app/trading/store";
 import { positionViews } from "@/app/trading/engine";
 import { freshAccount } from "@/app/analytics/sessions";
-import { formatScore, playRules, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
+import { formatScore, playRules, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game, gameCharts, pickedChart, pickChart, chartLabel, type GameChart } from "@/app/lib/games";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
 import { applyGameLook, restoreGameLook } from "@/app/lib/gameLook";
 import { showGameStage } from "./GameStage";
-import { isGameData, registerGameData } from "@/app/lib/gameData";
+import { isGameData, registerGameData, registerGameTicks } from "@/app/lib/gameData";
 import { gameRules, openTeamRoom } from "@/app/lib/games";
 
 const REPORT_MS = 3000;
@@ -34,7 +34,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
 }) {
   const { user } = useAuth();
   const uid = user?.uid || null;
-  const { mode, replayIndex, getReplayTime, stopReplay } = useReplay();
+  const { mode, replayIndex, getReplayTime, stopReplay, isPlaying, togglePlay } = useReplay();
   const es = useEngineState();
   const play = useGamePlay();
   const { game, phase } = play;
@@ -44,7 +44,8 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   const noSlSince = useRef<Map<string, number>>(new Map());
   const reporting = useRef(false);
   // Every stop-loss / take-profit level, with the bar it was set on (the server checks them against the chart)
-  const stopsRef = useRef<{ t: number; sl: number | null; tp: number | null }[]>([]);
+  const stopsRef = useRef<{ t: number; sl: number | null; tp: number | null; c?: string }[]>([]);
+  const resumeAt = useRef<number | null>(null);   // switching charts in a replay game: the game's moment
   const ending = useRef(false);
   const beforeSymbol = useRef<string | null>(null);
   // Leaving the game window while playing: how often, for how long, other TradePilot tabs opened
@@ -76,11 +77,15 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       noSlSince.current = new Map();
       stopsRef.current = [];
       ending.current = false;
-      gamePlay.set({ game: g, phase: "waiting" });
+      // (the chart the player picked, of the game's charts)
+      const c = pickedChart(g);
+      resumeAt.current = null;
+      gamePlay.set({ game: g, chart: c, phase: "waiting" });
       // (the game's own candles: the chart loads them from the game; the market shown before comes back after)
-      if (isGameData(g.symbol)) { registerGameData(g.symbol, uid, g.token); if (!isGameData(live.current.symbol)) beforeSymbol.current = live.current.symbol; }
-      if (live.current.symbol !== g.symbol) onSymbol(g.symbol);
-      if (live.current.interval !== g.interval) onInterval(g.interval, g.interval_label || g.interval);
+      for (const x of gameCharts(g)) if (isGameData(x.symbol)) { registerGameData(x.symbol, uid, g.token); registerGameTicks(x.symbol, !!g.restrict?.sim); }
+      if (isGameData(c.symbol) && !isGameData(live.current.symbol)) beforeSymbol.current = live.current.symbol;
+      if (live.current.symbol !== c.symbol) onSymbol(c.symbol);
+      if (live.current.interval !== c.interval) onInterval(c.interval, c.interval_label || c.interval);
     } catch (e: any) {
       gamePlay.set({ phase: "idle", error: e?.message || "Couldn't start the game" });
       toast(e?.message || "Couldn't start the game");
@@ -97,8 +102,15 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (phase !== "waiting" || !game) return;
     const timer = setInterval(() => {
       const w = window as any;
-      if (mode === "active" || w.__chartDataKey !== `${game.symbol}|${game.interval}` || !(w.__chartFullData?.length > 0)) return;
+      const c = gamePlay.get().chart || pickedChart(game);
+      if (mode === "active" || w.__chartDataKey !== `${c.symbol}|${c.interval}` || !(w.__chartFullData?.length > 0)) return;
       clearInterval(timer);
+      // (switching charts: the replay carries on from the game's moment there, in the same account)
+      if (resumeAt.current !== null) {
+        gamePlay.set({ phase: "starting" });
+        window.dispatchEvent(new CustomEvent("tv:replay-start", { detail: { kind: "saved", at: resumeAt.current } }));
+        return;
+      }
       engine.seedReplaySession({ account: freshAccount(`Game · ${game.name}`, game.starting_balance), book: {} as any });
       if (game.kind === "live") { engine.startLiveGameSession(); gamePlay.set({ phase: "playing" }); return; }
       gamePlay.set({ phase: "starting" });
@@ -108,7 +120,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   }, [phase, game, mode]);
   useEffect(() => {
     if (phase !== "starting") return;
-    if (mode === "active" || engine.inLiveGame()) { gamePlay.set({ phase: "playing" }); return; }
+    if (mode === "active" || engine.inLiveGame()) { gamePlay.set({ phase: "playing" }); engine.keepSession = false; resumeAt.current = null; return; }
     const t = setTimeout(() => {
       engine.seedReplaySession(null);
       gamePlay.set({ phase: "idle", error: "The replay couldn't start at the game's first bar. Try again in a minute." });
@@ -124,12 +136,21 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       const g = gamePlay.get().game;
       const bar = barTime();
       if (!g || !engine.inReplay() || bar === null) return;
-      const p = positionViews(engine.getState()).find(v => v.symbol === g.symbol) || null;
-      const sl = p?.slOrders[0] ? (p.slOrders[0].stopPrice ?? p.slOrders[0].limitPrice ?? null) : null;
-      const tp = p?.tpOrders[0] ? (p.tpOrders[0].limitPrice ?? p.tpOrders[0].stopPrice ?? null) : null;
-      const list = stopsRef.current, last = list[list.length - 1];
-      if (last ? last.sl === sl && last.tp === tp : sl === null && tp === null) return;
-      list.push({ t: Math.max(bar * 1000, last?.t ?? 0), sl, tp });
+      // (each chart's position: its changes carry the chart, c, so the server checks each on its own)
+      const views = positionViews(engine.getState());
+      const charts = gameCharts(g);
+      const list = stopsRef.current;
+      for (const ch of charts) {
+        const p = views.find(v => v.symbol === ch.symbol) || null;
+        const sl = p?.slOrders[0] ? (p.slOrders[0].stopPrice ?? p.slOrders[0].limitPrice ?? null) : null;
+        const tp = p?.tpOrders[0] ? (p.tpOrders[0].limitPrice ?? p.tpOrders[0].stopPrice ?? null) : null;
+        const c = charts.length > 1 ? ch.symbol : undefined;
+        let mine: { sl: number | null; tp: number | null } | undefined;
+        for (let i = list.length - 1; i >= 0; i--) if ((list[i].c || charts[0].symbol) === ch.symbol) { mine = list[i]; break; }
+        if (mine ? mine.sl === sl && mine.tp === tp : sl === null && tp === null) continue;
+        const last = list[list.length - 1];
+        list.push({ t: Math.max(bar * 1000, last?.t ?? 0), sl, tp, ...(c ? { c } : {}) });
+      }
     };
     note();
     return engine.subscribe(note);
@@ -160,6 +181,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     applyGameLook(g.look || { theme: "" });
     gameRules.set(g.restrict || {});
     gameRules.freezeReplay(g.kind === "predict");
+    gameRules.setSim(!!g.restrict?.sim);
     gameRules.holdReplay("strict", !!g.restrict?.strict && !document.fullscreenElement);   // (until full screen: GameStrict)
     gameRules.holdReplay("camera", !!g.restrict?.camera);   // (until it's on: GameCamera)
     // (dates hidden: the chart says "Day n" and the time; news marks, which give the date away, go)
@@ -209,10 +231,42 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       window.removeEventListener("blur", goAway); window.removeEventListener("focus", comeBack); document.removeEventListener("visibilitychange", onVis);
       document.removeEventListener("fullscreenchange", arm); if (pending) clearTimeout(pending);
       clearInterval(beatTimer); bc?.postMessage({ type: "ended" }); bc?.close();
-      gameRules.freezeReplay(false); gameRules.holdReplay("strict", false); gameRules.holdReplay("camera", false);
+      gameRules.freezeReplay(false); gameRules.setSim(false); gameRules.holdReplay("strict", false); gameRules.holdReplay("camera", false);
       gameRules.set({}); restoreGameLook(); w.__gameHideDates = null; document.body.classList.remove("tv-game-hide-dates"); window.dispatchEvent(new Event("resize")); };
   }, [playing]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (gamePlay.get().phase === "idle") restoreGameLook(); }, []);
+
+  // A simulated live game runs by itself, at real speed (like the market)
+  useEffect(() => {
+    if (phase !== "playing" || !game?.restrict?.sim || mode !== "active" || isPlaying) return;
+    const t = setTimeout(() => { if (!gameRules.replayFrozen()) togglePlay(); }, 1200);
+    return () => clearTimeout(t);
+  }, [phase, game, mode, isPlaying, togglePlay]);
+
+  // Another of the game's charts. A live-market game: the chart changes, the trades carry on. A replay
+  // game: the replay starts again there at the game's moment, in the same account (with nothing open:
+  // a position on a chart not replaying couldn't fill its stop-loss / take-profit)
+  const switchChart = useCallback((c: GameChart) => {
+    const p = gamePlay.get();
+    const g = p.game;
+    if (!g || p.phase !== "playing" || p.chart?.n === c.n) return;
+    if (!g.restrict?.multi_chart && gameLedger(engine.getState()).length) { toast("This game is played on one chart: you've traded on this one"); return; }
+    const live = engine.inLiveGame();
+    if (!live && positionViews(engine.getState()).length) { toast("Close your positions first: a replay game trades one chart at a time"); return; }
+    pickChart(g.token, c.n);
+    if (live) {
+      gamePlay.set({ chart: c });
+      onSymbol(c.symbol);
+      if (c.interval) onInterval(c.interval, c.interval_label || c.interval);
+      return;
+    }
+    resumeAt.current = barTime();
+    engine.keepSession = true;
+    gamePlay.set({ chart: c, phase: "waiting" });
+    stopReplay();
+    onSymbol(c.symbol);
+    if (c.interval) onInterval(c.interval, c.interval_label || c.interval);
+  }, [barTime, stopReplay, onSymbol, onInterval]);
 
   // ---- reporting
   const report = useCallback(async (done = false) => {
@@ -272,7 +326,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
 
   // Leaving the replay, or picking another bar, ends it
   useEffect(() => {
-    if (phase !== "playing" || engine.inLiveGame()) return;
+    if (phase !== "playing" || engine.inLiveGame() || engine.keepSession) return;
     if (mode === "selecting") finish("You picked another bar, which ends your game");
     else if (mode === "idle") finish("You left the replay, which ends your game");
   }, [mode, phase, finish]);
@@ -391,6 +445,11 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
         {game.mode === "team" && game.me?.team && uid && <button type="button" data-name="game-hud-team" title="Your team's room: chat, voice, a shared chart"
           onClick={() => { openTeamRoom(uid, game.token).catch(e => toast(e?.message || "Couldn't open the team room")); }}
           style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>👥 Team</button>}
+        {gameCharts(game).length > 1 && <select data-name="game-hud-chart" title="The game's charts" value={String(play.chart?.n ?? 0)}
+          onChange={e => { const c = gameCharts(game).find(x => x.n === Number(e.target.value)); if (c) switchChart(c); }}
+          style={{ background: "transparent", color: "inherit", border: "1px solid currentColor", borderRadius: 6, padding: "1px 2px", maxWidth: 160 }}>
+          {gameCharts(game).map(c => <option key={c.n} value={c.n} style={{ color: "#000" }}>{chartLabel(c)}</option>)}
+        </select>}
         {(tradesOn || riskOpts.length > 0) && <label data-name="game-hud-risk" title="Drawing a Long or Short Position places that trade in the game: entry, take profit and stop loss as drawn, sized so the stop loses this much of your balance"
           style={{ display: "flex", alignItems: "center", gap: 4 }}>📐 Risk
           <select value={String(riskPct)} onChange={e => { const v = Number(e.target.value); setSessionRiskPct(v); setRiskPct(v); }}

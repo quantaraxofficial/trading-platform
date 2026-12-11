@@ -21,6 +21,7 @@ from the levels too.
 Then profit, wins, losses, drawdown and the rest are worked out here from the accepted trades, and
 open positions are valued at the close of the bar reached.
 """
+import copy
 import time
 from collections import OrderedDict
 
@@ -59,11 +60,16 @@ def _query(sym, kind, n, end, start, limit):
     """The bars to check against: the market's, or a game's own candles (at the game's timeframe)"""
     if is_custom(sym):
         from .models import TradingGame
+        parts = sym.split(".")
         try:
-            gid = int(sym.split(".", 1)[1])
+            gid, n = int(parts[1]), int(parts[2]) if len(parts) > 2 else 0
         except (IndexError, ValueError):
             return []
-        bars = TradingGame.objects.filter(id=gid).values_list('custom_bars', flat=True).first() or []
+        if n:   # (one of the game's other charts: its own candles)
+            charts = TradingGame.objects.filter(id=gid).values_list('charts', flat=True).first() or []
+            bars = (charts[n - 1].get('bars') if n - 1 < len(charts) and isinstance(charts[n - 1], dict) else None) or []
+        else:
+            bars = TradingGame.objects.filter(id=gid).values_list('custom_bars', flat=True).first() or []
         rows = [b for b in bars if b[0] <= end and (start is None or b[0] >= start)]
         return rows[-limit:]
     return query_bars(sym, kind, n, end, start, limit)
@@ -122,6 +128,25 @@ def bars_between(symbol, interval, a, b):
     return rows
 
 
+def chart_game(game, symbol=None):
+    """The game as seen on one of its charts (symbol and timeframe swapped in): the checks below read
+    game.symbol / game.interval. No symbol: the first chart."""
+    if not symbol or norm_symbol(symbol) == norm_symbol(game.symbol):
+        return game
+    for c in (game.charts or []):
+        if isinstance(c, dict) and norm_symbol(c.get('symbol')) == norm_symbol(symbol):
+            g = copy.copy(game)
+            g.symbol, g.interval = c['symbol'], c.get('interval') or game.interval
+            return g
+    raise Rejected('A trade on a chart that isn\'t in the game')
+
+
+def _for_chart(stops, symbol, game):
+    """The stop-loss / take-profit changes of one chart's position (each change says its chart)"""
+    first = norm_symbol(game.symbol)
+    return [e for e in stops if norm_symbol(e.get('c') or first) == norm_symbol(symbol or first)]
+
+
 class Rejected(Exception):
     """A report that doesn't match the chart: the reason disqualifies the player"""
 
@@ -133,6 +158,8 @@ def _clean_trade(r):
             raise ValueError
         t = {'id': str(r.get('id') or '')[:40], 'side': side, 'qty': float(r['qty']), 'entry': float(r['entry']),
              'entry_time': _secs(r['entry_time'])}
+        if r.get('symbol'):
+            t['symbol'] = str(r['symbol'])[:40]
         if r.get('exit') is not None:
             t['exit'], t['exit_time'] = float(r['exit']), _secs(r['exit_time'])
         if not t['id'] or t['qty'] <= 0 or t['entry'] <= 0 or ('exit' in t and t['exit'] <= 0):
@@ -155,7 +182,7 @@ def _check_price(game, price, t, last_bar, span, pending=None):
     bar = bar_at(game.symbol, game.interval, t)
     if bar is None and pending is not None and game.kind == 'live' and t > time.time() - LIVE_WAIT_S:
         # (a live-market game: the bar the trade was on isn't stored yet; checked once it is)
-        pending.append([float(price), float(t)])
+        pending.append([float(price), float(t)] + ([game.symbol] if game.symbol else []))
         return
     if bar is None:
         raise Rejected('A trade at a time the market had no prices')
@@ -172,6 +199,8 @@ def _clean_stops(rows):
     for r in rows:
         try:
             e = {'t': _secs(r['t'])}
+            if r.get('c'):
+                e['c'] = str(r['c'])[:40]
             for k in ('sl', 'tp'):
                 v = r.get(k)
                 e[k] = float(v) if v is not None else None
@@ -188,13 +217,22 @@ def _same_stop(a, b):
         (a[k] is None and b[k] is None) or (a[k] is not None and b[k] is not None and abs(a[k] - b[k]) < 1e-9) for k in ('sl', 'tp'))
 
 
+def _chart_span(game, t):
+    g = chart_game(game, t.get('symbol'))
+    return _span(*parse_interval(g.interval))
+
+
 def check_pending(game, pending):
     """A live-market game's trades whose bars weren't stored yet: checked again; the ones still
     waiting come back"""
     span = _span(*parse_interval(game.interval))
     left = []
-    for price, t in pending or []:
-        _check_price(game, price, t, int(time.time()), span, left)
+    for row in pending or []:
+        price, t = row[0], row[1]
+        g = chart_game(game, row[2] if len(row) > 2 else None)
+        _check_price(g, price, t, int(time.time()), _span(*parse_interval(g.interval)), left)
+        if len(left) and len(row) > 2 and len(left[-1]) == 2:
+            left[-1].append(row[2])
     return left
 
 
@@ -219,6 +257,10 @@ def verify(game, member, trades, bar_time, stops=None, pending=None):
     if not isinstance(trades, list) or len(trades) > MAX_TRADES:
         raise Rejected('Too many trades')
     new = [_clean_trade(r) for r in trades if isinstance(r, dict)]
+    # (a game with several charts: one of them, unless the organiser lets players trade several)
+    if game.charts and not (game.restrict or {}).get('multi_chart'):
+        if len({norm_symbol(t.get('symbol') or game.symbol) for t in new}) > 1:
+            raise Rejected('Trades on more than one chart (the game allows one)')
     before = {t['id']: t for t in (member.ledger or [])}
     ids = [t['id'] for t in new]
     if len(set(ids)) != len(ids):
@@ -254,11 +296,11 @@ def verify(game, member, trades, bar_time, stops=None, pending=None):
         elif lot(t) not in had:
             if t['entry_time'] < earliest:
                 raise Rejected('A trade placed on a bar already passed')
-            _check_price(game, t['entry'], t['entry_time'], bar_time, span, pending)
+            _check_price(chart_game(game, t.get('symbol')), t['entry'], t['entry_time'], bar_time, _chart_span(game, t), pending)
         if 'exit' in t:
             if t['exit_time'] < t['entry_time'] or t['exit_time'] < earliest:
                 raise Rejected('A trade closed on a bar already passed')
-            _check_price(game, t['exit'], t['exit_time'], bar_time, span, pending)
+            _check_price(chart_game(game, t.get('symbol')), t['exit'], t['exit_time'], bar_time, _chart_span(game, t), pending)
         if game.max_qty and t['qty'] > game.max_qty + 1e-9:
             raise Rejected(f'Position size {t["qty"]:g} over the game\'s {game.max_qty:g}')
     _check_margin(game, new)
@@ -275,7 +317,7 @@ def verify(game, member, trades, bar_time, stops=None, pending=None):
     _check_risk(game, new, {(round(t['entry'], 8), round(t['entry_time'], 3)) for t in before.values()}, new_stops, span)
     for t in new:
         if not t.get('stops_ok'):
-            _check_stops(game, t, new_stops, bar_time, span)
+            _check_stops(chart_game(game, t.get('symbol')), t, _for_chart(new_stops, t.get('symbol'), game), bar_time, _chart_span(game, t))
     return new, bar_time, new_stops
 
 
@@ -386,7 +428,7 @@ def _check_risk(game, trades, old_ids, stops, span):
     for t in trades:
         if (round(t['entry'], 8), round(t['entry_time'], 3)) in old_ids:   # (accepted before, or a piece of one partly closed)
             continue
-        lv = _levels_before(stops, t['entry_time'] + span)
+        lv = _levels_before(_for_chart(stops, t.get('symbol'), game), t['entry_time'] + _chart_span(game, t))
         sl, tp = lv['sl'], lv['tp']
         if sl is None:
             raise Rejected('A trade without a stop-loss (the game sets the risk per trade)' if opts else 'A trade without a stop-loss (the game sets the risk:reward)')
@@ -438,9 +480,14 @@ def stats_from(game, ledger, bar_time):
     open_trades = [t for t in ledger if 'exit' not in t]
     open_pnl = 0.0
     if open_trades and bar_time:
-        bar = bar_at(game.symbol, game.interval, bar_time)
-        if bar is not None:
-            open_pnl = sum(pnl_of(t, bar[4]) for t in open_trades)
+        for t in open_trades:
+            try:
+                g = chart_game(game, t.get('symbol'))
+            except Rejected:
+                continue
+            bar = bar_at(g.symbol, g.interval, bar_time)
+            if bar is not None:
+                open_pnl += pnl_of(t, bar[4])
     net = sum(pnls)
     wins, losses = [p for p in pnls if p > 0], [p for p in pnls if p < 0]
     return {

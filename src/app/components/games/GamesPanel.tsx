@@ -5,6 +5,7 @@
 // their own permissions, spectators; teams), its rules, Start / End, Play, and the leaderboard.
 // A game's link (/chart?game=<token>) opens it here. Playing is components/games/GamePlayer.
 
+import { readCandleFile } from "@/app/lib/gameData";
 import { AlgoSubmit, AlgoVerify } from "./GameAlgo";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { announceWinnersOnce, showGameStage } from "./GameStage";
@@ -18,7 +19,7 @@ import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
 import CustomCandles, { type CustomData } from "./CustomCandles";
 import { CameraGrid, CameraReview } from "./GameCamera";
 import {
-  DEFAULT_PREVIEW, RESTRICTABLE, INTERVAL_CHOICES, intervalSecs, PREDICT_SCORINGS, CURSOR_TOOLS, NO_RULES, type GameRestrict, type UseRules, watchLink, openTeamRoom, gameLobby, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
+  DEFAULT_PREVIEW, RESTRICTABLE, INTERVAL_CHOICES, intervalSecs, PREDICT_SCORINGS, CURSOR_TOOLS, NO_RULES, type GameRestrict, type UseRules, watchLink, openTeamRoom, gameCharts, pickedChart, pickChart, chartLabel, gameLobby, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
   type Criterion, type GameLook, type Restrictable, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
 } from "@/app/lib/games";
 
@@ -513,6 +514,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
   const [error, setError] = useState<string | null>(null);
   const [source, setSource] = useState<"market" | "own">("market");
   const [custom, setCustom] = useState<CustomData | null>(null);
+  const [extra, setExtra] = useState<ExtraChart[]>([]);
   const own = source === "own";
   useEffect(() => {
     registerVoiceCommands("game-create-source", [{ id: "game-use-own-candles", run: () => setSource("own") }, { id: "game-use-real-market", run: () => setSource("market") },
@@ -537,8 +539,9 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
       const label = own && custom ? (INTERVAL_CHOICES.find(c => c[0] === custom.interval)?.[1] ?? custom.interval) : "";
       const body = own && custom
         ? { ...rulesBody(r), symbol: "GAMEDATA.NEW", interval: custom.interval, interval_label: label, start_time: custom.rows[custom.startIndex][0], end_time: r.kind === "algo" ? custom.rows[custom.rows.length - 1][0] : null,
-            custom_bars: custom.rows }
+            ...(custom.ticks ? { custom_ticks: custom.ticks } : { custom_bars: custom.rows }) }
         : rulesBody(r);
+      if (extra.length) (body as any).charts = extra;
       const g = await gamesApi<Game>(uid, "", { method: "POST", body });
       onCreated(g.token);
     } catch (e: any) { setError(e?.message || "Couldn't make the game"); } finally { setBusy(false); }
@@ -561,6 +564,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
           ))}
         </div>
         {own && <CustomCandles uid={uid} interval={interval} value={custom} onChange={setCustom} />}
+        <MoreCharts extra={extra} setExtra={setExtra} r={r} set={p => setR(prev => ({ ...prev, ...p }))} live={r.kind === "live"} />
         {!own && !ok && <div style={{ ...S.err, marginTop: 0 }} data-name="game-chart-unsupported">Games are played on charts whose prices the site keeps, so every trade can be checked: gold, silver, EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50, BANK NIFTY. Open one of them (any timeframe) to make a game.</div>}
         <div data-name="game-templates">
           <label style={{ ...S.label, marginTop: 0 }}>Start from a game type (then change anything)</label>
@@ -668,7 +672,7 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         {g.prize && <div data-name="game-prize-show" style={{ margin: "0 0 8px", padding: "6px 10px", borderRadius: 6, background: "rgba(255,193,7,.12)", color: "#ffb300" }}>🏆 {g.prize}</div>}
         {g.description && <div style={{ whiteSpace: "pre-wrap", margin: "0 0 8px" }}>{g.description}</div>}
         <div className="tpg-facts" data-name="game-facts">
-          <div><b>Chart</b>{g.symbol.startsWith("GAMEDATA.") ? "Own candles" : g.symbol} · {g.interval_label || g.interval}</div>
+          <div><b>Chart{gameCharts(g).length > 1 ? "s" : ""}</b>{gameCharts(g).map(chartLabel).join(", ")}{g.restrict?.multi_chart ? " (trade several)" : ""}{g.restrict?.sim ? " · ⚡ simulated live" : ""}</div>
           <div><b>Balance</b>${g.starting_balance.toLocaleString()}</div>
           <div><b>Time</b>{g.duration_minutes ? `${g.duration_minutes} min` : "No limit"}</div>
           <div><b>Mode</b>{g.kind === "live" ? "📡 Live market · " : g.kind === "algo" ? "🤖 Algo · " : ""}{g.mode === "team" ? "Teams" : "Solo"}{g.restrict?.strict ? " · 🔒 strict" : ""}{g.restrict?.camera ? " · 📷" : ""}</div>
@@ -677,6 +681,10 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         {rules.slice(3).map((t, i) => <div key={i} style={S.muted}>{t}</div>)}
         <div style={{ ...S.muted, marginTop: 4 }}>Organised by {g.owner_name}{me ? ` · you're ${me.role === "owner" && me.plays ? "the organiser and a player" : ROLE_TEXT[me.role].toLowerCase()}${me.team ? ` in ${me.team}` : ""}` : ""}</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>
+          {canPlay && gameCharts(g).length > 1 && <select style={{ ...S.input, width: "auto", margin: 0 }} data-name="game-pick-chart" aria-label="Your chart"
+            defaultValue={String(pickedChart(g).n)} onChange={e => pickChart(g.token, Number(e.target.value))}>
+            {gameCharts(g).map(c => <option key={c.n} value={c.n}>{chartLabel(c)}</option>)}
+          </select>}
           {canPlay && <button type="button" style={{ ...S.btn, background: "#089981" }} data-name="game-play" onClick={() => window.dispatchEvent(new CustomEvent(PLAY_GAME_EVENT, { detail: { token: g.token } }))}>{me?.started ? "Carry on playing" : "Play"}</button>}
           {playingHere && <span style={{ ...S.muted, alignSelf: "center" }}>Playing on this chart</span>}
           {perms?.start && g.status === "lobby" && <button type="button" style={S.btn} data-name="game-start" onClick={() => act("start/", { method: "POST", body: {} })}>Start the game</button>}
@@ -1175,5 +1183,47 @@ function RrRule({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }) {
         onChange={e => put({ max: Number(e.target.value) })} />
       <span style={S.muted}>{rr.max && rr.max !== rr.min ? `Any trade from 1:${rr.min} to 1:${rr.max}` : `Every trade at 1:${rr.min}`} (same number twice: exactly that)</span>
     </div>}
+  </div>);
+}
+
+// More charts for the game: real markets (the ones the site keeps prices for) or own candles from a
+// file. Players pick one; with "trade on several" they can switch and trade on each.
+type ExtraChart = { symbol: string; interval: string; interval_label: string; custom_bars?: number[][]; name?: string };
+const GAME_MARKETS = ["XAU/USD", "XAG/USD", "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "USD/CAD", "AUD/USD"];
+function MoreCharts({ extra, setExtra, r, set, live }: { extra: ExtraChart[]; setExtra: (f: (l: ExtraChart[]) => ExtraChart[]) => void; r: Rules; set: (p: Partial<Rules>) => void; live: boolean }) {
+  const [sym, setSym] = useState(GAME_MARKETS[1]);
+  const [iv, setIv] = useState("15min");
+  const [err, setErr] = useState<string | null>(null);
+  const label = (v: string) => INTERVAL_CHOICES.find(c => c[0] === v)?.[1] ?? v;
+  const addFile = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(null);
+    try {
+      const { rows } = await readCandleFile(f);
+      if (rows.length < 20) throw new Error("At least 20 candles are needed");
+      const gaps = rows.slice(1, 200).map((x, i) => x[0] - rows[i][0]).filter(g => g > 0).sort((a, b) => a - b);
+      const gap = gaps[Math.floor(gaps.length / 2)] || 900;
+      const best = INTERVAL_CHOICES.reduce((a, c) => (Math.abs(c[2] - gap) < Math.abs(a[2] - gap) ? c : a));
+      setExtra(l => [...l, { symbol: "", interval: best[0], interval_label: best[1], custom_bars: rows.slice(-20000), name: f.name.replace(/\.[^.]+$/, "").slice(0, 40) }]);
+    } catch (e: any) { setErr(e?.message || "Couldn't read the file"); }
+  };
+  return (<div data-name="game-more-charts" style={{ marginTop: 8 }}>
+    <label style={S.label}>More charts (optional): players pick the one they like</label>
+    {extra.map((c, i) => (
+      <div key={i} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, margin: "2px 0" }}>
+        <span style={{ flex: 1 }}>{i + 2}. {c.custom_bars ? `🎨 ${c.name || "Own candles"}` : c.symbol} · {c.interval_label}</span>
+        <button type="button" style={{ ...S.btn2, padding: "1px 8px" }} aria-label="Remove the chart" onClick={() => setExtra(l => l.filter((_, j) => j !== i))}>✕</button>
+      </div>))}
+    {extra.length < 7 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+      <select style={{ ...S.input, width: 110, margin: 0 }} value={sym} onChange={e => setSym(e.target.value)} aria-label="Market">{GAME_MARKETS.map(m => <option key={m}>{m}</option>)}</select>
+      <select style={{ ...S.input, width: 90, margin: 0 }} value={iv} onChange={e => setIv(e.target.value)} aria-label="Timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 60).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      <button type="button" style={S.btn2} data-name="game-add-market" onClick={() => setExtra(l => [...l, { symbol: sym, interval: iv, interval_label: label(iv) }])}>＋ Market</button>
+      {!live && <label style={{ ...S.btn2, cursor: "pointer" }} data-name="game-add-own">＋ Own candles<input type="file" accept=".csv,.txt,.xlsx" style={{ display: "none" }} onChange={e => { void addFile(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+    </div>}
+    {err && <div style={S.err}>{err}</div>}
+    {extra.length > 0 && <label style={{ display: "flex", gap: 6, alignItems: "center", margin: "6px 0" }}>
+      <input type="checkbox" checked={!!r.restrict.multi_chart} data-name="game-multi-chart" onChange={e => set({ restrict: { ...r.restrict, multi_chart: e.target.checked } })} />
+      Players may trade on several of the charts (else each trades on the one they pick)
+    </label>}
   </div>);
 }

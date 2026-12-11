@@ -11,7 +11,37 @@ import { registerVoiceFunctions } from "@/app/lib/voice/registry";
 import { INTERVAL_CHOICES, intervalSecs } from "@/app/lib/games";
 import { candlesFromImage, candlesFromPath, candlesFromPlan, readCandleFile, timesFor, type CandlePlan, type CandleRow } from "@/app/lib/gameData";
 
-export type CustomData = { rows: CandleRow[]; startIndex: number; interval: string; label: string };
+export type CustomData = { rows: CandleRow[]; startIndex: number; interval: string; label: string; ticks?: [number, number][] };
+
+// A ticks file (time, price per row; a header row is optional): [[ms, price]] in order
+async function readTickFile(f: File): Promise<[number, number][]> {
+  const text = await f.text();
+  const out: [number, number][] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const cells = line.split(/[,;\t]/).map(c => c.trim().replace(/^"|"$/g, ""));
+    if (cells.length < 2) continue;
+    let t = Number(cells[0]);
+    if (!isFinite(t)) { const d = Date.parse(cells[0].replace(" ", "T") + (/[zZ]|[+-]\d\d:?\d\d$/.test(cells[0]) ? "" : "Z")); if (!isFinite(d)) continue; t = d; }
+    else if (t < 1e11) t *= 1000;
+    const p = Number(cells[1]);
+    if (!(p > 0)) continue;
+    out.push([Math.round(t), p]);
+  }
+  out.sort((a, b) => a[0] - b[0]);
+  if (out.length < 20) throw new Error("At least 20 ticks are needed (time, price on each row)");
+  return out.slice(0, 300000);
+}
+// Candles of a timeframe from the ticks (the server makes the same ones)
+function candlesFromTicks(ticks: [number, number][], span: number): CandleRow[] {
+  const rows: CandleRow[] = [];
+  for (const [ms, p] of ticks) {
+    let t = Math.floor(ms / 1000); t -= t % span;
+    const b = rows[rows.length - 1];
+    if (b && b[0] === t) { b[2] = Math.max(b[2], p); b[3] = Math.min(b[3], p); b[4] = p; }
+    else rows.push([t, p, p, p, p, 0]);
+  }
+  return rows;
+}
 
 const box: React.CSSProperties = { width: "100%", boxSizing: "border-box", background: "var(--tv-color-pane-bg, #131722)", color: "inherit", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, padding: "6px 8px", fontSize: 13 };
 const muted: React.CSSProperties = { color: "var(--tv-legend-args, #787b86)", fontSize: 12 };
@@ -144,7 +174,17 @@ function PathCanvas({ onPath }: { onPath: (pts: { x: number; y: number }[]) => v
 }
 
 export default function CustomCandles({ uid, interval, value, onChange }: { uid: string; interval: string; value: CustomData | null; onChange: (v: CustomData | null) => void }) {
-  const [how, setHow] = useState<"file" | "image" | "ai" | "draw">("file");
+  const [how, setHow] = useState<"file" | "image" | "ai" | "draw" | "ticks">("file");
+  const fromTicks = async (f: File | undefined) => {
+    if (!f) return;
+    setError(null); setBusy(true);
+    try {
+      const ticks = await readTickFile(f);
+      const rows = candlesFromTicks(ticks, intervalSecs(iv) || 60);
+      if (rows.length < 3) throw new Error("The ticks make too few candles at this timeframe: pick a smaller one");
+      onChange({ rows, ticks, startIndex: Math.floor(rows.length / 3), interval: iv, label: `${ticks.length.toLocaleString()} ticks` });
+    } catch (e: any) { setError(e?.message || "Couldn't read the ticks"); onChange(null); } finally { setBusy(false); }
+  };
   const [iv, setIv] = useState(value?.interval || (intervalSecs(interval) ? interval : "15min"));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -229,7 +269,13 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
   );
   return (
     <div data-name="game-custom-candles">
-      <div style={{ display: "flex", gap: 6, marginTop: 6 }}>{tab("file", "📄 File")}{tab("image", "🖼️ Screenshot")}{tab("ai", "✨ Describe")}{tab("draw", "✏️ Draw")}</div>
+      <div style={{ display: "flex", gap: 6, marginTop: 6 }}>{tab("file", "📄 File")}{tab("image", "🖼️ Screenshot")}{tab("ai", "✨ Describe")}{tab("draw", "✏️ Draw")}{tab("ticks", "⚡ Ticks")}</div>
+      {how === "ticks" && <>
+        <label style={label}>Simulated live market: a file of ticks (time, price on each row), played at real speed</label>
+        <select style={box} value={iv} onChange={e => setIv(e.target.value)} aria-label="Candle timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 1 && c[2] <= 3600).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+        <input type="file" accept=".csv,.txt" onChange={e => void fromTicks(e.target.files?.[0])} style={{ fontSize: 12, marginTop: 6 }} data-name="game-ticks-file" />
+        <div style={muted}>Times as dates (2024-03-05 09:15:02.250) or unix seconds / milliseconds. The candles form from these ticks like the live market, at their own pace: players can't pause or skip ahead.</div>
+      </>}
       {(how === "ai" || how === "draw") && <>
         <label style={label}>Timeframe of each candle · how many candles</label>
         <div style={{ display: "flex", gap: 6 }}>
@@ -276,7 +322,7 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
       {error && <div style={{ color: "#F23645", fontSize: 12, marginTop: 6 }}>{error}</div>}
       {value && <>
         <div style={{ ...muted, margin: "8px 0 4px" }}>{value.label} · {value.rows.length.toLocaleString()} candles · {INTERVAL_CHOICES.find(c => c[0] === value.interval)?.[1] ?? value.interval}</div>
-        <Editor key={value.label + value.rows.length} rows={value.rows} start={value.startIndex} onRows={rows => onChange({ ...value, rows })} />
+        {!value.ticks && <Editor key={value.label + value.rows.length} rows={value.rows} start={value.startIndex} onRows={rows => onChange({ ...value, rows })} />}
         <label style={label}>Play starts at candle {value.startIndex + 1} (players first see the {value.startIndex} before it)</label>
         <input type="range" min={1} max={value.rows.length - 2} value={value.startIndex} style={{ width: "100%" }} data-name="game-candles-start"
           onChange={e => onChange({ ...value, startIndex: Number(e.target.value) })} />

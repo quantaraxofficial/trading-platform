@@ -12,15 +12,17 @@
 
 import { BACKEND_URL } from "@/lib/backend";
 import { isVantageSymbol } from "./vantageFeed";
+import { fetchGameTicks, hasGameTicks, isGameData } from "./gameData";
 
 export type ReplayStep = { t: number; p: number };   // a price (p, the bid) at a moment (t, unix seconds)
 
-export const liveReplaySupported = (symbol: string) => !!symbol && isVantageSymbol(symbol);
+export const liveReplaySupported = (symbol: string) => !!symbol && (isVantageSymbol(symbol) || hasGameTicks(symbol));
 
 const norm = (symbol: string) => symbol.toUpperCase().replace(/\//g, "");
 
 type TickAnswer = { ticks: [number, number][]; to: number; next: number | null };
 async function fetchTicks(symbol: string, start: number, end?: number): Promise<TickAnswer | null> {
+  if (isGameData(symbol)) return fetchGameTicks(symbol, start, end);   // (a simulated live game's own ticks)
   try {
     const r = await fetch(`${BACKEND_URL}/api/users/live/ticks/?symbol=${encodeURIComponent(norm(symbol))}&start=${start}${end ? `&end=${end}` : ""}`, { cache: "no-store" });
     if (!r.ok) return null;

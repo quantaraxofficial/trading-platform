@@ -399,6 +399,7 @@ export function ReplayProvider({ children }: { children: React.ReactNode }) {
   const togglePlay = useCallback(() => {
     setIsPlaying(prev => {
       if (!prev && gameRules.replayFrozen()) return prev;   // (a prediction game: the chart stays on its bar)
+      if (prev && gameRules.sim()) { gameRules.simSays(); return prev; }   // (a simulated live game doesn't pause)
       if (prev) { stopInterval(); return false; }
       startInterval();
       return true;
@@ -406,6 +407,7 @@ export function ReplayProvider({ children }: { children: React.ReactNode }) {
   }, [startInterval]);
 
   const stepBack = useCallback(() => {
+    if (gameRules.sim()) { gameRules.simSays(); return; }
     stopInterval();
     setIsPlaying(false);
     formingRef.current = null;
@@ -427,6 +429,7 @@ export function ReplayProvider({ children }: { children: React.ReactNode }) {
 
   const stepForward = useCallback(() => {
     if (gameRules.replayFrozen()) return;
+    if (gameRules.sim()) { gameRules.simSays(); return; }
     stopInterval();
     setIsPlaying(false);
     // live: the forming candle finishes at once (the next one forms from its end)
@@ -485,6 +488,7 @@ export function ReplayProvider({ children }: { children: React.ReactNode }) {
   }, [applyDataUpToIndex]);
 
   const setSpeed = useCallback((speed: number) => {
+    if (gameRules.sim() && speed !== 1) { gameRules.simSays(); speed = 1; }
     console.log(`[Replay] Speed changed to: ${speed}x`);
     speedRef.current = speed;
     setReplaySpeedState(speed);
@@ -544,7 +548,8 @@ export function ReplayProvider({ children }: { children: React.ReactNode }) {
     if (!liveReplaySupported(sym)) { setLiveError("This symbol has no tick data: it replays bar by bar."); return; }
     feedRef.current = new LiveReplayFeed(sym);
     setLiveFlag(true);
-    if (!LIVE_SPEEDS.includes(speedRef.current)) { speedRef.current = 10; setReplaySpeedState(10); }
+    if (gameRules.sim()) { speedRef.current = 1; setReplaySpeedState(1); }   // (simulated live: real time)
+    else if (!LIVE_SPEEDS.includes(speedRef.current)) { speedRef.current = 10; setReplaySpeedState(10); }
     await positionLive(replayIndexRef.current);
     if (!feedRef.current?.steps.length) {
       const first = feedRef.current?.firstAfter ?? null;

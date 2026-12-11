@@ -337,11 +337,12 @@ class GameTests(TestCase):
         now = int(time.time())
         self.assertLessEqual(abs(g["start_time"] - (now - now % 900)), 900)
         self.assertAlmostEqual(g["end_time"], now + 1800, delta=5)
-        T = lambda s: (now - s) * 1000
-        trade = lambda i, entry, ex: {"id": f"l{i}", "side": "buy", "qty": 1, "entry": entry, "entry_time": T(60), "exit": ex, "exit_time": T(30)}
+        # (inside the game: from its first bar, which began at most a bar ago)
+        a0 = max(g["start_time"], now - 60)
+        trade = lambda i, entry, ex: {"id": f"l{i}", "side": "buy", "qty": 1, "entry": entry, "entry_time": a0 * 1000, "exit": ex, "exit_time": max(a0, now - 1) * 1000}
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [trade(0, 2000, 2010)], "bar_time": START}).json()
         me = next(r for r in g["leaderboard"] if r["uid"] == "ann")
-        self.assertEqual(me["stats"]["net"], 10)
+        self.assertEqual(me["stats"].get("net"), 10, g.get("error") or me)
         # the newest bar not stored yet: the trade waits, and a made-up price is caught once it's there
         with mock.patch("core.game_verify.query_bars", return_value=[]):
             game_verify._bars.clear()
@@ -364,6 +365,49 @@ class GameTests(TestCase):
         self.assertEqual(reason("ann", 20, sl), "")
         self.assertIn("risking 5.00%", reason("ben", 50, sl))
         self.assertIn("without a stop-loss", reason("cat", 10, []))
+
+    def test_charts(self):
+        own = [[START + 900 * i, 1000 + i, 1001 + i, 999 + i, 1000.5 + i, 10] for i in range(100)]
+        r = self.api("own", method="post", body={"name": "Many", "symbol": "XAU/USD", "interval": "15min", "start_time": START,
+                                                 "charts": [{"symbol": "EUR/USD", "interval": "15min"}, {"custom_bars": own, "interval": "15min", "name": "Mine"}, {"symbol": "DOGE", "interval": "15min"}]})
+        self.assertIn("Chart 4", r.json()["error"])
+        tok = self.make(charts=[{"symbol": "EUR/USD", "interval": "15min"}, {"custom_bars": own, "interval": "15min", "name": "Mine"}])
+        g = self.api("own", f"{tok}/").json()
+        mine_sym = g["charts"][2]["symbol"]
+        self.assertEqual([c["n"] for c in g["charts"]], [0, 1, 2])
+        self.assertTrue(mine_sym.endswith(".2"))
+        self.assertEqual(len(self.api("own", f"{tok}/bars/?chart=2").json()["bars"]), 100)
+        for u in ("ann", "ben", "cat"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        t = lambda i, sym, e, x: {"id": f"t{i}", "side": "buy", "qty": 1, "entry": e, "entry_time": START * 1000, "exit": x, "exit_time": (START + 900) * 1000, "symbol": sym}
+        play = lambda u, led: next(r for r in self.api(u, f"{tok}/play/", "post", {"ledger": led, "bar_time": START + 900}).json()["leaderboard"] if r["uid"] == u)
+        # own candles at 1000-1001 on bar 0: fine; 2000 isn't on that chart
+        self.assertEqual(play("ann", [t(0, mine_sym, 1000.5, 1001.5)])["reason"], "")
+        self.assertIn("wasn't on the chart", play("ben", [t(0, mine_sym, 2000, 2005)])["reason"])
+        # two charts while the rules allow one
+        self.assertIn("more than one chart", play("cat", [t(0, mine_sym, 1000.5, 1001.5), t(1, "XAU/USD", 2000, 2005)])["reason"])
+
+    def test_sim_ticks(self):
+        # 2 hours of ticks, one every 10 s, price 100 + minute
+        ticks = [[(START + 10 * i) * 1000, 100 + i // 6] for i in range(720)]
+        r = self.api("own", method="post", body={"name": "Sim", "interval": "1min", "start_time": START + 600, "custom_ticks": ticks, "symbol": "x"})
+        self.assertEqual(r.status_code, 201, r.content)
+        g = r.json()
+        tok = g["token"]
+        self.assertTrue(g["restrict"]["sim"] and g["restrict"]["replay_live"])
+        bars = self.api("own", f"{tok}/bars/").json()["bars"]
+        self.assertEqual((len(bars), bars[0][1:5]), (121, [100, 100, 100, 100]))   # (START is 20 s into a minute)
+        t = self.api("own", f"{tok}/ticks/?start={START}").json()
+        self.assertEqual((len(t["ticks"]), t["next"]), (360, START + 3600))
+        self.join("ann", tok)
+        self.api("own", f"{tok}/start/", "post")
+        # just started: a report from 30 minutes in is held to the real time gone by (a trade there: not reached)
+        late = (g["start_time"] + 1800) * 1000
+        led = [{"id": "a", "side": "buy", "qty": 1, "entry": 130, "entry_time": late, "exit": 130, "exit_time": late}]
+        self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": g["start_time"]})
+        me = next(r for r in self.api("ann", f"{tok}/play/", "post", {"ledger": led, "bar_time": late // 1000}).json()["leaderboard"] if r["uid"] == "ann")
+        self.assertEqual(me["reason"], "A trade on a bar not reached yet")
 
     def test_risk_reward(self):
         tok = self.make(restrict={"rr": {"min": 3, "max": 1.5}})
