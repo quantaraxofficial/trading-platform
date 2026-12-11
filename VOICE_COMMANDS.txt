@@ -224,6 +224,7 @@ Knowledge:
   (its form, with the chart open now), "finish my game" (while playing; asks first).
   Watching a player (organiser / controllers, on the watch screen): "watch Priya" (another player), "stop watching".
   In a team game while playing: "open the team room" (your team's chat, voice and shared chart).
+  A finished game open in the Games panel: "show the winners" (the winners screen again).
 - Pages: "open analytics".
 
 

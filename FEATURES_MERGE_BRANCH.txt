@@ -1221,3 +1221,8 @@ Posting signals out
     Team rooms: in a team game each team can open its own room (👥 Team room in the panel, 👥 Team in the game bar,
     or by voice) - a private collab on the game's chart with a group chat, voice and everyone's cursor and drawings
     live. Only that team's players are in it; changing someone's team moves them between rooms.
+    Game animations: Play opens the waiting zone (the game's details, only the parts the organiser shows in its
+    preview, while the chart loads), then 3-2-1-Go and the zone opens onto the chart. Leaving (Finish, time's up,
+    leaving the replay) shows the player's result. When the game ends everyone in it sees the winner or winners
+    (tied first places, or the winning team and its players) with a trophy, confetti, the podium and the prize -
+    once per game; "Show the winners" in the panel (or by voice) shows it again. Escape or a click closes them.

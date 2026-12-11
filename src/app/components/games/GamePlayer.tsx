@@ -17,6 +17,7 @@ import { freshAccount } from "@/app/analytics/sessions";
 import { formatScore, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_GAME_EVENT, useGamePlay, type Game } from "@/app/lib/games";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
 import { applyGameLook, restoreGameLook } from "@/app/lib/gameLook";
+import { showGameStage } from "./GameStage";
 import { gameRules, openTeamRoom } from "@/app/lib/games";
 
 const REPORT_MS = 3000;
@@ -157,10 +158,14 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (engine.inReplay()) {
       for (const v of positionViews(engine.getState())) { try { engine.closePosition(v.symbol); } catch { /* counted as it stands */ } }
     }
+    // (the result as it stands, for the leaving screen: the server's once the last report is in)
+    const est = engine.inReplay() && p.game ? (gameStats(engine.getState(), p.game.starting_balance, null).equity ?? p.game.starting_balance) - p.game.starting_balance : 0;
     void report(true).finally(() => {
       gamePlay.set({ phase: "over" });
       if (engine.inReplay()) stopReplay();
-      toast(`${why}. Your results are in the Games panel.`);
+      const g = gamePlay.get().game || p.game;
+      if (g) showGameStage({ kind: "leave", game: g, why, pnl: g.me?.stats?.net ?? est });
+      else toast(`${why}. Your results are in the Games panel.`);
       window.dispatchEvent(new CustomEvent("tv:open-sidebar-panel", { detail: "games" }));
       if (p.token) window.dispatchEvent(new CustomEvent("tv:game-open", { detail: { token: p.token } }));
     });

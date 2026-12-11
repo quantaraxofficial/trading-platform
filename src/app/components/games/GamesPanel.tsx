@@ -6,6 +6,8 @@
 // A game's link (/chart?game=<token>) opens it here. Playing is components/games/GamePlayer.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { announceWinnersOnce, showGameStage } from "./GameStage";
+import { registerVoiceCommands } from "@/app/lib/voice/registry";
 import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "@/app/lib/useEscapeClose";
 import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
@@ -358,6 +360,15 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
     const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, tab === "live" ? 2000 : POLL_MS);
     return () => clearInterval(t);
   }, [load, tab]);
+  // The end: the winners, once (for everyone in the game)
+  useEffect(() => { if (g && !(g as any).preview && (g as Game).me && g.status === "finished") announceWinnersOnce(g as Game); }, [g]);
+  // Voice: "show the winners" (a finished game open in the panel)
+  useEffect(() => {
+    if (!g || (g as any).preview || g.status !== "finished") return;
+    const game = g as Game;
+    registerVoiceCommands("game-view", [{ id: "game-show-winners", run: () => { showGameStage({ kind: "winners", game }); } }]);
+    return () => registerVoiceCommands("game-view", null);
+  }, [g]);
   // While this tab plays it, the player's reports bring the newest state
   useEffect(() => { if (play.game?.token === token) setG(play.game); }, [play.game, token]);
 
@@ -411,6 +422,7 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
           <button type="button" style={S.btn2} onClick={copy} data-name="game-copy-link">{copied ? "Link copied" : "Copy link"}</button>
         </div>
         {g.status === "lobby" && me?.plays && <div style={S.muted}>When the organiser starts the game, Play opens the chart at the first bar.</div>}
+        {g.status === "finished" && <button type="button" style={{ ...S.btn2, marginBottom: 8 }} data-name="game-show-winners" onClick={() => showGameStage({ kind: "winners", game: g })}>🏆 Show the winners</button>}
         {me?.disqualified && <div style={S.err}>Disqualified: {me.disqualified}</div>}
         {error && <div style={S.err}>{error}</div>}
         <div style={{ display: "flex", gap: 4, margin: "10px 0", borderBottom: "1px solid var(--tv-color-border, #2a2e39)" }}>

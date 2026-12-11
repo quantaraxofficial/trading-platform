@@ -55,6 +55,7 @@ import BacktestSessionBar from "./components/BacktestSessionBar";
 import BacktestSessionsPanel from "./components/BacktestSessionsPanel";
 import GamesPanel from "./components/games/GamesPanel";
 import GamePlayer from "./components/games/GamePlayer";
+import GameStage from "./components/games/GameStage";
 import GameWatcher, { GameStreamer } from "./components/games/GameWatcher";
 import { gamePlay, gameRules } from "./lib/games";
 import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
@@ -1794,6 +1795,7 @@ function AppLayout() {
         onSymbol={setSymbol} onInterval={(iv, label) => handleIntervalChange(iv, label)} />
       {extras && <GamePlayer symbol={symbol} interval={selectedInterval}
         onSymbol={setSymbol} onInterval={(iv, label) => handleIntervalChange(iv, label)} />}
+      {extras && <GameStage />}
       {extras && <GameStreamer />}
       {extras && <GameWatcher symbol={symbol} interval={selectedInterval}
         onSymbol={setSymbol} onInterval={(iv, label) => handleIntervalChange(iv, label)} />}
