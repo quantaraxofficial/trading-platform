@@ -1621,7 +1621,6 @@ function AppLayout() {
                     onActivate={(idx) => layouts.update({ active: idx })} />
                 </div>
               ))}
-              {multi && cells[active] && <SwitchCover key={`cover-${active}`} index={active} cell={cells[active]} style={rect(active)} theme={theme} />}
               <div data-active-chart style={{ ...(multi ? rect(active) : { position: "absolute", inset: 0 }), overflow: "hidden" }}>
         {isStateLoaded ? (
           <ChartContainer 
@@ -1678,6 +1677,7 @@ function AppLayout() {
           </div>
         )}
               </div>
+              {multi && cells[active] && <SwitchCover key={`cover-${active}`} index={active} cell={cells[active]} style={rect(active)} theme={theme} />}
               {multi && <div aria-hidden style={{ ...rect(active), boxShadow: "inset 0 0 0 1px #7c3aed", pointerEvents: "none", zIndex: 60 }} />}
             </div>
           );
@@ -1939,7 +1939,7 @@ function SwitchCover({ index, cell, style, theme }: { index: number; cell: { sym
   }, [on, want]);
   if (!on) return null;
   return (
-    <div style={{ ...style, zIndex: 5, pointerEvents: "none", background: "var(--tv-color-pane-bg)", overflow: "hidden" }} data-name="layout-switch-cover">
+    <div style={{ ...style, zIndex: 40, pointerEvents: "none", background: "var(--tv-color-pane-bg)", overflow: "hidden" }} data-name="layout-switch-cover">
       <SecondaryChart index={100 + index} symbol={cell.symbol} interval={cell.interval} intervalLabel={cell.intervalLabel || ""} theme={theme} chartType={cell.chartType as any} onActivate={() => {}} />
     </div>
   );
