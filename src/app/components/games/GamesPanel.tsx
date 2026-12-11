@@ -14,6 +14,7 @@ import { COMMUNITY_SCRIPTS } from "@/app/lib/communityScripts";
 import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "@/app/lib/useEscapeClose";
 import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
+import CustomCandles, { type CustomData } from "./CustomCandles";
 import {
   DEFAULT_PREVIEW, RESTRICTABLE, INTERVAL_CHOICES, intervalSecs, PREDICT_SCORINGS, CURSOR_TOOLS, NO_RULES, type GameRestrict, type UseRules, watchLink, openTeamRoom, gameLobby, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
   type Criterion, type GameLook, type Restrictable, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
@@ -138,7 +139,7 @@ const rulesBody = (r: Rules) => ({
   kind: r.kind, horizon_minutes: r.kind === "predict" ? Number(r.horizon) || 60 : null, allowed_intervals: r.allowed_intervals,
 });
 
-function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) => void; lockChart?: boolean }) {
+function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<Rules>) => void; lockChart?: boolean; custom?: boolean }) {
   const check = (k: "require_sl" | "hide_ranks" | "players_see_live" | "late_join" | "owner_plays", text: string) => (
     <label style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8, cursor: "pointer" }}>
       <input type="checkbox" checked={r[k]} onChange={e => set({ [k]: e.target.checked })} />{text}
@@ -177,6 +178,7 @@ function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) =
         </select>
         <div style={S.muted}>Players see the chart up to the start bar and call up or down (and, if they like, the price). The real bars decide at the end.</div>
       </>}
+      {!custom && <>
       <label style={S.label}>Chart {lockChart ? "" : "(the one open now; change the chart first to use another)"}</label>
       <div style={{ ...S.input, opacity: .8 }} data-name="game-chart">{r.symbol} · {r.interval_label || r.interval}</div>
       <label style={S.label}>{r.kind === "predict" ? "The chart is shown up to this bar" : "Everyone starts on this bar"}</label>
@@ -187,6 +189,7 @@ function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) =
       {r.kind === "trade" && <>
         <label style={S.label}>Last bar (optional: the chart stops there, e.g. a 9:00-16:00 session)</label>
         <input type="datetime-local" style={S.input} value={r.end} onChange={e => set({ end: e.target.value })} />
+      </>}
       </>}
       <label style={S.label}>{r.kind === "predict" ? "Time to make the call, in minutes (optional)" : "Time to play, in minutes (optional)"}</label>
       <input type="number" min={1} style={S.input} value={r.duration} placeholder="No time limit" onChange={e => set({ duration: e.target.value })} data-name="game-duration" />
@@ -366,12 +369,24 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
   useEffect(() => { setR(p => ({ ...p, symbol, interval, interval_label: intervalLabel })); }, [symbol, interval, intervalLabel]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ok = isVantageSymbol(symbol) && !!vantageInterval(interval);
+  const [source, setSource] = useState<"market" | "own">("market");
+  const [custom, setCustom] = useState<CustomData | null>(null);
+  const own = source === "own";
+  useEffect(() => {
+    registerVoiceCommands("game-create-source", [{ id: "game-use-own-candles", run: () => setSource("own") }, { id: "game-use-real-market", run: () => setSource("market") }]);
+    return () => registerVoiceCommands("game-create-source", null);
+  }, []);
+  const ok = own ? !!custom : isVantageSymbol(symbol) && !!vantageInterval(interval);
   useEscapeClose(onCancel);
   const create = async () => {
     setBusy(true); setError(null);
     try {
-      const g = await gamesApi<Game>(uid, "", { method: "POST", body: rulesBody(r) });
+      const label = own && custom ? (INTERVAL_CHOICES.find(c => c[0] === custom.interval)?.[1] ?? custom.interval) : "";
+      const body = own && custom
+        ? { ...rulesBody(r), symbol: "GAMEDATA.NEW", interval: custom.interval, interval_label: label, start_time: custom.rows[custom.startIndex][0], end_time: null,
+            custom_bars: custom.rows }
+        : rulesBody(r);
+      const g = await gamesApi<Game>(uid, "", { method: "POST", body });
       onCreated(g.token);
     } catch (e: any) { setError(e?.message || "Couldn't make the game"); } finally { setBusy(false); }
   };
@@ -383,7 +398,16 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
       </div>
       <div style={S.body}>
         {/* (only charts whose prices the site keeps: the server checks every trade against them) */}
-        {!ok && <div style={{ ...S.err, marginTop: 0 }} data-name="game-chart-unsupported">Games are played on charts whose prices the site keeps, so every trade can be checked: gold, silver, EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50, BANK NIFTY. Open one of them (any timeframe) to make a game.</div>}
+        <label style={{ ...S.label, marginTop: 0 }}>Chart data</label>
+        <div style={{ display: "flex", gap: 6 }} data-name="game-source">
+          {([["market", "📈 A real market"], ["own", "🎨 My own candles"]] as const).map(([k, t]) => (
+            <button key={k} type="button" onClick={() => setSource(k)} aria-pressed={source === k} data-name={`game-source-${k}`}
+              style={{ flex: 1, padding: "6px 0", borderRadius: 6, cursor: "pointer", color: "inherit", fontSize: 12,
+                background: source === k ? "rgba(41,98,255,.18)" : "transparent", border: `1px solid ${source === k ? "#2962ff" : "var(--tv-color-border, #434651)"}` }}>{t}</button>
+          ))}
+        </div>
+        {own && <CustomCandles uid={uid} interval={interval} value={custom} onChange={setCustom} />}
+        {!own && !ok && <div style={{ ...S.err, marginTop: 0 }} data-name="game-chart-unsupported">Games are played on charts whose prices the site keeps, so every trade can be checked: gold, silver, EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50, BANK NIFTY. Open one of them (any timeframe) to make a game.</div>}
         <div data-name="game-templates">
           <label style={{ ...S.label, marginTop: 0 }}>Start from a game type (then change anything)</label>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
@@ -398,7 +422,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
             ))}
           </div>
         </div>
-        <RulesForm r={r} set={p => setR(prev => ({ ...prev, ...p }))} />
+        <RulesForm r={r} set={p => setR(prev => ({ ...prev, ...p }))} custom={own} />
         {error && <div style={S.err}>{error}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           <button type="button" style={{ ...S.btn, opacity: ok ? 1 : .5 }} disabled={busy || !ok} onClick={create} data-name="game-create-submit">{busy ? "Making…" : "Make the game"}</button>

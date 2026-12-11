@@ -223,6 +223,31 @@ class GameTests(TestCase):
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START, "away": {"count": 3, "seconds": 55}}).json()
         self.assertEqual(g["me"]["disqualified"], "Left the game window 3 times")
 
+    def test_own_candles(self):
+        # 100 candles from START, 15 minutes apart: 1000 + i, each 1 above and below
+        bars = [[START + 900 * i, 1000 + i, 1001 + i, 999 + i, 1000.5 + i, 10] for i in range(100)]
+        r = self.api("own", method="post", body={"name": "Mine", "interval": "15min", "start_time": START + 900 * 50, "custom_bars": bars, "symbol": "ignored"})
+        self.assertEqual(r.status_code, 201, r.content)
+        g = r.json()
+        self.assertTrue(g["symbol"].startswith("GAMEDATA."))
+        self.assertEqual(g["start_time"], (START + 900 * 50) - (START + 900 * 50) % 900)
+        tok = g["token"]
+        self.join("ann", tok)
+        self.assertEqual(len(self.api("ann", f"{tok}/bars/").json()["bars"]), 100)
+        self.assertEqual(self.api("zed", f"{tok}/bars/").status_code, 403)
+        self.api("own", f"{tok}/start/", "post")
+        # Checked against the game's own candles: a buy at 1050.5 on bar 50 is fine, 1200 isn't
+        T = lambda i: (START + 900 * i) * 1000
+        g = self.api("ann", f"{tok}/play/", "post", {"ledger": [{"id": "a", "side": "buy", "qty": 1, "entry": 1050.5, "entry_time": T(50)}], "bar_time": START + 900 * 51}).json()
+        self.assertEqual(g["me"]["disqualified"], "")
+        self.join("ben", tok)
+        g = self.api("ben", f"{tok}/play/", "post", {"ledger": [{"id": "b", "side": "buy", "qty": 1, "entry": 1200, "entry_time": T(50)}], "bar_time": START + 900 * 51}).json()
+        self.assertEqual(g["me"]["disqualified"], "A trade price that wasn't on the chart then")
+        # Bad files are refused with the reason
+        self.assertEqual(self.api("own", method="post", body={"interval": "15min", "start_time": START, "custom_bars": bars[:5]}).json()["error"], "At least 20 candles are needed")
+        back = bars[:30] + [bars[3]]
+        self.assertIn("isn't after", self.api("own", method="post", body={"interval": "15min", "start_time": START, "custom_bars": back}).json()["error"])
+
     def test_time_limit_min_trades_hidden_ranks_and_max_trades(self):
         tok = self.make(duration_minutes=10, min_trades=2, hide_ranks=True, max_trades=5)
         self.join("ann", tok); self.join("ben", tok)

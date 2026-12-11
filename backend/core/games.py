@@ -532,6 +532,20 @@ def games(request, uid):
     fields, err = _clean_settings(request.data)
     if err:
         return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
+    # The organiser's own candles (uploaded or made from a description) instead of a market's
+    custom = None
+    if request.data.get('custom_bars') is not None:
+        custom, err = clean_custom_bars(request.data.get('custom_bars'), fields.get('interval'))
+        if err:
+            return Response({'error': err}, status=status.HTTP_400_BAD_REQUEST)
+        fields['symbol'] = game_verify.CUSTOM_PREFIX + 'NEW'
+        span = game_verify._span(*game_verify.parse_interval(fields['interval']))
+        if fields.get('start_time') is not None:
+            fields['start_time'] -= fields['start_time'] % span
+        if fields.get('start_time') is None or not any(b[0] == fields['start_time'] for b in custom):
+            # (the start bar: one of its candles; else a third of the way in)
+            fields['start_time'] = custom[len(custom) // 3][0]
+        fields['end_time'] = None if fields.get('end_time') is None or fields['end_time'] > custom[-1][0] else fields['end_time']
     if not fields.get('symbol') or not fields.get('interval') or fields.get('start_time') is None:
         return Response({'error': 'A symbol, a timeframe and a start bar are required'}, status=status.HTTP_400_BAD_REQUEST)
     # Only charts whose prices the server keeps: it checks every trade against them
@@ -539,10 +553,112 @@ def games(request, uid):
         return Response({'error': 'Games can be played on gold, silver, EUR/USD, GBP/USD, USD/JPY, USD/CHF, USD/CAD, AUD/USD, NIFTY 50 and BANK NIFTY '
                                   '(the charts whose prices the site keeps, so every trade can be checked). Open one of them first.'},
                         status=status.HTTP_400_BAD_REQUEST)
-    fields['name'] = fields.get('name') or f"{fields['symbol']} trading game"
-    game = TradingGame.objects.create(token=secrets.token_urlsafe(12)[:16], owner=me, **fields)
+    fields['name'] = fields.get('name') or ("My chart game" if custom else f"{fields['symbol']} trading game")
+    game = TradingGame.objects.create(token=secrets.token_urlsafe(12)[:16], owner=me, custom_bars=custom, **fields)
+    if custom:
+        game.symbol = f"{game_verify.CUSTOM_PREFIX}{game.id}"
+        game.save(update_fields=['symbol'])
     GameMember.objects.create(game=game, profile=me, role='owner', plays=bool(request.data.get('owner_plays')))
     return Response(game_json(game, me), status=status.HTTP_201_CREATED)
+
+
+MAX_CUSTOM_BARS = 20000
+
+
+def clean_custom_bars(rows, interval):
+    """An organiser's candles: [[time, open, high, low, close, volume?], ...], times in unix seconds on
+    the game's timeframe, oldest first. (bars, error)"""
+    parsed = game_verify.parse_interval(interval or '')
+    if not parsed:
+        return None, 'Pick the timeframe of your candles'
+    span = game_verify._span(*parsed)
+    if not isinstance(rows, list) or len(rows) < 20:
+        return None, 'At least 20 candles are needed'
+    if len(rows) > MAX_CUSTOM_BARS:
+        return None, f'At most {MAX_CUSTOM_BARS:,} candles'
+    out, last = [], None
+    for i, r in enumerate(rows):
+        try:
+            t, o, h, l, c = int(float(r[0])), float(r[1]), float(r[2]), float(r[3]), float(r[4])
+            v = float(r[5]) if len(r) > 5 and r[5] not in (None, '') else 0.0
+        except (TypeError, ValueError, IndexError):
+            return None, f'Candle {i + 1} isn\'t time, open, high, low, close'
+        if t > 1e11:
+            t //= 1000   # (milliseconds)
+        if not all(x == x and abs(x) != float('inf') and x > 0 for x in (o, h, l, c)):
+            return None, f'Candle {i + 1}: prices must be numbers above 0'
+        h, l = max(h, o, c), min(l, o, c)   # (a high below the body is lifted to it)
+        t -= t % span                        # (on the timeframe's grid)
+        if last is not None and t <= last:
+            return None, f'Candle {i + 1} isn\'t after the one before it (times must go forward, one candle per {interval})'
+        out.append([t, round(o, 8), round(h, 8), round(l, 8), round(c, 8), round(max(v, 0.0), 4)])
+        last = t
+    return out, None
+
+
+@api_view(['GET'])
+def game_bars(request, uid, token):
+    """A game's own candles, for the people in it"""
+    me, game, mine, err = _game_and_member(request, uid, token)
+    if err:
+        return err
+    if mine is None and game.owner_id != me.id:
+        return Response({'error': "You're not in this game"}, status=status.HTTP_403_FORBIDDEN)
+    return Response({'symbol': game.symbol, 'interval': game.interval, 'bars': game.custom_bars or []})
+
+
+CANDLE_PATTERNS = ["doji", "hammer", "shooting_star", "pin_bar", "bullish_engulfing", "bearish_engulfing", "morning_star", "evening_star",
+                   "three_white_soldiers", "three_black_crows", "inside_bar", "double_top", "double_bottom", "head_and_shoulders",
+                   "inverse_head_and_shoulders", "ascending_triangle", "descending_triangle", "bull_flag", "bear_flag", "liquidity_sweep",
+                   "bearish_liquidity_sweep", "bullish_fvg", "bearish_fvg", "bullish_order_block", "bearish_order_block", "bullish_bos",
+                   "bearish_bos", "bullish_choch", "bearish_choch", "range", "breakout", "v_reversal", "support", "resistance"]
+
+
+@api_view(['POST'])
+def game_candles_plan(request, uid):
+    """{description, bars?}: the AI turns what the organiser wants the chart to do into a plan of
+    stretches (each: how many candles, the trend, which colour is bigger, a pattern after it) that
+    the site's candle maker builds (lib/analysis/sketchCandles), and a starting price"""
+    me, denied = require_session(request, uid)
+    if denied:
+        return denied
+    from . import voice
+    text = str(request.data.get('description') or '').strip()[:1500]
+    if len(text) < 3:
+        return Response({'error': 'Describe the chart you want'}, status=status.HTTP_400_BAD_REQUEST)
+    total = max(60, min(int(_num(request.data.get('bars'), 600)), 5000))
+    prompt = (
+        "You design a made-up candlestick chart for a trading game from the organiser's description. "
+        f"Answer only JSON: {{\"start_price\": number, \"volatility\": \"low\"|\"normal\"|\"high\", \"segments\": [{{\"count\": 5-120, "
+        "\"trend\": \"up\"|\"down\"|\"sideways\", \"bigger\": \"green\"|\"red\"|\"equal\", \"pattern\": one of "
+        + ", ".join(CANDLE_PATTERNS) + f" or null}}], \"summary\": one short sentence}}. The segments run in order and their counts add up to about {total}. "
+        "Follow the description's story (trends, ranges, crashes, patterns, where they happen); fill the rest with plausible market moves. "
+        "A price the description names is the start_price; else something realistic for what's described."
+    )
+    last = None
+    for name, url, key, model in voice._providers():
+        try:
+            plan = voice._parse(voice._complete(url, key, model, [{"role": "system", "content": prompt}, {"role": "user", "content": text}]))
+            break
+        except voice.ProviderError as e:
+            last = e
+            continue
+    else:
+        return Response({'error': 'The AI is busy: try again in a moment' if last else 'The AI isn\'t set up'}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    segs = []
+    for sg in (plan.get('segments') if isinstance(plan.get('segments'), list) else [])[:200]:
+        if not isinstance(sg, dict):
+            continue
+        segs.append({'count': max(3, min(int(_num(sg.get('count'), 20)), 200)),
+                     'trend': sg.get('trend') if sg.get('trend') in ('up', 'down', 'sideways') else 'sideways',
+                     'bigger': sg.get('bigger') if sg.get('bigger') in ('green', 'red', 'equal') else 'equal',
+                     'pattern': sg.get('pattern') if sg.get('pattern') in CANDLE_PATTERNS else None})
+    if not segs:
+        return Response({'error': "The AI didn't make a plan: describe it differently"}, status=status.HTTP_502_BAD_GATEWAY)
+    start = _num(plan.get('start_price'), 100.0)
+    return Response({'start_price': start if 0 < start < 1e9 else 100.0, 'segments': segs,
+                     'volatility': plan.get('volatility') if plan.get('volatility') in ('low', 'normal', 'high') else 'normal',
+                     'summary': str(plan.get('summary') or '')[:300]})
 
 
 def _game_and_member(request, uid, token):

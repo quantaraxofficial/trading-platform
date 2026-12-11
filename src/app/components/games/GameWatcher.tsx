@@ -20,6 +20,7 @@ import { freshAccount } from "@/app/analytics/sessions";
 import { chartPane, logicalToTime, timeToLogical } from "@/app/lib/collab/chartGeometry";
 import { cleanDrawings } from "@/app/lib/drawingData";
 import { applyGameLook, restoreGameLook } from "@/app/lib/gameLook";
+import { isGameData, registerGameData } from "@/app/lib/gameData";
 import { registerVoiceFunctions } from "@/app/lib/voice/registry";
 import { formatScore, gameSocket, gamesApi, gameWatch, useGamePlay, watchLink, type Game } from "@/app/lib/games";
 
@@ -163,6 +164,7 @@ export default function GameWatcher({ symbol, interval, onSymbol, onInterval }: 
   const gameKey = game ? `${game.symbol}|${game.interval}` : null;
   useEffect(() => {
     if (!game || phase !== "loading") return;
+    if (isGameData(game.symbol) && user) registerGameData(game.symbol, user.uid, game.token);
     if (live.current.symbol !== game.symbol) onSymbol(game.symbol);
     if (live.current.interval !== game.interval) onInterval(game.interval, game.interval_label || game.interval);
     setPhase("waiting");

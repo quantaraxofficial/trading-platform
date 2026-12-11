@@ -1470,6 +1470,9 @@ class TradingGame(models.Model):
     horizon_minutes = models.PositiveIntegerField(null=True, blank=True)
     # The timeframes players may switch to (the game's and smaller); empty: any of those
     allowed_intervals = models.JSONField(default=list, blank=True)
+    # The game's own candles instead of a market's ([time, open, high, low, close, volume] at its
+    # timeframe; uploaded from a CSV / Excel file, or made from a description): symbol GAMEDATA.<id>
+    custom_bars = models.JSONField(null=True, blank=True)
     late_join = models.BooleanField(default=True)               # players may start after it began
     link_access = models.CharField(max_length=12, choices=LINK_ACCESS, default='join')
     status = models.CharField(max_length=10, choices=STATUSES, default='lobby')

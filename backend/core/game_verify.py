@@ -39,11 +39,34 @@ _bars = OrderedDict()        # (symbol, kind, n, t) -> bar, kept for the next re
 
 
 def norm_symbol(symbol):
+    if is_custom(symbol):
+        return (symbol or "").upper()
     return (symbol or "").upper().replace("/", "").split(":")[-1]
 
 
+CUSTOM_PREFIX = "GAMEDATA."   # a game's own candles (uploaded, or made from a description): GAMEDATA.<game id>
+
+
+def is_custom(symbol):
+    return (symbol or "").upper().startswith(CUSTOM_PREFIX)
+
+
 def verifiable(symbol, interval):
-    return norm_symbol(symbol) in VERIFIED_SYMBOLS and parse_interval(interval) is not None
+    return (norm_symbol(symbol) in VERIFIED_SYMBOLS or is_custom(symbol)) and parse_interval(interval) is not None
+
+
+def _query(sym, kind, n, end, start, limit):
+    """The bars to check against: the market's, or a game's own candles (at the game's timeframe)"""
+    if is_custom(sym):
+        from .models import TradingGame
+        try:
+            gid = int(sym.split(".", 1)[1])
+        except (IndexError, ValueError):
+            return []
+        bars = TradingGame.objects.filter(id=gid).values_list('custom_bars', flat=True).first() or []
+        rows = [b for b in bars if b[0] <= end and (start is None or b[0] >= start)]
+        return rows[-limit:]
+    return query_bars(sym, kind, n, end, start, limit)
 
 
 def leverage_of(symbol):
@@ -69,7 +92,7 @@ def bar_at(symbol, interval, t):
     if key in _bars:
         _bars.move_to_end(key)
         return _bars[key]
-    rows = query_bars(norm_symbol(symbol), kind, n, int(t), None, 1)
+    rows = _query(norm_symbol(symbol), kind, n, int(t), None, 1)
     bar = rows[-1] if rows and rows[-1][0] <= t < rows[-1][0] + span else None
     # (bars well in the past don't change; the newest one might still be forming)
     if bar is not None and t < time.time() - 2 * span:
@@ -90,7 +113,7 @@ def bars_between(symbol, interval, a, b):
         _ranges.move_to_end(key)
         return _ranges[key]
     span = _span(kind, n)
-    rows = query_bars(norm_symbol(symbol), kind, n, int(b), int(a) - span + 1, 5000)
+    rows = _query(norm_symbol(symbol), kind, n, int(b), int(a) - span + 1, 5000)
     rows = [r for r in rows if r[0] + span > a and r[0] <= b]
     if b < time.time() - 2 * span:
         _ranges[key] = rows

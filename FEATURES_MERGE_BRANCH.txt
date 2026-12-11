@@ -1246,3 +1246,7 @@ Posting signals out
     Hide the dates: the chart shows Day 1, Day 2... and the time of day, news marks go.
     Leaving the game window: counted (how often, how long, other TradePilot tabs opened) and shown to the
     organiser; their rule can disqualify after 1, 3 or 5 times. Other TradePilot tabs lock while a game is played.
+    Own candles (premium): a game on the organiser's own chart instead of a market: upload CSV / Excel (time, open,
+    high, low, close), describe it to the AI (it plans trends and patterns, the candles are drawn from that), or draw
+    the path on a blank canvas (top and bottom price, how many candles). A preview, and the candle play starts on.
+    Trades are checked against those candles the same way.

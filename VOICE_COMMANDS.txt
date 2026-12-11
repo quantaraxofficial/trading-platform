@@ -227,6 +227,8 @@ Knowledge:
   A finished game open in the Games panel: "show the winners" (the winners screen again).
   A game not started yet (players): "enter the waiting zone".
   A prediction game while playing: "call up" / "call down" (then Lock in).
+  Making a game: "use my own candles" / "use a real market"; "make candles that range, sweep the lows, then
+    trend up into a double top" (the AI makes them; say how many candles if you like).
 - Pages: "open analytics".
 
 

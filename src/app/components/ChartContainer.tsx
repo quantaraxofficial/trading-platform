@@ -373,6 +373,7 @@ import { fetchVantageCandles, isVantageSymbol, vantageBarEnd, vantageBarTime, va
 import { cryptoBarTime, cryptoInterval, fetchCryptoCandles, isCryptoSymbol } from "../lib/cryptoFeed";
 import { barEnd, barStart, momentAfter } from "../lib/barSpan";
 import { isSketch, sketchCandles, sketchRev, subscribeSketch } from "../lib/sketch";
+import { isGameData, gameDataCandles } from "../lib/gameData";
 import { featureLocked, requireFeature } from "@/lib/access";
 import { DEFAULT_FONT_STACK, FONTS, applySiteFont, type FontKey } from "../lib/fonts";
 import { CollabIcon } from "./collab/icons";
@@ -389,6 +390,8 @@ const inflightStockFetches = new Map<string, Promise<any[]>>();
 export function fetchStockData(symbol: string = 'AAPL', interval: string = '1min', endDate?: string, lastPrice?: number, startDate?: string): Promise<any[]> {
   // (the sketch board's made-up candles: lib/sketch)
   if (isSketch(symbol)) return Promise.resolve(sketchCandles(interval, endDate));
+  // (a trading game's own candles: lib/gameData)
+  if (isGameData(symbol)) return gameDataCandles(symbol, endDate);
   const key = getCacheKey(symbol, interval, endDate, startDate);
   let pending = inflightStockFetches.get(key);
   if (!pending) {
@@ -482,7 +485,7 @@ async function fetchStockDataUncached(symbol: string = 'AAPL', interval: string 
 // Weekend bars are feed artefacts, dropped; Vantage's Sunday-evening bars are the real week open
 function weekendBar(symbol: string, time: number): boolean {
   // (crypto trades at the weekend too)
-  if (isVantageSymbol(symbol) || isSketch(symbol) || isCryptoSymbol(symbol)) return false;
+  if (isVantageSymbol(symbol) || isSketch(symbol) || isCryptoSymbol(symbol) || isGameData(symbol)) return false;
   const day = new Date(time * 1000).getUTCDay();
   return day === 0 || day === 6;
 }
@@ -4256,7 +4259,7 @@ export default function ChartContainer({
           let usedAggCache = false;
           
           // (never for the sketch board: each sketch is new candles)
-          if (AGGREGATABLE_INTERVALS[interval] && !isSketch(symbol)) {
+          if (AGGREGATABLE_INTERVALS[interval] && !isSketch(symbol) && !isGameData(symbol)) {
             const cached = getAggCachedData(symbol, interval);
             // (for a date range, only a cache that reaches the present — within a long weekend)
             const reachesPresent = !!cached?.length && Date.now() / 1000 - cached[cached.length - 1].time < 4 * 86400;

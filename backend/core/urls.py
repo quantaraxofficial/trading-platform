@@ -118,6 +118,7 @@ urlpatterns = [
     path('github/<str:uid>/files/', github.github_files, name='github_files'),
     path('github/<str:uid>/file/', github.github_file, name='github_file'),
     # Trading games (core/games.py)
+    path('games/<str:uid>/candles-plan/', games.game_candles_plan, name='game_candles_plan'),
     path('games/<str:uid>/', games.games, name='games'),
     path('games/<str:uid>/<str:token>/', games.game, name='game'),
     path('games/<str:uid>/<str:token>/start/', games.game_start, name='game_start'),
@@ -127,6 +128,7 @@ urlpatterns = [
     path('games/<str:uid>/<str:token>/play/', games.game_play, name='game_play'),
     path('games/<str:uid>/<str:token>/team-room/', games.game_team_room, name='game_team_room'),
     path('games/<str:uid>/<str:token>/predict/', games.game_predict, name='game_predict'),
+    path('games/<str:uid>/<str:token>/bars/', games.game_bars, name='game_bars'),
     # Collab charts (the live part is the WebSocket in consumers.py)
     # (before the collab/<uid>/… paths: "preview" would be taken for a uid)
     path('collab/preview/<str:token>/', collab.collab_preview, name='collab_preview'),

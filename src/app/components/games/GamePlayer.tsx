@@ -18,6 +18,7 @@ import { formatScore, gameLedger, gameLive, gamePlay, gameStats, gamesApi, PLAY_
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
 import { applyGameLook, restoreGameLook } from "@/app/lib/gameLook";
 import { showGameStage } from "./GameStage";
+import { isGameData, registerGameData } from "@/app/lib/gameData";
 import { gameRules, openTeamRoom } from "@/app/lib/games";
 
 const REPORT_MS = 3000;
@@ -42,6 +43,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   // Every stop-loss / take-profit level, with the bar it was set on (the server checks them against the chart)
   const stopsRef = useRef<{ t: number; sl: number | null; tp: number | null }[]>([]);
   const ending = useRef(false);
+  const beforeSymbol = useRef<string | null>(null);
   // Leaving the game window while playing: how often, for how long, other TradePilot tabs opened
   const awayRef = useRef({ count: 0, seconds: 0, tabs: 0 });
   const awaySince = useRef<number | null>(null);
@@ -65,6 +67,8 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       stopsRef.current = [];
       ending.current = false;
       gamePlay.set({ game: g, phase: "waiting" });
+      // (the game's own candles: the chart loads them from the game; the market shown before comes back after)
+      if (isGameData(g.symbol)) { registerGameData(g.symbol, uid, g.token); if (!isGameData(live.current.symbol)) beforeSymbol.current = live.current.symbol; }
       if (live.current.symbol !== g.symbol) onSymbol(g.symbol);
       if (live.current.interval !== g.interval) onInterval(g.interval, g.interval_label || g.interval);
     } catch (e: any) {
@@ -192,13 +196,14 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     void report(true).finally(() => {
       gamePlay.set({ phase: "over" });
       if (engine.inReplay()) stopReplay();
+      if (beforeSymbol.current) { const b = beforeSymbol.current; beforeSymbol.current = null; setTimeout(() => onSymbol(b), 300); }
       const g = gamePlay.get().game || p.game;
       if (g) showGameStage({ kind: "leave", game: g, why, pnl: g.me?.stats?.net ?? est });
       else toast(`${why}. Your results are in the Games panel.`);
       window.dispatchEvent(new CustomEvent("tv:open-sidebar-panel", { detail: "games" }));
       if (p.token) window.dispatchEvent(new CustomEvent("tv:game-open", { detail: { token: p.token } }));
     });
-  }, [report, stopReplay]);
+  }, [report, stopReplay, onSymbol]);
 
   useEffect(() => {
     if (phase !== "playing") return;

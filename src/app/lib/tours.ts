@@ -476,6 +476,16 @@ export const TOURS: Tour[] = [
     ],
   },
   {
+    id: "game-own-candles",
+    title: "A game on your own candles",
+    page: "chart",
+    premium: true,
+    steps: [
+      { target: '[data-name="game-source"]', title: "Your own chart",
+        body: "Play a game on candles you make: upload a CSV or Excel file, describe the chart to the AI, or draw its path on a blank canvas. Then pick the candle play starts on. Or say \"use my own candles\" and describe it." },
+    ],
+  },
+  {
     id: "news-countdown-setting",
     title: "The news countdown",
     page: "chart",
