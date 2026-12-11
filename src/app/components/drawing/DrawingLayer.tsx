@@ -953,6 +953,13 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
 
   // A press on empty chart handed to the chart (above): on release, a click must have deselected the
   // drawing, a drag must have moved the chart; else it's recorded (lib/actionWatch)
+  // A drag towards an end the chart has already reached can't move it (as on TradingView: past the
+  // newest bar only the last couple of candles stay in view; before the oldest, the start): not a failure
+  const atScrollLimit = (r: { from: number; to: number }, dx: number) => {
+    const n = ((window as any).__chartFullData || []).length;
+    if (!n) return false;
+    return dx < 0 ? r.from >= n - 3 : r.to <= 2;
+  };
   const watchPress = (down: MouseEvent) => {
     const hadSelection = !!selectedIdRef.current;
     const ts = chart?.timeScale?.();
@@ -966,7 +973,7 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
           window.setTimeout(() => { if (selectedIdRef.current && ev.button === 0) { setSelectedShapeId(null); clearSelection(); } }, 120);
           expectEffect("Left click on empty chart", () => !selectedIdRef.current, "the selected drawing stayed selected");
         }
-      } else if (Math.abs(dx) > 20 && range0) {
+      } else if (Math.abs(dx) > 20 && range0 && !atScrollLimit(range0, dx)) {
         // (with what the press went to and where the view was: at the oldest bar or past the newest one a
         // drag can't scroll further, and a press handed to an overlay instead of the chart doesn't pan)
         const target = forwardTargetRef.current;

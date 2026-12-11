@@ -117,7 +117,10 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
     if (exact) { onSelect(exact.symbol); return; }
     const items = await searchRemote(q);
     const best = items.find(s => norm(s.symbol) === nq) || items[0] || filteredSymbols[0];
-    onSelect(best ? best.symbol : q.toUpperCase());
+    // nothing the data provider knows (futures such as NQ or ES, a typo): said, not opened as an
+    // empty chart that waits for candles that never come
+    if (!best) { window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text: `No market called "${q.toUpperCase()}" is available. Futures (NQ, ES, CL…) aren't offered yet: try the index or an ETF, e.g. QQQ for the Nasdaq 100.` } })); return; }
+    onSelect(best.symbol);
   };
 
   return (

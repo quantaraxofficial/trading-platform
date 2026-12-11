@@ -1947,12 +1947,14 @@ function SwitchCover({ index, cell, style, theme }: { index: number; cell: { sym
         clearInterval(t);
         // the pane's view onto the full chart, then the cover goes (a moment later: the chart
         // settles its own first view as its data arrives)
-        setTimeout(() => {
+        // (put on a few times: the chart moves to its own saved view once as it settles)
+        const put = () => {
           const v = w.__paneViews?.[index];
           const n = (w.__chartFullData || []).length;
           try { if (v && n && w.__chartDataKey === want) w.__chartInstance?.timeScale().setVisibleLogicalRange({ from: n - 1 - v.fromEnd, to: n - 1 - v.toEnd }); } catch { /* no chart */ }
-          setTimeout(() => setOn(false), 60);
-        }, 150);
+        };
+        [150, 400, 800].forEach(ms => setTimeout(put, ms));
+        setTimeout(() => setOn(false), 860);
       }
     }, 80);
     return () => clearInterval(t);
