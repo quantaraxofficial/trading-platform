@@ -57,7 +57,7 @@ export type Game = {
   members: GameMember[]; member_count: number;
   me: null | { role: GameRole; plays: boolean; team: string; started: boolean; done: boolean; disqualified: string; stats: GameStats;
     perms: { start: boolean; invite: boolean; remove: boolean; settings: boolean; teams: boolean; manage: boolean } };
-  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null;
+  leaderboard: GameRow[]; teams: TeamRow[]; teams_list: string[]; team_room?: string | null; players_see_live?: boolean;
   lobby?: GameLobby | null;
 };
 export type GameListItem = { token: string; name: string; symbol: string; interval_label: string; status: GameStatus; mode: string; role: GameRole; owner_name: string; members: number; scoring_label: string; created_at: string };
@@ -212,7 +212,7 @@ export const gameRules = {
     return allowed(blocked.indicator_rules, used.indicators, name, name, "indicator");
   },
   usedIndicator(name: string) { if (blocked.indicator_rules) used.indicators[name] = (used.indicators[name] || 0) + 1; },
-  allowTool(type: string, label = type): boolean {
+  allowTool(type: string, label = type.replace(/_/g, " ").replace(/^trendline$/, "trend line").replace(/^./, c => c.toUpperCase())): boolean {
     if (CURSOR_TOOLS.has(type)) return true;
     if (blocked.drawings && gameRules.blocks("drawings")) return false;
     return allowed(blocked.tool_rules, used.tools, type, label, "tool");

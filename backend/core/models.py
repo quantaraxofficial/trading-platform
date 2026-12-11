@@ -1462,6 +1462,7 @@ class TradingGame(models.Model):
     max_qty = models.FloatField(null=True, blank=True)          # biggest order size allowed
     require_sl = models.BooleanField(default=False)             # every position needs a stop-loss
     hide_ranks = models.BooleanField(default=False)             # leaderboard hidden until the end
+    players_see_live = models.BooleanField(default=False)       # players see each other's positions / trades / P&L live
     late_join = models.BooleanField(default=True)               # players may start after it began
     link_access = models.CharField(max_length=12, choices=LINK_ACCESS, default='join')
     status = models.CharField(max_length=10, choices=STATUSES, default='lobby')

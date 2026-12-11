@@ -1234,3 +1234,6 @@ Posting signals out
     and Editors' picks / every drawing tool), each optionally limited to n uses in the game (an indicator added, a
     drawing drawn); "all" with limits caps just those. A refused one says why (not allowed / all n uses taken).
     Pine Editor off also stops published scripts being added.
+    "Players see each other's progress live": the organiser lets players open the Live tab (everyone's P&L, open
+    positions and trades as they happen); off by default, changeable while the game runs, not while ranks are hidden.
+    A game starts with no indicators on the chart (so the indicator rules hold); the player's own come back after.

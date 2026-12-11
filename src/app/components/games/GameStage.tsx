@@ -164,11 +164,13 @@ export default function GameStage() {
   }, [over, user]);
 
   const lobby = useGameLobby();
+  // (the game's own waiting zone is up: the lobby's done; it couldn't start: back to the lobby's end)
+  useEffect(() => { if (lobby && zone && play.game && play.token === lobby) gameLobby.set(null); }, [lobby, zone, play.game, play.token]);
   const g = play.game;
   return (
     <>
       <style>{CSS}</style>
-      {lobby && user && play.phase !== "loading" && play.phase !== "waiting" && play.phase !== "starting" && play.phase !== "playing" && <Lobby uid={user.uid} token={lobby} />}
+      {lobby && user && !(zone && g) && <Lobby uid={user.uid} token={lobby} />}
       {zone && g && (
         <div className="tvg-veil" data-name="game-waiting-zone" role="dialog" aria-label={`${g.name}: getting ready`}
           style={{ background: "radial-gradient(circle at 50% 40%, rgba(41,98,255,.28), rgba(10,12,18,.94) 70%)",
@@ -290,6 +292,7 @@ function Lobby({ uid, token }: { uid: string; token: string }) {
   const prevCount = useRef<number | null>(null);
   const feedId = useRef(0);
   const [closing, setClosing] = useState(false);
+  const started = useRef(false);   // (the game began: Play once; the waiting zone takes over from here)
 
   const leave = () => { setClosing(true); setTimeout(() => gameLobby.set(null), 450); };
   useEffect(() => {
@@ -307,7 +310,7 @@ function Lobby({ uid, token }: { uid: string; token: string }) {
       setG(x);
       setError(null);
       // The organiser started it: straight into the game (the countdown follows)
-      if (x.status === "running") { gameLobby.set(null); window.dispatchEvent(new CustomEvent(PLAY_GAME_EVENT, { detail: { token: x.token } })); return; }
+      if (x.status === "running") { if (!started.current) { started.current = true; window.dispatchEvent(new CustomEvent(PLAY_GAME_EVENT, { detail: { token: x.token } })); } return; }
       if (x.status === "finished") { setError("This game has ended"); return; }
       // Who came and went since the last look
       const lobby = x.lobby;

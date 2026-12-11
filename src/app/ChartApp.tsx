@@ -57,7 +57,7 @@ import GamesPanel from "./components/games/GamesPanel";
 import GamePlayer from "./components/games/GamePlayer";
 import GameStage from "./components/games/GameStage";
 import GameWatcher, { GameStreamer } from "./components/games/GameWatcher";
-import { gamePlay, gameRules } from "./lib/games";
+import { gamePlay, gameRules, useGamePlay } from "./lib/games";
 import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
 import { chartSettings } from "./lib/chartSettings";
 import { usePremiumExtras, hasExtras } from "@/lib/access";
@@ -1073,6 +1073,37 @@ function AppLayout() {
     setActiveIndicators(prev => [...prev, { id: Math.random().toString(36).substring(7), name: indicator }]);
     gameRules.usedIndicator(indicator);
   };
+
+  // A trading game starts with no indicators (only what its rules allow gets added); the player's own
+  // come back after it (also after a tab closed mid-game: kept in localStorage until then)
+  const gamePhase = useGamePlay().phase;
+  const inGame = gamePhase === "waiting" || gamePhase === "starting" || gamePhase === "playing";
+  const gameIndicatorsBackup = useRef<typeof activeIndicators | null>(null);
+  const activeIndicatorsRef = useRef(activeIndicators);
+  activeIndicatorsRef.current = activeIndicators;
+  useEffect(() => {
+    const KEY = "tv:gameIndicatorsBackup";
+    if (inGame && !gameIndicatorsBackup.current) {
+      gameIndicatorsBackup.current = activeIndicatorsRef.current;
+      try { localStorage.setItem(KEY, JSON.stringify(activeIndicatorsRef.current)); } catch { /* still restored from memory */ }
+      setActiveIndicators([]);
+    } else if (!inGame && gameIndicatorsBackup.current) {
+      setActiveIndicators(gameIndicatorsBackup.current);
+      gameIndicatorsBackup.current = null;
+      try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+    }
+  }, [inGame]);
+  useEffect(() => {
+    // (left over from a game whose tab closed: once the chart's own state has loaded)
+    const t = setTimeout(() => {
+      if (gameIndicatorsBackup.current || gamePlay.get().phase !== "idle") return;
+      try {
+        const saved = JSON.parse(localStorage.getItem("tv:gameIndicatorsBackup") || "null");
+        if (Array.isArray(saved)) { setActiveIndicators(saved); localStorage.removeItem("tv:gameIndicatorsBackup"); }
+      } catch { /* ignore */ }
+    }, 2500);
+    return () => clearTimeout(t);
+  }, []);
 
   const handleRemoveIndicator = (id: string) => {
     setActiveIndicators(prev => prev.filter(i => i.id !== id));

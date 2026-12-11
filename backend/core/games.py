@@ -282,8 +282,9 @@ def game_json(game, me):
     if hidden:
         players = [p for p in players if p['uid'] == (me.uid if me else None)]
         teams = []
-    # Open positions and recent trades: for whoever runs the game (and each player's own)
-    if not perms['manage']:
+    # Open positions and recent trades: for whoever runs the game, each player's own, and everyone's
+    # to everyone in it when the organiser lets players see each other's progress (not while ranks are hidden)
+    if not perms['manage'] and not (game.players_see_live and not hidden):
         for p in players:
             if p['uid'] != (me.uid if me else None):
                 p['live'] = {}
@@ -296,7 +297,7 @@ def game_json(game, me):
         'criteria': criteria_of(game), 'combine': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else 'priority',
         'score_kind': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else criteria_of(game)[0]['id'],
         'min_trades': game.min_trades, 'max_trades': game.max_trades, 'max_qty': game.max_qty, 'require_sl': game.require_sl,
-        'hide_ranks': game.hide_ranks, 'ranks_hidden': hidden, 'late_join': game.late_join, 'link_access': game.link_access,
+        'hide_ranks': game.hide_ranks, 'ranks_hidden': hidden, 'players_see_live': game.players_see_live, 'late_join': game.late_join, 'link_access': game.link_access,
         'status': game.status, 'owner_name': display_name(game.owner), 'owner_uid': game.owner.uid,
         'started_at': game.started_at.isoformat() if game.started_at else None,
         'ends_at': game.ends_at.isoformat() if game.ends_at else None,
@@ -442,7 +443,7 @@ def _clean_settings(data, game=None):
     if 'max_qty' in data:
         v = data.get('max_qty')
         out['max_qty'] = max(0.0, _num(v)) or None if v not in (None, '') else None
-    for k in ('require_sl', 'hide_ranks', 'late_join'):
+    for k in ('require_sl', 'hide_ranks', 'late_join', 'players_see_live'):
         if k in data:
             out[k] = bool(data.get(k))
     if 'look' in data:
@@ -653,7 +654,7 @@ def game(request, uid, token):
     if e:
         return Response({'error': e}, status=status.HTTP_400_BAD_REQUEST)
     if game.status != 'lobby':
-        fields = {k: v for k, v in fields.items() if k in ('name', 'description', 'prize', 'preview_parts', 'hide_ranks', 'link_access', 'late_join')}
+        fields = {k: v for k, v in fields.items() if k in ('name', 'description', 'prize', 'preview_parts', 'hide_ranks', 'players_see_live', 'link_access', 'late_join')}
     if 'name' in fields and not fields['name']:
         fields.pop('name')
     for k, v in fields.items():

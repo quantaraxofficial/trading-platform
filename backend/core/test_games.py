@@ -173,6 +173,20 @@ class GameTests(TestCase):
         self.assertEqual(r["indicator_rules"], {"mode": "only", "limits": {"Volume": 0, "Relative Strength Index": 2}})
         self.assertEqual(r["tool_rules"], {"mode": "all", "limits": {"trendline": 3}})
 
+    def test_players_see_each_others_progress_when_allowed(self):
+        tok = self.make()
+        for u in ("ann", "ben"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        T = lambda bars: (START + 900 * bars) * 1000
+        self.api("ann", f"{tok}/play/", "post", {"ledger": [{"id": "a", "side": "buy", "qty": 1, "entry": 1995, "entry_time": T(0)}], "bar_time": START + 900,
+                                                  "positions": [{"symbol": "XAU/USD", "side": "buy", "qty": 1, "entry": 1995}]})
+        ann = lambda viewer: next(r for r in self.api(viewer, f"{tok}/").json()["leaderboard"] if r["uid"] == "ann")["live"]
+        self.assertEqual(ann("ben"), {})                       # off: Ben doesn't see Ann's positions
+        self.assertTrue(ann("own").get("positions"))           # the organiser always does
+        self.api("own", f"{tok}/", "patch", {"players_see_live": True})   # (changeable while it runs)
+        self.assertTrue(ann("ben").get("positions"))
+
     def test_time_limit_min_trades_hidden_ranks_and_max_trades(self):
         tok = self.make(duration_minutes=10, min_trades=2, hide_ranks=True, max_trades=5)
         self.join("ann", tok); self.join("ben", tok)
