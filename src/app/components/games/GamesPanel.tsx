@@ -34,6 +34,42 @@ const S = {
   card: { padding: "8px 10px", borderRadius: 8, background: "var(--tv-hover-neutral, rgba(120,123,134,.12))", marginBottom: 8, cursor: "pointer" } as React.CSSProperties,
   err: { color: "#F23645", fontSize: 12, margin: "8px 0" } as React.CSSProperties,
 };
+// The panel's look: hover / focus states, section headings, pills, the header (inline styles can't)
+const GAMES_CSS = `
+.tpg { --tpg-accent: #2962ff; }
+.tpg button { transition: filter .15s, background .15s, border-color .15s, transform .1s; }
+.tpg button:hover:not(:disabled) { filter: brightness(1.12); }
+.tpg button:active:not(:disabled) { transform: translateY(1px); }
+.tpg button:disabled { opacity: .5; cursor: not-allowed; }
+.tpg input:not([type=checkbox]):not([type=range]):not([type=file]):focus, .tpg select:focus, .tpg textarea:focus { outline: none; border-color: var(--tpg-accent) !important; box-shadow: 0 0 0 3px rgba(41,98,255,.18); }
+.tpg input[type=checkbox] { accent-color: var(--tpg-accent); width: 14px; height: 14px; }
+.tpg-hero { margin: 0 0 12px; padding: 14px; border-radius: 12px; color: #fff; background: linear-gradient(135deg, #2962ff 0%, #7b2ff7 60%, #f23645 130%); box-shadow: 0 6px 20px rgba(41,98,255,.25); }
+.tpg-hero h3 { margin: 0 0 4px; font-size: 16px; }
+.tpg-hero p { margin: 0; font-size: 12px; opacity: .9; line-height: 1.45; }
+.tpg-card { position: relative; padding: 10px 12px 10px 14px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; border: 1px solid var(--tv-color-border, #2a2e39); background: var(--tv-hover-neutral, rgba(120,123,134,.08)); transition: border-color .15s, transform .15s, box-shadow .15s; overflow: hidden; }
+.tpg-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--tpg-bar, #787b86); }
+.tpg-card:hover { border-color: var(--tpg-accent); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.tpg-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.tpg-pill.running { background: rgba(8,153,129,.16); color: #089981; }
+.tpg-pill.running::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #089981; animation: tpg-pulse 1.4s infinite; }
+.tpg-pill.lobby { background: rgba(255,152,0,.16); color: #ff9800; }
+.tpg-pill.finished { background: rgba(120,123,134,.18); color: #9598a1; }
+@keyframes tpg-pulse { 50% { opacity: .3; } }
+.tpg-chip { padding: 3px 10px; border-radius: 999px; font-size: 12px; cursor: pointer; color: inherit; background: transparent; border: 1px solid var(--tv-color-border, #434651); }
+.tpg-chip[aria-pressed=true] { background: rgba(41,98,255,.18); border-color: var(--tpg-accent); color: var(--tpg-accent); font-weight: 600; }
+.tpg-tag { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 11px; background: rgba(120,123,134,.16); margin-right: 4px; }
+.tpg-sec { display: flex; align-items: center; gap: 8px; margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid var(--tv-color-border, #2a2e39); font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--tv-color-text, #d1d4dc); }
+.tpg-sec span.i { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: rgba(41,98,255,.15); font-size: 12px; }
+.tpg-sec:first-child { border-top: none; margin-top: 4px; padding-top: 0; }
+.tpg-tabs { display: flex; gap: 2px; margin: 12px 0; padding: 3px; border-radius: 9px; background: rgba(120,123,134,.12); }
+.tpg-tabs button { flex: 1; border: none; background: none; color: inherit; padding: 6px 4px; border-radius: 7px; cursor: pointer; font-size: 12px; }
+.tpg-tabs button[aria-selected=true] { background: var(--tv-color-pane-bg, #1e222d); box-shadow: 0 1px 4px rgba(0,0,0,.25); font-weight: 600; color: var(--tpg-accent); }
+.tpg-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.tpg-facts div { padding: 6px 8px; border-radius: 8px; background: rgba(120,123,134,.1); font-size: 12px; }
+.tpg-facts b { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--tv-legend-args, #787b86); font-weight: 600; margin-bottom: 1px; }
+`;
+const Sec = ({ icon, title }: { icon: string; title: string }) => <div className="tpg-sec"><span className="i" aria-hidden>{icon}</span>{title}</div>;
+const STATUS_ICON: Record<string, string> = { lobby: "⏳", running: "🔴", finished: "🏁" };
 const STATUS_TEXT: Record<string, string> = { lobby: "Waiting to start", running: "Running", finished: "Finished" };
 const ROLE_TEXT: Record<GameRole, string> = { owner: "Organiser", controller: "Controller", player: "Player", spectator: "Spectator" };
 const PERM_TEXT: [keyof GameMember["perms"], string][] = [
@@ -56,6 +92,7 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
   const [list, setList] = useState<GameListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [joinText, setJoinText] = useState("");
+  const [filter, setFilter] = useState<"all" | "running" | "lobby" | "finished">("all");
 
   // (voice: "make a new game")
   useEffect(() => {
@@ -81,7 +118,7 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
     return () => window.removeEventListener("tv:game-open", on);
   }, [openGame]);
 
-  if (!uid) return <div style={S.wrap}><div style={S.body}>Sign in to play or organise trading games.</div></div>;
+  if (!uid) return <div className="tpg" style={S.wrap}><div style={S.body}>Sign in to play or organise trading games.</div></div>;
   if (view === "create") return <CreateGame uid={uid} symbol={symbol} interval={interval} intervalLabel={intervalLabel} onCancel={() => setView("list")} onCreated={openGame} />;
   if (view === "game" && token) return <GameView uid={uid} token={token} onBack={() => {
     setView("list"); setToken(null);
@@ -95,24 +132,52 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
     setJoinText("");
     openGame(m[1]);
   };
+  const shown = (list || []).filter(g => filter === "all" || g.status === filter);
+  const count = (st: string) => (list || []).filter(g => g.status === st).length;
   return (
-    <div style={S.wrap} data-name="games-panel">
+    <div className="tpg" style={S.wrap} data-name="games-panel">
+      <style>{GAMES_CSS}</style>
       <div style={S.head}>
+        <span style={{ fontSize: 18 }} aria-hidden>🏆</span>
         <b style={{ flex: 1, fontSize: 15 }}>Trading games</b>
-        <button type="button" style={S.btn} data-name="game-new" onClick={() => setView("create")}>New game</button>
+        <button type="button" style={{ ...S.btn, fontWeight: 600 }} data-name="game-new" onClick={() => setView("create")}>＋ New game</button>
       </div>
       <div style={S.body}>
-        <div style={S.muted}>Everyone trades the same chart from the same bar in bar replay, with the same balance. Winners by money made, stop-losses hit, win rate… alone or in teams.</div>
-        <div style={{ display: "flex", gap: 6, margin: "12px 0" }}>
-          <input style={S.input} placeholder="Paste a game link to join" value={joinText} onChange={e => setJoinText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") join(); }} />
+        <div className="tpg-hero">
+          <h3>Compete on the same chart</h3>
+          <p>Everyone trades the same bars in replay with the same balance. Races, predictions, teams, your own candles, strict and camera games.</p>
+        </div>
+        <div style={{ display: "flex", gap: 6, margin: "0 0 12px" }}>
+          <input style={S.input} placeholder="🔗 Paste a game link to join" value={joinText} onChange={e => setJoinText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") join(); }} />
           <button type="button" style={S.btn2} onClick={join}>Join</button>
         </div>
         {error && <div style={S.err}>{error}</div>}
-        {!list ? <div style={S.muted}>Loading…</div> : !list.length ? <div style={S.muted}>No games yet. Make one with New game, or open a link someone shared.</div> : list.map(g => (
-          <div key={g.token} style={S.card} data-name="game-item" onClick={() => openGame(g.token)}>
-            <div style={{ display: "flex", gap: 6 }}><b style={{ flex: 1 }}>{g.name}</b><span style={{ ...S.muted, color: g.status === "running" ? "#089981" : undefined }}>{STATUS_TEXT[g.status]}</span></div>
-            <div style={S.muted}>{g.symbol} · {g.interval_label} · {g.mode === "team" ? "Teams" : "Individual"} · {g.scoring_label}</div>
-            <div style={S.muted}>{ROLE_TEXT[g.role]} · {g.members} {g.members === 1 ? "person" : "people"} · by {g.owner_name}</div>
+        {!!list?.length && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }} data-name="game-filter">
+          {([["all", `All ${list.length}`], ["running", `Live ${count("running")}`], ["lobby", `Waiting ${count("lobby")}`], ["finished", `Finished ${count("finished")}`]] as const).map(([k, l]) => (
+            <button key={k} type="button" className="tpg-chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>
+          ))}
+        </div>}
+        {!list ? <div style={S.muted}>Loading…</div> : !list.length ? (
+          <div style={{ textAlign: "center", padding: "24px 8px", ...S.muted }}>
+            <div style={{ fontSize: 34 }}>🎮</div>
+            <div style={{ margin: "6px 0 10px" }}>No games yet. Make one, or open a link someone shared.</div>
+            <button type="button" style={S.btn} onClick={() => setView("create")}>Make your first game</button>
+          </div>
+        ) : !shown.length ? <div style={S.muted}>Nothing here.</div> : shown.map(g => (
+          <div key={g.token} className="tpg-card" data-name="game-item" onClick={() => openGame(g.token)}
+            style={{ ["--tpg-bar" as any]: g.status === "running" ? "#089981" : g.status === "lobby" ? "#ff9800" : "#787b86" }}>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <span style={{ fontSize: 16 }} aria-hidden>{STATUS_ICON[g.status]}</span>
+              <b style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</b>
+              <span className={`tpg-pill ${g.status}`}>{STATUS_TEXT[g.status]}</span>
+            </div>
+            <div style={{ margin: "6px 0 4px" }}>
+              <span className="tpg-tag">{g.symbol.startsWith("GAMEDATA.") ? "Own candles" : g.symbol}</span>
+              <span className="tpg-tag">{g.interval_label}</span>
+              <span className="tpg-tag">{g.mode === "team" ? "👥 Teams" : "👤 Solo"}</span>
+            </div>
+            <div style={{ ...S.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>🎯 {g.scoring_label}</div>
+            <div style={{ ...S.muted, marginTop: 2 }}>{ROLE_TEXT[g.role]} · {g.members} {g.members === 1 ? "person" : "people"} · by {g.owner_name}</div>
           </div>
         ))}
       </div>
@@ -158,6 +223,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
   };
   return (
     <>
+      <Sec icon="🏷️" title="The basics" />
       <label style={S.label}>Name</label>
       <input style={S.input} value={r.name} maxLength={120} placeholder={`${r.symbol} trading game`} onChange={e => set({ name: e.target.value })} />
       <label style={S.label}>Rules, in your words (players see them before joining)</label>
@@ -165,6 +231,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         placeholder="e.g. No martingale. Trade the London session only. Be fair." onChange={e => set({ description: e.target.value })} data-name="game-description" />
       <label style={S.label}>Prize (optional)</label>
       <input style={S.input} maxLength={300} value={r.prize} placeholder="e.g. A month of premium for the winner" onChange={e => set({ prize: e.target.value })} data-name="game-prize" />
+      <Sec icon="🎮" title="Game type" />
       <label style={S.label}>Game type</label>
       <select style={S.input} value={r.kind} data-name="game-kind" onChange={e => {
         const kind = e.target.value as Rules["kind"];
@@ -181,6 +248,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         </select>
         <div style={S.muted}>Players see the chart up to the start bar and call up or down (and, if they like, the price). The real bars decide at the end.</div>
       </>}
+      <Sec icon="📈" title="Chart and time" />
       {!custom && <>
       <label style={S.label}>Chart {lockChart ? "" : "(the one open now; change the chart first to use another)"}</label>
       <div style={{ ...S.input, opacity: .8 }} data-name="game-chart">{r.symbol} · {r.interval_label || r.interval}</div>
@@ -201,6 +269,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <label style={S.label}>Starting balance ($)</label>
         <input type="number" min={100} style={S.input} value={r.balance} onChange={e => set({ balance: e.target.value })} />
       </>}
+      <Sec icon="🏆" title="Players and winners" />
       <label style={S.label}>Play</label>
       <select style={S.input} value={r.mode} onChange={e => set({ mode: e.target.value as Rules["mode"] })} data-name="game-mode">
         <option value="individual">Individually</option>
@@ -251,6 +320,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
           ))}
         </div>
       </>}
+      <Sec icon="🛡️" title="Fair play" />
       <label style={S.label}>Leaving the game window (another tab, app or window)</label>
       <select style={S.input} value={String(r.restrict.away_limit ?? 0)} data-name="game-away" onChange={e => set({ restrict: { ...r.restrict, away_limit: Number(e.target.value) } })}>
         <option value="0">Tracked: you see how often and how long</option>
@@ -263,6 +333,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <input type="checkbox" checked={!!r.restrict.strict} onChange={e => set({ restrict: { ...r.restrict, strict: e.target.checked } })} style={{ marginTop: 3 }} />
         <span><b>Strict mode</b><div style={S.muted}>Played in full screen with Esc and F11 locked. Leaving full screen (10 s to come back), the window or the tab disqualifies. Losing the internet doesn't: the game pauses and you see it here.</div></span>
       </label>
+      <Sec icon="📷" title="Camera" />
       <label style={S.label}>Camera</label>
       <div data-name="game-camera-settings" style={{ display: "grid", gap: 4 }}>
         {([["camera", "Camera on for the whole game (switched off or covered: disqualified after 10 s)"],
@@ -276,6 +347,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
           </label>
         ))}
       </div>
+      <Sec icon="🧰" title="Tools players can use" />
       <label style={S.label}>Switched off while playing</label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 8px" }} data-name="game-restrict">
         {RESTRICTABLE.map(([k, text]) => (
@@ -289,6 +361,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       <UseRulesEditor title="Drawing tools players can use" what="tool" rules={r.restrict.tool_rules || NO_RULES} options={TOOL_OPTIONS}
         off={!!r.restrict.drawings} onChange={v => set({ restrict: { ...r.restrict, tool_rules: v } })} />
       <div style={S.muted}>Pine Editor off also stops published scripts being added. Limits count each time it's added or drawn during the game.</div>
+      <Sec icon="🔗" title="Joining" />
       <label style={S.label}>The link</label>
       <select style={S.input} value={r.link_access} onChange={e => set({ link_access: e.target.value as Rules["link_access"] })}>
         <option value="join">Anyone with the link can join as a player</option>
@@ -435,7 +508,8 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
     } catch (e: any) { setError(e?.message || "Couldn't make the game"); } finally { setBusy(false); }
   };
   return (
-    <div style={S.wrap} data-name="game-create">
+    <div className="tpg" style={S.wrap} data-name="game-create">
+      <style>{GAMES_CSS}</style>
       <div style={S.head}>
         <button type="button" style={{ ...S.btn2, padding: "2px 8px" }} onClick={onCancel} aria-label="Back">←</button>
         <b style={{ flex: 1, fontSize: 15 }}>New trading game</b>
@@ -530,7 +604,7 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
     catch (e: any) { setError(e?.message || "Couldn't join"); }
   }} />;
   if (!g) return (
-    <div style={S.wrap}><div style={S.head}><button type="button" style={{ ...S.btn2, padding: "2px 8px" }} onClick={onBack} aria-label="Back">←</button><b>Trading game</b></div>
+    <div className="tpg" style={S.wrap}><div style={S.head}><button type="button" style={{ ...S.btn2, padding: "2px 8px" }} onClick={onBack} aria-label="Back">←</button><b>Trading game</b></div>
       <div style={S.body}>{error ? <div style={S.err} data-name="game-error">{error}</div> : <div style={S.muted}>Opening…</div>}</div></div>
   );
   const me = g.me;
@@ -546,16 +620,24 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
   ].filter(Boolean);
 
   return (
-    <div style={S.wrap} data-name="game-view">
+    <div className="tpg" style={S.wrap} data-name="game-view">
+      <style>{GAMES_CSS}</style>
       <div style={S.head}>
         <button type="button" style={{ ...S.btn2, padding: "2px 8px" }} onClick={onBack} aria-label="Back">←</button>
         <b style={{ flex: 1, fontSize: 15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</b>
-        <span data-name="game-status" style={{ ...S.muted, color: g.status === "running" ? "#089981" : undefined }}>{STATUS_TEXT[g.status]}</span>
+        <span data-name="game-status" className={`tpg-pill ${g.status}`}>{STATUS_TEXT[g.status]}</span>
       </div>
       <div style={S.body}>
         {g.prize && <div data-name="game-prize-show" style={{ margin: "0 0 8px", padding: "6px 10px", borderRadius: 6, background: "rgba(255,193,7,.12)", color: "#ffb300" }}>🏆 {g.prize}</div>}
         {g.description && <div style={{ whiteSpace: "pre-wrap", margin: "0 0 8px" }}>{g.description}</div>}
-        {rules.map((t, i) => <div key={i} style={S.muted}>{t}</div>)}
+        <div className="tpg-facts" data-name="game-facts">
+          <div><b>Chart</b>{g.symbol.startsWith("GAMEDATA.") ? "Own candles" : g.symbol} · {g.interval_label || g.interval}</div>
+          <div><b>Balance</b>${g.starting_balance.toLocaleString()}</div>
+          <div><b>Time</b>{g.duration_minutes ? `${g.duration_minutes} min` : "No limit"}</div>
+          <div><b>Mode</b>{g.mode === "team" ? "Teams" : "Solo"}{g.restrict?.strict ? " · 🔒 strict" : ""}{g.restrict?.camera ? " · 📷" : ""}</div>
+          <div style={{ gridColumn: "1 / -1" }}><b>Winner</b>{g.scoring_label}</div>
+        </div>
+        {rules.slice(3).map((t, i) => <div key={i} style={S.muted}>{t}</div>)}
         <div style={{ ...S.muted, marginTop: 4 }}>Organised by {g.owner_name}{me ? ` · you're ${me.role === "owner" && me.plays ? "the organiser and a player" : ROLE_TEXT[me.role].toLowerCase()}${me.team ? ` in ${me.team}` : ""}` : ""}</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "12px 0" }}>
           {canPlay && <button type="button" style={{ ...S.btn, background: "#089981" }} data-name="game-play" onClick={() => window.dispatchEvent(new CustomEvent(PLAY_GAME_EVENT, { detail: { token: g.token } }))}>{me?.started ? "Carry on playing" : "Play"}</button>}
@@ -573,11 +655,10 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         {g.status === "finished" && <button type="button" style={{ ...S.btn2, marginBottom: 8 }} data-name="game-show-winners" onClick={() => showGameStage({ kind: "winners", game: g })}>🏆 Show the winners</button>}
         {me?.disqualified && <div style={S.err}>Disqualified: {me.disqualified}</div>}
         {error && <div style={S.err}>{error}</div>}
-        <div style={{ display: "flex", gap: 4, margin: "10px 0", borderBottom: "1px solid var(--tv-color-border, #2a2e39)" }}>
+        <div className="tpg-tabs" role="tablist">
           {(["board", ...(perms?.manage || (g.players_see_live && !g.ranks_hidden) ? ["live"] as const : []), "people", ...(perms?.settings ? ["rules"] as const : [])] as const).map(t => (
-            <button key={t} type="button" data-name={`game-tab-${t}`} onClick={() => setTab(t)}
-              style={{ background: "none", border: "none", color: "inherit", padding: "6px 8px", cursor: "pointer", borderBottom: tab === t ? "2px solid #2962ff" : "2px solid transparent", fontWeight: tab === t ? 600 : 400 }}>
-              {t === "board" ? "Leaderboard" : t === "live" ? "Live" : t === "people" ? `People (${g.member_count})` : "Rules"}
+            <button key={t} type="button" role="tab" aria-selected={tab === t} data-name={`game-tab-${t}`} onClick={() => setTab(t)}>
+              {t === "board" ? "🏆 Board" : t === "live" ? "🔴 Live" : t === "people" ? `👥 ${g.member_count}` : "⚙️ Rules"}
             </button>
           ))}
         </div>
@@ -658,7 +739,8 @@ function Preview({ p, onBack, onJoin, error }: { p: GamePreview; onBack: () => v
     if (l.length) lines.push(`Rules: ${l.join(", ")}`);
   }
   return (
-    <div style={S.wrap} data-name="game-preview">
+    <div className="tpg" style={S.wrap} data-name="game-preview">
+      <style>{GAMES_CSS}</style>
       <div style={S.head}>
         <button type="button" style={{ ...S.btn2, padding: "2px 8px" }} onClick={onBack} aria-label="Back">←</button>
         <b style={{ flex: 1, fontSize: 15 }}>{p.name}</b>
