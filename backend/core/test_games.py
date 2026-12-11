@@ -462,6 +462,23 @@ class GameTests(TestCase):
         # every setting can change mid-game
         self.assertEqual(self.api("edi", f"{tok}/", "patch", {"starting_balance": 5000, "restrict": {"risk_options": [1]}}).json()["starting_balance"], 5000)
 
+    def test_rerun_and_remove_midgame(self):
+        tok = self.make()
+        for u in ("ann", "ben"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/members/", "post", {"people": ["adm"], "role": "admin"})
+        self.api("own", f"{tok}/start/", "post")
+        self.assertEqual(self.api("adm", f"{tok}/members/ben/", "delete").status_code, 200)   # an admin removes a player mid-game
+        self.assertEqual(self.api("adm", f"{tok}/rerun/", "post").status_code, 400)           # not ended yet
+        self.api("own", f"{tok}/start/", "post", {"action": "end"})
+        g = self.api("adm", f"{tok}/rerun/", "post").json()
+        self.assertEqual((g["token"], g["name"], g["status"]), (f"{tok}.2", "Gold sprint #2", "lobby"))
+        self.assertEqual(sorted(m["role"] for m in g["members"]), ["admin", "owner"])         # players come anew
+        g3 = self.api("own", f"{tok}.2/rerun/", "post")
+        self.assertEqual(g3.status_code, 400)
+        self.assertEqual(self.api("own", f"{tok}/rerun/", "post").json()["token"], f"{tok}.3")
+        self.assertEqual(self.api("own", f"{tok}/", "patch", {"name": "Renamed"}).json()["name"], "Renamed")   # renamed any time
+
     def test_history(self):
         tok = self.make()
         for u in ("ann", "ben"):

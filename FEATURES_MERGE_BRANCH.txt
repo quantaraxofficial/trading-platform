@@ -1313,3 +1313,8 @@ Posting signals out
     or makes admins), Controller (what each may do ticked one by one; added by the organiser or an admin), Editor
     (the settings, rules and teams), Player, Viewer (was Spectator). Coloured role chips with counts filter the
     People list. Every game setting can now be changed mid-game too (once finished, only how it is shown).
+
+- Run a finished game again: "Run it again" (organiser or admin) makes a fresh copy of its settings as "<name> #2" under
+    a new link "<link>.2" (then .3 ...), so the old players can't join through the old link. Admins, controllers and
+    editors carry over; players and viewers are added anew. Admins can remove players mid-game; a game can be
+    renamed any time.

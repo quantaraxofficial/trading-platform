@@ -1167,6 +1167,38 @@ def game_members(request, uid, token):
     return Response({'added': added, 'errors': errors, 'game': game_json(game, me)})
 
 
+# A game run again: a fresh copy of its settings under a new link, "<first link>.2", ".3"… (the old
+# link stays on the finished game, so its players can't join the new one through it). Its admins,
+# controllers and editors carry over; players and viewers are added anew.
+RERUN_KEEP = ('admin', 'controller', 'editor')
+RERUN_SKIP = {'id', 'token', 'owner', 'status', 'started_at', 'ends_at', 'finished_at', 'created_at', 'updated_at', 'team_rooms'}
+
+
+@api_view(['POST'])
+def game_rerun(request, uid, token):
+    me, game, mine, err = _game_and_member(request, uid, token)
+    if err:
+        return err
+    if not mine or mine.role not in BOSS_ROLES:
+        return Response({'error': 'Only the organiser or an admin can run the game again'}, status=status.HTTP_403_FORBIDDEN)
+    if game.status != 'finished':
+        return Response({'error': 'End the game first'}, status=status.HTTP_400_BAD_REQUEST)
+    import re
+    root = re.sub(r'\.\d+$', '', game.token)
+    n = 2
+    while TradingGame.objects.filter(token=f"{root}.{n}").exists():
+        n += 1
+    fields = {f.name: getattr(game, f.name) for f in TradingGame._meta.concrete_fields if f.name not in RERUN_SKIP}
+    base = re.sub(r' #\d+$', '', game.name)
+    fields['name'] = f"{base} #{n}"[:120]
+    new = TradingGame.objects.create(token=f"{root}.{n}", owner=game.owner, **fields)
+    for m in game.members.all():
+        if m.role == 'owner' or m.role in RERUN_KEEP:
+            GameMember.objects.create(game=new, profile=m.profile, role=m.role, plays=m.plays if m.role == 'owner' else False,
+                                      **{k: getattr(m, k) for k in CONTROLLER_PERMS})
+    return Response(game_json(new, me), status=status.HTTP_201_CREATED)
+
+
 @api_view(['PATCH', 'DELETE'])
 def game_member(request, uid, token, member_uid):
     """PATCH: someone's role, team, or (a controller's) permissions. DELETE: removes them (anyone

@@ -7,7 +7,7 @@
 
 import { readCandleFile } from "@/app/lib/gameData";
 import { AlgoSubmit, AlgoVerify } from "./GameAlgo";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { announceWinnersOnce, showGameStage } from "./GameStage";
 import { registerVoiceCommands, registerVoiceFunctions } from "@/app/lib/voice/registry";
 import { DRAWING_TOOLS } from "../drawing/toolCatalog";
@@ -138,7 +138,7 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
   }} />;
 
   const join = () => {
-    const m = joinText.trim().match(/[?&]game=([\w-]+)/) || joinText.trim().match(/^([\w-]{6,32})$/);
+    const m = joinText.trim().match(/[?&]game=([\w.-]+)/) || joinText.trim().match(/^([\w.-]{6,40})$/);
     if (!m) { setError("Paste a game's link"); return; }
     setJoinText("");
     openGame(m[1]);
@@ -722,6 +722,15 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         {tab === "live" && (perms?.manage || (g.players_see_live && !g.ranks_hidden)) && <LiveView g={g} uid={uid} />}
         {tab === "people" && <People g={g} uid={uid} act={act} />}
         {tab === "rules" && perms?.settings && <EditRules g={g} act={act} />}
+        {g.status === "finished" && (me?.role === "owner" || me?.role === "admin") && (
+          <button type="button" style={{ ...S.btn, marginTop: 18, marginRight: 8 }} data-name="game-rerun"
+            title="A fresh copy of this game's settings under a new link: its admins, controllers and editors stay, players are added anew"
+            onClick={async () => {
+              if (!window.confirm(`Run "${g.name}" again with new players? It gets a new link; the old link keeps showing this finished game.`)) return;
+              const r = await gamesApi<any>(uid, `${encodeURIComponent(token)}/rerun/`, { method: "POST", body: {} }).catch((e: any) => { setError(e?.message || "Couldn't run it again"); return null; });
+              if (r?.token) window.dispatchEvent(new CustomEvent("tv:game-open", { detail: { token: r.token } }));
+            }}>↻ Run it again</button>
+        )}
         {me?.role === "owner" && (
           <button type="button" style={{ ...S.btn2, color: "#F23645", marginTop: 18 }} onClick={async () => {
             if (!window.confirm(`Delete "${g.name}" and its results for everyone? This can't be undone.`)) return;
@@ -951,6 +960,31 @@ function People({ g, uid, act }: { g: Game; uid: string; act: (path: string, ini
     ["player", verb ? "As players" : "Player"], ["spectator", verb ? "As viewers" : "Viewer"], ["editor", verb ? "As editors (don't play)" : "Editor"],
     ...(boss ? [["controller", verb ? "As controllers (don't play)" : "Controller"]] : []), ...(isOwner ? [["admin", verb ? "As admins (don't play)" : "Admin"]] : []),
   ].map(([v, t]) => <option key={v} value={v}>{t}</option>);
+  // Voice: "make Ann an admin", "add ben@x.com as an editor" (a big change, so the assistant asks first)
+  const live = useRef({ g, add: act, patch });
+  live.current = { g, add: act, patch };
+  useEffect(() => {
+    const ROLE_WORDS: Record<string, GameRole> = { admin: "admin", controller: "controller", editor: "editor", player: "player", viewer: "spectator", spectator: "spectator" };
+    registerVoiceFunctions("game-people", [{
+      name: "game_set_role",
+      signature: "game_set_role(person, role) gives someone in the open trading game a role, or adds them by email: role is admin, controller, editor, player or viewer",
+      confirm: a => `Make ${a.person} ${a.role === "admin" ? "an admin" : `a ${a.role}`} in this game?`,
+      run: async a => {
+        const role = ROLE_WORDS[String(a.role || "").toLowerCase()];
+        const who = String(a.person || "").trim();
+        if (!role) throw new Error("Which role: admin, controller, editor, player or viewer?");
+        if (!who) throw new Error("Who should get the role?");
+        const { g: cur, add: post, patch: set } = live.current;
+        const m = cur.members.find((x: GameMember) => x.email.toLowerCase() === who.toLowerCase() || x.name.toLowerCase().includes(who.toLowerCase()));
+        if (m) { if ((await set(m, { role })) === null) throw new Error("That role change wasn't allowed"); return `${m.name} is now ${ROLE_TEXT[role].toLowerCase()}`; }
+        if (!who.includes("@")) throw new Error(`No one called ${who} is in this game. What's their email?`);
+        const r = await post("members/", { method: "POST", body: { people: [who], role } });
+        if (!r) throw new Error("Couldn't add them");
+        return r.added.length ? `Added ${r.added[0]} as ${ROLE_TEXT[role].toLowerCase()}` : (r.errors[0]?.error || "Couldn't add them");
+      },
+    }]);
+    return () => registerVoiceFunctions("game-people", null);
+  }, []);
   return (
     <div data-name="game-people">
       {perms?.invite && (
