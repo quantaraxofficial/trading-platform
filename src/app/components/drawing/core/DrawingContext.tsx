@@ -195,7 +195,7 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
   const [activeTool, setActiveToolState] = useState<DrawingType | null>(null);
   // (a trading game that switches drawing off: no drawing tools)
   const setActiveTool = useCallback((t: React.SetStateAction<DrawingType | null>) => {
-    if (typeof t !== "function" && t && gameRules.get().drawings && gameRules.blocks("drawings")) return;
+    if (typeof t !== "function" && t && !gameRules.allowTool(t)) return;
     setActiveToolState(t);
   }, []);
   const [activeEmoji, setActiveEmoji] = useState<string | null>(null);
@@ -586,6 +586,9 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addDrawing = (drawing: BaseDrawing) => {
+    // (a trading game's limits: a tool kept selected can't draw past them)
+    if (!gameRules.allowTool(drawing.type)) { setActiveToolState(null); return; }
+    gameRules.usedTool(drawing.type);
     trackFeature("drawing");
     const toolDefaults = defaultSettings[drawing.type] || {};
     const newDrawing = { 

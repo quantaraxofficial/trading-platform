@@ -2317,7 +2317,7 @@ export default function ChartContainer({
     window.addEventListener("tv:collab-pine", onCollabPine);
     // A published script added from Indicators or the Community pages ({code, language, scriptName}):
     // runs on the chart the same way
-    const onAddScript = (e: Event) => { const d = (e as CustomEvent).detail; if (d?.code || d?.compiled) applyCollabPineRef.current(d); };
+    const onAddScript = (e: Event) => { const d = (e as CustomEvent).detail; if ((d?.code || d?.compiled) && !gameRules.blocks("pine")) applyCollabPineRef.current(d); };
     window.addEventListener("tv:add-script", onAddScript);
     return () => { window.removeEventListener("tv:collab-pine", onCollabPine); window.removeEventListener("tv:add-script", onAddScript); };
   }, []);

@@ -1230,3 +1230,7 @@ Posting signals out
     the game's details and, as far as the organiser's preview allows, the players - names and photos (Players'
     names), or only how many (Number of players) - popping in as each one enters and fading out as they leave,
     with a feed of who came and went. When the organiser starts the game it opens by itself, into 3-2-1-Go.
+    Which indicators and drawing tools players may use: all of them, or only the ones the organiser lists (built-ins
+    and Editors' picks / every drawing tool), each optionally limited to n uses in the game (an indicator added, a
+    drawing drawn); "all" with limits caps just those. A refused one says why (not allowed / all n uses taken).
+    Pine Editor off also stops published scripts being added.

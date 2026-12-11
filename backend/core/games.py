@@ -289,7 +289,7 @@ def game_json(game, me):
                 p['live'] = {}
     return {
         'token': game.token, 'name': game.name, 'description': game.description, 'prize': game.prize, 'preview_parts': preview_parts(game),
-        'look': clean_look(game.look), 'restrict': {k: bool((game.restrict or {}).get(k)) for k in RESTRICTABLE}, 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
+        'look': clean_look(game.look), 'restrict': clean_restrict(game.restrict), 'symbol': game.symbol, 'interval': game.interval, 'interval_label': game.interval_label,
         'start_time': game.start_time, 'end_time': game.end_time, 'duration_minutes': game.duration_minutes,
         'starting_balance': game.starting_balance, 'mode': game.mode, 'team_scoring': game.team_scoring,
         'scoring': game.scoring, 'scoring_label': scoring_label(game), 'tiebreak': game.tiebreak,
@@ -449,7 +449,7 @@ def _clean_settings(data, game=None):
         out['look'] = clean_look(data.get('look'))
     if 'restrict' in data:
         r = data.get('restrict') if isinstance(data.get('restrict'), dict) else {}
-        out['restrict'] = {k: bool(r.get(k)) for k in RESTRICTABLE}
+        out['restrict'] = clean_restrict(r)
     if isinstance(data.get('preview_parts'), dict):
         out['preview_parts'] = {k: bool(data['preview_parts'].get(k, d)) for k, d in PREVIEW_PARTS.items()}
     if 'link_access' in data:
@@ -538,6 +538,38 @@ def lobby_json(game, manage):
     return None
 
 
+MAX_RULE_ITEMS = 300
+
+
+def _clean_rules(v):
+    """Which indicators / drawing tools may be used: {mode: 'all' | 'only', limits: {name: n}}. 'all':
+    everything, the listed ones at most n times each; 'only': just the listed ones (n: at most n
+    times, 0: any number of times)"""
+    v = v if isinstance(v, dict) else {}
+    limits = {}
+    raw = v.get('limits') if isinstance(v.get('limits'), dict) else {}
+    for k, n in list(raw.items())[:MAX_RULE_ITEMS]:
+        name = str(k).strip()[:120]
+        try:
+            n = max(0, min(int(n), 1000))
+        except (TypeError, ValueError):
+            continue
+        if name:
+            limits[name] = n
+    mode = 'only' if v.get('mode') == 'only' else 'all'
+    if mode == 'all':
+        limits = {k: n for k, n in limits.items() if n > 0}   # (no limit: nothing to keep)
+    return {'mode': mode, 'limits': limits}
+
+
+def clean_restrict(r):
+    r = r if isinstance(r, dict) else {}
+    out = {k: bool(r.get(k)) for k in RESTRICTABLE}
+    out['indicator_rules'] = _clean_rules(r.get('indicator_rules'))
+    out['tool_rules'] = _clean_rules(r.get('tool_rules'))
+    return out
+
+
 def preview_parts(game):
     saved = game.preview_parts if isinstance(game.preview_parts, dict) else {}
     return {k: bool(saved.get(k, d)) for k, d in PREVIEW_PARTS.items()}
@@ -561,7 +593,7 @@ def preview_json(game):
                     'combine': 'points' if game.combine == 'points' and len(criteria_of(game)) > 1 else 'priority'},
         'limits': {'min_trades': game.min_trades, 'max_trades': game.max_trades, 'max_qty': game.max_qty, 'require_sl': game.require_sl,
                    'hide_ranks': game.hide_ranks, 'late_join': game.late_join,
-                   'restrict': {k: bool((game.restrict or {}).get(k)) for k in RESTRICTABLE}},
+                   'restrict': clean_restrict(game.restrict)},
         'mode': {'mode': game.mode, 'team_scoring': game.team_scoring},
         'players': {'players': len(players)},
         'player_names': {'player_names': [display_name(m.profile) for m in players][:100]},

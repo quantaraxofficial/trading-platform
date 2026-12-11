@@ -38,9 +38,16 @@ export const RESTRICTABLE: [Restrictable, string][] = [
   ["indicators", "Indicators"], ["drawings", "Drawing tools"], ["pine", "Pine Editor"], ["timeframe", "Changing the timeframe"],
   ["settings", "Chart settings"], ["alerts", "Alerts"],
 ];
+// Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
+// the listed ones (n: at most n times, 0: any number of times)
+export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules };
+export const NO_RULES: UseRules = { mode: "all", limits: {} };
+// (pointers and the eraser aren't drawings: always there)
+export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
 export type Game = {
   token: string; name: string; description: string; prize: string; preview_parts: PreviewParts;
-  look: GameLook; restrict: Record<Restrictable, boolean>;
+  look: GameLook; restrict: GameRestrict;
   criteria: Criterion[]; combine: "priority" | "points"; score_kind: string; symbol: string; interval: string; interval_label: string;
   start_time: number; end_time: number | null; duration_minutes: number | null; starting_balance: number;
   mode: "individual" | "team"; team_scoring: "average" | "sum" | "best"; scoring: string; scoring_label: string; tiebreak: string;
@@ -174,18 +181,48 @@ export function useGamePlay(): PlayState {
 export const PLAY_GAME_EVENT = "tv:game-play";
 
 // ---- while playing: the features the game switches off (ChartApp and the toolbars check these)
-let blocked: Partial<Record<Restrictable, boolean>> = {};
+let blocked: Partial<GameRestrict> = {};
+let used: { indicators: Record<string, number>; tools: Record<string, number> } = { indicators: {}, tools: {} };
 const blockSubs = new Set<() => void>();
+const say = (text: string) => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text } })); };
+// May this one be used once more? (says why not)
+function allowed(rules: UseRules | undefined, counts: Record<string, number>, name: string, label: string, what: string): boolean {
+  if (!rules) return true;
+  const n = rules.limits[name];
+  if (rules.mode === "only" && n === undefined) { say(`${label}: not allowed in this game`); return false; }
+  if (n && (counts[name] || 0) >= n) { say(`${label}: allowed ${n} time${n === 1 ? "" : "s"} in this game, all used`); return false; }
+  void what;
+  return true;
+}
 export const gameRules = {
-  set(r: Partial<Record<Restrictable, boolean>>) { blocked = { ...r }; blockSubs.forEach(f => f()); },
+  // (a new game: its rules, and nothing used yet)
+  set(r: Partial<GameRestrict>) { blocked = { ...r }; used = { indicators: {}, tools: {} }; blockSubs.forEach(f => f()); },
   get: () => blocked,
   subscribe(f: () => void) { blockSubs.add(f); return () => { blockSubs.delete(f); }; },
   // true (and says so) when the feature is off in this game
   blocks(feature: Restrictable): boolean {
     if (!blocked[feature]) return false;
     const label = RESTRICTABLE.find(r => r[0] === feature)?.[1] ?? feature;
-    if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text: `${label}: switched off in this game` } }));
+    say(`${label}: switched off in this game`);
     return true;
+  },
+  // An indicator (built-in or Editors' pick, by name) / a drawing tool (by type): allowed, and its uses
+  allowIndicator(name: string): boolean {
+    if (gameRules.blocks("indicators")) return false;
+    return allowed(blocked.indicator_rules, used.indicators, name, name, "indicator");
+  },
+  usedIndicator(name: string) { if (blocked.indicator_rules) used.indicators[name] = (used.indicators[name] || 0) + 1; },
+  allowTool(type: string, label = type): boolean {
+    if (CURSOR_TOOLS.has(type)) return true;
+    if (blocked.drawings && gameRules.blocks("drawings")) return false;
+    return allowed(blocked.tool_rules, used.tools, type, label, "tool");
+  },
+  usedTool(type: string) { if (blocked.tool_rules && !CURSOR_TOOLS.has(type)) used.tools[type] = (used.tools[type] || 0) + 1; },
+  // How many uses are left (null: no limit)
+  left(kind: "indicator" | "tool", name: string): number | null {
+    const rules = kind === "indicator" ? blocked.indicator_rules : blocked.tool_rules;
+    const n = rules?.limits[name];
+    return n ? Math.max(0, n - ((kind === "indicator" ? used.indicators : used.tools)[name] || 0)) : null;
   },
 };
 export function useGameRules() {

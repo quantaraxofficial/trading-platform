@@ -165,6 +165,14 @@ class GameTests(TestCase):
         self.api("own", f"{tok}/", "patch", {"preview_parts": {"players": False, "player_names": False}})
         self.assertIsNone(self.api("ben", f"{tok}/").json()["lobby"])
 
+    def test_indicator_and_tool_rules(self):
+        tok = self.make(restrict={"pine": True, "indicator_rules": {"mode": "only", "limits": {"Volume": 0, "Relative Strength Index": 2, "": 3}},
+                                  "tool_rules": {"mode": "all", "limits": {"trendline": 3, "fibonacci": 0, "ray": "x"}}})
+        r = self.api("own", f"{tok}/").json()["restrict"]
+        self.assertTrue(r["pine"])
+        self.assertEqual(r["indicator_rules"], {"mode": "only", "limits": {"Volume": 0, "Relative Strength Index": 2}})
+        self.assertEqual(r["tool_rules"], {"mode": "all", "limits": {"trendline": 3}})
+
     def test_time_limit_min_trades_hidden_ranks_and_max_trades(self):
         tok = self.make(duration_minutes=10, min_trades=2, hide_ranks=True, max_trades=5)
         self.join("ann", tok); self.join("ben", tok)
@@ -323,5 +331,5 @@ class GameTests(TestCase):
         tok = self.make(look={"theme": "dark", "up": "#00ff00", "down": "not-a-colour", "clean": True}, restrict={"indicators": True, "pine": True, "nope": True})
         g = self.api("own", f"{tok}/").json()
         self.assertEqual(g["look"], {"theme": "dark", "up": "#00ff00", "clean": True})
-        self.assertEqual({k for k, v in g["restrict"].items() if v}, {"indicators", "pine"})
+        self.assertEqual({k for k, v in g["restrict"].items() if v is True}, {"indicators", "pine"})
         self.assertNotIn("nope", g["restrict"])

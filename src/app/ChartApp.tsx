@@ -1066,11 +1066,12 @@ function AppLayout() {
   };
 
   const handleIndicatorSelect = (indicator: string) => {
-    if (gameRules.blocks("indicators")) return;
+    if (!gameRules.allowIndicator(indicator)) return;   // (the trading game being played: off, not allowed, or used up)
     // EMAs and the Pine-based indicators can be added several times (as on TradingView); Volume / FXN once
     if (indicator !== "Moving Average Exponential" && !isPineIndicator(indicator) && activeIndicators.some(i => i.name === indicator)) return;
     if (!requireRoom("indicators", activeIndicators.length + 1)) return;   // more than 3 is premium
     setActiveIndicators(prev => [...prev, { id: Math.random().toString(36).substring(7), name: indicator }]);
+    gameRules.usedIndicator(indicator);
   };
 
   const handleRemoveIndicator = (id: string) => {

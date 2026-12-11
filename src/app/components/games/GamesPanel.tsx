@@ -8,11 +8,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { announceWinnersOnce, showGameStage } from "./GameStage";
 import { registerVoiceCommands } from "@/app/lib/voice/registry";
+import { DRAWING_TOOLS } from "../drawing/toolCatalog";
+import { PINE_INDICATOR_NAMES } from "../pine/usePineIndicators";
+import { COMMUNITY_SCRIPTS } from "@/app/lib/communityScripts";
 import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "@/app/lib/useEscapeClose";
 import { isVantageSymbol, vantageInterval } from "@/app/lib/vantageFeed";
 import {
-  DEFAULT_PREVIEW, RESTRICTABLE, watchLink, openTeamRoom, gameLobby, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
+  DEFAULT_PREVIEW, RESTRICTABLE, CURSOR_TOOLS, NO_RULES, type GameRestrict, type UseRules, watchLink, openTeamRoom, gameLobby, formatScore, gameLink, gamePlay, gamesApi, PLAY_GAME_EVENT, PREVIEW_PARTS, SCORINGS, scoringLabel, useGamePlay,
   type Criterion, type GameLook, type Restrictable, type Game, type GameListItem, type GameMember, type GamePreview, type GameRole, type PreviewParts,
 } from "@/app/lib/games";
 
@@ -119,7 +122,7 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
 type Rules = {
   name: string; symbol: string; interval: string; interval_label: string; start: string; end: string; duration: string; balance: string;
   description: string; prize: string; criteria: Criterion[]; combine: "priority" | "points"; preview_parts: PreviewParts;
-  look: GameLook; restrict: Record<Restrictable, boolean>;
+  look: GameLook; restrict: GameRestrict;
   mode: "individual" | "team"; team_scoring: string; min_trades: string; max_trades: string; max_qty: string;
   require_sl: boolean; hide_ranks: boolean; late_join: boolean; link_access: "join" | "restricted"; owner_plays: boolean;
 };
@@ -201,6 +204,11 @@ function RulesForm({ r, set, lockChart }: { r: Rules; set: (p: Partial<Rules>) =
           </label>
         ))}
       </div>
+      <UseRulesEditor title="Indicators players can use" what="indicator" rules={r.restrict.indicator_rules || NO_RULES} options={INDICATOR_OPTIONS}
+        off={!!r.restrict.indicators} onChange={v => set({ restrict: { ...r.restrict, indicator_rules: v } })} />
+      <UseRulesEditor title="Drawing tools players can use" what="tool" rules={r.restrict.tool_rules || NO_RULES} options={TOOL_OPTIONS}
+        off={!!r.restrict.drawings} onChange={v => set({ restrict: { ...r.restrict, tool_rules: v } })} />
+      <div style={S.muted}>Pine Editor off also stops published scripts being added. Limits count each time it's added or drawn during the game.</div>
       <label style={S.label}>The link</label>
       <select style={S.input} value={r.link_access} onChange={e => set({ link_access: e.target.value as Rules["link_access"] })}>
         <option value="join">Anyone with the link can join as a player</option>
@@ -729,6 +737,55 @@ function EditRules({ g, act }: { g: Game; act: (path: string, init?: { method?: 
         <button type="button" style={S.btn} onClick={save}>{saved ? "Saved" : "Save"}</button>
         <button type="button" style={S.btn2} onClick={() => setR(initial())}>Undo changes</button>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- which indicators / tools, how many times
+
+const INDICATOR_OPTIONS: [string, string][] = Array.from(new Set(["Moving Average Exponential", "FXN - Asian Session Range", "Volume", ...PINE_INDICATOR_NAMES]))
+  .map(n => [n, n] as [string, string])
+  .concat(COMMUNITY_SCRIPTS.filter(c => c.kind === "indicator").map(c => [c.name, `${c.name} (Editors' pick)`] as [string, string]));
+const TOOL_OPTIONS: [string, string][] = DRAWING_TOOLS.filter(t => !CURSOR_TOOLS.has(t.type)).map(t => [t.type, t.label] as [string, string]);
+
+function UseRulesEditor({ title, what, rules, options, off, onChange }: {
+  title: string; what: "indicator" | "tool"; rules: UseRules; options: [string, string][]; off: boolean; onChange: (r: UseRules) => void;
+}) {
+  const [q, setQ] = useState("");
+  const label = (k: string) => options.find(o => o[0] === k)?.[1] ?? k;
+  const listed = Object.entries(rules.limits);
+  const matches = q.trim() ? options.filter(([k, l]) => !(k in rules.limits) && l.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 8) : [];
+  const setLimit = (k: string, n: number) => onChange({ ...rules, limits: { ...rules.limits, [k]: Math.max(0, Math.min(1000, Math.floor(n) || 0)) } });
+  const drop = (k: string) => { const l = { ...rules.limits }; delete l[k]; onChange({ ...rules, limits: l }); };
+  if (off) return <div style={{ ...S.muted, marginTop: 8 }}>{title}: none ({what === "indicator" ? "indicators" : "drawing tools"} are switched off above)</div>;
+  return (
+    <div data-name={`game-${what}-rules`} style={{ marginTop: 6 }}>
+      <label style={S.label}>{title}</label>
+      <select style={S.input} value={rules.mode} onChange={e => onChange({ mode: e.target.value as UseRules["mode"], limits: rules.limits })} aria-label={title}>
+        <option value="all">All of them{listed.length ? " (with the limits below)" : ""}</option>
+        <option value="only">Only the ones below</option>
+      </select>
+      {listed.map(([k, n]) => (
+        <div key={k} style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4, fontSize: 12 }}>
+          <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={label(k)}>{label(k)}</span>
+          <input type="number" min={rules.mode === "only" ? 0 : 1} max={1000} value={n || ""} placeholder={rules.mode === "only" ? "any" : "times"}
+            onChange={e => setLimit(k, Number(e.target.value))} style={{ ...S.input, width: 70 }} aria-label={`${label(k)}: how many times`}
+            title={rules.mode === "only" ? "How many times it may be used (empty: any number)" : "How many times it may be used"} />
+          <span style={S.muted}>{n ? "times" : rules.mode === "only" ? "any" : ""}</span>
+          <button type="button" onClick={() => drop(k)} aria-label={`Remove ${label(k)}`} style={{ ...S.btn2, padding: "2px 6px" }}>✕</button>
+        </div>
+      ))}
+      <div style={{ position: "relative", marginTop: 4 }}>
+        <input style={S.input} value={q} onChange={e => setQ(e.target.value)} placeholder={rules.mode === "only" ? `Add an allowed ${what}…` : `Limit an ${what === "indicator" ? "indicator" : "tool"} to n times…`}
+          onKeyDown={e => { if (e.key === "Enter" && matches[0]) { e.preventDefault(); setLimit(matches[0][0], rules.mode === "only" ? 0 : 1); setQ(""); } }} />
+        {matches.length > 0 && (
+          <div style={{ position: "absolute", left: 0, right: 0, top: "100%", zIndex: 5, background: "var(--tv-color-pane-bg, #1e222d)", border: "1px solid var(--tv-color-border, #434651)", borderRadius: 6, maxHeight: 200, overflow: "auto" }}>
+            {matches.map(([k, l]) => <button key={k} type="button" onClick={() => { setLimit(k, rules.mode === "only" ? 0 : 1); setQ(""); }}
+              style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", color: "inherit", padding: "5px 8px", fontSize: 12, cursor: "pointer" }}>{l}</button>)}
+          </div>
+        )}
+      </div>
+      {rules.mode === "only" && !listed.length && <div style={{ ...S.muted, color: "#f7a600" }}>None listed yet: no {what === "indicator" ? "indicator" : "drawing tool"} can be used.</div>}
     </div>
   );
 }
