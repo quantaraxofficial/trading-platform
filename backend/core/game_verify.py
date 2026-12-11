@@ -193,9 +193,9 @@ def verify(game, member, trades, bar_time, stops=None):
     bar_time = int(_secs(bar_time))
     # (a smaller timeframe shows times inside the game's bar; back on the game's timeframe the same
     # moment reads as the bar's open, which isn't going back: within one game bar is fine)
+    # (an earlier bar reported, e.g. before the page's replay is in place, or looking back: the game
+    # stays where it was. Harmless: a trade on a bar already passed is still refused below)
     if bar_time < prev_bar:
-        if prev_bar - bar_time >= span:
-            raise Rejected('The chart went back to an earlier bar')
         bar_time = prev_bar
     if bar_time < game.start_time:
         raise Rejected('A bar before the game\'s first bar')

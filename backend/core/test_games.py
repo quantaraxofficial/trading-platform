@@ -428,10 +428,12 @@ class GameTests(TestCase):
         self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 2 + 30})
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 2}).json()
         self.assertEqual(g["me"]["disqualified"], "")
-        # ben goes back a whole bar: refused
+        # ben's page reports a whole bar back: his game stays where it was, and a trade placed back there is refused
         self.api("ben", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 3})
         g = self.api("ben", f"{tok}/play/", "post", {"ledger": [], "bar_time": START + 900 * 2}).json()
-        self.assertEqual(g["me"]["disqualified"], "The chart went back to an earlier bar")
+        self.assertEqual(g["me"]["disqualified"], "")
+        g = self.api("ben", f"{tok}/play/", "post", {"ledger": [{"id": "b", "side": "buy", "qty": 1, "entry": 2000, "entry_time": (START + 900) * 1000}], "bar_time": START + 900 * 2}).json()
+        self.assertEqual(g["me"]["disqualified"], "A trade placed on a bar already passed")
 
     def test_size_beyond_the_balance_and_unverifiable_charts(self):
         tok = self.make()
