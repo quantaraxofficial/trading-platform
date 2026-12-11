@@ -92,5 +92,7 @@ export function restoreGameLook() {
   const saved = localStorage.getItem(BACKUP_KEY);
   if (!saved) return;
   localStorage.removeItem(BACKUP_KEY);
-  try { chartSettings.set(JSON.parse(saved)); } catch { /* broken copy: keep what's there */ }
+  // (a tick later: on a page load this runs before the page starts following the chart settings'
+  // light / dark base, which would leave the page in the game's theme)
+  setTimeout(() => { try { chartSettings.set(JSON.parse(saved)); } catch { /* broken copy: keep what's there */ } }, 0);
 }
