@@ -277,3 +277,4 @@ Knowledge:
 - Flow Radar (premium): "open flow radar", "scan for order blocks on the 1 hour", "which market is near an FVG",
   "turn on flow radar alerts", "turn off flow radar alerts".
 - Earnings and dividend marks (premium, stocks): "show earnings", "hide earnings and dividends".
+- Past trading games (account page): "show my past games", "open my game history".

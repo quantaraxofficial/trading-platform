@@ -1324,6 +1324,7 @@ function AppLayout() {
       { id: "news-countdown-hide", run: () => chartSettings.set({ newsCountdown: false }) },
       // the site's other pages (in a new tab)
       { id: "page-analytics", run: tab("/analytics") },
+      { id: "page-past-games", run: tab("/profile?tab=games") },
       { id: "page-backtest-sessions", run: tab("/analytics?view=backtests") },
       ...(extras ? [{ id: "page-community", run: tab("/community") }] : []),
     ]);

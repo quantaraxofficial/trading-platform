@@ -41,6 +41,7 @@ export default function VoiceDock() {
     registerVoiceCommands("pages", [
       { id: "page-chart", run: () => router.push("/chart") },
       { id: "page-analytics", run: () => router.push("/analytics") },
+      { id: "page-past-games", run: () => router.push("/profile?tab=games") },
       { id: "page-backtest-sessions", run: () => router.push("/analytics?view=backtests") },
       { id: "page-copy-trading", run: () => router.push("/analytics?view=copy") },
       { id: "page-community", run: () => router.push("/community") },

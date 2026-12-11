@@ -25,11 +25,12 @@ import { chartUrlFor, listSessions, spent, timeLeft, type BacktestSession } from
 import { computeStats, duration, money, pnlClass, profitFactorLabel, type Stats } from '../../analytics/stats';
 import { Card, Empty, EquityChart, Kpi, MiniStat, Pills, SplitBar } from '../../analytics/ui';
 import { downloadSettings } from '../../lib/settingsTransfer';
+import PastGames from '../games/PastGames';
 import SiteUserMenu, { Avatar, accountLogin, accountName } from './SiteUserMenu';
 
-type Tab = 'overview' | 'portfolio' | 'sessions' | 'achievements' | 'settings';
+type Tab = 'overview' | 'portfolio' | 'sessions' | 'games' | 'achievements' | 'settings';
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'overview', label: 'Overview' }, { id: 'portfolio', label: 'Portfolio' }, { id: 'sessions', label: 'Backtesting' },
+  { id: 'overview', label: 'Overview' }, { id: 'portfolio', label: 'Portfolio' }, { id: 'sessions', label: 'Backtesting' }, { id: 'games', label: 'Trading games' },
   { id: 'achievements', label: 'Achievements' }, { id: 'settings', label: 'Settings' },
 ];
 
@@ -166,6 +167,7 @@ export default function ProfilePage() {
               {tab === 'overview' && <Overview stats={stats} sessions={sessionTotals} loaded={!!sessions} />}
               {tab === 'portfolio' && <Portfolio state={state} mounted={mounted} />}
               {tab === 'sessions' && <Backtesting sessions={sessions} backtests={backtests} />}
+              {tab === 'games' && <PastGames uid={uid} />}
               {tab === 'achievements' && <Achievements stats={stats} sessions={sessions} backtests={backtests} journaled={journaled} />}
               {tab === 'settings' && <SettingsTab userData={userData} user={user} uid={uid} plan={plan} onSignOut={signOut} />}
             </>

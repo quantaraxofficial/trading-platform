@@ -1303,3 +1303,8 @@ Posting signals out
     real markets and on the organiser's own candles. An "Algo battle" template; voice "make it an algo game",
     "run my strategy". In a game the replay-mode question isn't asked; the organiser can choose bar by bar or
     "like the live market" (from the real ticks).
+
+- Past trading games (account page, Your profile -> Trading games): every finished game you played, organised or
+    watched, with your place, P&L, trades and time, and the full final leaderboard (players link to their pages).
+    A snapshot of each game is kept for good when it ends; the game itself and its trades are deleted only when the
+    organiser deletes it, and the snapshot stays. Voice "show my past games".

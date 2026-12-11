@@ -1537,3 +1537,35 @@ class GameMember(models.Model):
 
     def __str__(self):
         return f"{self.profile.name} in {self.game.name} ({self.role})"
+
+
+class GameRecord(models.Model):
+    """A finished trading game, kept for good (core/game_history.py): what it was and its final
+    leaderboard. The game itself (trades, candles, ticks, camera files, rooms) is deleted a while
+    after it ends; this stays, for the players' past games on their account page."""
+    token = models.CharField(max_length=16, unique=True)
+    name = models.CharField(max_length=120)
+    owner_name = models.CharField(max_length=150, blank=True, default='')
+    finished_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    info = models.JSONField(default=dict, blank=True)          # kind, charts, scoring, mode, prize, balance, rules
+    leaderboard = models.JSONField(default=list, blank=True)   # the players' final rows
+    teams = models.JSONField(default=list, blank=True)
+    compacted = models.BooleanField(default=False)             # the game's own data is gone
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.name} ({self.finished_at:%Y-%m-%d})" if self.finished_at else self.name
+
+
+class GameRecordEntry(models.Model):
+    """Who was in a finished game (to find a person's past games), with their place"""
+    record = models.ForeignKey(GameRecord, on_delete=models.CASCADE, related_name='entries')
+    profile = models.ForeignKey('TraderProfile', on_delete=models.CASCADE, related_name='game_records')
+    role = models.CharField(max_length=12, default='player')
+    plays = models.BooleanField(default=True)
+    rank = models.IntegerField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('record', 'profile')

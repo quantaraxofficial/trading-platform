@@ -444,6 +444,24 @@ class GameTests(TestCase):
         order = [r["uid"] for r in self.api("own", f"{tok}/").json()["leaderboard"] if r["ranked"]]
         self.assertEqual(order, ["ann", "ben", "cat"])   # ann first by 30 s; ben (1 trade) before cat (2) at the same moment
 
+    def test_history(self):
+        tok = self.make()
+        for u in ("ann", "ben"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        self.api("ann", f"{tok}/play/", "post", {"ledger": self.ledger(net=20, trades=1), "bar_time": START + 900})
+        self.assertEqual(self.api("ann", "history/").json()["games"], [])   # (not finished yet)
+        self.api("own", f"{tok}/start/", "post", {"action": "end"})
+        h = self.api("ann", "history/").json()["games"]
+        self.assertEqual((h[0]["name"], h[0]["rank"], h[0]["me"]["stats"]["net"]), ("Gold sprint", 1, 20))
+        # the organiser deletes the game: its data goes, the record stays
+        self.api("own", f"{tok}/", "delete")
+        self.assertFalse(TradingGame.objects.filter(token=tok).exists())
+        g = self.api("ben", f"history/{tok}/").json()
+        self.assertEqual([r["uid"] for r in g["leaderboard"]][:1], ["ann"])
+        self.assertFalse(self.api("ann", "history/").json()["games"][0]["live_game"])
+        self.assertEqual(self.api("zed", f"history/{tok}/").status_code, 404)
+
     def test_risk_reward(self):
         tok = self.make(restrict={"rr": {"min": 3, "max": 1.5}})
         self.assertEqual(self.api("own", f"{tok}/").json()["restrict"]["rr"], {"min": 1.5, "max": 3})

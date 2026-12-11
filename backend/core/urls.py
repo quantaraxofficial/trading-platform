@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera, game_algo
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera, game_algo, game_history
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -119,6 +119,8 @@ urlpatterns = [
     path('github/<str:uid>/file/', github.github_file, name='github_file'),
     # Trading games (core/games.py)
     path('games/<str:uid>/candles-plan/', games.game_candles_plan, name='game_candles_plan'),
+    path('games/<str:uid>/history/', game_history.history, name='game_history'),
+    path('games/<str:uid>/history/<str:token>/', game_history.history_game, name='game_history_game'),
     path('games/<str:uid>/', games.games, name='games'),
     path('games/<str:uid>/<str:token>/', games.game, name='game'),
     path('games/<str:uid>/<str:token>/start/', games.game_start, name='game_start'),
