@@ -243,7 +243,7 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
         <div style={muted}>Times as dates (2024-03-05 09:15) or unix seconds / milliseconds; a header row is optional.</div>
       </>}
       {how === "image" && <>
-        <label style={label}>Paste a chart screenshot (Ctrl+V) or pick the picture · price at the top · at the bottom of the chart</label>
+        <label style={label}>Paste a chart screenshot (Ctrl+V) or pick the picture · the highest price in it · the lowest</label>
         <div style={{ display: "flex", gap: 6 }}>
           <input style={box} type="number" step="any" value={range.high} onChange={e => setRange(r => ({ ...r, high: e.target.value }))} aria-label="Top price" />
           <input style={box} type="number" step="any" value={range.low} onChange={e => setRange(r => ({ ...r, low: e.target.value }))} aria-label="Bottom price" />
@@ -255,7 +255,7 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
           {busy ? "Reading the candles…" : "Paste (Ctrl+V) or drop a screenshot here, or "}
           {!busy && <input type="file" accept="image/*" onChange={e => void fromImage(e.target.files?.[0])} style={{ fontSize: 12 }} data-name="game-candles-image" />}
         </div>
-        <div style={muted}>Every candle in the picture becomes one, in order: bodies, wicks and colours read from its pixels.</div>
+        <div style={muted}>Every candle in the picture becomes one, in order: bodies, wicks and which way (colours, or hollow / filled) read from its pixels. Best with just the chart in the picture.</div>
       </>}
       {how === "ai" && <>
         <label style={label}>Describe the chart</label>
