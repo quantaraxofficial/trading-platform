@@ -800,6 +800,11 @@ def clean_restrict(r):
     # internet doesn't: the game pauses until it's back)
     out['strict'] = r.get('strict') is True
     out['replay_live'] = r.get('replay_live') is True
+    out['position_orders'] = r.get('position_orders') is True   # Long / Short Position drawings place orders
+    # the risk per trade the organiser makes mandatory: one value or a few to pick from (% of the balance)
+    opts = r.get('risk_options') if isinstance(r.get('risk_options'), list) else []
+    out['risk_options'] = sorted({round(min(max(_num(v), 0.01), 100), 2) for v in opts[:8] if _num(v) > 0})
+    out['algo_scripts'] = max(1, min(int(_num(r.get('algo_scripts'), 1)), 10))   # an algo game: strategies each player may run together
     out['algo_tries'] = max(1, min(int(_num(r.get('algo_tries'), 1)), 20))   # an algo game: runs each player gets   # candles form from the real ticks, like the live market
     # The camera (core/game_camera.py): on for the whole game; the AI watching it (another person or a
     # phone in an individual game disqualifies); players seeing each other's; recorded for the organiser

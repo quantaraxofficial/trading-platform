@@ -234,7 +234,7 @@ Knowledge:
     trend up into a double top" (the AI makes them; say how many candles if you like).
   Making a game: "make it a live market game" (traded on the real market as it moves), or pick "Live market".
   Making a game: "make it an algo game" (players submit strategy scripts), or pick the "Algo battle" template.
-  An algo game: "run my strategy" (runs your script on the game's bars and submits it).
+  An algo game: "run my strategy" (runs all your strategies together, when the game allows several) (runs your script on the game's bars and submits it).
 - Pages: "open analytics".
 
 

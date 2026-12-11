@@ -272,6 +272,7 @@ def verify(game, member, trades, bar_time, stops=None, pending=None):
         if e['t'] < earliest or e['t'] >= bar_time + span + 1 or (last_t is not None and e['t'] < last_t):
             raise Rejected('A stop-loss set on a bar already passed')
         last_t = e['t']
+    _check_risk(game, new, {(round(t['entry'], 8), round(t['entry_time'], 3)) for t in before.values()}, new_stops, span)
     for t in new:
         if not t.get('stops_ok'):
             _check_stops(game, t, new_stops, bar_time, span)
@@ -371,6 +372,26 @@ def _check_has_sl(t, stops, end, span):
             gap_from = None
     if gap_from is not None and end - gap_from >= NO_SL_BARS * span:
         raise Rejected('A position without a stop-loss')
+
+
+def _check_risk(game, trades, old_ids, stops, span):
+    """The organiser's mandatory risk per trade: each new trade has a stop-loss (within its first bar),
+    and what it loses there is one of the allowed % of the balance at the time (realised profit
+    included). The size is rounded down to the symbol's step, so a little under counts."""
+    opts = [o for o in ((game.restrict or {}).get('risk_options') or []) if o > 0]
+    if not opts:
+        return
+    for t in trades:
+        if (round(t['entry'], 8), round(t['entry_time'], 3)) in old_ids:   # (accepted before, or a piece of one partly closed)
+            continue
+        sl = _levels_before(stops, t['entry_time'] + span)['sl']
+        if sl is None:
+            raise Rejected('A trade without a stop-loss (the game sets the risk per trade)')
+        bal = game.starting_balance + sum(pnl_of(x) for x in trades if 'exit' in x and x['exit_time'] <= t['entry_time'])
+        risk = abs(t['entry'] - sl) * t['qty'] / max(bal, 1e-9) * 100
+        if not any(o * 0.75 <= risk <= o * 1.02 for o in opts):
+            allowed = ' or '.join(f'{o:g}%' for o in opts)
+            raise Rejected(f'A trade risking {risk:.2f}% of the balance (the game allows {allowed})')
 
 
 def _check_margin(game, trades):

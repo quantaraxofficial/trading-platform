@@ -41,7 +41,7 @@ export const RESTRICTABLE: [Restrictable, string][] = [
 // Which indicators / drawing tools may be used: "all" (the listed ones at most n times each) or "only"
 // the listed ones (n: at most n times, 0: any number of times)
 export type UseRules = { mode: "all" | "only"; limits: Record<string, number> };
-export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number };
+export type GameRestrict = Record<Restrictable, boolean> & { indicator_rules?: UseRules; tool_rules?: UseRules; away_limit?: number; strict?: boolean; replay_live?: boolean; camera?: boolean; camera_ai?: boolean; camera_share?: boolean; camera_record?: boolean; algo_tries?: number; algo_scripts?: number; position_orders?: boolean; risk_options?: number[] };
 export const NO_RULES: UseRules = { mode: "all", limits: {} };
 // (pointers and the eraser aren't drawings: always there)
 export const CURSOR_TOOLS = new Set(["cross", "dot", "arrow_cursor", "demonstration", "magic", "eraser"]);
@@ -325,9 +325,13 @@ export function playRules(g: Game): string[] {
   out.push("Other TradePilot tabs are locked while you play.");
   if (g.kind === "algo") {
     out.push("Algo game: write a strategy script (Pine Script, Python, MQL5 or JavaScript). It runs on the game's bars from the start bar to the last bar and trades by itself.");
+    if ((r.algo_scripts || 1) > 1) out.push(`You can run up to ${r.algo_scripts} strategies together; their trades add up in one account.`);
     out.push(`You can submit ${r.algo_tries && r.algo_tries > 1 ? `${r.algo_tries} runs; the last one counts` : "one run"}. Positions still open at the last bar are closed there.`);
     out.push("Every trade is checked against the real prices, and the organiser re-runs your script: a different result disqualifies you.");
   }
+  if (r.risk_options?.length && g.kind === "algo") out.push(`Risk limit: no trade may lose more than ${Math.max(...r.risk_options)}% of the balance.`);
+  else if (r.risk_options?.length) out.push(`Fixed risk per trade: every trade needs a stop-loss, and the loss there must be ${r.risk_options.map(v => `${v}%`).join(" or ")} of your balance (pick it with 📐 Risk on the game bar; the order ticket sizes to it).`);
+  if (r.position_orders && g.kind !== "predict" && g.kind !== "algo") out.push("Drawing a Long or Short Position places that trade (entry, take profit, stop loss), sized by the 📐 Risk % on the game bar; Book moves its levels.");
   if (g.kind === "live") out.push("Live market: you trade the real chart as it moves, in a separate game account; every trade is checked against the market's real prices.");
   else out.push(r.replay_live ? "The candles form like the live market: from the real ticks, at the market's own pace." : "The candles appear bar by bar.");
   if (r.camera) {

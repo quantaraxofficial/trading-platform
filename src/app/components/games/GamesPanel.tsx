@@ -249,6 +249,11 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <select style={S.input} value={String(r.restrict.algo_tries || 1)} data-name="game-algo-tries" onChange={e => set({ restrict: { ...r.restrict, algo_tries: Number(e.target.value) } })}>
           {[1, 2, 3, 5, 10, 20].map(n => <option key={n} value={n}>{n}</option>)}
         </select>
+        <label style={S.label}>Strategies each player may run together (their trades add up in one account)</label>
+        <select style={S.input} value={String(r.restrict.algo_scripts || 1)} data-name="game-algo-scripts" onChange={e => set({ restrict: { ...r.restrict, algo_scripts: Number(e.target.value) } })}>
+          {[1, 2, 3, 4, 5, 6, 8, 10].map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <RiskRules r={r} set={set} algo />
         <div style={S.muted}>Players write a strategy in Pine Script, Python, MQL5 or JavaScript. It runs on the game's bars from the start bar to the last bar; every trade is checked against the real prices, and you can re-run each script to confirm its result.</div>
       </>}
       {r.kind === "predict" && <>
@@ -332,6 +337,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <div><label style={S.label}>Max size</label><input type="number" min={0} step="any" style={S.input} value={r.max_qty} placeholder="Any" onChange={e => set({ max_qty: e.target.value })} /></div>
       </div>}
       {(r.kind === "trade" || r.kind === "live") && check("require_sl", "Every position needs a stop-loss")}
+      {(r.kind === "trade" || r.kind === "live") && <RiskRules r={r} set={set} />}
       {check("hide_ranks", "Hide the leaderboard until the end")}
       {check("players_see_live", "Players see each other's progress live (positions, trades, P&L)")}
       {check("late_join", "Players can start after the game begins")}
@@ -1112,3 +1118,40 @@ export const GAME_TEMPLATES: Template[] = [
     apply: r => ({ ...base(r), kind: "predict", horizon: "1440", min_trades: "0", name: r.name || "Call tomorrow", start: toLocalInput(weekdayAt(16).getTime() / 1000), duration: "15",
       look: { ...r.look, hide_dates: true }, criteria: [{ id: "right_direction", weight: 1 }, { id: "closest_price", weight: 1 }] }) },
 ];
+
+
+const RISK_CHOICES = [0.25, 0.5, 1, 2, 3, 5];
+// Optional trading rules: Long / Short Position drawings place orders; a mandatory risk per trade
+// (one value, or a few the players pick from) — the server checks every trade's stop-loss against it
+function RiskRules({ r, set, algo }: { r: Rules; set: (p: Partial<Rules>) => void; algo?: boolean }) {
+  const opts = r.restrict.risk_options || [];
+  const on = opts.length > 0;
+  const toggle = (v: number) => {
+    const next = opts.includes(v) ? opts.filter(x => x !== v) : [...opts, v].sort((a, b) => a - b);
+    set({ restrict: { ...r.restrict, risk_options: next } });
+  };
+  return (<div data-name="game-risk-rules" style={{ marginTop: 6 }}>
+    {!algo && <label style={{ display: "flex", gap: 6, alignItems: "center", margin: "4px 0" }}>
+      <input type="checkbox" checked={!!r.restrict.position_orders} data-name="game-position-orders"
+        onChange={e => set({ restrict: { ...r.restrict, position_orders: e.target.checked } })} />
+      Long / Short Position drawings place orders
+    </label>}
+    <label style={{ display: "flex", gap: 6, alignItems: "center", margin: "4px 0" }}>
+      <input type="checkbox" checked={on} data-name="game-risk-on"
+        onChange={e => set({ restrict: { ...r.restrict, risk_options: e.target.checked ? [1] : [] } })} />
+      {algo ? "Risk limit per trade (no trade may lose more than this)" : "Fixed risk per trade (needs a stop-loss on every trade)"}
+    </label>
+    {on && <>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginLeft: 22 }}>
+        {Array.from(new Set([...RISK_CHOICES, ...opts])).sort((a, b) => a - b).map(v => (
+          <button key={v} type="button" aria-pressed={opts.includes(v)} onClick={() => toggle(v)} data-name={`game-risk-${v}`}
+            style={{ padding: "2px 8px", borderRadius: 12, cursor: "pointer", color: "inherit", background: opts.includes(v) ? "rgba(41,98,255,.25)" : "transparent",
+              border: `1px solid ${opts.includes(v) ? "#2962ff" : "var(--tv-color-border, #434651)"}` }}>{v}%</button>
+        ))}
+        <input type="number" min={0.01} max={100} step={0.05} placeholder="Other %" style={{ ...S.input, width: 80, margin: 0 }}
+          onKeyDown={e => { const v = Number((e.target as HTMLInputElement).value); if (e.key === "Enter" && v > 0 && v <= 100) { e.preventDefault(); if (!opts.includes(v)) toggle(v); (e.target as HTMLInputElement).value = ""; } }} />
+      </div>
+      <div style={{ ...S.muted, marginLeft: 22 }}>{algo ? `No trade a script makes may lose more than ${Math.max(...opts)}% of the balance (checked by the server).` : opts.length > 1 ? `Players pick ${opts.map(v => `${v}%`).join(", ")} for each trade` : `Every trade risks ${opts[0]}% of the balance`}: the loss at its stop-loss must be that share of the balance (checked by the server).</div>
+    </>}
+  </div>);
+}

@@ -315,6 +315,7 @@ class GameTests(TestCase):
         self.assertEqual((me["stats"]["net"], me["done"]), (10, True))
         self.assertNotIn("code", me["live"]["algo"])
         self.assertEqual(self.api("ann", f"{tok}/algo/", "post", {"code": "x", "trades": []}).json()["error"], "No runs left")
+        self.assertIn("1 strategy", self.api("ben", f"{tok}/algo/", "post", {"scripts": [{"code": "a"}, {"code": "b"}], "trades": []}).json()["error"])
         # a price the bar never had, or after the last bar: out
         g = self.api("ben", f"{tok}/algo/", "post", {"code": "x", "trades": [{"side": "buy", "qty": 1, "entry": 1800, "entry_time": T(1), "exit": 2005, "exit_time": T(3)}]}).json()
         self.assertEqual(next(r for r in g["leaderboard"] if r["uid"] == "ben")["reason"], "A trade price that wasn't on the chart then")
@@ -349,6 +350,31 @@ class GameTests(TestCase):
         self.assertEqual((m.disqualified, len(m.live["pending"])), ("", 2))
         g = self.api("ann", f"{tok}/play/", "post", {"ledger": [trade(0, 2000, 2010), trade(1, 1800, 2010)]}).json()
         self.assertEqual(next(r for r in g["leaderboard"] if r["uid"] == "ann")["reason"], "A trade price that wasn't on the chart then")
+
+    def test_risk_options(self):
+        # 1% or 2% of $10,000 a trade: a stop 10 away -> 10 or 20 units
+        tok = self.make(restrict={"risk_options": [2, 1, "x", -3]})
+        self.assertEqual(self.api("own", f"{tok}/").json()["restrict"]["risk_options"], [1, 2])
+        for u in ("ann", "ben", "cat"):
+            self.join(u, tok)
+        self.api("own", f"{tok}/start/", "post")
+        tr = lambda q: [{"id": "a", "side": "buy", "qty": q, "entry": 2000, "entry_time": START * 1000}]
+        sl = [{"t": START * 1000, "sl": 1990, "tp": None}]
+        reason = lambda u, q, st: next(r for r in self.api(u, f"{tok}/play/", "post", {"ledger": tr(q), "stops": st, "bar_time": START}).json()["leaderboard"] if r["uid"] == u)["reason"]
+        self.assertEqual(reason("ann", 20, sl), "")
+        self.assertIn("risking 5.00%", reason("ben", 50, sl))
+        self.assertIn("without a stop-loss", reason("cat", 10, []))
+
+    def test_algo_risk(self):
+        tok = self.make(kind="algo", end_time=START + 900 * 10, restrict={"risk_options": [1]})
+        self.join("ann", tok); self.join("ben", tok)
+        self.api("own", f"{tok}/start/", "post")
+        T = lambda i: (START + 900 * i) * 1000
+        lose = lambda q: {"code": "x", "trades": [{"side": "buy", "qty": q, "entry": 2005, "entry_time": T(1), "exit": 1995, "exit_time": T(2)}]}
+        g = self.api("ann", f"{tok}/algo/", "post", lose(10)).json()   # 100 = 1%
+        self.assertEqual(next(r for r in g["leaderboard"] if r["uid"] == "ann")["disqualified"] if "disqualified" in g["leaderboard"][0] else "", "")
+        g = self.api("ben", f"{tok}/algo/", "post", lose(30)).json()   # 3%
+        self.assertIn("lost 3.00%", next(r for r in g["leaderboard"] if r["uid"] == "ben")["reason"])
 
     def test_own_candles(self):
         # 100 candles from START, 15 minutes apart: 1000 + i, each 1 above and below

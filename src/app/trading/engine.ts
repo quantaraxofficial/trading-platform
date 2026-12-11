@@ -393,7 +393,7 @@ export class PaperTradingEngine {
     if (!this.live) return;
     const results = this.replayResults();
     this.replayStart = null;
-    if (results && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("tv:replay-results", { detail: results }));
+    if (results && !this.liveGame && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("tv:replay-results", { detail: results }));
     this.state = this.live;
     this.live = null;
     this.clock = null;

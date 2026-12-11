@@ -8,6 +8,7 @@
 // order size, a stop-loss on every position, the last bar and the time limit. Leaving the replay,
 // or picking another bar, ends the player's game (going back to look at the future isn't allowed).
 
+import { setGameRisk, setGamePositionOrders, sessionRiskPct, setSessionRiskPct } from "@/app/lib/positionOrders";
 import GameStrict, { type StrictCounts } from "./GameStrict";
 import GameCamera, { CameraGrid } from "./GameCamera";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -133,6 +134,21 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     note();
     return engine.subscribe(note);
   }, [phase, barTime]);
+
+  // Long / Short Position drawings place their trade in the game's account while playing (sized at
+  // the risk per trade picked on the game bar)
+  const tradesOn = phase === "playing" && !!game && game.kind !== "predict" && game.kind !== "algo" && !!game.restrict?.position_orders;
+  const riskOpts = (phase === "playing" && game?.restrict?.risk_options) || [];
+  useEffect(() => {
+    setGamePositionOrders(tradesOn);
+    return () => setGamePositionOrders(false);
+  }, [tradesOn]);
+  const [riskPct, setRiskPct] = useState(() => sessionRiskPct());
+  useEffect(() => { setGameRisk(tradesOn || riskOpts.length > 0); return () => setGameRisk(false); }, [tradesOn, riskOpts.length]);
+  // (a game with a fixed risk per trade: the pick is one of its values)
+  useEffect(() => {
+    if (riskOpts.length && !riskOpts.includes(riskPct)) { setSessionRiskPct(riskOpts[0]); setRiskPct(riskOpts[0]); }
+  }, [riskOpts.join(","), riskPct]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // The game's look and switched-off features while playing; the player's own back after (also a
   // look left over from a game whose tab was closed)
@@ -375,6 +391,12 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
         {game.mode === "team" && game.me?.team && uid && <button type="button" data-name="game-hud-team" title="Your team's room: chat, voice, a shared chart"
           onClick={() => { openTeamRoom(uid, game.token).catch(e => toast(e?.message || "Couldn't open the team room")); }}
           style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>👥 Team</button>}
+        {(tradesOn || riskOpts.length > 0) && <label data-name="game-hud-risk" title="Drawing a Long or Short Position places that trade in the game: entry, take profit and stop loss as drawn, sized so the stop loses this much of your balance"
+          style={{ display: "flex", alignItems: "center", gap: 4 }}>📐 Risk
+          <select value={String(riskPct)} onChange={e => { const v = Number(e.target.value); setSessionRiskPct(v); setRiskPct(v); }}
+            style={{ background: "transparent", color: "inherit", border: "1px solid currentColor", borderRadius: 6, padding: "1px 2px" }}>
+            {(riskOpts.length ? riskOpts : [0.25, 0.5, 1, 2, 3, 5, 10]).map(v => <option key={v} value={v} style={{ color: "#000" }}>{v}%</option>)}
+          </select></label>}
         <button type="button" data-name="game-rules-toggle" onClick={() => setShowRules(v => !v)} aria-pressed={showRules} title="The game's rules"
           style={{ background: showRules ? "rgba(41,98,255,.25)" : "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>📋 Rules</button>
         <button type="button" data-name="game-finish" onClick={() => { confirming.current = true; const yes = window.confirm("End your game now? Your results so far will count."); setTimeout(() => { confirming.current = false; }, 500); if (yes) finish("You finished your game"); }}

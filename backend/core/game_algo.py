@@ -42,6 +42,16 @@ def _ledger(game, rows):
             game_verify._check_price(game, price, at, game.end_time, span)
         t['how'] = 'algo'
         out.append(t)
+    # The organiser's risk per trade: a script's trades carry no stop-loss, so it's what each lost —
+    # no more than the largest allowed % of the balance at its entry (realised profit included)
+    opts = [o for o in ((game.restrict or {}).get('risk_options') or []) if o > 0]
+    if opts:
+        top = max(opts)
+        for t in out:
+            loss = -game_verify.pnl_of(t)
+            bal = game.starting_balance + sum(game_verify.pnl_of(x) for x in out if x['exit_time'] <= t['entry_time'])
+            if loss > 0 and loss / max(bal, 1e-9) * 100 > top * 1.02:
+                raise game_verify.Rejected(f'A trade lost {loss / max(bal, 1e-9) * 100:.2f}% of the balance (the game allows {top:g}% a trade)')
     return out
 
 
@@ -63,9 +73,18 @@ def game_algo(request, uid, token):
     allowed = int((game.restrict or {}).get('algo_tries') or 1)
     if mine.done or tries >= allowed:
         return Response({'error': 'No runs left'}, status=status.HTTP_400_BAD_REQUEST)
-    code = str(request.data.get('code') or '')
-    if not code.strip() or len(code) > MAX_CODE:
+    # One strategy, or up to the organiser's number of them (restrict.algo_scripts) trading together
+    # in the one account: {scripts: [{code, language}]} (or {code, language})
+    raw = request.data.get('scripts')
+    if not isinstance(raw, list):
+        raw = [{'code': request.data.get('code'), 'language': request.data.get('language')}]
+    scripts = [{'code': str(x.get('code') or ''), 'language': str(x.get('language') or 'pine')[:12]} for x in raw if isinstance(x, dict)]
+    most = int((game.restrict or {}).get('algo_scripts') or 1)
+    if not scripts or any(not x['code'].strip() or len(x['code']) > MAX_CODE for x in scripts):
         return Response({'error': 'Send the strategy script'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(scripts) > most:
+        return Response({'error': f"This game allows {most} strateg{'y' if most == 1 else 'ies'} per player"}, status=status.HTTP_400_BAD_REQUEST)
+    code = scripts[0]['code']
     now = timezone.now()
     try:
         ledger = _ledger(game, request.data.get('trades'))
@@ -80,7 +99,7 @@ def game_algo(request, uid, token):
     mine.started_at = mine.started_at or now
     # (the latest run counts; out of runs: done)
     mine.live = {**(mine.live if isinstance(mine.live, dict) else {}),
-                 'algo': {'code': code, 'language': str(request.data.get('language') or 'pine')[:12], 'tries': tries, 'at': int(now.timestamp()), 'verified': None,
+                 'algo': {'code': code, 'language': scripts[0]['language'], 'scripts': scripts, 'tries': tries, 'at': int(now.timestamp()), 'verified': None,
                           'claimed': {'trades': len(ledger), 'net': round(sum(game_verify.pnl_of(t) for t in ledger), 2)}},
                  'trades': [{'side': t['side'], 'qty': t['qty'], 'entry': t['entry'], 'exit': t['exit'], 'pnl': round(game_verify.pnl_of(t), 2),
                              'entry_time': t['entry_time'], 'exit_time': t['exit_time'], 'how': 'algo'} for t in ledger[-50:]]}
@@ -110,7 +129,8 @@ def game_algo_verify(request, uid, token):
     if not algo:
         return Response({'error': 'No script from that player'}, status=status.HTTP_404_NOT_FOUND)
     if request.method == 'GET':
-        return Response({'code': algo.get('code', ''), 'language': algo.get('language', 'pine'), 'claimed': algo.get('claimed'), 'verified': algo.get('verified')})
+        return Response({'code': algo.get('code', ''), 'language': algo.get('language', 'pine'),
+                         'scripts': algo.get('scripts') or [{'code': algo.get('code', ''), 'language': algo.get('language', 'pine')}], 'claimed': algo.get('claimed'), 'verified': algo.get('verified')})
     want = algo.get('claimed') or {}
     trades = int(request.data.get('trades') or 0)
     net = float(request.data.get('net') or 0)

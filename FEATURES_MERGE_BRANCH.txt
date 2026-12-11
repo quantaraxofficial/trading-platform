@@ -1273,6 +1273,12 @@ Posting signals out
     real prices; the server keeps the time itself and checks every trade against the market's stored bars (a
     trade on a bar not stored yet waits and is checked once it is). Stops, size limits, races, strict mode and
     camera rules all apply. A "Live market" template; voice "make it a live market game".
+    Optional game rules (the organiser ticks them, off by default): "Long / Short Position drawings place
+    orders" (drawing one places that trade in the game account, sized by the 📐 Risk % on the game bar;
+    Book moves its levels); "Fixed risk per trade" with one value or several to pick from (0.25-5% or any
+    other): every trade needs a stop-loss and the loss there must be one of them, checked by the server for
+    tickets and drawings alike. In algo games: a risk limit (no trade a script makes may lose more than it)
+    and 1-10 strategies per player trading together in one account (each re-run by the organiser).
     Algo games: players write a strategy script (Pine Script, Python, MQL5 or JavaScript; a starter is filled in) that
     trades the game's bars from the start bar to the last bar by itself; the organiser sets how many runs each player
     gets (the last counts). Every trade is checked against the real prices on the server, other players never see

@@ -42,6 +42,19 @@ export async function runGameScript(uid: string, g: Game, language: ScriptLangua
   return { trades, net: Math.round(net * 100) / 100 };
 }
 
+// Several strategies trading together: each runs on its own; their trades add up in one account
+export async function runGameScripts(uid: string, g: Game, scripts: { language: ScriptLanguage; code: string }[]): Promise<AlgoRun> {
+  const trades: AlgoRun["trades"] = [];
+  for (let i = 0; i < scripts.length; i++) {
+    const sc = scripts[i];
+    try { trades.push(...(await runGameScript(uid, g, sc.language, sc.code)).trades); }
+    catch (e: any) { throw new Error(scripts.length > 1 ? `Strategy ${i + 1}: ${e?.message || "couldn't run"}` : e?.message); }
+  }
+  trades.sort((a, b) => a.entry_time - b.entry_time);
+  const net = trades.reduce((a, t) => a + (t.exit - t.entry) * t.qty * (t.side === "buy" ? 1 : -1), 0);
+  return { trades, net: Math.round(net * 100) / 100 };
+}
+
 const STARTER = `//@version=5
 strategy("My game strategy", overlay = true)
 fast = ta.ema(close, 9)
@@ -56,16 +69,17 @@ if ta.crossunder(fast, slow)
 export function AlgoSubmit({ uid, g, onDone }: { uid: string; g: Game; onDone: (g: Game) => void }) {
   const algo = (g.leaderboard.find(r => r.uid === uid)?.live as any)?.algo;
   const used = algo?.tries ?? 0, allowed = g.restrict?.algo_tries ?? 1;
-  const [lang, setLang] = useState<ScriptLanguage>("pine");
-  const [code, setCode] = useState(STARTER);
+  const most = g.restrict?.algo_scripts ?? 1;
+  const [scripts, setScripts] = useState<{ language: ScriptLanguage; code: string }[]>([{ language: "pine", code: STARTER }]);
+  const edit = (i: number, p: Partial<{ language: ScriptLanguage; code: string }>) => setScripts(l => l.map((x, j) => j === i ? { ...x, ...p } : x));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async () => {
     if (!window.confirm(`Run your strategy on the game's bars? This uses run ${used + 1} of ${allowed}${used + 1 >= allowed ? " (your last)" : ""}.`)) return;
     setBusy(true); setError(null);
     try {
-      const r = await runGameScript(uid, g, lang, code);
-      const next = await gamesApi<Game>(uid, `${encodeURIComponent(g.token)}/algo/`, { method: "POST", body: { code, language: lang, trades: r.trades } });
+      const r = await runGameScripts(uid, g, scripts);
+      const next = await gamesApi<Game>(uid, `${encodeURIComponent(g.token)}/algo/`, { method: "POST", body: { scripts, trades: r.trades } });
       onDone(next);
     } catch (e: any) { setError(e?.message || "The script couldn't run"); } finally { setBusy(false); }
   };  const runRef = useRef(run); runRef.current = run;
@@ -82,12 +96,24 @@ export function AlgoSubmit({ uid, g, onDone }: { uid: string; g: Game; onDone: (
         It runs over the game's bars{g.end_time ? ` (${new Date(g.start_time * 1000).toLocaleString()} to ${new Date(g.end_time * 1000).toLocaleString()})` : ""}; every trade it makes is checked against the chart and scored. Runs used: {used} of {allowed}.
       </div>
       {used >= allowed ? <div style={{ fontSize: 12 }}>✅ Submitted. Your result is on the board.</div> : <>
-        <select style={{ ...box, marginBottom: 6 }} value={lang} onChange={e => setLang(asLanguage(e.target.value))} aria-label="Language">
-          {LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-        <textarea style={{ ...box, minHeight: 180, fontFamily: "ui-monospace, Consolas, monospace", resize: "vertical" }} value={code} onChange={e => setCode(e.target.value)} spellCheck={false} data-name="game-algo-code" aria-label="Your strategy script" />
+        {scripts.map((sc, i) => (
+          <div key={i} style={{ marginBottom: 8 }} data-name="game-algo-script">
+            <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
+              {most > 1 && <b style={{ fontSize: 12 }}>Strategy {i + 1}</b>}
+              <select style={{ ...box, flex: 1 }} value={sc.language} onChange={e => edit(i, { language: asLanguage(e.target.value) })} aria-label="Language">
+                {LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              {scripts.length > 1 && <button type="button" onClick={() => setScripts(l => l.filter((_, j) => j !== i))} aria-label={`Remove strategy ${i + 1}`}
+                style={{ background: "none", border: "1px solid var(--tv-color-border, #434651)", color: "inherit", borderRadius: 6, padding: "3px 8px", cursor: "pointer" }}>✕</button>}
+            </div>
+            <textarea style={{ ...box, minHeight: 160, fontFamily: "ui-monospace, Consolas, monospace", resize: "vertical" }} value={sc.code} onChange={e => edit(i, { code: e.target.value })} spellCheck={false} data-name="game-algo-code" aria-label={`Strategy ${i + 1} script`} />
+          </div>
+        ))}
+        {scripts.length < most && <button type="button" data-name="game-algo-add" onClick={() => setScripts(l => [...l, { language: "pine", code: STARTER }])}
+          style={{ background: "none", border: "1px dashed var(--tv-color-border, #434651)", color: "inherit", borderRadius: 6, padding: "5px 10px", cursor: "pointer", fontSize: 12 }}>
+          + Add a strategy ({scripts.length} of {most})</button>}
         {error && <div style={{ color: "#F23645", fontSize: 12, margin: "6px 0" }}>{error}</div>}
-        <button type="button" disabled={busy || !code.trim()} onClick={() => void run()} data-name="game-algo-run"
+        <button type="button" disabled={busy || scripts.some(x => !x.code.trim())} onClick={() => void run()} data-name="game-algo-run"
           style={{ marginTop: 6, background: "#089981", color: "#fff", border: "none", borderRadius: 6, padding: "7px 14px", cursor: "pointer", fontWeight: 600 }}>{busy ? "Running…" : "▶ Run on the game"}</button>
       </>}
     </div>
@@ -105,8 +131,9 @@ export function AlgoVerify({ uid, g, onDone }: { uid: string; g: Game; onDone: (
     setBusy(true); setLog([]);
     for (const p of players) {
       try {
-        const s = await gamesApi<{ code: string; language?: string }>(uid, `${encodeURIComponent(g.token)}/algo-verify/?member=${encodeURIComponent(p.uid)}`);
-        const r = await runGameScript(uid, g, asLanguage((p.live as any)?.algo?.language ?? s.language ?? "pine"), s.code);
+        const s = await gamesApi<{ code: string; language?: string; scripts?: { code: string; language?: string }[] }>(uid, `${encodeURIComponent(g.token)}/algo-verify/?member=${encodeURIComponent(p.uid)}`);
+        const list = s.scripts?.length ? s.scripts : [{ code: s.code, language: s.language }];
+        const r = await runGameScripts(uid, g, list.map(x => ({ code: x.code, language: asLanguage(x.language ?? "pine") })));
         const v = await gamesApi<{ verified: boolean }>(uid, `${encodeURIComponent(g.token)}/algo-verify/`, { method: "POST", body: { member: p.uid, trades: r.trades.length, net: r.net } });
         setLog(l => [...l, `${v.verified ? "✅" : "❌"} ${p.name}: ${r.trades.length} trades, ${r.net >= 0 ? "+" : ""}${r.net}`]);
       } catch (e: any) { setLog(l => [...l, `⚠ ${p.name}: ${e?.message || "couldn't run"}`]); }

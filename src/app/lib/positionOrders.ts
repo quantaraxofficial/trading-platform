@@ -16,6 +16,16 @@ interface PositionDrawing {
   orderId?: string; orderSymbol?: string;
 }
 
+// A trading game being played (components/games/GamePlayer) turns it on too, in the game's own account,
+// sized from that account's equity at the same risk per trade
+let gameOrders = false;
+export function setGamePositionOrders(on: boolean) { gameOrders = on; }
+let gameRisk = false;   // a game being played sizes tickets at its risk per trade
+export function setGameRisk(on: boolean) { gameRisk = on; }
+export const gamePositionOrdersOn = () => gameOrders;
+const ordersOn = () => gameOrders || positionsAsOrdersOn();
+const gameEquity = () => { try { const st = engine.getState(); const a = st.accounts.find(x => x.id === st.activeAccountId); return a ? a.balance : 0; } catch { return 0; } };
+
 const isPosition = (d: { type?: string }) => d.type === "long_position" || d.type === "short_position";
 const chartSymbol = () => String((window as any).__chartDataKey || "").split("|")[0];
 const notify = (text: string) => window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text } }));
@@ -58,7 +68,7 @@ export function setSessionRiskBase(b: RiskBase) {
 /** the amount the risk % is taken of: equity or the starting capital */
 export const sessionRiskAmountBase = () => (sessionRiskBase() === "initial" && sessionInitialBalance() > 0 ? sessionInitialBalance() : sessionBalance());
 /** in a backtest session: its risk % and the amount it's of (for new Long / Short Positions and tickets) */
-export const sessionRisk = () => (inBacktestSession() ? { pct: sessionRiskPct(), base: sessionRiskAmountBase() } : null);
+export const sessionRisk = () => (gameOrders || gameRisk ? { pct: sessionRiskPct(), base: gameEquity() } : inBacktestSession() ? { pct: sessionRiskPct(), base: sessionRiskAmountBase() } : null);
 export function setSessionRiskPct(v: number) {
   if (!(v > 0 && v <= 100)) return;
   try { localStorage.setItem(RISK_KEY, String(v)); } catch { /* storage off */ }
@@ -68,12 +78,12 @@ export function setSessionRiskPct(v: number) {
 // a new drawing: its starting size from the session's balance at the risk per trade, and its order. Returns
 // what to add to the drawing (the order's id), or null when nothing's done.
 export function positionDrawingAdded(d: PositionDrawing): Partial<PositionDrawing> | null {
-  if (!isPosition(d) || !positionsAsOrdersOn()) return null;
+  if (!isPosition(d) || !ordersOn()) return null;
   const symbol = chartSymbol();
   if (!symbol) return null;
   const sized: PositionDrawing = { ...d };
   // (sized from the session: its balance, at the risk per trade set on the replay bar — sessionRiskPct)
-  sized.accountSize = Math.round(sessionRiskAmountBase() || 10000); sized.risk = sessionRiskPct(); sized.riskType = "%";
+  sized.accountSize = Math.round((gameOrders ? gameEquity() : sessionRiskAmountBase()) || 10000); sized.risk = sessionRiskPct(); sized.riskType = "%";
   const p = plan(sized, symbol);
   if (!p || !(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
   const price = engine.getState().quotes[symbol]?.price ?? 0;
@@ -95,7 +105,7 @@ const bookPing = () => bookSubs.forEach(f => f());
 export const subscribePendingBooks = (f: () => void) => { bookSubs.add(f); return () => { bookSubs.delete(f); }; };
 export const pendingBooks = () => Array.from(pendingBook.values());
 export function positionDrawingChanged(d: PositionDrawing) {
-  if (!isPosition(d) || !d.orderId || !positionsAsOrdersOn()) return;
+  if (!isPosition(d) || !d.orderId || !ordersOn()) return;
   pendingBook.set(d.id, d);
   bookPing();
 }
