@@ -150,8 +150,29 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     awayRef.current = { count: 0, seconds: 0, tabs: 0 };
     strictRef.current = { fs_out: 0, offline: 0, offline_seconds: 0 };
     const strict = !!g.restrict?.strict;
-    const goAway = () => { if (confirming.current) return; if (awaySince.current === null) { awaySince.current = Date.now(); awayRef.current = { ...awayRef.current, count: awayRef.current.count + 1 }; toast(strict ? "You left the game window: a strict game disqualifies that" : "You left the game window: it's counted"); if (strict) void report(); } };
-    const comeBack = () => { if (awaySince.current !== null) { awayRef.current = { ...awayRef.current, seconds: awayRef.current.seconds + Math.round((Date.now() - awaySince.current) / 1000) }; awaySince.current = null; void report(); } };
+    // (strict: counted only once the player is in full screen, and only if away for more than 2 s —
+    // the browser's own popups, like the camera permission, take the focus for a moment)
+    let pending: ReturnType<typeof setTimeout> | null = null;
+    let armed = !strict;
+    const arm = () => { if (document.fullscreenElement) armed = true; };
+    document.addEventListener("fullscreenchange", arm);
+    const away = () => document.visibilityState === "hidden" || !document.hasFocus();
+    const count = () => {
+      if (awaySince.current !== null) return;
+      awaySince.current = Date.now(); awayRef.current = { ...awayRef.current, count: awayRef.current.count + 1 };
+      toast(strict ? "You left the game window: a strict game disqualifies that" : "You left the game window: it's counted");
+      if (strict) void report();
+    };
+    const goAway = () => {
+      if (confirming.current || !armed) return;
+      if (!strict) { count(); return; }
+      if (pending) return;
+      pending = setTimeout(() => { pending = null; if (away()) count(); }, 2000);
+    };
+    const comeBack = () => {
+      if (pending) { clearTimeout(pending); pending = null; }
+      if (awaySince.current !== null) { awayRef.current = { ...awayRef.current, seconds: awayRef.current.seconds + Math.round((Date.now() - awaySince.current) / 1000) }; awaySince.current = null; void report(); }
+    };
     const onVis = () => (document.visibilityState === "hidden" ? goAway() : comeBack());
     window.addEventListener("blur", goAway);
     window.addEventListener("focus", comeBack);
@@ -165,6 +186,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     if (bc) bc.onmessage = ev => { if (ev.data?.type === "other-tab") { awayRef.current = { ...awayRef.current, tabs: awayRef.current.tabs + 1 }; toast(strict ? "Another TradePilot tab was opened: a strict game disqualifies that" : "Another TradePilot tab was opened: it's locked, and counted"); void report(); } };
     return () => {
       window.removeEventListener("blur", goAway); window.removeEventListener("focus", comeBack); document.removeEventListener("visibilitychange", onVis);
+      document.removeEventListener("fullscreenchange", arm); if (pending) clearTimeout(pending);
       clearInterval(beatTimer); bc?.postMessage({ type: "ended" }); bc?.close();
       gameRules.freezeReplay(false); gameRules.holdReplay("strict", false); gameRules.holdReplay("camera", false);
       gameRules.set({}); restoreGameLook(); w.__gameHideDates = null; document.body.classList.remove("tv-game-hide-dates"); window.dispatchEvent(new Event("resize")); };
