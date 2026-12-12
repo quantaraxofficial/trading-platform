@@ -92,11 +92,11 @@ export function AlgoSubmit({ uid, g, onDone }: { uid: string; g: Game; onDone: (
   if (g.status !== "running") return null;
   return (
     <div data-name="game-algo" style={{ margin: "10px 0", padding: 10, borderRadius: 10, border: "1px solid var(--tv-color-border, #2a2e39)", background: "rgba(41,98,255,.06)" }}>
-      <b>🤖 Your strategy</b>
+      <b>Your strategy</b>
       <div style={{ fontSize: 12, color: "var(--tv-legend-args, #787b86)", margin: "4px 0 8px" }}>
         It runs over the game's bars{g.end_time ? ` (${new Date(g.start_time * 1000).toLocaleString()} to ${new Date(g.end_time * 1000).toLocaleString()})` : ""}; every trade it makes is checked against the chart and scored. Runs used: {used} of {allowed}.
       </div>
-      {used >= allowed ? <div style={{ fontSize: 12 }}>✅ Submitted. Your result is on the board.</div> : <>
+      {used >= allowed ? <div style={{ fontSize: 12 }}>Submitted. Your result is on the board.</div> : <>
         {scripts.map((sc, i) => (
           <div key={i} style={{ marginBottom: 8 }} data-name="game-algo-script">
             <div style={{ display: "flex", gap: 6, alignItems: "center", marginBottom: 4 }}>
@@ -136,16 +136,16 @@ export function AlgoVerify({ uid, g, onDone }: { uid: string; g: Game; onDone: (
         const list = s.scripts?.length ? s.scripts : [{ code: s.code, language: s.language }];
         const r = await runGameScripts(uid, g, list.map(x => ({ code: x.code, language: asLanguage(x.language ?? "pine") })));
         const v = await gamesApi<{ verified: boolean }>(uid, `${encodeURIComponent(g.token)}/algo-verify/`, { method: "POST", body: { member: p.uid, trades: r.trades.length, net: r.net } });
-        setLog(l => [...l, `${v.verified ? "✅" : "❌"} ${p.name}: ${r.trades.length} trades, ${r.net >= 0 ? "+" : ""}${r.net}`]);
-      } catch (e: any) { setLog(l => [...l, `⚠ ${p.name}: ${e?.message || "couldn't run"}`]); }
+        setLog(l => [...l, `${v.verified ? "" : ""} ${p.name}: ${r.trades.length} trades, ${r.net >= 0 ? "+" : ""}${r.net}`]);
+      } catch (e: any) { setLog(l => [...l, `${p.name}: ${e?.message || "couldn't run"}`]); }
     }
     setBusy(false); onDone();
   };
   return (
     <div data-name="game-algo-verify" style={{ margin: "8px 0" }}>
       <button type="button" disabled={busy} onClick={() => void verifyAll()} style={{ background: "none", border: "1px solid var(--tv-color-border, #434651)", color: "inherit", borderRadius: 6, padding: "5px 10px", cursor: "pointer" }}>
-        {busy ? "Running the scripts…" : `🔍 Run every script again to verify (${players.length})`}</button>
-      {players.map(p => { const v = (p.live as any)?.algo?.verified; return v == null ? null : <div key={p.uid} style={{ fontSize: 12 }}>{v ? "✅" : "❌"} {p.name}: {v ? "verified" : "didn't match"}</div>; })}
+        {busy ? "Running the scripts…" : `Run every script again to verify (${players.length})`}</button>
+      {players.map(p => { const v = (p.live as any)?.algo?.verified; return v == null ? null : <div key={p.uid} style={{ fontSize: 12 }}>{v ? "" : ""} {p.name}: {v ? "verified" : "didn't match"}</div>; })}
       {log.map((t, i) => <div key={i} style={{ fontSize: 12 }}>{t}</div>)}
     </div>
   );

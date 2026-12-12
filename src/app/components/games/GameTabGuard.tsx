@@ -33,7 +33,7 @@ export default function GameTabGuard() {
     <div role="dialog" aria-label="Locked while a game is played" data-name="game-tab-lock"
       style={{ position: "fixed", inset: 0, zIndex: 100000, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(10,12,18,.96)", color: "#e6e9f0", fontFamily: "inherit" }}>
       <div style={{ textAlign: "center", maxWidth: 420, padding: 24 }}>
-        <div style={{ fontSize: 44 }} aria-hidden>🔒</div>
+        
         <div style={{ fontSize: 20, fontWeight: 700, margin: "10px 0 6px" }}>{game} is being played in another tab</div>
         <div style={{ color: "#8f96a8", fontSize: 14 }}>Other TradePilot tabs are locked until the game ends. Opening this one was noted for the organiser. Go back to the game's tab to carry on.</div>
       </div>

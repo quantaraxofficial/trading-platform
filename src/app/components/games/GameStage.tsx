@@ -100,7 +100,7 @@ function RulesBox({ g }: { g: Game }) {
   const rules = playRules(g);
   return (
     <div data-name="game-zone-rules" style={{ marginTop: 14, padding: "10px 12px", borderRadius: 8, background: g.restrict?.strict ? "rgba(242,54,69,.10)" : "rgba(255,255,255,.05)", border: `1px solid ${g.restrict?.strict ? "rgba(242,54,69,.4)" : "rgba(255,255,255,.1)"}`, fontSize: 13, textAlign: "left" }}>
-      <b>{g.restrict?.strict ? "🔒 Strict game: the rules" : "📋 The rules"}</b>
+      <b>{g.restrict?.strict ? "Strict game: the rules" : "The rules"}</b>
       <ul style={{ margin: "6px 0 0", paddingLeft: 18, lineHeight: 1.5 }}>{rules.map((t, i) => <li key={i}>{t}</li>)}</ul>
     </div>
   );
@@ -191,13 +191,13 @@ export default function GameStage() {
           ) : (
             <div className="tvg-card">
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ fontSize: 30, display: "inline-block", animation: "tvg-flag 1.2s ease-in-out infinite", transformOrigin: "bottom left" }} aria-hidden>🏁</span>
+                
                 <div>
                   <div className="tvg-title">{g.name}</div>
                   <div className="tvg-muted">The waiting zone</div>
                 </div>
               </div>
-              {(g.preview_parts?.prize ?? true) && g.prize && <div style={{ margin: "14px 0 4px", padding: "8px 12px", borderRadius: 8, background: "rgba(255,193,7,.12)", color: "#ffca28", animation: "tvg-rise .5s .1s both" }}>🏆 {g.prize}</div>}
+              {(g.preview_parts?.prize ?? true) && g.prize && <div style={{ margin: "14px 0 4px", padding: "8px 12px", borderRadius: 8, background: "rgba(255,193,7,.12)", color: "#ffca28", animation: "tvg-rise .5s .1s both" }}>{g.prize}</div>}
               {(g.preview_parts?.description ?? true) && g.description && <div style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: "10px 0", animation: "tvg-rise .5s .15s both" }}>{g.description}</div>}
               <div style={{ marginTop: 8 }}>
                 {details(g).map(([k, v], i) => <div key={k} className="tvg-row" style={{ animationDelay: `${0.2 + i * 0.06}s` }}><b>{k}</b><span>{v}</span></div>)}
@@ -216,7 +216,7 @@ export default function GameStage() {
         <div className="tvg-veil" data-name="game-leave" role="dialog" aria-label="Your game is over" onClick={() => setEvent(null)}
           style={{ background: "rgba(10,12,18,.72)", animation: "tvg-fade-in .3s both, tvg-leave-out .5s 3.7s forwards" }}>
           <div className="tvg-card" style={{ textAlign: "center" }} onClick={e => e.stopPropagation()}>
-            <div style={{ fontSize: 54, display: "inline-block", animation: "tvg-flag .9s ease-in-out 3", transformOrigin: "bottom left" }} aria-hidden>🏁</div>
+            
             <div className="tvg-title" style={{ marginTop: 8 }}>You're out of {event.game.name}</div>
             <div className="tvg-muted">{event.why}</div>
             <div style={{ fontSize: 34, fontWeight: 800, margin: "14px 0 4px", color: event.pnl >= 0 ? "#089981" : "#f23645", animation: "tvg-bounce .7s .2s both" }}>
@@ -246,7 +246,7 @@ function Winners({ g, onClose }: { g: Game; onClose: () => void }) {
       style={{ background: "radial-gradient(circle at 50% 35%, rgba(255,193,7,.22), rgba(10,12,18,.92) 70%)", animation: "tvg-fade-in .4s both" }}>
       {names.length > 0 && <Confetti />}
       <div className="tvg-card" style={{ textAlign: "center" }} onClick={e => e.stopPropagation()}>
-        <div className="tvg-trophy" aria-hidden>🏆</div>
+        
         <div className="tvg-muted" style={{ marginTop: 10 }}>{g.name} has ended</div>
         {names.length ? <>
           <div className="tvg-muted" style={{ marginTop: 12, textTransform: "uppercase", letterSpacing: 2, fontSize: 11 }}>{many ? (team ? "The winning teams" : "The winners") : (team ? "The winning team" : "The winner")}</div>
@@ -258,7 +258,7 @@ function Winners({ g, onClose }: { g: Game; onClose: () => void }) {
           <div style={{ marginTop: 16 }}>
             {podium.map((r, i) => (
               <div key={r.uid} className="tvg-row" style={{ justifyContent: "space-between", animationDelay: `${0.5 + i * 0.12}s` }}>
-                <span>{r.rank === 1 ? "🥇" : r.rank === 2 ? "🥈" : "🥉"} {r.name}</span>
+                <span>#{r.rank} {r.name}</span>
                 <span style={{ color: "#8f96a8" }}>{formatScore(g.score_kind, r.score)}</span>
               </div>
             ))}
@@ -284,7 +284,7 @@ function Winners({ g, onClose }: { g: Game; onClose: () => void }) {
           <div style={{ marginTop: 16 }}>
             {g.teams.slice(0, 5).map((t, i) => (
               <div key={t.team} className="tvg-row" style={{ justifyContent: "space-between", animationDelay: `${0.5 + i * 0.12}s` }}>
-                <span>{t.rank === 1 ? "🥇" : t.rank === 2 ? "🥈" : t.rank === 3 ? "🥉" : `#${t.rank ?? "-"}`} {t.team}</span>
+                <span>{`#${t.rank ?? "-"}`} {t.team}</span>
                 <span style={{ color: "#8f96a8" }}>{t.score == null ? "-" : formatScore(g.score_kind, t.score)}</span>
               </div>
             ))}
@@ -372,7 +372,7 @@ function Lobby({ uid, token }: { uid: string; token: string }) {
       style={{ background: "radial-gradient(circle at 50% 40%, rgba(41,98,255,.28), rgba(10,12,18,.94) 70%)", animation: closing ? "tvg-leave-out .45s forwards" : "tvg-fade-in .35s both" }}>
       <div className="tvg-card" style={{ width: "min(620px, 94vw)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 30, display: "inline-block", animation: "tvg-flag 1.2s ease-in-out infinite", transformOrigin: "bottom left" }} aria-hidden>🏁</span>
+          
           <div style={{ flex: 1 }}>
             <div className="tvg-title">{g?.name || "…"}</div>
             <div className="tvg-muted">The waiting zone · the game starts when the organiser starts it</div>
@@ -381,7 +381,7 @@ function Lobby({ uid, token }: { uid: string; token: string }) {
         </div>
         {error && <div style={{ color: "#f23645", marginTop: 12 }}>{error}</div>}
         {g && <>
-          {(g.preview_parts?.prize ?? true) && g.prize && <div style={{ margin: "14px 0 4px", padding: "8px 12px", borderRadius: 8, background: "rgba(255,193,7,.12)", color: "#ffca28" }}>🏆 {g.prize}</div>}
+          {(g.preview_parts?.prize ?? true) && g.prize && <div style={{ margin: "14px 0 4px", padding: "8px 12px", borderRadius: 8, background: "rgba(255,193,7,.12)", color: "#ffca28" }}>{g.prize}</div>}
           {(g.preview_parts?.description ?? true) && g.description && <div style={{ whiteSpace: "pre-wrap", fontSize: 13, margin: "10px 0" }}>{g.description}</div>}
           <div>{details(g).filter(([k]) => k !== "Players" && k !== "Playing").map(([k, v], i) => <div key={k} className="tvg-row" style={{ animationDelay: `${i * 0.05}s` }}><b>{k}</b><span>{v}</span></div>)}</div>
           <RulesBox g={g} />
@@ -396,7 +396,7 @@ function Lobby({ uid, token }: { uid: string; token: string }) {
                 </div>
               ) : (
                 <div className="tvg-people" aria-hidden>
-                  {Array.from({ length: Math.min(lobby.here_count, 40) }, (_, i) => <div key={i} className="tvg-person" style={{ width: 52 }}><div className="tvg-face" style={{ background: COLORS[i % COLORS.length] }}>👤</div></div>)}
+                  {Array.from({ length: Math.min(lobby.here_count, 40) }, (_, i) => <div key={i} className="tvg-person" style={{ width: 52 }}></div>)}
                 </div>
               )}
             </div>

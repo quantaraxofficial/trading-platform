@@ -171,12 +171,12 @@ export default function GameCamera({ uid, game, frozenByGame }: { uid: string; g
             <h2 style={{ margin: "8px 0" }}>{problem}</h2>
             <p style={{ opacity: .8 }}>The camera must stay on and uncovered in this game: fix it within {left} second{left === 1 ? "" : "s"} or you're disqualified. (If it fell, put it back: the organiser sees what happened.)</p>
           </> : state === "denied" ? <>
-            <div style={{ fontSize: 40 }}>📷</div>
+            
             <h2 style={{ margin: "8px 0" }}>This game needs your camera</h2>
             <p style={{ opacity: .8 }}>Allow the camera for this site (the camera icon in the address bar), then try again.</p>
             <button type="button" onClick={() => void start()} style={{ marginTop: 10, background: "#2962ff", color: "#fff", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 15, cursor: "pointer" }}>Try again</button>
           </> : <>
-            <div style={{ fontSize: 40 }}>📷</div>
+            
             <h2 style={{ margin: "8px 0" }}>Turning the camera on…</h2>
             <p style={{ opacity: .8 }}>Allow the camera when the browser asks.</p>
           </>}
@@ -207,11 +207,11 @@ export function CameraGrid({ uid, token, manage, compact }: { uid: string; token
           <div style={{ position: "relative", aspectRatio: "4 / 3", background: "#000", borderRadius: 6, overflow: "hidden", border: c.disqualified ? "2px solid #f23645" : "1px solid #363a45" }}>
             {c.frame ? <img src={c.frame} alt={`${c.name}'s camera`} style={{ width: "100%", height: "100%", objectFit: "cover", transform: "scaleX(-1)" }} />
               : <div style={{ color: "#787b86", display: "flex", alignItems: "center", justifyContent: "center", height: "100%" }}>No picture</div>}
-            {c.frame && c.age !== null && c.age > 8 && <div style={{ position: "absolute", bottom: 2, left: 4, color: "#ffb74d" }}>📡 {Math.round(c.age)}s ago</div>}
+            {c.frame && c.age !== null && c.age > 8 && <div style={{ position: "absolute", bottom: 2, left: 4, color: "#ffb74d" }}>{Math.round(c.age)}s ago</div>}
           </div>
           <div style={{ display: "flex", gap: 4, marginTop: 2 }}><b style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</b>{c.team && <span style={{ color: "#787b86" }}>{c.team}</span>}</div>
           {manage && c.disqualified && <div style={{ color: "#f23645" }}>{c.disqualified}</div>}
-          {manage && !!c.flags?.length && <div style={{ color: "#f7a600" }}>⚠ {c.flags.length} camera flag{c.flags.length > 1 ? "s" : ""}: {c.flags[c.flags.length - 1].detail || c.flags[c.flags.length - 1].kind}</div>}
+          {manage && !!c.flags?.length && <div style={{ color: "#f7a600" }}>{c.flags.length} camera flag{c.flags.length > 1 ? "s" : ""}: {c.flags[c.flags.length - 1].detail || c.flags[c.flags.length - 1].kind}</div>}
         </div>
       ))}
     </div>

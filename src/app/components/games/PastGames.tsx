@@ -18,7 +18,7 @@ type Detail = { name: string; owner_name: string; finished_at: string | null; in
 const money = (v?: number) => (v == null ? "—" : `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 2 })}`);
 const when = (v: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
 const chartsText = (c?: Past["charts"]) =>
-  (c || []).map(x => `${x.live ? "📡 " : x.sim ? "⚡ " : ""}${x.custom ? x.name || "Own candles" : x.symbol}${x.interval_label ? ` ${x.interval_label}` : ""}`).join(", ");
+  (c || []).map(x => `${x.live ? "" : x.sim ? "" : ""}${x.custom ? x.name || "Own candles" : x.symbol}${x.interval_label ? ` ${x.interval_label}` : ""}`).join(", ");
 const KIND: Record<string, string> = { trade: "Trading", predict: "Prediction", algo: "Algo", live: "Live market" };
 
 export default function PastGames({ uid }: { uid: string | null | undefined }) {
@@ -60,7 +60,7 @@ export default function PastGames({ uid }: { uid: string | null | undefined }) {
           {list.map(g => (
             <div key={g.token} className="bg-black/40 border border-purple-800/30 rounded-xl" data-name="profile-game">
               <button type="button" onClick={() => setOpen(o => (o === g.token ? null : g.token))} className="w-full text-left p-4 flex flex-wrap items-center gap-3">
-                <span className="text-2xl w-10 text-center">{g.rank === 1 ? "🏆" : g.rank === 2 ? "🥈" : g.rank === 3 ? "🥉" : g.rank ? `#${g.rank}` : "—"}</span>
+                <span className="text-2xl w-10 text-center">{g.rank ? `#${g.rank}` : "—"}</span>
                 <span className="flex-1 min-w-[12rem]">
                   <span className="text-white font-medium">{g.name}</span>
                   <span className="block text-xs text-gray-400">

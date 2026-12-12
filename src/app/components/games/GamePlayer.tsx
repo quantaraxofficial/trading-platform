@@ -308,7 +308,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       if (gamePlay.get().game?.token === g.token) gamePlay.set({ game: g });
       if (g.me?.done && gamePlay.get().phase === "playing") {
         const won = g.race?.metric && (g.leaderboard.find(r => r.uid === uid) as any)?.goal_at;
-        finish(won ? "🏁 You reached the goal!" : g.status === "finished" ? "The game has ended" : "Your game is over");
+        finish(won ? "You reached the goal!" : g.status === "finished" ? "The game has ended" : "Your game is over");
       }
     } catch (e: any) {
       // (503: the prices to check against are unavailable for a moment; the next report retries)
@@ -438,7 +438,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
       <div data-name="game-rules-panel" role="complementary" aria-label="The game's rules"
         style={{ position: "fixed", top: 90, right: 60, zIndex: 2499, width: 300, maxHeight: "70vh", overflow: "auto", padding: "10px 14px", borderRadius: 8, fontSize: 13, lineHeight: 1.5,
           background: "var(--tv-color-pane-bg, #1e222d)", color: "var(--tv-color-text, #d1d4dc)", border: `1px solid ${game.restrict?.strict ? "rgba(242,54,69,.5)" : "var(--tv-color-border, #363a45)"}`, boxShadow: "0 4px 18px rgba(0,0,0,.3)" }}>
-        <div style={{ display: "flex", alignItems: "center" }}><b style={{ flex: 1 }}>{game.restrict?.strict ? "🔒 Strict game: the rules" : "📋 The rules"}</b>
+        <div style={{ display: "flex", alignItems: "center" }}><b style={{ flex: 1 }}>{game.restrict?.strict ? "Strict game: the rules" : "The rules"}</b>
           <button type="button" onClick={() => setShowRules(false)} aria-label="Close the rules" style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontSize: 16 }}>×</button></div>
         <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>{playRules(game).map((t, i) => <li key={i}>{t}</li>)}</ul>
       </div>
@@ -446,7 +446,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     <div data-name="game-hud" role="status"
       style={{ position: "fixed", top: 46, left: "50%", transform: "translateX(-50%)", zIndex: 2500, display: "flex", alignItems: "center", gap: 14, padding: "6px 12px", borderRadius: 8,
         background: "var(--tv-color-pane-bg, #1e222d)", color: "var(--tv-color-text, #d1d4dc)", border: "1px solid var(--tv-color-border, #363a45)", boxShadow: "0 4px 18px rgba(0,0,0,.3)", fontSize: 13, whiteSpace: "nowrap" }}>
-      <span style={{ fontSize: 16 }} aria-hidden>🏁</span>
+      
       <b style={{ maxWidth: 180, overflow: "hidden", textOverflow: "ellipsis" }}>{game.name}</b>
       {phase !== "playing" ? <span>Opening the game's chart…</span> : <>
         {game.kind === "predict" ? <span data-name="game-call" style={{ display: "flex", gap: 6, alignItems: "center" }}>
@@ -464,25 +464,25 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
           <span title="Profit / loss, open trades included" style={{ fontWeight: 700, color: pnl >= 0 ? "#089981" : "#F23645", fontVariantNumeric: "tabular-nums" }}>{pnl >= 0 ? "+" : ""}{formatScore("net_pnl", pnl)}</span>
           <span title={game.scoring_label}>{mine?.rank ? `Rank ${mine.rank} of ${ranked}` : game.ranks_hidden ? "Ranks at the end" : mine?.reason || "Unranked"}</span>
         </>}
-        {game.race?.metric && <span data-name="game-hud-goal" title={game.scoring_label}>🏎️ Goal {game.race.metric === "net_pnl" || game.race.metric === "best_trade" ? "$" : ""}{game.race.target}{game.race.metric === "return_pct" || game.race.metric === "win_rate" ? "%" : ""} · {game.leaderboard.filter(r => (r as any).goal_at).length}/{game.race.winners ?? 1} there</span>}
-        {left !== null && <span title="Time left" style={{ fontVariantNumeric: "tabular-nums", color: left < 60000 ? "#F23645" : undefined }}>⏱ {fmtLeft(left)}</span>}
+        {game.race?.metric && <span data-name="game-hud-goal" title={game.scoring_label}>Goal {game.race.metric === "net_pnl" || game.race.metric === "best_trade" ? "$" : ""}{game.race.target}{game.race.metric === "return_pct" || game.race.metric === "win_rate" ? "%" : ""} · {game.leaderboard.filter(r => (r as any).goal_at).length}/{game.race.winners ?? 1} there</span>}
+        {left !== null && <span title="Time left" style={{ fontVariantNumeric: "tabular-nums", color: left < 60000 ? "#F23645" : undefined }}>{fmtLeft(left)}</span>}
         {violation.current && <span style={{ color: "#F23645" }}>Disqualified</span>}
         {game.mode === "team" && game.me?.team && uid && <button type="button" data-name="game-hud-team" title="Your team's room: chat, voice, a shared chart"
           onClick={() => { openTeamRoom(uid, game.token).catch(e => toast(e?.message || "Couldn't open the team room")); }}
-          style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>👥 Team</button>}
+          style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>Team</button>}
         {gameCharts(game).length > 1 && <TvSelect data-name="game-hud-chart" title="The game's charts" value={String(play.chart?.n ?? 0)}
           onChange={e => { const c = gameCharts(game).find(x => x.n === Number(e.target.value)); if (c) switchChart(c); }}
           style={{ background: "transparent", color: "inherit", border: "1px solid currentColor", borderRadius: 6, padding: "1px 2px", maxWidth: 160 }}>
           {gameCharts(game).map(c => <option key={c.n} value={c.n} style={{ color: "#000" }}>{chartLabel(c)}</option>)}
         </TvSelect>}
         {(tradesOn || riskOpts.length > 0) && <label data-name="game-hud-risk" title="Drawing a Long or Short Position places that trade in the game: entry, take profit and stop loss as drawn, sized so the stop loses this much of your balance"
-          style={{ display: "flex", alignItems: "center", gap: 4 }}>📐 Risk
+          style={{ display: "flex", alignItems: "center", gap: 4 }}>Risk
           <TvSelect value={String(riskPct)} onChange={e => { const v = Number(e.target.value); setSessionRiskPct(v); setRiskPct(v); }}
             style={{ background: "transparent", color: "inherit", border: "1px solid currentColor", borderRadius: 6, padding: "1px 2px" }}>
             {(riskOpts.length ? riskOpts : [0.25, 0.5, 1, 2, 3, 5, 10]).map(v => <option key={v} value={v} style={{ color: "#000" }}>{v}%</option>)}
           </TvSelect></label>}
         <button type="button" data-name="game-rules-toggle" onClick={() => setShowRules(v => !v)} aria-pressed={showRules} title="The game's rules"
-          style={{ background: showRules ? "rgba(41,98,255,.25)" : "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>📋 Rules</button>
+          style={{ background: showRules ? "rgba(41,98,255,.25)" : "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>Rules</button>
         <button type="button" data-name="game-finish" onClick={() => { confirming.current = true; const yes = window.confirm("End your game now? Your results so far will count."); setTimeout(() => { confirming.current = false; }, 500); if (yes) finish("You finished your game"); }}
           style={{ background: "none", border: "1px solid currentColor", borderRadius: 6, color: "inherit", padding: "2px 8px", cursor: "pointer" }}>Finish</button>
       </>}

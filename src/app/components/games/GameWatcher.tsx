@@ -274,7 +274,7 @@ export default function GameWatcher({ symbol, interval, onSymbol, onInterval }: 
       <div data-name="game-watch-bar" role="status"
         style={{ position: "fixed", top: 46, left: "50%", transform: "translateX(-50%)", zIndex: 2500, display: "flex", alignItems: "center", gap: 12, padding: "6px 12px", borderRadius: 8,
           background: "var(--tv-color-pane-bg, #1e222d)", color: "var(--tv-color-text, #d1d4dc)", border: "1px solid var(--tv-color-border, #363a45)", boxShadow: "0 4px 18px rgba(0,0,0,.3)", fontSize: 13, whiteSpace: "nowrap" }}>
-        <span aria-hidden>👁</span>
+        
         {error ? <span style={{ color: "#F23645" }}>{error}</span> : <>
           <span>Watching</span>
           <TvSelect value={who || ""} onChange={e => { setWho(e.target.value); const u = new URL(window.location.href); u.searchParams.set("watch", e.target.value); window.history.replaceState(null, "", u.toString()); }}

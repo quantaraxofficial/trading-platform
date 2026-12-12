@@ -80,8 +80,7 @@ const GAMES_CSS = `
 .tpg-facts div { padding: 6px 8px; border-radius: 8px; background: rgba(120,123,134,.1); font-size: 12px; }
 .tpg-facts b { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: var(--tv-legend-args, #787b86); font-weight: 600; margin-bottom: 1px; }
 `;
-const Sec = ({ icon, title }: { icon: string; title: string }) => <div className="tpg-sec"><span className="i" aria-hidden>{icon}</span>{title}</div>;
-const STATUS_ICON: Record<string, string> = { lobby: "⏳", running: "🔴", finished: "🏁" };
+const Sec = ({ icon, title }: { icon: string; title: string }) => <div className="tpg-sec">{icon && <span className="i" aria-hidden>{icon}</span>}{title}</div>;
 const STATUS_TEXT: Record<string, string> = { lobby: "Waiting to start", running: "Running", finished: "Finished" };
 const ROLE_TEXT: Record<GameRole, string> = { owner: "Organiser", admin: "Admin", controller: "Controller", editor: "Editor", player: "Player", spectator: "Viewer" };
 // The people roles as coloured chips (the collab list's colours), which also filter the People list
@@ -159,7 +158,7 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
     <div className="tpg" style={S.wrap} data-name="games-panel">
       <style>{GAMES_CSS}</style>
       <div style={S.head}>
-        <span style={{ fontSize: 18 }} aria-hidden>🏆</span>
+        
         <b style={{ flex: 1, fontSize: 15 }}>Trading games</b>
         <button type="button" style={{ ...S.btn, fontWeight: 600 }} data-name="game-new" onClick={() => setView("create")}>＋ New game</button>
       </div>
@@ -169,7 +168,7 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
           <p>Everyone trades the same bars in replay with the same balance. Races, predictions, teams, your own candles, strict and camera games.</p>
         </div>
         <div style={{ display: "flex", gap: 6, margin: "0 0 12px" }}>
-          <input style={S.input} placeholder="🔗 Paste a game link to join" value={joinText} onChange={e => setJoinText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") join(); }} />
+          <input style={S.input} placeholder="Paste a game link to join" value={joinText} onChange={e => setJoinText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") join(); }} />
           <button type="button" style={S.btn2} onClick={join}>Join</button>
         </div>
         {error && <div style={S.err}>{error}</div>}
@@ -180,7 +179,7 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
         </div>}
         {!list ? <div style={S.muted}>Loading…</div> : !list.length ? (
           <div style={{ textAlign: "center", padding: "24px 8px", ...S.muted }}>
-            <div style={{ fontSize: 34 }}>🎮</div>
+            
             <div style={{ margin: "6px 0 10px" }}>No games yet. Make one, or open a link someone shared.</div>
             <button type="button" style={S.btn} onClick={() => setView("create")}>Make your first game</button>
           </div>
@@ -188,16 +187,15 @@ export default function GamesPanel({ symbol, interval, intervalLabel }: { symbol
           <div key={g.token} className="tpg-card" data-name="game-item" onClick={() => openGame(g.token)}
             style={{ ["--tpg-bar" as any]: g.status === "running" ? "#089981" : g.status === "lobby" ? "#ff9800" : "#787b86" }}>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <span style={{ fontSize: 16 }} aria-hidden>{STATUS_ICON[g.status]}</span>
               <b style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</b>
               <span className={`tpg-pill ${g.status}`}>{STATUS_TEXT[g.status]}</span>
             </div>
             <div style={{ margin: "6px 0 4px" }}>
               <span className="tpg-tag">{g.symbol.startsWith("GAMEDATA.") ? "Own candles" : g.symbol}</span>
               <span className="tpg-tag">{g.interval_label}</span>
-              <span className="tpg-tag">{g.mode === "team" ? "👥 Teams" : "👤 Solo"}</span>
+              <span className="tpg-tag">{g.mode === "team" ? "Teams" : "Solo"}</span>
             </div>
-            <div style={{ ...S.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>🎯 {g.scoring_label}</div>
+            <div style={{ ...S.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.scoring_label}</div>
             <div style={{ ...S.muted, marginTop: 2 }}>{ROLE_TEXT[g.role]} · {g.members} {g.members === 1 ? "person" : "people"} · by {g.owner_name}</div>
           </div>
         ))}
@@ -244,7 +242,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
   };
   return (
     <>
-      <Sec icon="🏷️" title="The basics" />
+      <Sec icon="" title="The basics" />
       <label style={S.label}>Name</label>
       <input style={S.input} value={r.name} maxLength={120} placeholder={`${r.symbol} trading game`} onChange={e => set({ name: e.target.value })} />
       <label style={S.label}>Rules, in your words (players see them before joining)</label>
@@ -252,7 +250,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         placeholder="e.g. No martingale. Trade the London session only. Be fair." onChange={e => set({ description: e.target.value })} data-name="game-description" />
       <label style={S.label}>Prize (optional)</label>
       <input style={S.input} maxLength={300} value={r.prize} placeholder="e.g. A month of premium for the winner" onChange={e => set({ prize: e.target.value })} data-name="game-prize" />
-      <Sec icon="🎮" title="Game type" />
+      <Sec icon="" title="Game type" />
       <label style={S.label}>Game type</label>
       <TvSelect style={S.input} value={r.kind} data-name="game-kind" onChange={e => {
         const kind = e.target.value as Rules["kind"];
@@ -283,7 +281,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         </TvSelect>
         <div style={S.muted}>Players see the chart up to the start bar and call up or down (and, if they like, the price). The real bars decide at the end.</div>
       </>}
-      <Sec icon="📈" title="Chart and time" />
+      <Sec icon="" title="Chart and time" />
       {!custom && <>
       <label style={S.label}>Chart {lockChart ? "" : "(the one open now; change the chart first to use another)"}</label>
       <div style={{ ...S.input, opacity: .8 }} data-name="game-chart">{r.symbol} · {r.interval_label || r.interval}</div>
@@ -310,7 +308,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <label style={S.label}>Starting balance ($)</label>
         <input type="number" min={100} style={S.input} value={r.balance} onChange={e => set({ balance: e.target.value })} />
       </>}
-      <Sec icon="🏆" title="Players and winners" />
+      <Sec icon="" title="Players and winners" />
       <label style={S.label}>Play</label>
       <TvSelect style={S.input} value={r.mode} onChange={e => set({ mode: e.target.value as Rules["mode"] })} data-name="game-mode">
         <option value="individual">Individually</option>
@@ -362,7 +360,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
           ))}
         </div>
       </>}
-      <Sec icon="🛡️" title="Fair play" />
+      <Sec icon="" title="Fair play" />
       <label style={S.label}>Leaving the game window (another tab, app or window)</label>
       <TvSelect style={S.input} value={String(r.restrict.away_limit ?? 0)} data-name="game-away" onChange={e => set({ restrict: { ...r.restrict, away_limit: Number(e.target.value) } })}>
         <option value="0">Tracked: you see how often and how long</option>
@@ -375,7 +373,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <input type="checkbox" checked={!!r.restrict.strict} onChange={e => set({ restrict: { ...r.restrict, strict: e.target.checked } })} style={{ marginTop: 3 }} />
         <span><b>Strict mode</b><div style={S.muted}>Played in full screen with Esc and F11 locked. Leaving full screen (10 s to come back), the window or the tab disqualifies. Losing the internet doesn't: the game pauses and you see it here.</div></span>
       </label>
-      <Sec icon="📷" title="Camera" />
+      <Sec icon="" title="Camera" />
       <label style={S.label}>Camera</label>
       <div data-name="game-camera-settings" style={{ display: "grid", gap: 4 }}>
         {([["camera", "Camera on for the whole game (switched off or covered: disqualified after 10 s)"],
@@ -392,9 +390,9 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
           </label>
         ))}
       </div>
-      <Sec icon="👥" title="Roles" />
+      <Sec icon="" title="Roles" />
       <RoleSettings r={r} set={set} />
-      <Sec icon="🧰" title="Tools players can use" />
+      <Sec icon="" title="Tools players can use" />
       <label style={S.label}>Switched off while playing</label>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 8px" }} data-name="game-restrict">
         {RESTRICTABLE.map(([k, text]) => (
@@ -408,7 +406,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
       <UseRulesEditor title="Drawing tools players can use" what="tool" rules={r.restrict.tool_rules || NO_RULES} options={TOOL_OPTIONS}
         off={!!r.restrict.drawings} onChange={v => set({ restrict: { ...r.restrict, tool_rules: v } })} />
       <div style={S.muted}>Pine Editor off also stops published scripts being added. Limits count each time it's added or drawn during the game.</div>
-      <Sec icon="🔗" title="Joining" />
+      <Sec icon="" title="Joining" />
       <label style={S.label}>The link</label>
       <TvSelect style={S.input} value={r.link_access} onChange={e => set({ link_access: e.target.value as Rules["link_access"] })}>
         <option value="join">Anyone with the link can join as a player</option>
@@ -656,7 +654,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
         {/* (only charts whose prices the site keeps: the server checks every trade against them) */}
         <label style={{ ...S.label, marginTop: 0 }}>Chart data</label>
         <div style={{ display: "flex", gap: 6 }} data-name="game-source">
-          {([["market", "📈 A real market"], ["own", "🎨 My own candles"]] as const).map(([k, t]) => (
+          {([["market", "A real market"], ["own", "My own candles"]] as const).map(([k, t]) => (
             <button key={k} type="button" onClick={() => setSource(k)} aria-pressed={source === k} data-name={`game-source-${k}`}
               style={{ flex: 1, padding: "6px 0", borderRadius: 6, cursor: "pointer", fontSize: 12,
                 background: source === k ? "var(--tv-sub-text, #d1d4dc)" : "transparent", color: source === k ? "var(--tv-sub-bg, #1e222d)" : "inherit", border: `1px solid ${source === k ? "transparent" : "var(--tv-sub-border, #434651)"}` }}>{t}</button>
@@ -673,7 +671,7 @@ function CreateGame({ uid, symbol, interval, intervalLabel, onCancel, onCreated 
                 onClick={() => { setTemplate(t.id); setR(prev => ({ ...prev, ...t.apply(prev) })); }}
                 style={{ textAlign: "left", padding: "6px 8px", borderRadius: 6, cursor: "pointer", fontSize: 12,
                   background: template === t.id ? "var(--tv-sub-text, #d1d4dc)" : "transparent", color: template === t.id ? "var(--tv-sub-bg, #1e222d)" : "inherit", border: `1px solid ${template === t.id ? "transparent" : "var(--tv-sub-border, #434651)"}` }}>
-                <div style={{ fontWeight: 600 }}>{t.icon} {t.title}</div>
+                <div style={{ fontWeight: 600 }}>{t.title}</div>
                 <div style={{ ...S.muted, fontSize: 11 }}>{t.blurb}</div>
               </button>
             ))}
@@ -775,13 +773,13 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         <span data-name="game-status" className={`tpg-pill ${g.status}`}>{STATUS_TEXT[g.status]}</span>
       </div>
       <div style={S.body}>
-        {g.prize && <div data-name="game-prize-show" style={{ margin: "0 0 8px", padding: "6px 10px", borderRadius: 6, background: "rgba(255,193,7,.12)", color: "#ffb300" }}>🏆 {g.prize}</div>}
+        {g.prize && <div data-name="game-prize-show" style={{ margin: "0 0 8px", padding: "6px 10px", borderRadius: 6, background: "rgba(255,193,7,.12)", color: "#ffb300" }}>{g.prize}</div>}
         {g.description && <div style={{ whiteSpace: "pre-wrap", margin: "0 0 8px" }}>{g.description}</div>}
         <div className="tpg-facts" data-name="game-facts">
-          <div><b>Chart{gameCharts(g).length > 1 ? "s" : ""}</b>{gameCharts(g).map(chartLabel).join(", ")}{g.restrict?.multi_chart ? " (trade several)" : ""}{g.restrict?.sim ? " · ⚡ simulated live" : ""}</div>
+          <div><b>Chart{gameCharts(g).length > 1 ? "s" : ""}</b>{gameCharts(g).map(chartLabel).join(", ")}{g.restrict?.multi_chart ? " (trade several)" : ""}{g.restrict?.sim ? " · simulated live" : ""}</div>
           <div><b>Balance</b>${g.starting_balance.toLocaleString()}</div>
           <div><b>Time</b>{g.duration_minutes ? `${g.duration_minutes} min` : "No limit"}</div>
-          <div><b>Mode</b>{g.kind === "live" ? "📡 Live market · " : g.kind === "algo" ? "🤖 Algo · " : ""}{g.mode === "team" ? "Teams" : "Solo"}{g.restrict?.strict ? " · 🔒 strict" : ""}{g.restrict?.camera ? " · 📷" : ""}</div>
+          <div><b>Mode</b>{g.kind === "live" ? "Live market · " : g.kind === "algo" ? "Algo · " : ""}{g.mode === "team" ? "Teams" : "Solo"}{g.restrict?.strict ? " · strict" : ""}{g.restrict?.camera ? " · " : ""}</div>
           <div style={{ gridColumn: "1 / -1" }}><b>Winner</b>{g.scoring_label}</div>
         </div>
         {rules.slice(3).map((t, i) => <div key={i} style={S.muted}>{t}</div>)}
@@ -796,14 +794,14 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
           {perms?.start && g.status === "lobby" && <button type="button" style={S.btn} data-name="game-start" onClick={() => act("start/", { method: "POST", body: {} })}>Start the game</button>}
           {perms?.start && g.status === "running" && <button type="button" style={{ ...S.btn2, color: "#F23645" }} data-name="game-end" onClick={() => { if (window.confirm("End the game for everyone now?")) act("start/", { method: "POST", body: { action: "end" } }); }}>End the game</button>}
           {g.mode === "team" && me?.plays && me.team && <button type="button" style={S.btn2} data-name="game-team-room" title="Your team's private room: group chat, voice and a shared chart with everyone's cursor and drawings live"
-            onClick={() => { openTeamRoom(uid, g.token).catch(e => window.alert(e?.message || "Couldn't open the team room")); }}>👥 Team room{g.team_room ? "" : " (open)"}</button>}
+            onClick={() => { openTeamRoom(uid, g.token).catch(e => window.alert(e?.message || "Couldn't open the team room")); }}>Team room{g.team_room ? "" : " (open)"}</button>}
           <button type="button" style={S.btn2} onClick={copy} data-name="game-copy-link">{copied ? "Link copied" : "Copy link"}</button>
         </div>
         {g.status === "lobby" && me?.plays && <>
           <button type="button" style={{ ...S.btn, background: "#089981", marginBottom: 6 }} data-name="game-enter-lobby" onClick={() => gameLobby.set(g.token)}>Enter the waiting zone</button>
           <div style={S.muted}>Wait there with the other players: the game opens by itself when the organiser starts it.</div>
         </>}
-        {g.status === "finished" && <button type="button" style={{ ...S.btn2, marginBottom: 8 }} data-name="game-show-winners" onClick={() => showGameStage({ kind: "winners", game: g })}>🏆 Show the winners</button>}
+        {g.status === "finished" && <button type="button" style={{ ...S.btn2, marginBottom: 8 }} data-name="game-show-winners" onClick={() => showGameStage({ kind: "winners", game: g })}>Show the winners</button>}
         {me?.disqualified && <div style={S.err}>Disqualified: {me.disqualified}</div>}
         {isAlgo && g.status === "running" && me?.plays && !me.done && !me.disqualified && <AlgoSubmit uid={uid} g={g} onDone={ng => ng && setG(ng)} />}
         {isAlgo && perms?.manage && g.status !== "lobby" && <AlgoVerify uid={uid} g={g} onDone={() => { act(""); }} />}
@@ -811,7 +809,7 @@ function GameView({ uid, token, onBack }: { uid: string; token: string; onBack: 
         <div className="tpg-tabs" role="tablist">
           {(["board", ...(perms?.manage || (perms as any)?.watch || (g.players_see_live && !g.ranks_hidden) ? ["live"] as const : []), "people", ...(perms?.settings ? ["rules"] as const : [])] as const).map(t => (
             <button key={t} type="button" role="tab" aria-selected={tab === t} data-name={`game-tab-${t}`} onClick={() => setTab(t)}>
-              {t === "board" ? "🏆 Board" : t === "live" ? "🔴 Live" : t === "people" ? `👥 ${g.member_count}` : "⚙️ Rules"}
+              {t === "board" ? "Board" : t === "live" ? "Live" : t === "people" ? `${g.member_count}` : "Rules"}
             </button>
           ))}
         </div>
@@ -853,7 +851,7 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
         <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: 12 }}><tbody>
           {g.teams.map(t => (
             <tr key={t.team} style={{ borderTop: "1px solid var(--tv-sub-border, #434651)" }}>
-              <td style={{ padding: "5px 4px", width: 24 }}>{t.rank === 1 && g.status === "finished" ? "🏆" : t.rank ?? "–"}</td>
+              <td style={{ padding: "5px 4px", width: 24 }}>{t.rank ?? "–"}</td>
               <td style={{ padding: "5px 4px" }}>{t.team}<div style={S.muted}>{t.counted}/{t.players} ranked</div></td>
               <td style={cell}>{formatScore(g.score_kind, t.score)}</td>
             </tr>
@@ -868,7 +866,7 @@ function Leaderboard({ g, uid }: { g: Game; uid: string }) {
               const s = r.stats || {};
               return (
                 <tr key={r.uid} data-name="game-row" style={{ borderTop: "1px solid var(--tv-sub-border, #434651)", background: r.uid === uid ? "var(--tv-sub-hover, #2a2e39)" : undefined }}>
-                  <td style={{ padding: "5px 4px" }}>{r.rank === 1 && g.status === "finished" ? "🏆" : r.rank ?? "–"}</td>
+                  <td style={{ padding: "5px 4px" }}>{r.rank ?? "–"}</td>
                   <td style={{ padding: "5px 4px" }}>
                     <PlayerName r={r as any} token={g.token} />{r.team ? <span style={S.muted}> · {r.team}</span> : null}
                     <div style={S.muted}>{r.ranked ? (r.done ? "Finished" : r.playing ? "Playing" : "") : r.reason}</div>
@@ -911,7 +909,7 @@ function Preview({ p, onBack, onJoin, error }: { p: GamePreview; onBack: () => v
       </div>
       <div style={S.body}>
         {p.owner_name && <div style={S.muted}>Organised by {p.owner_name}</div>}
-        {p.prize && <div style={{ margin: "10px 0", padding: "8px 10px", borderRadius: 6, background: "rgba(255,193,7,.12)", color: "#ffb300" }}>🏆 Prize: {p.prize}</div>}
+        {p.prize && <div style={{ margin: "10px 0", padding: "8px 10px", borderRadius: 6, background: "rgba(255,193,7,.12)", color: "#ffb300" }}>Prize: {p.prize}</div>}
         {p.description && <div style={{ whiteSpace: "pre-wrap", margin: "10px 0" }}>{p.description}</div>}
         {p.scoring_label && <div style={{ margin: "10px 0" }}><b>Winner:</b> {p.scoring_label}{p.combine === "points" ? " (weighted points)" : (p.criteria?.length ?? 0) > 1 ? " (in this order)" : ""}</div>}
         {lines.map((t, i) => <div key={i} style={{ margin: "3px 0" }}>{t}</div>)}
@@ -936,7 +934,7 @@ function Connection({ live, done }: { live: any; done: boolean }) {
   return (
     <div data-name="game-live-connection" style={{ fontSize: 12 }}>
       {!done && (gone > 12
-        ? <span style={{ color: "#F23645" }}>📡 No connection for {gone >= 120 ? `${Math.round(gone / 60)} min` : `${gone}s`}</span>
+        ? <span style={{ color: "#F23645" }}>No connection for {gone >= 120 ? `${Math.round(gone / 60)} min` : `${gone}s`}</span>
         : <span style={{ color: "#089981" }}>● Online</span>)}
       {a.offline > 0 && <span style={{ color: "#f7a600" }}> · lost the internet {a.offline}× ({a.offline_seconds || 0}s)</span>}
       {a.fs_out > 0 && <span style={{ color: "#F23645" }}> · left full screen</span>}
@@ -958,7 +956,7 @@ function LiveView({ g, uid }: { g: Game; uid: string }) {
   const playing = players.filter(p => p.playing).length, done = players.filter(p => p.done).length;
   return (
     <div data-name="game-live">
-      {g.restrict?.camera && (g.me?.perms.manage || g.restrict.camera_share) && <div style={{ marginBottom: 10 }}><b style={{ fontSize: 12 }}>📷 Cameras</b><CameraGrid uid={uid} token={g.token} manage={!!g.me?.perms.manage} /></div>}
+      {g.restrict?.camera && (g.me?.perms.manage || g.restrict.camera_share) && <div style={{ marginBottom: 10 }}><b style={{ fontSize: 12 }}>Cameras</b><CameraGrid uid={uid} token={g.token} manage={!!g.me?.perms.manage} /></div>}
       <div style={{ ...S.muted, marginBottom: 8 }}>{playing} playing · {done} finished · {players.length - playing - done} not started. Updates every few seconds.</div>
       {players.map(p => {
         const s = p.stats || {};
@@ -982,11 +980,11 @@ function LiveView({ g, uid }: { g: Game; uid: string }) {
               </>}
               {g.me?.perms.manage && <Connection live={p.live as any} done={!!(p as any).done || g.status === "finished"} />}
               {g.me?.perms.manage && g.restrict?.camera && <div>
-                <button type="button" data-name="game-camera-review-open" onClick={() => setReview(v => (v === p.uid ? null : p.uid))} style={{ background: "none", border: "none", color: "#2962ff", cursor: "pointer", padding: 0, fontSize: 12 }}>📷 {review === p.uid ? "Hide" : "Camera flags, snapshots and recording"}</button>
+                <button type="button" data-name="game-camera-review-open" onClick={() => setReview(v => (v === p.uid ? null : p.uid))} style={{ background: "none", border: "none", color: "#2962ff", cursor: "pointer", padding: 0, fontSize: 12 }}>{review === p.uid ? "Hide" : "Camera flags, snapshots and recording"}</button>
                 {review === p.uid && <CameraReview uid={uid} token={g.token} member={p.uid} />}
               </div>}
               {g.me?.perms.manage && (p.live as any)?.away && ((p.live as any).away.count > 0 || (p.live as any).away.tabs > 0) && (
-                <div data-name="game-live-away" style={{ color: "#f7a600" }}>⚠ Left the game window {(p.live as any).away.count}× ({(p.live as any).away.seconds}s){(p.live as any).away.tabs ? ` · opened ${(p.live as any).away.tabs} other TradePilot tab${(p.live as any).away.tabs > 1 ? "s" : ""}` : ""}</div>
+                <div data-name="game-live-away" style={{ color: "#f7a600" }}>Left the game window {(p.live as any).away.count}× ({(p.live as any).away.seconds}s){(p.live as any).away.tabs ? ` · opened ${(p.live as any).away.tabs} other TradePilot tab${(p.live as any).away.tabs > 1 ? "s" : ""}` : ""}</div>
               )}
             </div>
             {pct !== null && (
@@ -996,7 +994,7 @@ function LiveView({ g, uid }: { g: Game; uid: string }) {
             )}
             {p.playing && g.me?.perms.manage && (
               <a href={watchLink(g.token, p.uid)} target="_blank" rel="noopener" data-name="game-watch"
-                style={{ ...S.btn, display: "inline-block", padding: "2px 10px", fontSize: 12, marginTop: 6, marginRight: 6, textDecoration: "none" }}>👁 Watch their chart</a>
+                style={{ ...S.btn, display: "inline-block", padding: "2px 10px", fontSize: 12, marginTop: 6, marginRight: 6, textDecoration: "none" }}>Watch their chart</a>
             )}
             {(pos.length > 0 || trades.length > 0) && (
               <button type="button" style={{ ...S.btn2, padding: "2px 8px", fontSize: 12, marginTop: 6 }} onClick={() => setOpen(open === p.uid ? null : p.uid)}>
@@ -1253,36 +1251,36 @@ const NO_RESTRICT: GameRestrict = { indicators: false, drawings: false, pine: fa
 type Template = { id: string; icon: string; title: string; blurb: string; apply: (r: Rules) => Partial<Rules> };
 const base = (r: Rules): Partial<Rules> => ({ race_on: false, kind: "trade", end: "", min_trades: "1", max_trades: "", max_qty: "", require_sl: false, mode: "individual", combine: "priority", restrict: { ...NO_RESTRICT, away_limit: r.restrict.away_limit } });
 export const GAME_TEMPLATES: Template[] = [
-  { id: "live", icon: "📡", title: "Live market", blurb: "Trade the real market as it moves, for 30 minutes from the start",
+  { id: "live", icon: "", title: "Live market", blurb: "Trade the real market as it moves, for 30 minutes from the start",
     apply: r => ({ ...base(r), kind: "live", name: r.name || "Live market showdown", duration: "30", criteria: [{ id: "net_pnl", weight: 1 }, { id: "max_drawdown", weight: 1 }] }) },
-  { id: "algo", icon: "🤖", title: "Algo battle", blurb: "Players write a strategy script; the best result over the same bars wins",
+  { id: "algo", icon: "", title: "Algo battle", blurb: "Players write a strategy script; the best result over the same bars wins",
     apply: r => { const d = weekdayAt(9); d.setDate(d.getDate() - 7); const e = new Date(d); e.setDate(e.getDate() + 5); return { ...base(r), kind: "algo", name: r.name || "Algo battle", start: toLocalInput(d.getTime() / 1000), end: toLocalInput(e.getTime() / 1000), duration: "60", min_trades: "1", restrict: { ...base(r).restrict!, algo_tries: 3 }, criteria: [{ id: "net_pnl", weight: 1 }, { id: "max_drawdown", weight: 1 }] }; } },
-  { id: "goal", icon: "🏎️", title: "First to the goal", blurb: "No time limit: the first players to reach a profit target win",
+  { id: "goal", icon: "", title: "First to the goal", blurb: "No time limit: the first players to reach a profit target win",
     apply: r => ({ ...base(r), name: r.name || "First to $500", duration: "", race_on: true, race_metric: "net_pnl", race_target: "500", race_winners: "3", criteria: [{ id: "net_pnl", weight: 1 }] }) },
-  { id: "race", icon: "💰", title: "Profit race", blurb: "Most money made wins; smallest drawdown breaks ties",
+  { id: "race", icon: "", title: "Profit race", blurb: "Most money made wins; smallest drawdown breaks ties",
     apply: r => ({ ...base(r), name: r.name || "Profit race", duration: "30", criteria: [{ id: "net_pnl", weight: 1 }, { id: "max_drawdown", weight: 1 }] }) },
-  { id: "session", icon: "🕘", title: "Session sprint", blurb: "One trading session, 9:00 to 16:00, bar by bar",
+  { id: "session", icon: "", title: "Session sprint", blurb: "One trading session, 9:00 to 16:00, bar by bar",
     apply: r => { const d = weekdayAt(9); const e = new Date(d); e.setHours(16); return { ...base(r), name: r.name || "Session sprint", start: toLocalInput(d.getTime() / 1000), end: toLocalInput(e.getTime() / 1000), duration: "45", criteria: [{ id: "net_pnl", weight: 1 }] }; } },
-  { id: "risk", icon: "🛡️", title: "Risk master", blurb: "Stop-loss on every trade; fewest stops hit and smallest drawdown win",
+  { id: "risk", icon: "", title: "Risk master", blurb: "Stop-loss on every trade; fewest stops hit and smallest drawdown win",
     apply: r => ({ ...base(r), name: r.name || "Risk master", require_sl: true, min_trades: "3", duration: "30", combine: "points",
       criteria: [{ id: "risk_adjusted", weight: 2 }, { id: "fewest_sl", weight: 1 }, { id: "max_drawdown", weight: 1 }] }) },
-  { id: "sniper", icon: "🎯", title: "Sniper", blurb: "At most 3 trades: the biggest single win takes it",
+  { id: "sniper", icon: "", title: "Sniper", blurb: "At most 3 trades: the biggest single win takes it",
     apply: r => ({ ...base(r), name: r.name || "Sniper", max_trades: "3", duration: "30", criteria: [{ id: "best_trade", weight: 1 }, { id: "net_pnl", weight: 1 }] }) },
-  { id: "scalper", icon: "⚡", title: "Scalper", blurb: "Short and busy: at least 10 trades, profit and win rate as points",
+  { id: "scalper", icon: "", title: "Scalper", blurb: "Short and busy: at least 10 trades, profit and win rate as points",
     apply: r => ({ ...base(r), name: r.name || "Scalper", min_trades: "10", duration: "15", combine: "points", criteria: [{ id: "net_pnl", weight: 2 }, { id: "win_rate", weight: 1 }] }) },
-  { id: "winrate", icon: "📈", title: "Win-rate challenge", blurb: "At least 5 trades; highest win rate, then profit factor",
+  { id: "winrate", icon: "", title: "Win-rate challenge", blurb: "At least 5 trades; highest win rate, then profit factor",
     apply: r => ({ ...base(r), name: r.name || "Win-rate challenge", min_trades: "5", duration: "30", criteria: [{ id: "win_rate", weight: 1 }, { id: "profit_factor", weight: 1 }] }) },
-  { id: "naked", icon: "🕯️", title: "Price action only", blurb: "No indicators, no Pine: candles and drawings only",
+  { id: "naked", icon: "", title: "Price action only", blurb: "No indicators, no Pine: candles and drawings only",
     apply: r => ({ ...base(r), name: r.name || "Price action only", duration: "30", restrict: { ...NO_RESTRICT, indicators: true, pine: true, away_limit: r.restrict.away_limit }, criteria: [{ id: "net_pnl", weight: 1 }] }) },
-  { id: "blind", icon: "🙈", title: "Blind chart", blurb: "A random bar with the dates hidden: nobody can look up what came next",
+  { id: "blind", icon: "", title: "Blind chart", blurb: "A random bar with the dates hidden: nobody can look up what came next",
     apply: r => ({ ...base(r), name: r.name || "Blind chart", start: toLocalInput(weekdayAt(9).getTime() / 1000), duration: "30", look: { ...r.look, hide_dates: true },
       preview_parts: { ...r.preview_parts, dates: false }, criteria: [{ id: "net_pnl", weight: 1 }] }) },
-  { id: "team", icon: "👥", title: "Team battle", blurb: "Teams, scored on their players' average profit; each team gets its room",
+  { id: "team", icon: "", title: "Team battle", blurb: "Teams, scored on their players' average profit; each team gets its room",
     apply: r => ({ ...base(r), name: r.name || "Team battle", mode: "team", team_scoring: "average", duration: "30", criteria: [{ id: "net_pnl", weight: 1 }] }) },
-  { id: "predict1h", icon: "🔮", title: "Call the next hour", blurb: "See the chart up to a bar; call up or down (and the price) for the next hour",
+  { id: "predict1h", icon: "", title: "Call the next hour", blurb: "See the chart up to a bar; call up or down (and the price) for the next hour",
     apply: r => ({ ...base(r), kind: "predict", horizon: "60", min_trades: "0", name: r.name || "Call the next hour", start: toLocalInput(weekdayAt(10).getTime() / 1000), duration: "10",
       look: { ...r.look, hide_dates: true }, criteria: [{ id: "right_direction", weight: 1 }, { id: "closest_price", weight: 1 }] }) },
-  { id: "predict1d", icon: "📅", title: "Call tomorrow", blurb: "Up or down over the next day, and the closest price",
+  { id: "predict1d", icon: "", title: "Call tomorrow", blurb: "Up or down over the next day, and the closest price",
     apply: r => ({ ...base(r), kind: "predict", horizon: "1440", min_trades: "0", name: r.name || "Call tomorrow", start: toLocalInput(weekdayAt(16).getTime() / 1000), duration: "15",
       look: { ...r.look, hide_dates: true }, criteria: [{ id: "right_direction", weight: 1 }, { id: "closest_price", weight: 1 }] }) },
 ];
@@ -1391,7 +1389,7 @@ function MoreCharts({ extra, setExtra, r, set, live }: { extra: ExtraChart[]; se
     <label style={S.label}>More charts (optional): players pick the one they like</label>
     {extra.map((c, i) => (
       <div key={i} style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12, margin: "2px 0" }}>
-        <span style={{ flex: 1 }}>{i + 2}. {c.custom_ticks ? `⚡ ${c.name || "Own ticks"} (simulated live)` : c.custom_bars ? `🎨 ${c.name || "Own candles"} (replay)` : `${c.live ? "📡 " : ""}${c.symbol} (${c.live ? "live" : "replay"})`} · {c.interval_label}</span>
+        <span style={{ flex: 1 }}>{i + 2}. {c.custom_ticks ? `${c.name || "Own ticks"} (simulated live)` : c.custom_bars ? `${c.name || "Own candles"} (replay)` : `${c.live ? "" : ""}${c.symbol} (${c.live ? "live" : "replay"})`} · {c.interval_label}</span>
         <button type="button" style={{ ...S.btn2, padding: "1px 8px" }} aria-label="Remove the chart" onClick={() => setExtra(l => l.filter((_, j) => j !== i))}>✕</button>
       </div>))}
     {<div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>

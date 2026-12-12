@@ -81,7 +81,7 @@ export default function GameStrict({ counts, onChange, frozenByGame }: { counts:
     <div data-name="game-strict-cover" style={{ position: "fixed", inset: 0, zIndex: 2147483000, background: "rgba(10,12,18,.94)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", padding: 24 }}>
       <div style={{ maxWidth: 440 }}>
         {!online ? <>
-          <div style={{ fontSize: 40 }}>📡</div>
+          
           <h2 style={{ margin: "8px 0" }}>Connection lost</h2>
           <p style={{ opacity: .8 }}>Your game is paused and this doesn't count against you. It carries on when you're back online.</p>
         </> : left !== null ? <>
@@ -90,7 +90,7 @@ export default function GameStrict({ counts, onChange, frozenByGame }: { counts:
           <p style={{ opacity: .8 }}>This is a strict game: leaving full screen disqualifies you in {left} second{left === 1 ? "" : "s"}.</p>
           <button type="button" onClick={goFull} data-name="game-strict-full" style={{ marginTop: 10, background: "#2962ff", color: "#fff", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 15, cursor: "pointer" }}>Go back to full screen</button>
         </> : <>
-          <div style={{ fontSize: 40 }}>🔒</div>
+          
           <h2 style={{ margin: "8px 0" }}>Strict game: full screen</h2>
           <p style={{ opacity: .8 }}>This game is played in full screen. Esc and F11 are locked. Leaving full screen, the window or this tab disqualifies you. Losing the internet doesn't: the game pauses until it's back.</p>
           <button type="button" onClick={goFull} data-name="game-strict-full" style={{ marginTop: 10, background: "#2962ff", color: "#fff", border: "none", borderRadius: 8, padding: "10px 20px", fontSize: 15, cursor: "pointer" }}>Go full screen and play</button>

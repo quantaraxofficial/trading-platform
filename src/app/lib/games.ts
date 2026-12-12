@@ -199,7 +199,7 @@ export function pickedChart(g: Game): GameChart {
   return list.find(c => c.n === n) || list[0];
 }
 export function pickChart(token: string, n: number) { try { localStorage.setItem(CHART_KEY(token), String(n)); } catch { /* storage off */ } }
-export const chartLabel = (c: GameChart) => `${c.live ? "📡 " : c.sim ? "⚡ " : ""}${c.custom ? (c.name || "Own candles") : c.symbol} · ${c.interval_label || c.interval}${c.live ? " · live" : c.sim ? " · simulated live" : ""}`;
+export const chartLabel = (c: GameChart) => `${c.live ? "" : c.sim ? "" : ""}${c.custom ? (c.name || "Own candles") : c.symbol} · ${c.interval_label || c.interval}${c.live ? " · live" : c.sim ? " · simulated live" : ""}`;
 
 type PlayState = { token: string | null; game: Game | null; chart?: GameChart | null; phase: "idle" | "loading" | "waiting" | "starting" | "playing" | "over"; error: string | null };
 let play: PlayState = { token: null, game: null, phase: "idle", error: null };
@@ -369,8 +369,8 @@ export function playRules(g: Game): string[] {
   }
   if (r.rr?.min && g.kind !== "algo" && g.kind !== "predict") out.push(`Risk:reward: every trade needs a stop-loss and a take-profit, at 1:${r.rr.min}${r.rr.max && r.rr.max !== r.rr.min ? ` to 1:${r.rr.max}` : ""} (the take-profit's distance over the stop's).`);
   if (r.risk_options?.length && g.kind === "algo") out.push(`Risk limit: no trade may lose more than ${Math.max(...r.risk_options)}% of the balance.`);
-  else if (r.risk_options?.length) out.push(`Fixed risk per trade: every trade needs a stop-loss, and the loss there must be ${r.risk_options.map(v => `${v}%`).join(" or ")} of your balance (pick it with 📐 Risk on the game bar; the order ticket sizes to it).`);
-  if (r.position_orders && g.kind !== "predict" && g.kind !== "algo") out.push("Drawing a Long or Short Position places that trade (entry, take profit, stop loss), sized by the 📐 Risk % on the game bar; Book moves its levels.");
+  else if (r.risk_options?.length) out.push(`Fixed risk per trade: every trade needs a stop-loss, and the loss there must be ${r.risk_options.map(v => `${v}%`).join(" or ")} of your balance (pick it with Risk on the game bar; the order ticket sizes to it).`);
+  if (r.position_orders && g.kind !== "predict" && g.kind !== "algo") out.push("Drawing a Long or Short Position places that trade (entry, take profit, stop loss), sized by the Risk % on the game bar; Book moves its levels.");
   if ((g.charts?.length || 0) > 1) out.push(r.multi_chart ? `${g.charts!.length} charts: pick one, switch with the chart list on the game bar, and trade on any of them${g.kind === "live" ? "" : " (in a replay, one at a time: close your positions to switch)"}.` : `${g.charts!.length} charts: pick the one you like; you trade on that one.`);
   if (r.sim) out.push("Simulated live market: the candles form from the organiser's ticks at real speed. It can't be paused, skipped or sped up.");
   if (g.kind === "live") out.push("Live market: you trade the real chart as it moves, in a separate game account; every trade is checked against the market's real prices.");

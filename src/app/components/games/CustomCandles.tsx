@@ -270,7 +270,7 @@ export default function CustomCandles({ uid, interval, value, onChange }: { uid:
   );
   return (
     <div data-name="game-custom-candles">
-      <div style={{ display: "flex", gap: 6, marginTop: 6 }}>{tab("file", "📄 File")}{tab("image", "🖼️ Screenshot")}{tab("ai", "✨ Describe")}{tab("draw", "✏️ Draw")}{tab("ticks", "⚡ Ticks")}</div>
+      <div style={{ display: "flex", gap: 6, marginTop: 6 }}>{tab("file", "File")}{tab("image", "Screenshot")}{tab("ai", "Describe")}{tab("draw", "Draw")}{tab("ticks", "Ticks")}</div>
       {how === "ticks" && <>
         <label style={label}>Simulated live market: a file of ticks (time, price on each row), played at real speed</label>
         <TvSelect style={box} value={iv} onChange={e => setIv(e.target.value)} aria-label="Candle timeframe">{INTERVAL_CHOICES.filter(c => c[2] >= 1 && c[2] <= 3600).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</TvSelect>
