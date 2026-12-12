@@ -767,3 +767,7 @@ ul {
 
 /* A trading game that hides its dates: the news flash gives the day away */
 body.tv-game-hide-dates [data-name="live-news-flash"], body.tv-game-hide-dates [data-name="live-news-popup"] { display: none !important; }
+
+/* A header menu that is open (the account menu and its submenus, …) shows above the floating
+   favourite-tools toolbar (z 2500), not under it */
+.tv-chart-header:has([aria-expanded="true"]) { z-index: 3000 !important; }

@@ -12,6 +12,8 @@ import { useEscapeClose } from "../lib/useEscapeClose";
 import { placeBelow, useCloseOnAnchorScroll } from "../lib/anchoredPopup";
 import { Tip } from "../trading/ui";
 import { readLayoutName } from "./LayoutMenu";
+import { createPortal } from "react-dom";
+import { WHATS_NEW, markWhatsNewSeen, useWhatsNewCount } from "../lib/whatsNew";
 
 // Deterministic per-user avatar color, same idea as the colored initials used in the watchlist
 const AVATAR_COLORS = ["#8c7ae6", "#2962ff", "#00bcd4", "#e91e63", "#ff9800", "#4caf50", "#f23645", "#9c27b0"];
@@ -29,10 +31,13 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
   const { access, active } = useAccess();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [subOpen, setSubOpen] = useState(false);
+  const [subOpen, setSubOpen] = useState<null | "account" | "language">(null);
+  const [newsOpen, setNewsOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const unread = useWhatsNewCount();
   const ref = useRef<HTMLDivElement>(null);
   const subTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const close = React.useCallback(() => { setOpen(false); setSubOpen(false); }, []);
+  const close = React.useCallback(() => { setOpen(false); setSubOpen(null); setCopied(false); }, []);
   useEscapeClose(close, open);
   useCloseOnAnchorScroll(ref, open, close);
   useEffect(() => {
@@ -57,8 +62,24 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
     : lockedNames ? <span>No subscription · {lockedNames} locked</span> : null;
   const go = (path: string) => { close(); router.push(path); };
 
-  const showSub = () => { clearTimeout(subTimer.current); setSubOpen(true); };
-  const hideSubSoon = () => { clearTimeout(subTimer.current); subTimer.current = setTimeout(() => setSubOpen(false), 150); };
+  const showSub = (which: "account" | "language") => { clearTimeout(subTimer.current); setSubOpen(which); };
+  const hideSubSoon = () => { clearTimeout(subTimer.current); subTimer.current = setTimeout(() => setSubOpen(null), 150); };
+  // Refer a friend: the site's address with your code (lib/arrival notes it; sign-ups count it as your referral)
+  const referLink = () => `${window.location.origin}/?ref=${encodeURIComponent((user?.uid || "").slice(0, 12))}`;
+  const copyRefer = () => {
+    const link = referLink();
+    (navigator.clipboard?.writeText(link) ?? Promise.reject()).then(() => setCopied(true)).catch(() => { window.prompt("Your invite link", link); });
+  };
+  const subStyle: React.CSSProperties = {
+    position: "absolute", left: "100%", top: 0, marginLeft: -6, padding: "6px 0", zIndex: 1,
+    background: "var(--tv-color-pane-bg)", border: "1px solid var(--tv-color-border)", borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.15)",
+  };
+  const subRow = (label: React.ReactNode, onClick: () => void, extra?: React.ReactNode, accent?: boolean) => (
+    <button type="button" role="menuitem" className="tv-menu-row" style={{ height: 32, color: accent ? "var(--tv-color-accent, #2962ff)" : undefined }} onClick={onClick}>
+      <span style={{ flex: 1 }}>{label}</span>{extra}
+    </button>
+  );
+  const badge = (n: number) => n > 0 ? <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: "#f23645", color: "#fff", fontSize: 11, fontWeight: 600, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{n}</span> : null;
 
   const row = (icon: React.ReactNode, label: React.ReactNode, onClick: () => void, extra?: React.ReactNode, opts: { danger?: boolean; hover?: () => void; leave?: () => void; active?: boolean } = {}) => (
     <button
@@ -95,7 +116,10 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
         </span>
       )}>
         <button className={`tv-hdr-btn ${open ? "active" : ""}`} style={{ minWidth: 38, height, padding: 0 }} onClick={() => (open ? close() : setOpen(true))} aria-label="Account" aria-expanded={open}>
-          {avatar(26)}
+          <span style={{ position: "relative", display: "inline-flex" }}>
+            {avatar(26)}
+            {unread > 0 && <span aria-label={`${unread} new`} style={{ position: "absolute", top: -6, right: -8, minWidth: 16, height: 16, padding: "0 4px", borderRadius: 8, background: "#f23645", color: "#fff", fontSize: 10, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", border: "2px solid var(--tv-color-pane-bg)" }}>{unread}</span>}
+          </span>
         </button>
       </Tip>
       {open && (
@@ -116,15 +140,13 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
 
           {user ? (
             <div style={{ position: "relative" }} onMouseLeave={hideSubSoon}>
-              {row(avatar(20), <b style={{ fontWeight: 600 }}>{name}</b>, () => (subOpen ? setSubOpen(false) : showSub()), chevron, { hover: showSub, active: subOpen })}
-              {subOpen && (
-                <div role="menu" aria-label="Account options" onMouseEnter={showSub} style={{
-                  position: "absolute", left: "100%", top: 0, marginLeft: -6, width: 190, padding: "6px 0",
-                  background: "var(--tv-color-pane-bg)", border: "1px solid var(--tv-color-border)", borderRadius: 8, boxShadow: "0 4px 16px rgba(0,0,0,0.15)",
-                }}>
-                  <button type="button" role="menuitem" className="tv-menu-row" style={{ height: 32 }} onClick={() => go("/profile")}>Your profile</button>
-                  <button type="button" role="menuitem" className="tv-menu-row" style={{ height: 32 }} onClick={() => { close(); window.dispatchEvent(new CustomEvent("tv:open-feedback")); }}>Send feedback / report a bug</button>
-                  <button type="button" role="menuitem" className="tv-menu-row" style={{ height: 32 }} onClick={() => { close(); logout(); }}>Sign out of this device</button>
+              {row(avatar(20), <b style={{ fontWeight: 600 }}>{name}</b>, () => (subOpen === "account" ? setSubOpen(null) : showSub("account")), chevron, { hover: () => showSub("account"), active: subOpen === "account" })}
+              {subOpen === "account" && (
+                <div role="menu" aria-label="Account options" onMouseEnter={() => showSub("account")} style={{ ...subStyle, width: 200 }}>
+                  {subRow("Explore our plans", () => go("/contact?topic=plans"), undefined, true)}
+                  {subRow("Your profile", () => go("/profile"))}
+                  {subRow("Settings and billing", () => go("/profile?tab=settings"))}
+                  {subRow(copied ? "Invite link copied" : "Refer a friend", copyRefer)}
                 </div>
               )}
             </div>
@@ -133,21 +155,63 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
               {row(<SignInIcon />, "Sign in", () => go("/login"))}
             </>
           )}
+          {row(<HomeIcon />, "Home", () => go("/"), undefined, { hover: () => setSubOpen(null) })}
+          {row(<HelpIcon />, "Help", () => go("/faq"))}
           {row(<SupportIcon />, "Support requests", () => { close(); window.dispatchEvent(new CustomEvent("tv:open-feedback")); })}
+          {row(<NewsIcon />, "What's new", () => { close(); setNewsOpen(true); }, badge(unread))}
           {divider}
           {row(<MoonIcon />, "Dark theme", onToggleTheme, toggle(isDark))}
           {onToggleDrawingsPanel && row(<PanelIcon />, "Drawings panel", onToggleDrawingsPanel, toggle(!!drawingsPanelVisible))}
+          <div style={{ position: "relative" }} onMouseLeave={hideSubSoon}>
+            {row(<GlobeIcon />, "Language", () => (subOpen === "language" ? setSubOpen(null) : showSub("language")),
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--tv-legend-args)" }}>English{chevron}</span>,
+              { hover: () => showSub("language"), active: subOpen === "language" })}
+            {subOpen === "language" && (
+              <div role="menu" aria-label="Language" onMouseEnter={() => showSub("language")} style={{ ...subStyle, width: 190 }}>
+                {subRow("English", () => setSubOpen(null), <span aria-hidden>✓</span>)}
+                <div style={{ padding: "6px 12px", fontSize: 12, color: "var(--tv-legend-args)" }}>The site is in English only for now.</div>
+              </div>
+            )}
+          </div>
           {row(<KeyboardIcon />, "Keyboard shortcuts", () => { close(); window.dispatchEvent(new CustomEvent("tv:open-shortcuts")); },
-            <span style={{ fontSize: 13, color: "var(--tv-legend-args)" }}>Ctrl + /</span>)}
+            <span style={{ fontSize: 13, color: "var(--tv-legend-args)" }}>Ctrl + /</span>, { hover: () => setSubOpen(null) })}
+          {row(<DesktopIcon />, "Get desktop app", () => go("/download"))}
           {user && (
             <>
               {divider}
-              {row(<SignOutIcon />, "Sign out", () => { close(); logout(); }, undefined, { danger: true })}
+              {row(<SignOutIcon />, "Log out", () => { close(); logout(); }, undefined, { danger: true })}
             </>
           )}
         </div>
       )}
+      {newsOpen && <WhatsNewDialog onClose={() => setNewsOpen(false)} />}
     </div>
+  );
+}
+
+// What's new: the latest changes, newest first; opening it clears the red count
+function WhatsNewDialog({ onClose }: { onClose: () => void }) {
+  useEscapeClose(onClose);
+  useEffect(() => { markWhatsNewSeen(); }, []);
+  return createPortal(
+    <div onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }} style={{ position: "fixed", inset: 0, zIndex: 10000, background: "rgba(0,0,0,0.35)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <div role="dialog" aria-label="What's new" style={{ width: 460, maxWidth: "calc(100vw - 24px)", maxHeight: "80vh", display: "flex", flexDirection: "column", background: "var(--tv-color-pane-bg)", color: "var(--tv-hdr-text)", borderRadius: 8, boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }}>
+        <div style={{ display: "flex", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid var(--tv-color-border)" }}>
+          <b style={{ flex: 1, fontSize: 18 }}>What&apos;s new</b>
+          <button type="button" aria-label="Close" onClick={onClose} style={{ border: "none", background: "transparent", color: "inherit", fontSize: 20, cursor: "pointer" }}>×</button>
+        </div>
+        <div style={{ overflowY: "auto", padding: "8px 20px 16px" }}>
+          {WHATS_NEW.map(i => (
+            <div key={i.id} style={{ padding: "12px 0", borderBottom: "1px solid var(--tv-active-neutral)" }}>
+              <div style={{ fontSize: 12, color: "var(--tv-legend-args)" }}>{new Date(i.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}{i.premium ? " · Premium" : ""}</div>
+              <div style={{ fontWeight: 600, margin: "2px 0 4px" }}>{i.title}</div>
+              <div style={{ fontSize: 13, lineHeight: "19px" }}>{i.text}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -161,4 +225,9 @@ const MoonIcon = () => <svg {...ico}><path d="M18.5 14.5A7 7 0 0 1 9.5 5.5a7 7 0
 const PanelIcon = () => <svg {...ico}><path d="M4.5 5.5h15v13h-15zM9.5 5.5v13" /></svg>;
 const KeyboardIcon = () => <svg {...ico}><path d="M3.5 7.5h17v10h-17zM6.5 10.5h1M9.5 10.5h1M12.5 10.5h1M15.5 10.5h1M6.5 13h1M16.5 13h1M9 15h6" /></svg>;
 const SignOutIcon = () => <svg {...ico}><path d="M10.5 5.5h-5v13h5M14 8.5l3.5 3.5-3.5 3.5M17.5 12h-9" /></svg>;
+const HomeIcon = () => <svg {...ico}><path d="M4.5 11L12 4.5l7.5 6.5M6.5 9.5v9h4v-5h3v5h4v-9" /></svg>;
+const HelpIcon = () => <svg {...ico}><circle cx="12" cy="12" r="7.5" /><path d="M9.8 9.8a2.3 2.3 0 1 1 3.2 2.1c-.6.3-1 .8-1 1.5v.6M12 16.3v.4" /></svg>;
+const NewsIcon = () => <svg {...ico}><path d="M13 3.5L6 13h5.5l-1 7.5L18 11h-5.5z" /></svg>;
+const GlobeIcon = () => <svg {...ico}><circle cx="12" cy="12" r="7.5" /><path d="M4.5 12h15M12 4.5c2 2.2 3 4.7 3 7.5s-1 5.3-3 7.5c-2-2.2-3-4.7-3-7.5s1-5.3 3-7.5z" /></svg>;
+const DesktopIcon = () => <svg {...ico}><path d="M4.5 5.5h15v10h-15zM9 19.5h6M12 15.5v4M7.5 12.5l3-3 2 2 4-4" /></svg>;
 const SignInIcon = () => <svg {...ico}><path d="M13.5 5.5h5v13h-5M9.5 8.5L13 12l-3.5 3.5M13 12H4.5" /></svg>;
