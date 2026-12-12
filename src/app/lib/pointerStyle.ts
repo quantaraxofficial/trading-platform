@@ -12,7 +12,10 @@ export type PointerStyle = {
   crossColor: string;         // "" = TradingView's (black with a white edge)
   dotSize: number;            // px across
   dotColor: string;           // "" = the theme's ink
-  arrowStyle: "arrow" | "large" | "hand";
+  arrowStyle: "arrow" | "large" | "hand" | "custom";
+  arrowImage: string;         // custom: the uploaded picture, a PNG data URL already at arrowSize
+  arrowSize: number;          // custom: px across (browsers take up to 128; 32 is the usual cursor)
+  arrowHotspot: "tip" | "centre";   // custom: where it clicks: the top-left corner or the middle
   demoColor: string;
   demoSize: number;           // px across
   demoOpacity: number;        // 0..1
@@ -27,7 +30,7 @@ export type PointerStyle = {
 export const POINTER_DEFAULTS: PointerStyle = {
   crossSize: 21, crossColor: "",
   dotSize: 4, dotColor: "",
-  arrowStyle: "arrow",
+  arrowStyle: "arrow", arrowImage: "", arrowSize: 32, arrowHotspot: "tip",
   demoColor: "#F77C80", demoSize: 36, demoOpacity: 0.45, demoLines: true,
   inkColor: "#F23645", inkWidth: 28, inkOpacity: 0.2, inkSeconds: 4,
   eraserSize: "normal",

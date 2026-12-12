@@ -1338,3 +1338,4 @@ Posting signals out
     Telegram (the site's alerts bot) with side, quantity, entry, stop loss and take profit; a stop or target
     hit says so. On / off in the Telegram dialog ("Buy and sell messages"); replays and backtests never send.
 - Telegram alerts arrive: a firing alert no longer misses the signed-in user (no message was ever sent).
+- Tool settings → Arrow cursor → Custom image (premium): upload any picture as the pointer, sized 24-64 px, clicking at its corner or its middle.

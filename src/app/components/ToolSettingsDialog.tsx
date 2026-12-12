@@ -57,7 +57,7 @@ function CursorSettings({ type }: { type: DrawingType }) {
   const set = (patch: Partial<PointerStyle>) => pointerStyle.set(patch);
   const pct = (v: number) => Math.round(v * 100);
   const keys: (keyof PointerStyle)[] = type === "cross" ? ["crossSize", "crossColor"] : type === "dot" ? ["dotSize", "dotColor"]
-    : type === "arrow_cursor" ? ["arrowStyle"] : type === "eraser" ? ["eraserSize"]
+    : type === "arrow_cursor" ? ["arrowStyle", "arrowImage", "arrowSize", "arrowHotspot"] : type === "eraser" ? ["eraserSize"]
     : ["demoColor", "demoSize", "demoOpacity", "demoLines", "inkColor", "inkWidth", "inkOpacity", "inkSeconds"];
   const reset = () => set(Object.fromEntries(keys.map(k => [k, POINTER_DEFAULTS[k]])) as Partial<PointerStyle>);
   return <div data-name="tool-settings-cursor">
@@ -72,8 +72,9 @@ function CursorSettings({ type }: { type: DrawingType }) {
     </>}
     {type === "arrow_cursor" && <Row label="Pointer">
       <TvSelect value={p.arrowStyle} onChange={e => set({ arrowStyle: e.target.value as PointerStyle["arrowStyle"] })} aria-label="Arrow pointer">
-        <option value="arrow">Arrow</option><option value="large">Large arrow</option><option value="hand">Hand</option>
+        <option value="arrow">Arrow</option><option value="large">Large arrow</option><option value="hand">Hand</option><option value="custom">Custom image</option>
       </TvSelect></Row>}
+    {type === "arrow_cursor" && p.arrowStyle === "custom" && <CustomCursor p={p} set={set} />}
     {type === "eraser" && <Row label="Pointer size">
       <TvSelect value={p.eraserSize} onChange={e => set({ eraserSize: e.target.value as PointerStyle["eraserSize"] })} aria-label="Eraser size">
         <option value="normal">Normal</option><option value="large">Large</option>
@@ -158,4 +159,62 @@ export default function ToolSettingsDialog({ onClose, initial }: { onClose: () =
     </div>,
     document.body,
   );
+}
+
+// Arrow → Custom image: a picture of yours as the pointer. It's drawn at cursor size here (a PNG kept in
+// this browser), so a big photo costs nothing on every move.
+function cursorImage(file: File, size: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith("image/")) { reject(new Error("Choose an image (PNG, JPG, GIF, SVG or WebP)")); return; }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+      const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url); resolve(c.toDataURL("image/png"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That image couldn't be read")); };
+    img.src = url;
+  });
+}
+
+function CustomCursor({ p, set }: { p: PointerStyle; set: (v: Partial<PointerStyle>) => void }) {
+  const [err, setErr] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const load = (f: File | null, size = p.arrowSize) => {
+    if (!f) return;
+    setErr(""); setFile(f);
+    cursorImage(f, size).then(arrowImage => set({ arrowImage, arrowSize: size })).catch(e => setErr(e.message));
+  };
+  return <>
+    <Row label="Image">
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+        {p.arrowImage
+          ? <img src={p.arrowImage} alt="Your pointer" style={{ width: p.arrowSize, height: p.arrowSize, objectFit: "contain", border: "1px dashed var(--tv-border, #d1d4dc)", borderRadius: 4 }} />
+          : <span style={{ fontSize: 12, opacity: 0.7 }}>None yet</span>}
+        <label style={{ padding: "5px 12px", border: "1px solid var(--tv-border, #d1d4dc)", borderRadius: 6, cursor: "pointer", fontSize: 13 }}>
+          Upload…
+          <input type="file" accept="image/*" data-testid="cursor-image-upload" style={{ display: "none" }} onChange={e => load(e.target.files?.[0] ?? null)} />
+        </label>
+        {p.arrowImage && <button type="button" onClick={() => set({ arrowImage: "" })} style={{ padding: "5px 10px", border: "1px solid var(--tv-border, #d1d4dc)", borderRadius: 6, background: "transparent", color: "inherit", cursor: "pointer", fontSize: 13 }}>Remove</button>}
+      </span>
+    </Row>
+    <Row label="Size">
+      <TvSelect value={String(p.arrowSize)} aria-label="Custom pointer size" onChange={e => {
+        const size = Number(e.target.value);
+        if (file) load(file, size); else set({ arrowSize: size });
+      }}>
+        <option value="24">Small (24 px)</option><option value="32">Normal (32 px)</option><option value="48">Large (48 px)</option><option value="64">Huge (64 px)</option>
+      </TvSelect>
+    </Row>
+    <Row label="Clicks at">
+      <TvSelect value={p.arrowHotspot} aria-label="Where the custom pointer clicks" onChange={e => set({ arrowHotspot: e.target.value as PointerStyle["arrowHotspot"] })}>
+        <option value="tip">Top-left corner (like an arrow)</option><option value="centre">The middle</option>
+      </TvSelect>
+    </Row>
+    {err && <div role="alert" style={{ color: "#F23645", fontSize: 12, marginTop: 4 }}>{err}</div>}
+    {!p.arrowImage && !err && <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>Until you upload one, the normal arrow shows.</div>}
+  </>;
 }
