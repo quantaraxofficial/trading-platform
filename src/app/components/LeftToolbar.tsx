@@ -181,6 +181,11 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
     if (hasDropdown) {
       const firstValidItem = group.items!.find(item => !item.isHeader && item.type);
       const toolToActivate = activeGroupTools[group.id] ?? firstValidItem?.type;
+      // As on TradingView: a click selects the tool; a click on it once it's selected opens its list
+      if (toolToActivate && activeTool === toolToActivate) {
+        setOpenDropdown(openDropdown === group.id ? null : group.id);
+        return;
+      }
       setActiveGroupTools(prev => ({ ...prev, [group.id]: toolToActivate || null }));
       setActiveTool(toolToActivate || null);
     } else {
@@ -378,7 +383,7 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
 
   // One toolbar button: its chip, tooltip and (for the ones with a flyout) the hover arrow
   const button = (id: string, opts: {
-    icon: React.ReactNode; tip: React.ReactNode; active?: boolean; onClick: () => void; flyout?: boolean; label?: string; wideTip?: boolean;
+    icon: React.ReactNode; tip: React.ReactNode; active?: boolean; onClick: () => void; onDoubleClick?: () => void; flyout?: boolean; label?: string; wideTip?: boolean;
   }, menu?: React.ReactNode) => (
     <div key={id} data-reorder-key={id} className="tv-lt-item" ref={el => { buttonElsRef.current[id] = el; }}>
       <Tip text={opts.tip} placement="right" delay={400} maxWidth={opts.wideTip ? 640 : undefined}>
@@ -387,6 +392,7 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
           aria-label={opts.label}
           aria-pressed={opts.active}
           onClick={opts.onClick}
+          onDoubleClick={opts.onDoubleClick}
         >
           {opts.icon}
         </button>
@@ -456,6 +462,13 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
           tip: groupTooltip(group),
           active: isGroupActive(group),
           onClick: () => handleToolClick(group),
+          // a quick double-click: the tool's settings (Tool settings, premium)
+          onDoubleClick: toolSettingsOn && group.id !== 'icons' ? () => {
+            const t = activeGroupTools[group.id] ?? group.items?.find(i => !i.isHeader && i.type)?.type ?? group.defaultType;
+            if (!t) return;
+            setOpenDropdown(null);
+            setToolSettings(t);
+          } : undefined,
           flyout: hasDropdown || group.id === 'icons',
           label: currentItem?.label ?? group.tooltip,
           wideTip: !!currentItem?.hint,

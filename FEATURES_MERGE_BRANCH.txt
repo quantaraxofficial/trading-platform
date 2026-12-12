@@ -1339,3 +1339,4 @@ Posting signals out
     hit says so. On / off in the Telegram dialog ("Buy and sell messages"); replays and backtests never send.
 - Telegram alerts arrive: a firing alert no longer misses the signed-in user (no message was ever sent).
 - Tool settings → Arrow cursor → Custom image (premium): upload any picture as the pointer, sized 24-64 px, clicking at its corner or its middle.
+- Left toolbar as TradingView: clicking a tool that is already selected opens its list; a quick double-click on a tool opens its Tool settings (premium).
