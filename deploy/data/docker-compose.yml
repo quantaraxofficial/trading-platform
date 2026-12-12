@@ -57,6 +57,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       TURN_HOST: ${TURN_EXTERNAL_IP}
       TICKS_TTL_DAYS: "0"                      # gold ticks are kept for ever
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}   # alerts and signals to Telegram (from @BotFather)
+      SITE_URL: https://${SITE_HOST}
     volumes:
       - /srv/static:/data/static
       - /srv/media:/data/media

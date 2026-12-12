@@ -23,6 +23,12 @@
   justify-content: space-between;
   padding: 0 8px;
   background-color: var(--tv-color-bg);
+  /* A window too narrow for all its buttons: it scrolls sideways (thin scrollbar) instead of the
+     buttons running over each other. (Its menus are fixed to the window: placeBelow, not clipped) */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  gap: 8px;
   /* Stacking: header (its menus and dialogs) > drawing toolbar (its menus overlay the
      bottom bar) > bottom bar */
   z-index: 2002;
@@ -76,13 +82,14 @@
   align-items: center;
   padding-top: 4px;
   gap: 2px;
-  /* as the drawing toolbar: scrolls on its own when the window is short, no scrollbar */
+  /* a window too short for all its buttons: scrolls, with a thin scrollbar */
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
-.leftToolbar::-webkit-scrollbar,
-.rightSidebar::-webkit-scrollbar { display: none; }
+.leftToolbar::-webkit-scrollbar { display: none; }
+/* the header's groups keep their size (they scroll instead of squeezing over each other) */
+.topbar > * { flex-shrink: 0; }
 
 .bottomPanel {
   grid-column: 2 / 3;
