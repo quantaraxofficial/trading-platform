@@ -369,7 +369,7 @@ import type { DateRangeSpan } from "./BottomPanel";
 import { detectPrecision, simulatedQuote } from "@/app/utils/pricePrecision";
 import { feedTimeToUnix } from "../utils/feedTime";
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
-import { fetchVantageCandles, isVantageSymbol, vantageBarEnd, vantageBarTime, vantageInterval } from "../lib/vantageFeed";
+import { fetchVantageCandles, isVantageSymbol, vantageBarEnd, vantageBarTime, vantageInterval, vantageMarketOpen } from "../lib/vantageFeed";
 import { cryptoBarTime, cryptoInterval, fetchCryptoCandles, isCryptoSymbol } from "../lib/cryptoFeed";
 import { barEnd, barStart, momentAfter } from "../lib/barSpan";
 import { isSketch, sketchCandles, sketchRev, subscribeSketch } from "../lib/sketch";
@@ -939,7 +939,10 @@ export default function ChartContainer({
       const y = series.priceToCoordinate(last.close);
       const width = mainPriceScale(chart).width();
       // Nothing to count down once the bar has closed (e.g. the market is shut)
-      if (remain <= 0 || y == null || !width) { if (countdownRef.current) setCountdown(null); return; }
+      // (and none while the market is shut: a bar whose end is worked out from the session can still
+      // lie ahead — gold's 15m on a Saturday counted down a bar that never forms)
+      const shut = !replayLive && isVantageSymbol(symbolRef.current) && !vantageMarketOpen(Date.now(), symbolRef.current);
+      if (shut || remain <= 0 || y == null || !width) { if (countdownRef.current) setCountdown(null); return; }
       const d = Math.floor(remain / 86400), h = Math.floor((remain % 86400) / 3600);
       const m = Math.floor((remain % 3600) / 60), sec = remain % 60;
       const pad = (n: number) => String(n).padStart(2, '0');
