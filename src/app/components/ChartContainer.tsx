@@ -21,7 +21,8 @@ import { attachLayoutSync } from "../lib/layoutSync";
 import { watchlists as wlStore, wl as wlActions } from "./watchlist/store";
 import { ReplayWatermark } from "./chartPrimitives/ReplayWatermark";
 import { FutureGrid } from "./chartPrimitives/FutureGrid";
-import { chartModeCursor, CROSSHAIR_CURSOR } from "./chartCursor";
+import { chartModeCursor, CROSSHAIR_CURSOR, demoCursorNow } from "./chartCursor";
+import { pointerStyle } from "../lib/pointerStyle";
 import dynamic from "next/dynamic";
 const DrawingLayer = dynamic(() => import("./drawing/DrawingLayer"), { ssr: false });
 import { SubBar } from "./drawing/ui/SubBar";
@@ -660,6 +661,10 @@ export default function ChartContainer({
   }, []);
   const overlayRef = useRef<HTMLDivElement>(null);
   const { activeTool, shiftDrawings, setSymbol: setDrawingSymbol, setDrawings, selectedShapeId } = useDrawing();
+  // Demonstration's hint at the chart's foot, as TradingView's ("Hold Alt for temporary drawing"):
+  // shown each time the tool is picked, until its ✕
+  const [demoHintClosed, setDemoHintClosed] = useState(false);
+  useEffect(() => { if (activeTool !== 'demonstration') setDemoHintClosed(false); }, [activeTool]);
   const { mode, replayIndex, startReplayAt, getReplayTime, getReplayEnd, getPlayed, stopReplay, togglePlay, stepBack, stepForward, setHoverX, hoverX, updateReplayData, cancelSelect } = useReplay();
   const { checkAlerts, alerts, updateAlert } = useAlerts();
   // A collab's shared alerts: drawn too, in the colour of whoever set them
@@ -1427,6 +1432,8 @@ export default function ChartContainer({
     recolorCandlesRef.current();
   }, [weekendKey]);
 
+  // (the pointer tools' styles: Tool settings → Cursors)
+  const pointerLook = pointerStyle.useValue();
   // Sync Price Lines for Positions and Orders
   useEffect(() => {
     if (!chart || !chartContainerRef.current) return;
@@ -1445,6 +1452,119 @@ export default function ChartContainer({
     };
     window.addEventListener('keydown', onAlt);
     window.addEventListener('keyup', onAlt);
+    // …and Alt + click darkens its spot (as TradingView's), until the mouse moves on
+    let demoPressAt: { x: number; y: number } | null = null;
+    const demoPressed = demoCursorNow(true);
+    const ps = pointerStyle.get();
+    const setPaneCursor = (c: string) => chartContainerRef.current?.querySelectorAll('.tv-lightweight-charts table tr td').forEach(p => { (p as HTMLElement).style.cursor = c; });
+    const onDemoDown = (e: MouseEvent) => {
+      if (activeTool !== 'demonstration' || !e.altKey || e.button !== 0) return;
+      demoPressAt = { x: e.clientX, y: e.clientY };
+      setPaneCursor(demoPressed); spotPaint();
+    };
+    const onDemoMove = (e: MouseEvent) => {
+      if (!demoPressAt || e.buttons) return;
+      if (Math.abs(e.clientX - demoPressAt.x) + Math.abs(e.clientY - demoPressAt.y) < 3) return;
+      demoPressAt = null;
+      setPaneCursor(cursorStyle); spotPaint();
+    };
+    const demoBox = chartContainerRef.current;
+    // The spot is an element on the page (not part of the cursor), so screenshots show it, as TradingView's
+    let spot: HTMLDivElement | null = null;
+    const spotSize = Math.max(16, Math.min(80, Math.round(ps.demoSize + 4))) - 4;
+    const spotPaint = () => { if (spot) spot.style.opacity = String(Math.min(1, demoPressAt ? ps.demoOpacity + 0.17 : ps.demoOpacity)); };
+    const onSpotMove = (e: PointerEvent) => {
+      const r = demoBox.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const overPane = !!(e.target as HTMLElement).closest?.('.tv-lightweight-charts table tr td') || !!live || (e.buttons !== 0 && spot?.style.display === 'block');
+      if (!overPane || x < 0 || y < 0 || x > r.width || y > r.height) { if (spot) spot.style.display = 'none'; return; }
+      if (!spot) {
+        spot = document.createElement('div');
+        spot.setAttribute('data-name', 'demonstration-spot');
+        Object.assign(spot.style, { position: 'absolute', left: '0', top: '0', width: spotSize + 'px', height: spotSize + 'px', borderRadius: '50%', background: ps.demoColor || '#F23645', pointerEvents: 'none', zIndex: '49' });
+        demoBox.appendChild(spot);
+      }
+      spot.style.display = 'block';
+      spot.style.transform = `translate(${x - spotSize / 2}px, ${y - spotSize / 2}px)`;
+      spotPaint();
+    };
+    const onSpotLeave = () => { if (spot) spot.style.display = 'none'; };
+    if (activeTool === 'demonstration') {
+      window.addEventListener('pointermove', onSpotMove, true);
+      demoBox.addEventListener('mouseleave', onSpotLeave);
+    }
+    demoBox.addEventListener('mousedown', onDemoDown, true);
+    demoBox.addEventListener('mousemove', onDemoMove, true);
+    // …and Alt + drag draws TradingView's "temporary drawing": a translucent red highlighter stroke
+    // that fades away after it's drawn. The chart doesn't pan meanwhile (the press goes no further).
+    // (an overlay canvas, drawn only while a stroke is on screen: no work otherwise)
+    // (as TradingView's: about the spot's width, a fifth opaque, gone 4 s after the release)
+    // (Tool settings → Cursors → Demonstration can change all of it: lib/pointerStyle)
+    // (it fades gradually over the whole time, from the release)
+    const HOLD_MS = 0, FADE_MS = Math.max(200, ps.inkSeconds * 1000), WIDTH = spotSize;   // the spot's diameter
+    type Stroke = { pts: { x: number; y: number }[]; done: number | null };
+    let strokes: Stroke[] = [];
+    let live: Stroke | null = null;
+    let ink: HTMLCanvasElement | null = null;
+    let frame = 0;
+    const paint = () => {
+      frame = 0;
+      if (!ink) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = demoBox.clientWidth, h = demoBox.clientHeight;
+      if (ink.width !== Math.round(w * dpr) || ink.height !== Math.round(h * dpr)) { ink.width = Math.round(w * dpr); ink.height = Math.round(h * dpr); }
+      const g = ink.getContext('2d')!;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      const now = performance.now();
+      strokes = strokes.filter(st => st.done === null || now - st.done < HOLD_MS + FADE_MS);
+      for (const st of strokes) {
+        const age = st.done === null ? 0 : now - st.done;
+        const fade = age <= HOLD_MS ? 1 : 1 - (age - HOLD_MS) / FADE_MS;
+        g.globalAlpha = ps.inkOpacity * Math.max(0, fade);
+        g.strokeStyle = ps.inkColor || '#F23645'; g.lineWidth = WIDTH; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.beginPath();
+        st.pts.forEach((pt, i) => (i ? g.lineTo(pt.x, pt.y) : g.moveTo(pt.x, pt.y)));
+        if (st.pts.length === 1) g.lineTo(st.pts[0].x + 0.01, st.pts[0].y);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      if (strokes.length) frame = requestAnimationFrame(paint);
+      else { ink.remove(); ink = null; }
+    };
+    const kick = () => { if (!frame) frame = requestAnimationFrame(paint); };
+    const at = (e: PointerEvent | MouseEvent) => { const r = demoBox.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const onInkDown = (e: PointerEvent | MouseEvent) => {
+      if (activeTool !== 'demonstration' || !e.altKey || e.button !== 0) return;
+      e.stopPropagation(); e.preventDefault();
+      if (e.type !== 'pointerdown' && live) return;   // (the mousedown after its pointerdown)
+      if (!ink) {
+        ink = document.createElement('canvas');
+        ink.setAttribute('data-name', 'demonstration-ink');
+        Object.assign(ink.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', pointerEvents: 'none', zIndex: '50' });
+        demoBox.appendChild(ink);
+      }
+      live = { pts: [at(e)], done: null };
+      strokes.push(live);
+      kick();
+    };
+    const onInkMove = (e: PointerEvent) => {
+      if (!live) return;
+      e.stopPropagation();
+      live.pts.push(at(e));
+      kick();
+    };
+    const onInkUp = (e: PointerEvent) => {
+      if (!live) return;
+      e.stopPropagation();
+      live.done = performance.now();
+      live = null;
+      kick();
+    };
+    demoBox.addEventListener('pointerdown', onInkDown, true);
+    demoBox.addEventListener('mousedown', onInkDown, true);
+    window.addEventListener('pointermove', onInkMove, true);
+    window.addEventListener('pointerup', onInkUp, true);
 
     const panes = chartContainerRef.current.querySelectorAll('.tv-lightweight-charts table tr td');
     panes.forEach(pane => {
@@ -1477,7 +1597,7 @@ export default function ChartContainer({
       const mark = execMarksRef.current?.hitTest(px, py) ?? null;
       execMarksRef.current?.setHover(mark);
       const over = !!mark;
-      cell.style.cursor = cursorStyle;
+      cell.style.cursor = demoPressAt ? demoPressed : cursorStyle;
       hoverCell = over ? cell : null;
     };
     const onMove = (e: MouseEvent) => {
@@ -1486,7 +1606,7 @@ export default function ChartContainer({
       if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) < 3) return;
       grabbed.style.cursor = 'grabbing';
     };
-    const onUp = () => { if (grabbed) grabbed.style.cursor = cursorStyle; grabbed = null; };
+    const onUp = () => { if (grabbed) grabbed.style.cursor = demoPressAt ? demoPressed : cursorStyle; grabbed = null; };
     // Clicking an execution arrow opens its fills card; clicking anywhere else closes it
     const onClick = (e: MouseEvent) => {
       if (Math.abs(e.clientX - startX) + Math.abs(e.clientY - startY) > 3) return;   // a drag
@@ -1505,8 +1625,18 @@ export default function ChartContainer({
       window.removeEventListener('mouseup', onUp);
       window.removeEventListener('keydown', onAlt);
       window.removeEventListener('keyup', onAlt);
+      demoBox.removeEventListener('mousedown', onDemoDown, true);
+      demoBox.removeEventListener('mousemove', onDemoMove, true);
+      demoBox.removeEventListener('pointerdown', onInkDown, true);
+      demoBox.removeEventListener('mousedown', onInkDown, true);
+      window.removeEventListener('pointermove', onInkMove, true);
+      window.removeEventListener('pointerup', onInkUp, true);
+      cancelAnimationFrame(frame); ink?.remove();
+      window.removeEventListener('pointermove', onSpotMove, true);
+      demoBox.removeEventListener('mouseleave', onSpotLeave);
+      spot?.remove();
     };
-  }, [activeTool, chart, theme]);
+  }, [activeTool, chart, theme, pointerLook]);
 
   // Sync Price Lines for Positions and Orders
   // Execution marks: an arrow on the bar each paper-trading fill happened in (blue up below
@@ -5243,6 +5373,17 @@ export default function ChartContainer({
           the chart's own last-price label. On the price scale only the cursor's label is above it (z 72);
           the drawings' labels (AxisHighlights, z 11) and the positions' / orders' tags (TradingOverlay,
           z 70) are under it */}
+      {activeTool === 'demonstration' && !demoHintClosed && (
+        <div data-name="demonstration-hint" role="status" style={{
+          position: "absolute", left: "50%", bottom: 44, transform: "translateX(-50%)", zIndex: 60,
+          background: "#2962FF", color: "#fff", fontSize: 13, lineHeight: "18px", borderRadius: 6,
+          padding: "11px 34px 11px 16px", boxShadow: "0 2px 8px rgba(0,0,0,.2)", whiteSpace: "nowrap", pointerEvents: "auto",
+        }}>
+          Hold Alt for temporary drawing
+          <button type="button" aria-label="Close" onClick={() => setDemoHintClosed(true)}
+            style={{ position: "absolute", top: 3, right: 5, background: "none", border: "none", color: "#fff", cursor: "pointer", fontSize: 14, lineHeight: 1, padding: 2 }}>✕</button>
+        </div>
+      )}
       {countdown && (() => {
         const row = countdown.fontSize + 8;
         return (

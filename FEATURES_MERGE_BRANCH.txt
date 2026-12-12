@@ -1326,3 +1326,11 @@ Posting signals out
     be ticked straight away (ticking one switches the camera on).
 - Game roles settings (Rules -> Roles): what Controllers (their starting permissions), Editors and Viewers may do
     across the game: start / end, add people, remove, settings, teams, watching players live.
+- Tool settings (premium, the gear at the foot of the left toolbar): every left-toolbar tool's settings in one
+    place. Drawing tools: the style new drawings start with (line colour / width / style, background, text),
+    the same default as Template -> Save as default. Cursors, beyond TradingView: the Cross's pointer size and
+    colour, the Dot's size and colour, Arrow / Large arrow / Hand, the Eraser's size, and the Demonstration
+    spot (colour, size, strength, crosshair lines) and its highlighter (colour, width, strength, fade time).
+- Demonstration cursor as TradingView's: crosshair lines through the spot, Alt + click darkens it, Alt + drag
+    draws a translucent highlighter that fades away over 4 seconds (the chart doesn't pan meanwhile), and the
+    "Hold Alt for temporary drawing" hint at the chart's foot.

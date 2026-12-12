@@ -8,6 +8,9 @@ import { AiSparkIcon } from "./AiRangeOverlay";
 import { armAiRange, disarmAiRange, useAiRange } from "../lib/aiRange";
 import { useAuth as useAuthForAi } from "@/context/AuthContext";
 import TelegramSettingsDialog, { TelegramIcon } from "./TelegramSettingsDialog";
+import ToolSettingsDialog from "./ToolSettingsDialog";
+import { registerVoiceCommands } from "../lib/voice/registry";
+import { usePremiumExtras } from "@/lib/access";
 import { TvToolIcon } from "./icons/tvToolIcons";
 import { ADVANCED_TOOLS, TOOLBAR_SECTIONS } from "./drawing/tools/advanced/registry";
 import React, { useState, useRef, useEffect } from "react";
@@ -129,6 +132,23 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
   // How many Zoom In steps can be undone; Zoom Out only shows while there are some (as on TradingView)
   const [zoomDepth, setZoomDepth] = useState(0);
   const [telegramOpen, setTelegramOpen] = useState(false);
+  // Tool settings: every tool's settings in one place (premium with the extras)
+  const toolSettingsOn = usePremiumExtras();
+  const [toolSettings, setToolSettings] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => setToolSettings(((e as CustomEvent).detail?.tool as string) || "cross");
+    window.addEventListener("tv:open-tool-settings", on);
+    return () => window.removeEventListener("tv:open-tool-settings", on);
+  }, []);
+  // (voice: "open tool settings", "demonstration settings")
+  useEffect(() => {
+    if (!toolSettingsOn) return;
+    registerVoiceCommands("tool-settings", [
+      { id: "open-tool-settings-every-drawing-tool-and-cursor-style", run: () => setToolSettings("cross") },
+      { id: "demonstration-cursor-settings-spot-and-highlighter", run: () => setToolSettings("demonstration") },
+    ]);
+    return () => registerVoiceCommands("tool-settings", null);
+  }, [toolSettingsOn]);
   // (Alt / Option + Shift + T opens it too: lib/appShortcuts)
   useEffect(() => { const on = () => setTelegramOpen(true); window.addEventListener("tv:open-telegram", on); return () => window.removeEventListener("tv:open-telegram", on); }, []);
   const aiRange = useAiRange();
@@ -534,7 +554,7 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
         </div>
       ))}
 
-      <div style={{ marginTop: 'auto', paddingBottom: '8px' }}>
+      <div style={{ marginTop: 'auto', paddingBottom: '8px', display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%' }}>
         {/* Telegram: alerts to your Telegram (TelegramSettingsDialog) */}
         <Tip text="Telegram alerts" placement="right" delay={400}>
           <button className="tv-lt-btn" aria-label="Telegram alerts" data-name="telegram-settings" onClick={() => setTelegramOpen(true)}>
@@ -542,6 +562,16 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
           </button>
         </Tip>
         {telegramOpen && <TelegramSettingsDialog onClose={() => setTelegramOpen(false)} />}
+        {toolSettingsOn && <Tip text="Tool settings" placement="right" delay={400}>
+          <button className="tv-lt-btn" aria-label="Tool settings" data-name="tool-settings" onClick={() => setToolSettings("cross")}>
+            <svg width={icon} height={icon} viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>
+              <circle cx="14" cy="14" r="3.2" />
+              <path d="M14 5.5v2.2M14 20.3v2.2M5.5 14h2.2M20.3 14h2.2M8 8l1.6 1.6M18.4 18.4 20 20M8 20l1.6-1.6M18.4 9.6 20 8" strokeLinecap="round" />
+              <circle cx="14" cy="14" r="6.5" />
+            </svg>
+          </button>
+        </Tip>}
+        {toolSettingsOn && toolSettings && <ToolSettingsDialog initial={toolSettings} onClose={() => setToolSettings(null)} />}
         <Tip text={isFavoritesToolbarVisible ? 'Hide Favorite Drawing Tools Toolbar' : 'Show Favorite Drawing Tools Toolbar'} placement="right" delay={400}>
           <button
             className="tv-lt-btn"

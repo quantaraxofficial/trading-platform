@@ -19,6 +19,7 @@ import { pixelToLogical, pixelToPrice, logicalToPixel, priceToPixel } from './co
 import { snapToChart, effectiveMagnet } from './core/snap';
 import { afterChartFrame } from './core/chartFrame';
 import { chartModeCursor, CROSSHAIR_CURSOR } from '../chartCursor';
+import { pointerStyle } from '../../lib/pointerStyle';
 import { isIconId } from '../ui/emojiArt';
 import { TrendLine } from './tools/TrendLine';
 import { RectangleTool } from './tools/Rectangle';
@@ -160,6 +161,7 @@ const MOD_KEY_NAME = IS_MAC ? 'Meta' : 'Control';
 
 export default function DrawingLayer({ chart, series, width, height, theme = 'light', readOnly = false, drawingsOverride, barsOf }: DrawingLayerProps) {
   const ctx = useDrawing();
+  pointerStyle.useValue();   // (the cursors follow Tool settings → Cursors)
   const { setActiveTool, setDrawings, addDrawing, setSelectedShapeId, updateDrawing, deleteDrawing, activeEmoji, setSelectedShapeIds, clearSelection, magnetMode, defaultSettings, keepDrawing, allDrawingsHidden } = ctx;
   const activeTool = readOnly ? null : ctx.activeTool;
   const drawings: typeof ctx.drawings = drawingsOverride ?? ctx.drawings;

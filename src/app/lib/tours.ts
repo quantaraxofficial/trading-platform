@@ -70,6 +70,18 @@ const SETTINGS_IMPORT: TourStep = {
 
 export const TOURS: Tour[] = [
   {
+    id: "tool-settings",
+    title: "Tool settings",
+    label: "New",
+    page: "chart",
+    premium: true,
+    steps: [{
+      target: '[data-name="tool-settings"]',
+      title: "Tool settings",
+      body: "Every drawing tool's starting style in one place, and styles for the cursors TradingView doesn't have: the Cross and Dot's size and colour, a big arrow or a hand, and the Demonstration spot with its Alt + drag highlighter.",
+    }],
+  },
+  {
     id: "welcome-collab-backtests-settings",
     title: "Collab, backtest sessions and your settings",
     page: "chart",

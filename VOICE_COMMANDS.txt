@@ -280,3 +280,4 @@ Knowledge:
 - Past trading games (account page): "show my past games", "open my game history".
 - Trading game roles (admin / controller / editor / player / viewer): "make Ann an admin", "add ben@x.com as an editor".
 - Trading games: "run this game again" (a finished game, new link).
+- Tool settings (premium): "open tool settings", "demonstration settings".

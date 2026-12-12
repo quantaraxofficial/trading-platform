@@ -219,7 +219,7 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
       {/* The backtest session being replayed: its P&L, when it was saved, Save / Complete (the ✕ pauses it) */}
       {sessionUi && !collabNote && !(inCollab && shared && replayDetached) && (
         <div data-testid="bt-session-chip" title={`Backtest session: ${sessionUi.name} · equity $${sessionUi.equity.toFixed(2)} · ${sessionUi.spent} spent`}
-          style={{ position: "absolute", left: 10, top: 0, bottom: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 12, pointerEvents: "auto", maxWidth: "calc(50% - 190px)", minWidth: 0 }}>
+          style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, pointerEvents: "auto", paddingLeft: 10, flex: "0 1 auto", minWidth: 0, overflow: "hidden" }}>
           <span style={{ padding: "2px 6px", borderRadius: 5, background: "linear-gradient(90deg,#7c3aed,#4f46e5)", color: "#fff", fontSize: 10, fontWeight: 700, flex: "none" }}>BT</span>
           <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{sessionUi.name}</span>
           <span data-testid="bt-session-pnl" style={{ fontWeight: 600, flex: "none", color: sessionUi.pnl > 0.004 ? "#089981" : sessionUi.pnl < -0.004 ? "#f23645" : undefined }}>
@@ -255,8 +255,9 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
           )}
         </div>
       )}
-      {/* Left spacer (matches close button width for perfect centering) */}
-      <div style={{ width: "30px" }} />
+      {/* Left spacer (matches close button width for perfect centering); a session's chip takes its
+          place in the row, so the controls make room for it instead of running under it */}
+      {!(sessionUi && !collabNote && !(inCollab && shared && replayDetached)) && <div style={{ width: "30px" }} />}
 
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: "0px" }}>
         {/* Starting point: the current mode, and the menu to change it */}
