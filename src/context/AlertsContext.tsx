@@ -126,6 +126,9 @@ export const AlertsProvider = ({ children }: { children: ReactNode }) => {
     if (user?.uid && loadedFor.current && seenLinked()) telegramSyncAlerts(user.uid, alerts.map(a => ({ symbol: a.symbol, condition: a.condition, value: a.value, status: a.status })));
   }, [alerts, user?.uid]);
   const alertsRef = useRef(alerts);
+  // (checkAlerts is made once: it reads the signed-in user here, or the user who signed in after it was made never got Telegram messages)
+  const userRef = useRef(user);
+  userRef.current = user;
   alertsRef.current = alerts;
   const lastPrices = useRef<Record<string, number>>({});
 
@@ -258,7 +261,8 @@ export const AlertsProvider = ({ children }: { children: ReactNode }) => {
       const message = a.message || `${a.symbol} ${a.condition} ${a.value}`;
       if (notify.app) desktopNotify(`Alert on ${a.symbol}`, message);
       if (notify.webhook && notify.webhookUrl) postWebhook(notify.webhookUrl, message);
-      if (notify.telegram && user?.uid) telegramSend(user.uid, { symbol: a.symbol, title: `Alert on ${a.symbol}`, text: message, price });
+      const me = userRef.current;
+      if (notify.telegram && me?.uid) telegramSend(me.uid, { symbol: a.symbol, title: `Alert on ${a.symbol}`, text: message, price });
       // The toast and the sound (AlertToasts)
       window.dispatchEvent(new CustomEvent<AlertFiredDetail>('tv:alert-fired', { detail: { alert: a, logId: entries[entries.length - 1 - i].id, time: now, price } }));
     });
