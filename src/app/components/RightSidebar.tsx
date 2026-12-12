@@ -143,9 +143,10 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
   );
 
   return (
-    <div onMouseOver={placeTip} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", height: "100%", minHeight: 0, flexShrink: 0, padding: "2px 0", boxSizing: "border-box" }}>
-      {/* (the panels' buttons scroll when the window is too short for all of them: none is cut off) */}
-      <div className="tv-rt-scroll" data-reorder="right" style={{ display: "flex", flexDirection: "column", gap: "2px", flex: "0 1 auto", minHeight: 0, overflowY: "auto", overflowX: "hidden", scrollbarWidth: "none" }}>
+    <div onMouseOver={placeTip} style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%", minHeight: "100%", flexShrink: 0, padding: "2px 0", boxSizing: "border-box" }}>
+      {/* (a window too short for every button: the whole bar scrolls, top and bottom groups together,
+          in the sidebar with its thin scrollbar: page.module.css .rightSidebar) */}
+      <div className="tv-rt-scroll" data-reorder="right" style={{ display: "flex", flexDirection: "column", gap: "2px", flex: "none" }}>
         {panels.map(p => (
           <div key={p.id} className="tv-tooltip-container">
             <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => onPanelChange(p.id)}
