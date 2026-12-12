@@ -116,7 +116,7 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
     <div ref={ref} style={{ position: "relative" }} className="tv-wide-only">
       <Tip placement="bottom" text={(
         <span style={{ display: "block", lineHeight: "18px" }}>
-          {user ? <>Logged in as <b>{user.displayName || user.email || "you"}</b></> : "Not signed in"}
+          {user ? <>Logged in as <b data-no-translate>{user.displayName || user.email || "you"}</b></> : "Not signed in"}
           <br />Active layout: <b>{readLayoutName()}</b>
         </span>
       )}>
@@ -145,7 +145,7 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
 
           {user ? (
             <div style={{ position: "relative" }} onMouseLeave={hideSubSoon}>
-              {row(avatar(20), <b style={{ fontWeight: 600 }}>{name}</b>, () => (subOpen === "account" ? setSubOpen(null) : showSub("account")), chevron, { hover: () => showSub("account"), active: subOpen === "account" })}
+              {row(avatar(20), <b data-no-translate style={{ fontWeight: 600 }}>{name}</b>, () => (subOpen === "account" ? setSubOpen(null) : showSub("account")), chevron, { hover: () => showSub("account"), active: subOpen === "account" })}
               {subOpen === "account" && (
                 <div role="menu" aria-label="Account options" onMouseEnter={() => showSub("account")} style={{ ...subStyle, width: 200 }}>
                   {subRow("Explore our plans", () => go("/contact?topic=plans"), undefined, true)}
@@ -172,7 +172,10 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
               <span data-no-translate style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--tv-legend-args)" }}>{langName}{chevron}</span>,
               { hover: () => showSub("language"), active: subOpen === "language" })}
             {subOpen === "language" && (
-              <div role="menu" aria-label="Language" data-no-translate onMouseEnter={() => showSub("language")} style={{ ...subStyle, width: 200, top: "auto", bottom: -120, maxHeight: "min(70vh, 640px)", overflowY: "auto" }}>
+              <div role="menu" aria-label="Language" data-no-translate onMouseEnter={() => showSub("language")}
+                // (level with its row, moved up just enough to stay inside the window)
+                ref={el => { if (!el) return; const row = el.parentElement!.getBoundingClientRect(); const h = el.offsetHeight; el.style.top = `${Math.min(0, window.innerHeight - 8 - h - row.top)}px`; }}
+                style={{ ...subStyle, width: 200, maxHeight: "calc(100vh - 16px)", overflowY: "auto" }}>
                 {(premium ? LANGUAGES : LANGUAGES.slice(0, 1)).map(l => subRow(l.name, () => { if (l.code === lang) setSubOpen(null); else setLanguage(l.code); }, l.code === lang ? <span aria-hidden>✓</span> : undefined))}
                 {!premium && <div style={{ padding: "6px 12px", fontSize: 12, color: "var(--tv-legend-args)" }}>Other languages are part of the premium plan with live replay.</div>}
               </div>

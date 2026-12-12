@@ -47,12 +47,16 @@ const LETTERS = new RegExp("\\p{L}{2,}", "u");
 const ONLY_SYMBOLS = new RegExp("^[\\p{Lu}\\d\\s/.:_\\-+%$€£¥₹#@&|·•,()\\[\\]]+$", "u");   // tickers, prices, codes
 const STORE_MAX = 6000;
 
+// (attributes only: isContentEditable would make the browser work out styles on every text change)
+const skipCache = new WeakMap<Element, boolean>();
 function skipped(el: Element | null): boolean {
-  for (let e = el; e; e = e.parentElement) {
-    if (SKIP_TAGS.has(e.tagName.toUpperCase())) return true;
-    if (e.hasAttribute("data-no-translate") || (e as HTMLElement).isContentEditable) return true;
-  }
-  return false;
+  if (!el) return false;
+  const known = skipCache.get(el);
+  if (known !== undefined) return known;
+  const v = SKIP_TAGS.has(el.tagName.toUpperCase()) || el.hasAttribute("data-no-translate")
+    || (el.hasAttribute("contenteditable") && el.getAttribute("contenteditable") !== "false") || skipped(el.parentElement);
+  skipCache.set(el, v);
+  return v;
 }
 const wanted = (s: string) => { const t = s.trim(); return t.length >= 2 && t.length <= 500 && LETTERS.test(t) && !ONLY_SYMBOLS.test(t); };
 
@@ -149,7 +153,8 @@ export function startTranslator(lang: string, uid: string): () => void {
   const run = () => { frame = 0; const list = pending; pending = []; for (const n of list) if (n.isConnected) walk(n); };
   const obs = new MutationObserver(muts => {
     for (const m of muts) {
-      if (m.type === "characterData") pending.push(m.target);
+      // (a ticking price is passed over here, before any other work)
+      if (m.type === "characterData") { const d = (m.target as Text).data; if (shown.get(m.target) !== d && wanted(d)) pending.push(m.target); }
       else if (m.type === "attributes") pending.push(m.target);
       else m.addedNodes.forEach(n => pending.push(n));
     }
