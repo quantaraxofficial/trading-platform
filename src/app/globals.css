@@ -264,15 +264,14 @@ ul {
 .tv-hdr-noalert .tv-btn-alert,
 .tv-hdr-noind .tv-btn-indicators { padding: 0 3px !important; }
 .tv-lw-1150 .tv-topbar-labeled { padding: 0 3px !important; }
-.tv-lw-1000 .tv-tf-fav:not(.active) { display: none !important; }
+/* (the favourite intervals always stay: when they don't fit, the header scrolls) */
 /* Its groups and buttons keep their size (they never squeeze on top of each other) */
 .tv-chart-header > div, .tv-chart-header > div > * { flex-shrink: 0; }
 .tv-hdr-tight .tv-layout-name { display: none; }
 /* (the Tip wrapper around each goes too, so no gap is left) */
 .tv-hdr-fewer :has(> .tv-hdr-optional), .tv-hdr-fewer .tv-hdr-optional { display: none !important; }
-/* The last step: it scrolls sideways (swipe / wheel), no scrollbar */
-.tv-hdr-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; justify-content: flex-start !important; gap: 12px; }
-.tv-hdr-scroll::-webkit-scrollbar { display: none; }
+/* The last step: it scrolls sideways (swipe / wheel / its thin scrollbar) */
+.tv-hdr-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; justify-content: flex-start !important; gap: 12px; }
 
 @media (max-width: 700px) {
   .tv-narrow-only { display: flex !important; }

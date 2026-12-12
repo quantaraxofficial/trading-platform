@@ -4,7 +4,7 @@
 // (not guessed from the window's width, since what's in it varies: the layout's name, Trade,
 // the voice button…). 1: the buttons' labels go one at a time, Alert's, then Indicators', then
 // Replay's (the one most looked for); 2: only the current
-// interval stays (the rest are in its dropdown); 3: the layout's name gives way to its icon;
+// (step 2 no longer hides the favourite intervals: globals.css); 3: the layout's name gives way to its icon;
 // 4: Compare, Undo / Redo and Quick search go (they have keys: Ctrl+Z, Ctrl+Y, Ctrl+K); 5: it
 // scrolls sideways. Nothing ever squeezes on top of anything else.
 
