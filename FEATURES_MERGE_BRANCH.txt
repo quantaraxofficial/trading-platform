@@ -1334,3 +1334,7 @@ Posting signals out
 - Demonstration cursor as TradingView's: crosshair lines through the spot, Alt + click darkens it, Alt + drag
     draws a translucent highlighter that fades away over 4 seconds (the chart doesn't pan meanwhile), and the
     "Hold Alt for temporary drawing" hint at the chart's foot.
+- Telegram buy / sell messages (premium): every executed order of the real accounts goes to your linked
+    Telegram (the site's alerts bot) with side, quantity, entry, stop loss and take profit; a stop or target
+    hit says so. On / off in the Telegram dialog ("Buy and sell messages"); replays and backtests never send.
+- Telegram alerts arrive: a firing alert no longer misses the signed-in user (no message was ever sent).

@@ -281,3 +281,4 @@ Knowledge:
 - Trading game roles (admin / controller / editor / player / viewer): "make Ann an admin", "add ben@x.com as an editor".
 - Trading games: "run this game again" (a finished game, new link).
 - Tool settings (premium): "open tool settings", "demonstration settings".
+- Telegram buy / sell messages (premium): "send my buys and sells to Telegram", "stop trade messages on Telegram".

@@ -126,7 +126,8 @@ def _send(chat_id, text, button=None):
 
 def _status(data):
     return {"linked": bool(data.get("chat_id")), "muted_until": data.get("muted_until") if (data.get("muted_until") or 0) > time.time() else None,
-            "blocked": bool(data.get("blocked"))}
+            "blocked": bool(data.get("blocked")),
+            "trades_chat": data.get("trades_title") or None}
 
 
 @api_view(["GET", "POST", "DELETE"])
@@ -169,8 +170,34 @@ def telegram(request, uid):
             items = [{k: str(a.get(k, ""))[:40] for k in ("symbol", "condition", "value", "status")} for a in (body.get("alerts") or [])[:100] if isinstance(a, dict)]
             _save(me, {**data, "alerts": items})
             return Response({"ok": True})
+        if action == "trades_target":
+            # Where buy / sell messages go: a channel or group of the user's (the site's bot added there as
+            # an admin that can post), or "" for their own linked chat. Checked by posting a first message.
+            target = str(body.get("target") or "").strip()
+            if not target:
+                _save(me, {k: v for k, v in data.items() if k not in ("trades_chat", "trades_title")})
+                return Response({"trades_chat": None})
+            if target.startswith("https://t.me/"):
+                target = "@" + target[len("https://t.me/"):].strip("/")
+            if not re.match(r"^(@[A-Za-z][\w]{3,}|-?\d{5,})$", target):
+                return Response({"error": "Give the channel's @name (or its numeric id)", "code": "bad_target"}, status=status.HTTP_400_BAD_REQUEST)
+            try:
+                info = _call("getChat", {"chat_id": target})
+                me_bot = _call("getMe")
+                member = _call("getChatMember", {"chat_id": info["id"], "user_id": me_bot["id"]})
+            except TelegramError:
+                return Response({"error": f"Telegram can't find {target} for @{_bot_username()}: add the bot to it first (as an admin of a channel)", "code": "no_access"}, status=status.HTTP_400_BAD_REQUEST)
+            if info.get("type") == "channel" and not (member.get("status") == "creator" or member.get("can_post_messages")):
+                return Response({"error": f"Make @{_bot_username()} an admin of {target} that can post messages", "code": "not_admin"}, status=status.HTTP_400_BAD_REQUEST)
+            if member.get("status") in ("left", "kicked"):
+                return Response({"error": f"Add @{_bot_username()} to {target} first", "code": "no_access"}, status=status.HTTP_400_BAD_REQUEST)
+            title = info.get("title") or target
+            _send(info["id"], "✅ <b>TradePilot</b>\nBuy and sell messages will be posted here.")
+            _save(me, {**data, "trades_chat": info["id"], "trades_title": title})
+            return Response({"trades_chat": title})
         if action in ("test", "send"):
-            chat = data.get("chat_id")
+            trades = action == "send" and body.get("dest") == "trades"
+            chat = (data.get("trades_chat") if trades else None) or data.get("chat_id")
             if not chat:
                 return Response({"error": "Link Telegram first", "code": "not_linked"}, status=status.HTTP_400_BAD_REQUEST)
             if action == "send" and (data.get("muted_until") or 0) > time.time():
@@ -196,6 +223,8 @@ def telegram(request, uid):
             return Response({"sent": True})
     except TelegramError as e:
         # The bot blocked or the chat gone: say so, so the site offers to link again
+        if e.code in (400, 403) and action == "send" and body.get("dest") == "trades" and data.get("trades_chat"):
+            return Response({"error": f"Telegram can't post to {data.get('trades_title')}: check @{_bot_username()} is still an admin there", "code": "trades_blocked"}, status=status.HTTP_409_CONFLICT)
         if e.code in (400, 403) and action in ("test", "send"):
             _save(me, {**data, "blocked": True})
             return Response({"error": "Telegram can't reach your chat (the bot was blocked or the chat deleted): link it again", "code": "blocked"}, status=status.HTTP_409_CONFLICT)

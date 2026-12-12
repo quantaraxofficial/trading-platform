@@ -5,7 +5,7 @@
 // there, with an Open chart button. The bot also answers /alerts, /mute, /unmute and /stop.
 import { BACKEND_URL, sessionKey } from "@/lib/backend";
 
-export type TelegramStatus = { configured: boolean; linked: boolean; bot: string | null; muted_until?: number | null; blocked?: boolean };
+export type TelegramStatus = { configured: boolean; linked: boolean; bot: string | null; muted_until?: number | null; blocked?: boolean; trades_chat?: string | null };
 
 export class TelegramError extends Error { code?: string; constructor(m: string, code?: string) { super(m); this.code = code; } }
 
@@ -28,7 +28,10 @@ export const telegramTest = (uid: string) => call<{ sent: boolean }>(uid, "POST"
 export const telegramUnlink = (uid: string) => call<{ linked: boolean }>(uid, "DELETE").then(d => { remember({ configured: true, linked: false, bot: null }); return d; });
 
 // An alert fired: its message to Telegram (a blocked bot is announced, so the site can say so)
-export function telegramSend(uid: string, alert: { symbol: string; title: string; text: string; price?: number }) {
+// Where buy / sell messages go: a channel / group (the site's bot an admin there), "" for your own chat
+export const telegramTradesTarget = (uid: string, target: string) => call<{ trades_chat: string | null }>(uid, "POST", { action: "trades_target", target });
+
+export function telegramSend(uid: string, alert: { symbol: string; title: string; text: string; price?: number; dest?: "trades" }) {
   return call<{ sent: boolean }>(uid, "POST", { action: "send", ...alert }).catch(e => {
     if (e instanceof TelegramError && e.code === "blocked") window.dispatchEvent(new CustomEvent("tv:telegram-blocked"));
     return undefined;

@@ -7,9 +7,11 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useAlerts, DEFAULT_NOTIFY } from "@/context/AlertsContext";
-import { telegramLink, telegramStatus, telegramTest, telegramUnlink, type TelegramStatus } from "../lib/telegramAlerts";
+import { telegramLink, telegramStatus, telegramTest, telegramUnlink, telegramTradesTarget, type TelegramStatus } from "../lib/telegramAlerts";
 import QRCode from "qrcode";
 import { useEscapeClose } from "../lib/useEscapeClose";
+import { tradesToTelegram, setTradesToTelegram } from "../trading/telegramTrades";
+import { usePremiumExtras } from "@/lib/access";
 
 const NOTIFY_KEY = "tv:alert-notify";   // the alert dialog's remembered notifications (CreateAlertModal)
 const readDefault = () => { try { return !!JSON.parse(localStorage.getItem(NOTIFY_KEY) || "{}").telegram; } catch { return false; } };
@@ -28,6 +30,9 @@ export function TelegramIcon({ size = 28 }: { size?: number }) {
 export default function TelegramSettingsDialog({ onClose }: { onClose: () => void }) {
   useEscapeClose(onClose);
   const { user } = useAuth();
+  const premium = usePremiumExtras();
+  const [trades, setTrades] = useState(tradesToTelegram);
+  const [target, setTarget] = useState("");
   const { alerts, updateAlert } = useAlerts();
   const [st, setSt] = useState<TelegramStatus | null>(null);
   const [msg, setMsg] = useState("");
@@ -117,6 +122,29 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
               <input type="checkbox" checked={byDefault} onChange={e => { setByDefault(e.target.checked); writeDefault(e.target.checked); }} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
               <span style={{ flex: 1 }}>New alerts send to Telegram<div style={muted}>Ticked in the alert dialog&apos;s notifications from now on.</div></span>
             </label>
+            {premium && <label style={{ ...row, cursor: "pointer" }} data-testid="telegram-trades">
+              <input type="checkbox" checked={trades} onChange={e => { setTrades(e.target.checked); setTradesToTelegram(e.target.checked); }} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
+              <span style={{ flex: 1 }}>Buy and sell messages<div style={muted}>Each executed order: entry, stop loss and take profit; a stop or target hit.</div></span>
+            </label>}
+            {premium && trades && <div style={{ padding: "0 0 12px 26px" }} data-testid="telegram-trades-target">
+              <div style={muted}>
+                Sent to: <b style={{ color: "inherit" }}>{st?.trades_chat || "your chat with the bot"}</b>.
+                {" "}To post them in your channel or group instead, add @{st?.bot || "the bot"} to it as an admin that can post messages, then give its @name here.
+              </div>
+              <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                <input value={target} onChange={e => setTarget(e.target.value)} placeholder="@yourchannel" aria-label="Channel for buy and sell messages"
+                  style={{ flex: 1, minWidth: 0, height: 32, padding: "0 10px", borderRadius: 6, border: "1px solid var(--tv-color-border, #2a2e39)", background: "transparent", color: "inherit", fontSize: 13 }} />
+                <button type="button" style={primary} disabled={!target.trim() || !user} onClick={() => user && run(async () => {
+                  const r = await telegramTradesTarget(user.uid, target.trim());
+                  setSt(x => (x ? { ...x, trades_chat: r.trades_chat } : x)); setTarget("");
+                  setMsg(`Buy and sell messages go to ${r.trades_chat}: a first message was posted there.`);
+                })}>Save</button>
+                {st?.trades_chat && <button type="button" style={btn} onClick={() => user && run(async () => {
+                  await telegramTradesTarget(user.uid, "");
+                  setSt(x => (x ? { ...x, trades_chat: null } : x)); setMsg("Buy and sell messages go to your chat with the bot.");
+                })}>Use my chat</button>}
+              </div>
+            </div>}
             <div style={{ ...row, flexWrap: "wrap" }}>
               <span style={{ flex: 1, minWidth: 160 }}>Your alerts<div style={muted}>{withTg} of {alerts.length} send to Telegram.</div></span>
               <button type="button" style={btn} disabled={!alerts.length} onClick={() => setAll(true)}>All on</button>
