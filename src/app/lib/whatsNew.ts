@@ -8,6 +8,8 @@ import { useSyncExternalStore } from "react";
 export type NewsItem = { id: string; date: string; title: string; text: string; premium?: boolean };
 
 export const WHATS_NEW: NewsItem[] = [
+  { id: "2026-12-13-languages", date: "2026-12-13", title: "The site in your language",
+    text: "Account menu → Language: Hindi, Spanish, German, Japanese, Chinese, Arabic and more.", premium: true },
   { id: "2026-12-12-menu", date: "2026-12-12", title: "Account menu as TradingView's",
     text: "Home, Help, What's new, Language, Get desktop app and Refer a friend, all from the avatar." },
   { id: "2026-12-12-toolbar-clicks", date: "2026-12-12", title: "Left toolbar clicks",

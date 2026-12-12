@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera, game_algo, game_history
+from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera, game_algo, game_history, translate
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -39,6 +39,8 @@ urlpatterns = [
     path('shared-settings/<str:uid>/', shared_settings.shared_list, name='shared_settings'),
     # Prop firms' challenge rules (core/prop_firms.py)
     path('prop-firms/', prop_firms.prop_firms, name='prop_firms'),
+    # The site in other languages (core/translate.py)
+    path('translate/<str:uid>/', translate.translate, name='translate'),
     # Alerts to Telegram (core/telegram_alerts.py)
     path('alerts/telegram-hook/', telegram_alerts.telegram_hook, name='alerts_telegram_hook'),
     path('alerts/telegram/<str:uid>/', telegram_alerts.telegram, name='alerts_telegram'),
@@ -183,7 +185,7 @@ urlpatterns = [
 # The merge branch's features: premium accounts with the extras only (core/access.py extras_only)
 def _guard_extras():
     from .access import extras_only
-    modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github, shared_settings, games}
+    modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github, shared_settings, games, translate}
     names = {m.__name__ for m in modules}
     for p in urlpatterns:
         if getattr(p.callback, "__module__", "") in names and "<str:uid>" in str(p.pattern):

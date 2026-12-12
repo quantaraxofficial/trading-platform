@@ -1569,3 +1569,15 @@ class GameRecordEntry(models.Model):
 
     class Meta:
         unique_together = ('record', 'profile')
+
+
+class TranslationCache(models.Model):
+    """One interface string machine-translated (core/translate.py), kept so each is paid for once"""
+    lang = models.CharField(max_length=10)
+    src_hash = models.CharField(max_length=40)   # sha1 of the English text
+    src = models.TextField()
+    out = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("lang", "src_hash")

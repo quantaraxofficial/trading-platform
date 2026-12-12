@@ -14,6 +14,8 @@ import { Tip } from "../trading/ui";
 import { readLayoutName } from "./LayoutMenu";
 import { createPortal } from "react-dom";
 import { WHATS_NEW, markWhatsNewSeen, useWhatsNewCount } from "../lib/whatsNew";
+import { LANGUAGES, currentLanguage, setLanguage } from "../lib/i18n";
+import { usePremiumExtras } from "@/lib/access";
 
 // Deterministic per-user avatar color, same idea as the colored initials used in the watchlist
 const AVATAR_COLORS = ["#8c7ae6", "#2962ff", "#00bcd4", "#e91e63", "#ff9800", "#4caf50", "#f23645", "#9c27b0"];
@@ -35,6 +37,9 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
   const [newsOpen, setNewsOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const unread = useWhatsNewCount();
+  const premium = usePremiumExtras();
+  const [lang] = useState(currentLanguage);
+  const langName = LANGUAGES.find(l => l.code === lang)?.name ?? "English";
   const ref = useRef<HTMLDivElement>(null);
   const subTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const close = React.useCallback(() => { setOpen(false); setSubOpen(null); setCopied(false); }, []);
@@ -164,12 +169,12 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
           {onToggleDrawingsPanel && row(<PanelIcon />, "Drawings panel", onToggleDrawingsPanel, toggle(!!drawingsPanelVisible))}
           <div style={{ position: "relative" }} onMouseLeave={hideSubSoon}>
             {row(<GlobeIcon />, "Language", () => (subOpen === "language" ? setSubOpen(null) : showSub("language")),
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--tv-legend-args)" }}>English{chevron}</span>,
+              <span data-no-translate style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 13, color: "var(--tv-legend-args)" }}>{langName}{chevron}</span>,
               { hover: () => showSub("language"), active: subOpen === "language" })}
             {subOpen === "language" && (
-              <div role="menu" aria-label="Language" onMouseEnter={() => showSub("language")} style={{ ...subStyle, width: 190 }}>
-                {subRow("English", () => setSubOpen(null), <span aria-hidden>✓</span>)}
-                <div style={{ padding: "6px 12px", fontSize: 12, color: "var(--tv-legend-args)" }}>The site is in English only for now.</div>
+              <div role="menu" aria-label="Language" data-no-translate onMouseEnter={() => showSub("language")} style={{ ...subStyle, width: 200, top: "auto", bottom: -120, maxHeight: "min(70vh, 640px)", overflowY: "auto" }}>
+                {(premium ? LANGUAGES : LANGUAGES.slice(0, 1)).map(l => subRow(l.name, () => { if (l.code === lang) setSubOpen(null); else setLanguage(l.code); }, l.code === lang ? <span aria-hidden>✓</span> : undefined))}
+                {!premium && <div style={{ padding: "6px 12px", fontSize: 12, color: "var(--tv-legend-args)" }}>Other languages are part of the premium plan with live replay.</div>}
               </div>
             )}
           </div>

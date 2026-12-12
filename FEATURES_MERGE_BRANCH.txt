@@ -1344,3 +1344,7 @@ Posting signals out
     copies your invite link), Home, Help, Support requests, What's new (a red count of unseen changes on the avatar),
     Dark theme, Drawings panel, Language, Keyboard shortcuts, Get desktop app, Log out. Header menus show above the
     floating favourite-tools toolbar.
+- Site in other languages (premium, account menu -> Language): 19 languages besides English (Hindi, German, French,
+    Spanish, Japanese, Chinese, Arabic …). The interface is machine-translated by Google Cloud Translation through our
+    backend (core/translate.py), each string once and kept in the database (TranslationCache) and the browser; what
+    people type, symbols and prices stay as they are. Voice "switch the site to Hindi".

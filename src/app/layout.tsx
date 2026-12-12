@@ -33,6 +33,7 @@ import SiteThemeVars from "./components/SiteThemeVars";
 import FeatureTour from "./components/FeatureTour";
 import WeeklyRecapToast from "./components/WeeklyRecapToast";
 import UnreadChatsToast from "./components/UnreadChatsToast";
+import SiteTranslator from "./components/SiteTranslator";
 
 export default function RootLayout({
   children,
@@ -58,6 +59,7 @@ export default function RootLayout({
           <VisitPing />
           <LagReporter />
           <SiteThemeVars />
+          <SiteTranslator />
           <LockedFeatureDialog />
           {/* the guided tours of the site's features, each shown once (lib/tours) */}
           <FeatureTour />
