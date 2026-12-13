@@ -1591,3 +1591,35 @@ class TranslationCache(models.Model):
 
     class Meta:
         unique_together = ("lang", "src_hash")
+
+
+class ReferralLink(models.Model):
+    """A free-trial link made in admin in someone's name (VelorisCharts): whoever opens it, signs in
+    and claims it gets `trial_days` of the full plan, once per account (core/referrals.py)"""
+    code = models.SlugField(max_length=40, unique=True)
+    name = models.CharField(max_length=120, help_text="Whose link this is (the person sharing it)")
+    site = models.CharField(max_length=20, default='veloris')
+    trial_days = models.IntegerField(default=60)
+    active = models.BooleanField(default=True)
+    note = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class ReferralClaim(models.Model):
+    """A free trial claimed through a referral link: one per account"""
+    link = models.ForeignKey(ReferralLink, on_delete=models.PROTECT, related_name='claims')
+    profile = models.OneToOneField(TraderProfile, on_delete=models.CASCADE, related_name='referral_claim')
+    subscription = models.ForeignKey(Subscription, on_delete=models.SET_NULL, null=True, blank=True)
+    claimed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-claimed_at']
+
+    def __str__(self):
+        return f"{self.profile} via {self.link.code}"

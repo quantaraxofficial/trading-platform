@@ -1,5 +1,5 @@
 from django.urls import path
-from . import contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera, game_algo, game_history, translate, discord_alerts
+from . import referrals, contact, faq, presence, mobile, voice, views, analytics, collab, collab_files, market, crypto, turn, econ_calendar, news, stats_accounts, posts, optimizer_api, social, chat_groups, chat_presence, github, collab_dms, shared_settings, telegram_alerts, prop_firms, ai_range, chat_clear, chat_unread, games, game_camera, game_algo, game_history, translate, discord_alerts
 
 urlpatterns = [
     path('sync/', views.sync_user, name='sync_user'),
@@ -17,6 +17,8 @@ urlpatterns = [
     path('ai/range/<str:uid>/', ai_range.ai_range, name='ai_range'),
     path('user/<str:uid>/', views.get_user_data, name='get_user_data'),
     path('plan/', views.plan, name='plan'),
+    path('referral/<str:code>/', referrals.referral_info, name='referral_info'),
+    path('<str:uid>/referral/claim/', referrals.referral_claim, name='referral_claim'),
     path('templates/<str:uid>/', views.manage_templates, name='manage_templates'),
     path('templates/delete/<int:template_id>/', views.delete_template, name='delete_template'),
     path('pinescripts/<str:uid>/', views.manage_pinescripts, name='manage_pinescripts'),

@@ -52,10 +52,11 @@ def access_of(profile):
     # without them (tier 'basic', set in admin)
     full = active and getattr(profile, "tier", "") != "basic"
     if getattr(profile, "site", "") == "veloris":
-        # VelorisCharts: every Pro feature for everyone, only live replay needs the Pro plan
+        # VelorisCharts: the chart's features for everyone; the premium extras (voice, live replay and
+        # the rest) only with an active plan or a referral free trial (core/referrals.py)
         return {"active": active, "until": int(until.timestamp() * 1000) if until else None, "days_left": days_left,
                 "unlimited": active and days_left > 50 * 365, "locked": [],
-                "extras": {"voice": True, "live_replay": full}, **plan}
+                "extras": {"voice": full, "live_replay": full}, **plan}
     return {"active": active, "until": int(until.timestamp() * 1000) if until else None, "days_left": days_left,
             "unlimited": active and days_left > 50 * 365,
             "locked": [] if active else list(plan["features"]),
@@ -178,8 +179,6 @@ def send_password_reset(email, site='tradepilot'):
 # (voice and live replay): extras_only() guards their views (core/urls.py).
 
 def has_extras(profile) -> bool:
-    if getattr(profile, "site", "") == "veloris":
-        return True    # VelorisCharts: the Pro features are everyone's (has_live_replay: what isn't)
     return bool(profile and access_of(profile)["extras"].get("live_replay"))
 
 

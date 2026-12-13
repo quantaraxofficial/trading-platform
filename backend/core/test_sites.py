@@ -20,8 +20,8 @@ class SiteAccessTests(TestCase):
         self.assertFalse(has_extras(self.tp))
         self.assertTrue(is_locked(self.tp, "collab"))
 
-    def test_veloris_everything_but_live_replay(self):
-        self.assertTrue(has_extras(self.vc))
+    def test_veloris_chart_open_extras_need_a_plan(self):
+        self.assertFalse(has_extras(self.vc))   # (direct sign-ups: no premium extras for free)
         self.assertFalse(is_locked(self.vc, "collab"))
         self.assertFalse(has_live_replay(self.vc))
         self.assertEqual(access_of(self.vc)["locked"], [])
@@ -57,7 +57,7 @@ class SiteSeparationTests(TestCase):
         for uid, site in (("tpa", "tradepilot"), ("tpb", "tradepilot"), ("vca", "veloris"), ("vcb", "veloris")):
             p = TraderProfile.objects.create(uid=uid, name=f"Asha {uid}", email=f"{uid}@example.com", site=site, username=uid)
             UserSession.objects.create(user=p, session_key=f"sk-{uid}")
-            if site == "tradepilot":   # (TradePilot's community needs the Pro plan)
+            if True:   # (the community needs the Pro plan or a trial, on both sites)
                 from datetime import timedelta
                 from django.utils import timezone
                 from .models import Subscription

@@ -1167,3 +1167,79 @@ class TradingGameAdmin(admin.ModelAdmin):
     search_fields = ("name", "token", "owner__email", "owner__name")
     raw_id_fields = ("owner",)
     inlines = [GameMemberInline]
+
+
+# ---------------------------------------------------------------- referral free trials (core/referrals.py)
+from .models import ReferralLink, ReferralClaim
+
+SITE_URLS = {'veloris': 'https://velorischart.com', 'tradepilot': 'https://34-93-138-162.sslip.io'}
+
+
+class ReferralLinkForm(forms.ModelForm):
+    class Meta:
+        model = ReferralLink
+        fields = ['name', 'code', 'trial_days', 'active', 'site', 'note']
+        widgets = {'site': forms.Select(choices=[('veloris', 'VelorisCharts'), ('tradepilot', 'TradePilot')])}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['code'].required = False
+        self.fields['code'].help_text = "The end of the link (letters, digits, dashes). Left empty: made from the name"
+
+    def clean(self):
+        data = super().clean()
+        if not data.get('code') and data.get('name'):
+            import secrets
+            from django.utils.text import slugify
+            data['code'] = f"{slugify(data['name'])[:28] or 'trial'}-{secrets.token_hex(3)}"
+        if data.get('code'):
+            data['code'] = data['code'].lower()
+        return data
+
+
+class ReferralClaimInline(admin.TabularInline):
+    model = ReferralClaim
+    extra = 0
+    can_delete = False
+    fields = ['profile', 'claimed_at', 'subscription']
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ReferralLink)
+class ReferralLinkAdmin(admin.ModelAdmin):
+    form = ReferralLinkForm
+    list_display = ['name', 'link', 'trial_days', 'claims_count', 'active', 'site', 'created_at']
+    list_filter = ['active', 'site']
+    search_fields = ['name', 'code', 'note']
+    readonly_fields = ['link', 'claims_count', 'created_at']
+    inlines = [ReferralClaimInline]
+
+    def get_changeform_initial_data(self, request):
+        from .sites import admin_site_of
+        return {'site': admin_site_of(request), 'trial_days': 60}
+
+    def get_queryset(self, request):
+        from django.db.models import Count
+        return super().get_queryset(request).annotate(n_claims=Count('claims'))
+
+    @admin.display(description='Claims', ordering='n_claims')
+    def claims_count(self, obj):
+        return getattr(obj, 'n_claims', None) if hasattr(obj, 'n_claims') else obj.claims.count()
+
+    @admin.display(description='Link')
+    def link(self, obj):
+        if not obj.code:
+            return '-'
+        url = f"{SITE_URLS.get(obj.site, SITE_URLS['veloris'])}/claim/{obj.code}"
+        return format_html('<a href="{}" target="_blank">{}</a>', url, url)
+
+
+@admin.register(ReferralClaim)
+class ReferralClaimAdmin(admin.ModelAdmin):
+    list_display = ['profile', 'link', 'claimed_at', 'subscription']
+    list_filter = ['link']
+    search_fields = ['profile__name', 'profile__email', 'link__name', 'link__code']
+    readonly_fields = ['link', 'profile', 'subscription', 'claimed_at']
