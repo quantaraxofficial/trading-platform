@@ -16,7 +16,7 @@ import { usePremiumExtras, useAccess } from "@/lib/access";
 
 type Active = "/" | "/contact" | "/terms" | "/privacy" | "/faq" | "/leaderboard" | "/screener";   // (the leaderboard: linked for premium accounts with the extras)
 
-export default function SiteNav({ active }: { active?: Active }) {
+export default function SiteNav({ active, plain = false }: { active?: Active; plain?: boolean }) {
   const { user, loading } = useAuth();
   // (premium links: shown at once from the last visit, while the account is checked)
   const extrasNow = usePremiumExtras();
@@ -64,7 +64,7 @@ export default function SiteNav({ active }: { active?: Active }) {
   return (
     <>
       <SiteMotion />
-      {!home && <SiteAurora />}
+      {!home && !plain && <SiteAurora />}
       <nav data-name="site-nav" className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled || open ? "bg-purple-900/90 backdrop-blur-md shadow-lg" : "bg-transparent"}`}>
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">

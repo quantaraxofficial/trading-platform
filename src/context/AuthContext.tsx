@@ -58,7 +58,7 @@ function authErrorMessage(error: any): string {
     case 'auth/weak-password': return 'Choose a stronger password (at least 6 characters).';
     case 'auth/network-request-failed': return "Couldn't reach the sign-in service. Check your connection and try again.";
     case 'auth/operation-not-allowed': return "Email sign-in isn't enabled for this site.";
-    default: return 'Sign-in failed. Please try again.';
+    default: return `Sign-in failed. Please try again.${error?.code ? ` (${String(error.code).replace('auth/', '')})` : ''}`;
   }
 }
 

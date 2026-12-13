@@ -385,7 +385,14 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
     if (!strategy.trim()) { setError("Give the strategy a name"); return; }
     if (!(start > 0) || start * 1000 > Date.now()) { setError("Pick a start date in the past"); return; }
     if (!(bal > 0)) { setError("The starting balance must be above 0"); return; }
-    const length: SessionLength | null = null;
+    // An end date (optional): the session is done when replay reaches it
+    let length: SessionLength | null = null;
+    if (endDate) {
+      const end = Math.floor(new Date(daily ? `${endDate}T00:00:00Z` : `${endDate}T${endTime || "23:59"}`).getTime() / 1000);
+      if (!(end > start)) { setError("The end date must be after the start date"); return; }
+      if (end * 1000 > Date.now()) { setError("Pick an end date in the past"); return; }
+      length = { value: end, unit: "until" };
+    }
     const risk = riskPct.trim() ? Number(riskPct) : null;
     if (risk !== null && !(risk > 0 && risk <= 100)) { setError("Risk per trade: a % above 0 and up to 100 (or leave it empty)"); return; }
     setBusy(true);
@@ -453,8 +460,10 @@ function NewSessionDialog({ uid, onClose, onCreated }: { uid: string; onClose: (
             ) : (
               <input className={field} value={balance} onChange={e => setBalance(e.target.value)} inputMode="decimal" data-testid="ns-balance" />
             )}</label>
-          <label className="col-span-2"><span className="block text-purple-300 text-sm font-medium mb-1.5">Start date</span>
+          <label><span className="block text-purple-300 text-sm font-medium mb-1.5">Start date</span>
             <input type="date" className={field} value={date} onChange={e => setDate(e.target.value)} data-testid="ns-date" style={{ colorScheme: "dark" }} /></label>
+          <label><span className="block text-purple-300 text-sm font-medium mb-1.5">End date (optional)</span>
+            <input type="date" className={field} value={endDate} min={date || undefined} onChange={e => setEndDate(e.target.value)} data-testid="ns-end-date" style={{ colorScheme: "dark" }} /></label>
           {extras && <div className="col-span-2 rounded-lg border border-purple-700/40 bg-purple-950/30 p-3" data-testid="ns-prop">
             <span className="block text-purple-300 text-sm font-medium mb-1.5">Prop firm challenge (optional)</span>
             <div className="grid grid-cols-2 gap-2">

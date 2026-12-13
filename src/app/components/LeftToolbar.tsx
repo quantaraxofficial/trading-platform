@@ -93,7 +93,7 @@ const Hinted = ({ name, hint }: { name: string; hint: React.ReactNode }) => (
 );
 
 const Chevron = () => (
-  <svg width="6" height="10" viewBox="0 0 6 10" fill="none" stroke="currentColor" strokeWidth="1.2"><path d="M1 1l4 4-4 4" /></svg>
+  <svg width="8" height="13" viewBox="0 0 8 13" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M1.5 1.5l5 5-5 5" /></svg>
 );
 
 // A flyout's sections from the drawing registry, in TradingView's order; tools defined outside

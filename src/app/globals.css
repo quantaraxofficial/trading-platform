@@ -466,8 +466,8 @@ ul {
   left: calc(50% + 17px);
   top: 50%;
   transform: translateY(-50%);
-  width: 8px;
-  height: 18px;
+  width: 11px;
+  height: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -789,3 +789,46 @@ body.tv-game-hide-dates [data-name="live-news-flash"], body.tv-game-hide-dates [
 .tv-screener-dock [class*="text-purple-300\/"] { color: var(--tv-color-text-muted) !important; }
 .tv-screener-dock input, .tv-screener-dock select, .tv-screener-dock textarea { color: var(--tv-color-text); }
 .tv-screener-dock option { background: var(--tv-color-pane-bg); color: var(--tv-color-text); }
+
+/* ── Screener and Pine Screener, laid out as TradingView's (components/ScreenerViews) ──
+   Dark on the site's pages; in the chart's panel (ScreenerDock) the chart theme's colours */
+.scr { --s-bg: #0f0f0f; --s-text: #dbdbdb; --s-strong: #ffffff; --s-muted: #8c8c8c; --s-line: #2e2e2e; --s-hover: #1f1f1f; --s-chip: #2e2e2e;
+  --s-on-bg: #f2f2f2; --s-on-fg: #0f0f0f; --s-up: #22ab94; --s-down: #f23645; --s-pop: #1e1e1e;
+  color: var(--s-text); font-family: -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif; font-size: 14px; }
+.tv-screener-dock .scr { --s-bg: var(--tv-color-pane-bg); --s-text: var(--tv-color-text); --s-strong: var(--tv-color-text); --s-muted: var(--tv-color-text-muted);
+  --s-line: var(--tv-color-border); --s-hover: var(--tv-color-item-hover); --s-chip: var(--tv-color-item-hover); --s-on-bg: var(--tv-color-accent); --s-on-fg: var(--tv-color-on-accent); --s-pop: var(--tv-color-pane-bg); }
+.scr-label { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--s-text); background: none; border: 0; padding: 0; cursor: pointer; }
+.scr-title { display: inline-flex; align-items: center; gap: 6px; font-size: 24px; font-weight: 600; line-height: 28px; color: var(--s-strong); background: none; border: 0; padding: 0; cursor: pointer; }
+.scr-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.scr-pill { height: 28px; padding: 0 11px; border-radius: 14px; border: 1px solid var(--s-line); background: transparent; color: var(--s-text); font-size: 14px; white-space: nowrap; cursor: pointer; }
+.scr-pill:hover { background: var(--s-hover); }
+.scr-pill.on { background: var(--s-on-bg); border-color: var(--s-on-bg); color: var(--s-on-fg); }
+.scr-btn { height: 34px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--s-line); background: transparent; color: var(--s-text); font-size: 16px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.scr-btn:hover { background: var(--s-hover); }
+.scr-btn.set { border-color: var(--s-text); }
+.scr-btn.ghost { border-color: transparent; }
+.scr-btn.dark { background: var(--s-on-bg); border-color: var(--s-on-bg); color: var(--s-on-fg); font-weight: 600; }
+.scr-btn.dark:hover { opacity: .88; }
+.scr-sep { width: 1px; height: 24px; background: var(--s-line); margin: 0 4px; }
+.scr-tab { height: 34px; padding: 0 12px; border-radius: 6px; border: 0; background: transparent; color: var(--s-text); font-size: 16px; cursor: pointer; white-space: nowrap; }
+.scr-tab:hover { background: var(--s-hover); }
+.scr-tab.on { background: var(--s-chip); font-weight: 600; color: var(--s-strong); }
+.scr-icon { width: 34px; height: 34px; border-radius: 6px; border: 0; background: transparent; color: var(--s-text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.scr-icon:hover { background: var(--s-hover); }
+.scr-pop { position: absolute; z-index: 40; margin-top: 6px; min-width: 220px; padding: 6px 0; border-radius: 8px; background: var(--s-pop); border: 1px solid var(--s-line); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.scr-pop button.item { display: flex; width: 100%; align-items: center; justify-content: space-between; padding: 8px 16px; font-size: 14px; background: none; border: 0; color: var(--s-text); cursor: pointer; text-align: left; }
+.scr-pop button.item:hover, .scr-pop button.item.on { background: var(--s-hover); }
+.scr-input { height: 34px; border-radius: 8px; border: 1px solid var(--s-line); background: transparent; color: var(--s-text); padding: 0 10px; font-size: 14px; outline: none; }
+.scr-input:focus { border-color: var(--s-text); }
+.scr-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.scr-table th { height: 50px; padding: 0 12px; font-weight: 400; font-size: 13px; color: var(--s-muted); text-align: right; white-space: nowrap; border-bottom: 1px solid var(--s-line); cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--s-bg); z-index: 1; }
+.scr-table th:hover { color: var(--s-strong); }
+.scr-table th.sym { text-align: left; cursor: default; }
+.scr-table td { height: 41px; padding: 0 12px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--s-line); font-variant-numeric: tabular-nums; color: var(--s-strong); }
+.scr-table td.sym { text-align: left; }
+.scr-table tbody tr { cursor: pointer; }
+.scr-table tbody tr:hover td { background: var(--s-hover); }
+.scr-badge { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; background: var(--s-chip); font-size: 12px; font-weight: 600; color: var(--s-strong); }
+.scr-name { color: var(--s-text); margin-left: 10px; }
+.scr-unit { font-size: 10px; color: var(--s-muted); margin-left: 2px; }
+.scr-up { color: var(--s-up); } .scr-down { color: var(--s-down); } .scr-muted { color: var(--s-muted); }
