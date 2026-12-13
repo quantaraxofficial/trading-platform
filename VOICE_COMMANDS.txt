@@ -285,3 +285,7 @@ Knowledge:
 - Site language (premium): "switch the site to Hindi", "change language to Spanish", "English please".
 - Discord (premium): "open Discord settings", "send my buys and sells to Discord", "stop trade messages on Discord".
 - Signals and filters (premium): "open signal settings", "which symbols are sent", "send strategy signals to my group".
+- Signals by voice (premium): "only send gold and bitcoin signals", "send everything except EURUSD", "all symbols",
+  "send strategy signals to Telegram and Discord", "stop signals on Discord", "stop signals from MACD Strategy",
+  "send signals to XAUUSD analysis", "stop signals in my trading group", "post my buys and sells in the chats too",
+  "only this tab sends signals", "signals from the gold tab", "signals from every tab".
