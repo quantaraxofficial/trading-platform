@@ -1,12 +1,6 @@
-import { Metadata } from 'next';
-import ExtrasGate from '../components/ExtrasGate';
-import Reels from '../community/Reels';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = {
-  title: 'Reels | VelorisCharts',
-};
-
+// VelorisCharts has no reels: the old link goes to the community
 export default function Page() {
-  // (premium with the extras: components/ExtrasGate)
-  return <ExtrasGate><Reels /></ExtrasGate>;
+  redirect('/community');
 }

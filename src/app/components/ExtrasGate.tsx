@@ -1,6 +1,6 @@
 "use client";
 
-// The community's pages (people, posts, reels, the community home) are for premium accounts whose
+// The community's pages (people, posts, the community home) are for premium accounts whose
 // plan includes the extras (the same plan as the replay like the live market): the server refuses
 // their requests for anyone else (backend core/access.py extras_only), so the page says why instead.
 import React from "react";
@@ -22,7 +22,7 @@ export default function ExtrasGate({ children }: { children: React.ReactNode }) 
         <h1 style={{ fontSize: 24, fontWeight: 700, margin: "0 0 12px" }}>Part of the premium plan</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--tv-color-accent-soft)", margin: "0 0 20px" }}>
           {user
-            ? "The community (people, posts and reels) comes with the premium plan that includes the voice assistant and the replay like the live market."
+            ? "The community (people and posts) comes with the premium plan that includes the voice assistant and the replay like the live market."
             : "Sign in with a premium account to see the community."}
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
