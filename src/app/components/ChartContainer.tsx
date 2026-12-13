@@ -5627,7 +5627,7 @@ export default function ChartContainer({
       )}
 
       {/* The site's logo and name in the chart's bottom-left corner, above the time axis (as TradingView's) */}
-      <div data-name="vc-chart-brand" aria-hidden style={{ position: 'absolute', left: 10, bottom: 38, zIndex: 3, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 6, opacity: 0.55, color: 'var(--tv-color-text)' }}>
+      <div data-name="vc-chart-brand" aria-hidden style={{ position: 'absolute', left: 10, bottom: 38, zIndex: 3, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 6, color: 'var(--tv-color-text)' }}>
         <VcBadge size={22} round />
         <VcWordmark size={15} />
       </div>
