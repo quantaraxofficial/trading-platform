@@ -64,7 +64,7 @@ let channel: BroadcastChannel | null = null;
 const tabSubs = new Set<() => void>();
 let tabSnap: SignalTabInfo[] = [];
 const tabsChanged = () => { tabSnap = Array.from(tabs.values()).sort((a, b) => a.id.localeCompare(b.id)); tabSubs.forEach(f => f()); };
-function announce() { if (channel && myTabId) channel.postMessage({ id: myTabId, label: tabLabel || document.title }); }
+function announce() { if (channel && myTabId) channel.postMessage({ id: myTabId, label: tabLabel || titleLabel() }); }
 function startTabs() {
   if (channel || typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
   try { myTabId = sessionStorage.getItem("tv:tabId") || ""; } catch { /* storage off */ }
@@ -78,11 +78,11 @@ function startTabs() {
     if (d.hello) announce();
     tabsChanged();
   };
-  tabs.set(myTabId, { id: myTabId, label: document.title, seen: Date.now() });
-  channel.postMessage({ id: myTabId, label: document.title, hello: true });
+  tabs.set(myTabId, { id: myTabId, label: titleLabel(), seen: Date.now() });
+  channel.postMessage({ id: myTabId, label: titleLabel(), hello: true });
   setInterval(() => {
     announce();
-    tabs.set(myTabId, { id: myTabId, label: tabLabel || document.title, seen: Date.now() });
+    tabs.set(myTabId, { id: myTabId, label: tabLabel || titleLabel(), seen: Date.now() });
     const now = Date.now();
     tabs.forEach((t, id) => { if (now - t.seen > TAB_TTL) tabs.delete(id); });
     tabsChanged();
@@ -90,6 +90,10 @@ function startTabs() {
   window.addEventListener("pagehide", () => channel?.postMessage({ id: myTabId, bye: true }));
   tabsChanged();
 }
+// (every chart tab is listed from the start, by its symbol until a strategy names its timeframe too)
+const titleLabel = () => (typeof document !== "undefined" ? document.title.split(/\s/)[0] : "");
+if (typeof window !== "undefined") setTimeout(startTabs, 0);
+
 // what this tab is called in the list ("XAUUSD 15m")
 export function setSignalTabLabel(label: string) { startTabs(); if (label !== tabLabel) { tabLabel = label; announce(); tabs.set(myTabId, { id: myTabId, label, seen: Date.now() }); tabsChanged(); } }
 export const thisTabId = () => { startTabs(); return myTabId; };
