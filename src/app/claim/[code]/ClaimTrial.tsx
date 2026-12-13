@@ -55,14 +55,14 @@ export default function ClaimTrial() {
           ) : state === "done" ? (
             <>
               <h1 style={{ fontSize: 24, margin: "0 0 10px" }}>Your free trial is on 🎉</h1>
-              <p style={{ opacity: 0.75, margin: "0 0 22px", lineHeight: 1.6 }}>{months} months of VelorisCharts Premium: the voice assistant, live-market replay, collabs, prop-firm tools, trading games and more.</p>
+              <p style={{ opacity: 0.75, margin: "0 0 22px", lineHeight: 1.6 }}>{months} months of VelorisCharts Premium: the voice assistant, collabs, prop-firm tools, trading games and more.</p>
               <a href="/chart" style={primary}>Open the chart</a>
             </>
           ) : (
             <>
               <div style={{ fontSize: 13, letterSpacing: "0.08em", textTransform: "uppercase", opacity: 0.6, marginBottom: 10 }}>Invited by {info.name}</div>
               <h1 style={{ fontSize: 26, margin: "0 0 12px", lineHeight: 1.25 }}>Claim {months} months of VelorisCharts Premium, free</h1>
-              <p style={{ opacity: 0.75, margin: "0 0 24px", lineHeight: 1.6 }}>The voice assistant, live-market replay, collabs and chats, prop-firm tools, trading games, Flow Radar and more. One free trial per account.</p>
+              <p style={{ opacity: 0.75, margin: "0 0 24px", lineHeight: 1.6 }}>The voice assistant, collabs and chats, prop-firm tools, trading games, Flow Radar and more. One free trial per account.</p>
               {loading ? <div style={{ opacity: 0.6 }}>…</div>
                 : !user ? (
                   <>

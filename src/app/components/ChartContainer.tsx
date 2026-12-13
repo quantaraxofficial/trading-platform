@@ -3226,7 +3226,7 @@ export default function ChartContainer({
     const t = (bar.time as number) * 1000;
     // The bar's path: open, the nearer extreme, the farther one, close
     const path = bar.close >= bar.open ? [bar.open, bar.low, bar.high, bar.close] : [bar.open, bar.high, bar.low, bar.close];
-    for (const p of path) engine.setReplayQuote(symbol, p, t);
+    engine.setReplayBar(symbol, path, t);
   }, [mode, replayIndex, symbol]);
 
   // Update document title dynamically

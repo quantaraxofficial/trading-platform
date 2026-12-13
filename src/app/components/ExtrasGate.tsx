@@ -22,7 +22,7 @@ export default function ExtrasGate({ children }: { children: React.ReactNode }) 
         <h1 style={{ fontSize: 24, fontWeight: 700, margin: "0 0 12px" }}>Part of the premium plan</h1>
         <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--tv-color-accent-soft)", margin: "0 0 20px" }}>
           {user
-            ? "The community (people and posts) comes with the premium plan that includes the voice assistant and the replay like the live market."
+            ? "The community (people and posts) comes with the premium plan that includes the voice assistant."
             : "Sign in with a premium account to see the community."}
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>

@@ -27,7 +27,7 @@ export default function PremiumPrompt() {
         </div>
         <p style={{ margin: "0 0 8px", fontSize: 14, lineHeight: 1.55 }}><b>{feature}</b> comes with VelorisCharts Premium.</p>
         <p style={{ margin: "0 0 20px", fontSize: 13, lineHeight: 1.55, opacity: 0.75 }}>
-          Premium adds the voice assistant, live-market replay, collabs and chats, prop-firm tools, trading games, Flow Radar and more.
+          Premium adds the voice assistant, collabs and chats, prop-firm tools, trading games, Flow Radar and more.
           Got a free-trial link from someone? Open it to claim 2 months free.
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>

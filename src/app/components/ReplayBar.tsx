@@ -49,6 +49,9 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
   // Replaying like the live market: premium accounts, on symbols with second-by-second history
   const premium = useExtra("live_replay");
   const liveAvailable = premium && liveReplaySupported(symbol);
+  // VelorisCharts: no Live market switch or start question in the replay (a trading game still
+  // follows its organiser's choice); trades fill at their own prices within each bar instead
+  const liveSwitch = false;
   // (a trading game doesn't ask: the organiser chose, the same for every player)
   const play = useGamePlay();
   const inGame = play.phase !== "idle";
@@ -376,7 +379,7 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
         </IconButton>
 
         {/* Like the live market: on / off (premium accounts) */}
-        {liveAvailable && controlsOn && (
+        {liveSwitch && liveAvailable && controlsOn && (
           <button type="button" data-testid="replay-live-toggle" aria-pressed={live} onClick={() => setLive(!live)} disabled={liveLoading}
             title={live ? "Replaying like the live market: candles form as they did at the time. Click for bar by bar" : "Replay like the live market: candles form as they did at the time"}
             style={{ marginLeft: 12, height: 26, padding: "0 10px", borderRadius: 13, cursor: "pointer", fontSize: 12, fontWeight: 600, display: "flex", alignItems: "center", gap: 6,
@@ -446,7 +449,7 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
         </svg>
       </IconButton>
 
-      {askLive && liveAvailable && !inGame && <LiveChoice onPick={live => { if (live) void setLive(true); else dismissAskLive(); }} />}
+      {liveSwitch && askLive && liveAvailable && !inGame && <LiveChoice onPick={live => { if (live) void setLive(true); else dismissAskLive(); }} />}
       {liveError && (
         <div role="status" data-testid="replay-live-error" style={{ position: "absolute", bottom: "100%", left: "50%", transform: "translateX(-50%)", marginBottom: 8, padding: "6px 12px", borderRadius: 6, fontSize: 12, whiteSpace: "nowrap", background: "var(--tv-color-pane-bg)", color: "var(--tv-hdr-text)", border: "1px solid var(--tv-color-border)", boxShadow: "0 4px 12px rgba(0,0,0,0.15)" }}>{liveError}</div>
       )}

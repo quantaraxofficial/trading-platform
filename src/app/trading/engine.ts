@@ -419,6 +419,55 @@ export class PaperTradingEngine {
     }, false);
   }
 
+  // A bar replay's bar: its path (open, the nearer extreme, the farther one, close) walked as a
+  // line, with a stop at every working order's price it passes on the way, so a take profit or
+  // stop loss fills at its own price, as in the live market, not at the extreme or the close
+  setReplayBar(symbol: string, path: number[], time: number) {
+    const pts = path.filter(p => isFinite(p) && p > 0);
+    if (!this.live || !pts.length) return;
+    this.clock = time;
+    this.run(d => {
+      d.now = time;
+      const visit = (price: number) => {
+        d.s.quotes[symbol] = { price, time };
+        for (const accId of Object.keys(d.s.books)) {
+          expireOrders(d, accId);
+          processSymbol(d, accId, symbol);
+          trackExcursions(d, accId, symbol, price);
+        }
+      };
+      visit(pts[0]);
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        // (the orders' prices between the two points, in the order the price reaches them; looked
+        // up again after each stop, since a fill can activate or cancel others)
+        for (let guard = 0; guard < 50; guard++) {
+          const cur = d.s.quotes[symbol]?.price ?? a;
+          // (only the orders this direction triggers: sell limits and buy stops going up, buy
+          // limits and sell stops going down)
+          const hits: { accId: string; o: Order; lv: number }[] = [];
+          for (const [accId, bk] of Object.entries(d.s.books)) for (const o of bk.orders) {
+            if (o.symbol !== symbol || o.status !== "working") continue;
+            const lv = o.type === "limit" ? o.limitPrice : o.type === "stop" ? o.stopPrice : undefined;
+            if (lv === undefined || lv <= lo || lv >= hi || (b > a ? lv <= cur : lv >= cur)) continue;
+            const up = (o.type === "limit" && o.side === "sell") || (o.type === "stop" && o.side === "buy");
+            if (up === b > a) hits.push({ accId, o, lv });
+          }
+          if (!hits.length) break;
+          hits.sort((x, y) => (b > a ? x.lv - y.lv : y.lv - x.lv) || x.o.placedAt - y.o.placedAt);
+          const lv = hits[0].lv;
+          // the price traded through it: the order fills at its own price first (the simulated
+          // spread would leave it a hair off), then the rest of the book sees the new price
+          d.s.quotes[symbol] = { price: lv, time };
+          for (const h of hits) if (h.lv === lv && h.o.status === "working") fillOrder(d, h.accId, h.o, roundToTick(lv, precisionOf(d.s, symbol)));
+          visit(lv);
+        }
+        visit(b);
+      }
+    }, false);
+  }
+
   // A replay "like the live market": a batch of its ticks (one frame's) in one go, each in order at
   // its own price and time (an order fills at the tick that reaches it), with one copy of the state
   // and one update of the screen for all of them, not one per tick
