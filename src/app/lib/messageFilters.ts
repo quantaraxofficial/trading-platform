@@ -23,9 +23,11 @@ export type SiteTarget = { kind: "group" | "collab" | "dm"; token: string; partn
 export type MessagePrefs = { mode: SymbolMode; symbols: string[]; signalsTelegram: boolean; signalsDiscord: boolean;
   siteTargets: SiteTarget[]; siteSignals: boolean; siteTrades: boolean;
   // strategies seen on the charts (newest first) and the ones whose signals are NOT sent
-  strategies: string[]; mutedStrategies: string[] };
+  strategies: string[]; mutedStrategies: string[];
+  // the one chart tab that sends strategy signals (null: every tab)
+  signalTab: string | null };
 const KEY = "tv:msgPrefs";
-const DEFAULTS: MessagePrefs = { mode: "all", symbols: [], signalsTelegram: false, signalsDiscord: false, siteTargets: [], siteSignals: true, siteTrades: false, strategies: [], mutedStrategies: [] };
+const DEFAULTS: MessagePrefs = { mode: "all", symbols: [], signalsTelegram: false, signalsDiscord: false, siteTargets: [], siteSignals: true, siteTrades: false, strategies: [], mutedStrategies: [], signalTab: null };
 
 let prefs: MessagePrefs = DEFAULTS;
 let loaded = false;
@@ -36,6 +38,12 @@ function load() {
   try { prefs = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* storage off */ }
 }
 export function getMessagePrefs(): MessagePrefs { load(); return prefs; }
+// (changed in another tab: the same here at once)
+if (typeof window !== "undefined") window.addEventListener("storage", e => {
+  if (e.key !== KEY) return;
+  try { prefs = { ...DEFAULTS, ...JSON.parse(e.newValue || "{}") }; loaded = true; } catch { /* bad value */ }
+  subs.forEach(f => f());
+});
 export function setMessagePrefs(patch: Partial<MessagePrefs>) {
   load();
   prefs = { ...prefs, ...patch };
@@ -44,6 +52,57 @@ export function setMessagePrefs(patch: Partial<MessagePrefs>) {
 }
 export function useMessagePrefs(): MessagePrefs {
   return useSyncExternalStore(f => { subs.add(f); return () => subs.delete(f); }, getMessagePrefs, () => DEFAULTS);
+}
+
+// ---- which tab sends: every open chart tab says it's here (and what it shows) every few seconds
+export type SignalTabInfo = { id: string; label: string; seen: number };
+const TAB_TTL = 12000;
+let myTabId = "";
+const tabs = new Map<string, SignalTabInfo>();
+let tabLabel = "";
+let channel: BroadcastChannel | null = null;
+const tabSubs = new Set<() => void>();
+let tabSnap: SignalTabInfo[] = [];
+const tabsChanged = () => { tabSnap = Array.from(tabs.values()).sort((a, b) => a.id.localeCompare(b.id)); tabSubs.forEach(f => f()); };
+function announce() { if (channel && myTabId) channel.postMessage({ id: myTabId, label: tabLabel || document.title }); }
+function startTabs() {
+  if (channel || typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
+  try { myTabId = sessionStorage.getItem("tv:tabId") || ""; } catch { /* storage off */ }
+  if (!myTabId) { myTabId = Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem("tv:tabId", myTabId); } catch { /* storage off */ } }
+  channel = new BroadcastChannel("tv:signal-tabs");
+  channel.onmessage = e => {
+    const d = e.data as { id?: string; label?: string; bye?: boolean; hello?: boolean; signal?: string };
+    if (d?.signal) { sentToast(d.signal); return; }   // (a signal another tab sent: shown here too)
+    if (!d?.id) return;
+    if (d.bye) tabs.delete(d.id); else tabs.set(d.id, { id: d.id, label: d.label || "", seen: Date.now() });
+    if (d.hello) announce();
+    tabsChanged();
+  };
+  tabs.set(myTabId, { id: myTabId, label: document.title, seen: Date.now() });
+  channel.postMessage({ id: myTabId, label: document.title, hello: true });
+  setInterval(() => {
+    announce();
+    tabs.set(myTabId, { id: myTabId, label: tabLabel || document.title, seen: Date.now() });
+    const now = Date.now();
+    tabs.forEach((t, id) => { if (now - t.seen > TAB_TTL) tabs.delete(id); });
+    tabsChanged();
+  }, 4000);
+  window.addEventListener("pagehide", () => channel?.postMessage({ id: myTabId, bye: true }));
+  tabsChanged();
+}
+// what this tab is called in the list ("XAUUSD 15m")
+export function setSignalTabLabel(label: string) { startTabs(); if (label !== tabLabel) { tabLabel = label; announce(); tabs.set(myTabId, { id: myTabId, label, seen: Date.now() }); tabsChanged(); } }
+export const thisTabId = () => { startTabs(); return myTabId; };
+export function useSignalTabs(): SignalTabInfo[] {
+  startTabs();
+  return useSyncExternalStore(f => { tabSubs.add(f); return () => tabSubs.delete(f); }, () => tabSnap, () => tabSnap);
+}
+// this tab sends: every tab does, or only the one picked (once it's closed, its signals stop: no
+// other tab takes over)
+function tabSends(): boolean {
+  startTabs();
+  const pick = getMessagePrefs().signalTab;
+  return !pick || pick === myTabId;
 }
 
 // "BINANCE:BTCUSDT", "btcusdt", "BTC/USDT" all name BTCUSDT
@@ -55,6 +114,17 @@ export function symbolAllowed(symbol: string): boolean {
   if (p.mode === "all" || !p.symbols.length) return true;
   const on = p.symbols.includes(bare(symbol));
   return p.mode === "only" ? on : !on;
+}
+
+// A new signal: a notice in this tab and every other open tab of the site, and a desktop notification
+// when the site may already show them (never asks for the permission here)
+function signalNotice(text: string, body: string) {
+  sentToast(text);
+  startTabs();
+  channel?.postMessage({ signal: text });
+  try {
+    if (typeof Notification !== "undefined" && Notification.permission === "granted") new Notification(text, { body, tag: text });
+  } catch { /* not available */ }
 }
 
 // ---- strategy signals
@@ -107,6 +177,7 @@ const seen = new Map<string, Set<string>>();
 
 export function observeStrategy(o: { symbol: string; interval: string; name: string; report: PineStrategyReport | null; lastBarTime?: number; precision?: number }) {
   const r = o.report;
+  setSignalTabLabel(`${o.symbol} ${o.interval}`);
   if (!r) return;
   const key = `${o.symbol}|${o.interval}|${o.name}`;
   const events: { id: string; side: "buy" | "sell"; title: string; text: string; time: number }[] = [];
@@ -136,14 +207,19 @@ export function observeStrategy(o: { symbol: string; interval: string; name: str
   if (!known) return;   // (first run on this chart: its history, not news)
   const prefs = getMessagePrefs();
   const toSite = prefs.siteSignals && prefs.siteTargets.length > 0;
-  if (!currentUid || !hasExtras() || engine.inReplay() || !(prefs.signalsTelegram || prefs.signalsDiscord || toSite) || !symbolAllowed(o.symbol) || prefs.mutedStrategies.includes(o.name)) return;
+  if (!currentUid || !hasExtras() || engine.inReplay() || !(prefs.signalsTelegram || prefs.signalsDiscord || toSite) || !symbolAllowed(o.symbol) || prefs.mutedStrategies.includes(o.name) || !tabSends()) return;
   // only what happened on the latest bars, not a re-run's reshuffled past
   const recent = (t: number) => !o.lastBarTime || t >= o.lastBarTime - 1;
+  const sentTo: string[] = [];
+  if (prefs.signalsTelegram) sentTo.push("Telegram");
+  if (prefs.signalsDiscord) sentTo.push("Discord");
+  if (toSite) sentTo.push(prefs.siteTargets.length === 1 ? prefs.siteTargets[0].name : `${prefs.siteTargets.length} chats`);
   for (const ev of events) {
     const e = { ...ev, symbol: o.symbol };
     if (known.has(ev.id) || !recent(ev.time)) continue;
     if (prefs.signalsTelegram) enqueue("telegram", e);
     if (prefs.signalsDiscord) enqueue("discord", e);
     if (toSite) enqueue("site", e);
+    signalNotice(`New signal: ${ev.title} → ${sentTo.join(", ")}`, ev.text);
   }
 }

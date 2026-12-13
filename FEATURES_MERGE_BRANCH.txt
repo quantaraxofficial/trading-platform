@@ -1357,3 +1357,4 @@ Posting signals out
     symbols, only some, or all but some; strategy signals (a Pine strategy entering / exiting on the live bar, never its
     history) to Telegram, Discord or both; choose which strategies send; signals and / or buy-sell messages posted in
     chosen group chats, collabs and private chats on the site (new endpoint collab/<uid>/room/<token>/message/).
+- Signals: "Which tab sends" (every open chart tab, or only one; a closed chosen tab sends nothing), a "New signal: … → Telegram, Discord, …" notice in every open tab (and a desktop notification if already allowed), "Connected / Disconnected" notices when a chat is ticked; settings stay in step across tabs.
