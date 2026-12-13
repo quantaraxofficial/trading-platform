@@ -5,7 +5,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 
-from core import admin_notices, tick_health
+from core import admin_notices, sites, tick_health
 
 
 from core import admin_notices
@@ -22,6 +22,7 @@ urlpatterns = [
     # The admin, at ADMIN_URL (admin/ unless set)
     path(settings.ADMIN_URL, admin.site.urls),
     path('api/users/', include('core.urls')),
+    path('', sites.admin_home),   # admin.velorischart.com/ opens the admin
 ]
 
 # Serve uploaded feedback screenshots in development (in production, put media

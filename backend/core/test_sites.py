@@ -118,3 +118,35 @@ class SiteAdminTests(TestCase):
         from .sites import site_name
         self.assertEqual(site_name(TraderProfile(site="veloris")), "VelorisCharts")
         self.assertEqual(site_name(TraderProfile()), "TradePilot")
+
+
+@override_settings(ALLOWED_HOSTS=["testserver", "admin.velorischart.com"], VELORIS_ADMIN_HOSTS=["admin.velorischart.com"])
+class VelorisAdminTests(TestCase):
+    """admin.velorischart.com: the same admin, set up for VelorisCharts"""
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        self.client.force_login(get_user_model().objects.create_superuser("boss", "b@x.com", "x-pass-123"))
+        TraderProfile.objects.create(uid="t1", name="Tara", email="t@x.com")
+        TraderProfile.objects.create(uid="v1", name="Vera", email="v@x.com", site="veloris")
+
+    def test_traders_list_shows_veloris_accounts(self):
+        r = self.client.get("/admin/core/traderprofile/", HTTP_HOST="admin.velorischart.com", secure=True)
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("site__exact=veloris", r["Location"])
+        r = self.client.get(r["Location"], HTTP_HOST="admin.velorischart.com", secure=True)
+        self.assertContains(r, "Vera")
+        self.assertNotContains(r, "Tara")
+        self.assertContains(r, "VelorisCharts admin")
+
+    def test_tradepilot_admin_unchanged(self):
+        r = self.client.get("/admin/core/traderprofile/", secure=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "TradePilot admin")
+
+    def test_create_account_defaults_to_veloris(self):
+        r = self.client.get("/admin/core/traderprofile/create-account/", HTTP_HOST="admin.velorischart.com", secure=True)
+        self.assertContains(r, '<option value="veloris" selected>')
+
+    def test_root_opens_the_admin(self):
+        self.assertEqual(self.client.get("/", HTTP_HOST="admin.velorischart.com", secure=True)["Location"], "/admin/")
+        self.assertEqual(self.client.get("/", secure=True).status_code, 404)

@@ -36,3 +36,16 @@ NAMES = {'tradepilot': 'TradePilot', 'veloris': 'VelorisCharts'}
 def site_name(profile=None, site=None):
     """The name to show someone: their site's (messages, Discord / Telegram posts, labels)"""
     return NAMES.get(site or getattr(profile, 'site', None) or 'tradepilot', 'TradePilot')
+
+
+def admin_site_of(request):
+    """The admin a request is on: VelorisCharts' (its own address, VELORIS_ADMIN_HOSTS) or TradePilot's"""
+    host = (request.get_host() or '').split(':')[0].lower()
+    return 'veloris' if host in getattr(settings, 'VELORIS_ADMIN_HOSTS', []) else 'tradepilot'
+
+
+def admin_home(request):
+    """admin.velorischart.com/ opens the admin; on any other address there's nothing at /"""
+    from django.http import HttpResponseNotFound
+    from django.shortcuts import redirect
+    return redirect('/' + settings.ADMIN_URL) if admin_site_of(request) == 'veloris' else HttpResponseNotFound()

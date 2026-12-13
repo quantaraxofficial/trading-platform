@@ -35,8 +35,8 @@ services:
     environment:
       DEBUG: "False"
       SECRET_KEY: ${DJANGO_SECRET_KEY}
-      ALLOWED_HOSTS: ${SITE_HOST},backend,localhost
-      FRONTEND_ORIGINS: https://${SITE_HOST},https://velorischart.com,https://www.velorischart.com
+      ALLOWED_HOSTS: ${SITE_HOST},admin.velorischart.com,backend,localhost
+      FRONTEND_ORIGINS: https://${SITE_HOST},https://velorischart.com,https://www.velorischart.com,https://admin.velorischart.com
       TRUSTED_PROXY_COUNT: "1"
       DATABASE_URL: postgres://tradepilot:${POSTGRES_PASSWORD}@postgres:5432/tradepilot
       STATIC_ROOT: /data/static

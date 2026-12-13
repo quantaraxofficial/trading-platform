@@ -39,3 +39,26 @@
 		-Server
 	}
 }
+
+# VelorisCharts' admin: the same Django admin, set up for its accounts (core/sites.py admin_site_of).
+# Only the backend's pages and the admin's own files; HTTPS from Let's Encrypt like the site's
+admin.velorischart.com {
+	encode zstd gzip
+	handle /static/* {
+		root * /srv
+		file_server
+	}
+	handle /media/* {
+		root * /srv
+		file_server
+	}
+	handle {
+		reverse_proxy backend:8000 {
+			lb_try_duration 90s
+			lb_try_interval 500ms
+		}
+	}
+	header {
+		-Server
+	}
+}

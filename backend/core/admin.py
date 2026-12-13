@@ -389,9 +389,15 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
         self.message_user(request, f"Signed out {n} device(s) of {queryset.count()} account(s).", messages.SUCCESS)
 
     def changelist_view(self, request, extra_context=None):
+        # VelorisCharts' admin address: its own accounts unless another site is picked
+        from .sites import admin_site_of
+        if admin_site_of(request) == 'veloris' and not any(k.startswith('site') for k in request.GET):
+            from django.http import HttpResponseRedirect
+            q = request.GET.copy(); q['site__exact'] = 'veloris'
+            return HttpResponseRedirect(f"{request.path}?{q.urlencode()}")
         # how many are on the site right now, and who, above the list
         from .presence import active_now
-        people = list(active_now()[:50])
+        people = list(active_now().filter(site=admin_site_of(request))[:50])
         if people:
             names = ', '.join(f'{p.name} ({p.last_where or "site"})' for p in people)
             self.message_user(request, f'Active now: {len(people)} — {names}', messages.INFO)
@@ -469,7 +475,8 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
             from django.core.exceptions import PermissionDenied
             raise PermissionDenied
         ctx = {**self.admin_site.each_context(request), "title": "Create account", "opts": self.model._meta}
-        form = CreateAccountForm(request.POST or None)
+        from .sites import admin_site_of
+        form = CreateAccountForm(request.POST or None, initial={'site': admin_site_of(request)})
         if reseller and not request.user.is_superuser:
             form.fields.pop('referred_by', None)
             ctx.update(reseller=reseller, **reseller_summary(reseller))
@@ -925,6 +932,18 @@ class TraderSourceAdmin(admin.ModelAdmin):
 # The admin is TradePilot's (its look: core/admin_theme)
 admin.site.site_title = "TradePilot admin"
 admin.site.site_header = "TradePilot admin"
+
+
+# On VelorisCharts' admin address the same admin is called VelorisCharts admin
+def _each_context(request, _orig=admin.site.each_context):
+    from .sites import admin_site_of
+    ctx = _orig(request)
+    if admin_site_of(request) == 'veloris':
+        ctx.update(site_title="VelorisCharts admin", site_header="VelorisCharts admin")
+    return ctx
+
+
+admin.site.each_context = _each_context
 
 
 from .models import SiteAnalytics

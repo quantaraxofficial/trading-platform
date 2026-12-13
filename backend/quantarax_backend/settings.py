@@ -269,6 +269,8 @@ VELORIS_FIREBASE_PROJECT_ID = env('VELORIS_FIREBASE_PROJECT_ID', default='velori
 VELORIS_FIREBASE_WEB_API_KEY = env('VELORIS_FIREBASE_WEB_API_KEY', default='')
 # The VelorisCharts site's host names (signed-out pages: which site's people to show, core/sites.py)
 VELORIS_HOSTS = env.list('VELORIS_HOSTS', default=[])
+# VelorisCharts' admin address (the same admin, set up for its accounts: core/admin.py)
+VELORIS_ADMIN_HOSTS = env.list('VELORIS_ADMIN_HOSTS', default=['admin.velorischart.com'])
 FIREBASE_PROJECT_SITES = {FIREBASE_PROJECT_ID: 'tradepilot', VELORIS_FIREBASE_PROJECT_ID: 'veloris'}
 # Development only: let sync/ open sessions without a Firebase token (local test accounts).
 # Never in production: anyone could sign in as anyone.
