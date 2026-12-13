@@ -1416,6 +1416,9 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
         });
         // A finished stroke is selected (with its toolbar), like every other new drawing
         setSelectedShapeId(activelyDrawingId);
+        // …and the tool hands back to the cursor, as every other tool does (unless Keep drawing is on):
+        // a brush left active turned the next drag on the chart into another stroke instead of a pan
+        finishActiveTool();
       }
       setActivelyDrawingId(null);
       setActiveStrokePoints([]);
