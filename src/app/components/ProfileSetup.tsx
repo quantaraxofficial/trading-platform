@@ -17,6 +17,7 @@ import { wl } from "./watchlist/store";
 import { isOwnSymbol } from "../lib/ownData";
 import { registerVoiceCommands } from "../lib/voice/registry";
 import { useEscapeClose } from "../lib/useEscapeClose";
+import { usePathname } from "next/navigation";
 
 const KEY = "tv:onboarding";
 const LATER_DAYS = 7;
@@ -55,10 +56,16 @@ export default function ProfileSetup() {
   const file = useRef<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // (username, bio and photo are free for every account: the backend lets anyone set their own.
+  // Not shown over the pages where they sign in or claim their trial: it waits for the next page)
+  const social = true;
+  const path = usePathname() || "";
+  const signInPage = /^\/(login|signup|claim|forgot)/.test(path);
 
   // Signed in: once their synced settings are down, ask if they haven't done it (or "later" has passed)
   useEffect(() => {
     if (!uid) { setOpen(false); return; }
+    if (signInPage) return;
     let gone = false;
     cloudSyncReady().then(() => {
       if (gone) return;
@@ -67,7 +74,7 @@ export default function ProfileSetup() {
       setOpen(true);
     });
     return () => { gone = true; };
-  }, [uid]);
+  }, [uid, signInPage]);
   useEffect(() => {
     const f = () => { if (uid) { setStep(0); setOpen(true); } };
     window.addEventListener("tv:profile-setup", f);
@@ -79,8 +86,8 @@ export default function ProfileSetup() {
     if (!open || !uid) return;
     setA(read()?.answers || {});
     setName(user?.displayName || userData?.name || "");
-    mySettings(uid).then(me => { setUsername(me.username || ""); setBio(me.bio || ""); }).catch(() => { /* fine: empty */ });
-  }, [open, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
+    if (social) mySettings(uid).then(me => { setUsername(me.username || ""); setBio(me.bio || ""); }).catch(() => { /* fine: empty */ });
+  }, [open, uid, social]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const later = () => { write({ ...(read() || { v: 1 }), v: 1, answers: a, laterUntil: Date.now() + LATER_DAYS * 864e5 }); setOpen(false); };
   useEscapeClose(later, open);
@@ -95,10 +102,12 @@ export default function ProfileSetup() {
     try {
       const n = name.trim();
       if (n && auth.currentUser && n !== auth.currentUser.displayName) await updateProfile(auth.currentUser, { displayName: n });
-      const patch: Record<string, string> = { bio: bio.trim() };
-      if (username.trim()) patch.username = username.trim();
-      await updateMySettings(uid, patch as any);
-      if (file.current) { await uploadAvatar(uid, file.current); file.current = null; }
+      if (social) {
+        const patch: Record<string, string> = { bio: bio.trim() };
+        if (username.trim()) patch.username = username.trim();
+        await updateMySettings(uid, patch as any);
+        if (file.current) { await uploadAvatar(uid, file.current); file.current = null; }
+      }
       return true;
     } catch (e: any) { setError(e?.message || "Couldn't save the profile"); return false; }
   };
@@ -155,16 +164,16 @@ export default function ProfileSetup() {
           {step === 0 && (<>
             <h2>Let&apos;s set up your profile</h2>
             <p className="ps-sub">This is how other traders see you on VelorisCharts.</p>
-            <div className="ps-photo">
+            {social && <div className="ps-photo">
               {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : <span className="ps-initials">{initials}</span>}
               <label className="ps-link">Change photo<input type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) { file.current = f; setPhoto(URL.createObjectURL(f)); } }} /></label>
               <small>JPG or PNG</small>
-            </div>
-            <div className="ps-row">
+            </div>}
+            <div className={social ? "ps-row" : ""}>
               <label>Display name<input value={name} maxLength={60} onChange={e => setName(e.target.value)} /></label>
-              <label>Username<input value={username} maxLength={30} placeholder="yourname" onChange={e => setUsername(e.target.value.replace(/[^A-Za-z0-9_]/g, "").toLowerCase())} /></label>
+              {social && <label>Username<input value={username} maxLength={30} placeholder="yourname" onChange={e => setUsername(e.target.value.replace(/[^A-Za-z0-9_]/g, "").toLowerCase())} /></label>}
             </div>
-            <label>Bio <small>(optional)</small><textarea value={bio} maxLength={300} rows={2} placeholder="Your style, your markets, what you're working on" onChange={e => setBio(e.target.value)} /></label>
+            {social && <label>Bio <small>(optional)</small><textarea value={bio} maxLength={300} rows={2} placeholder="Your style, your markets, what you're working on" onChange={e => setBio(e.target.value)} /></label>}
             <label>Trading from
               <select value={a.country || ""} onChange={e => setA(p => ({ ...p, country: e.target.value || undefined }))}>
                 <option value="">Choose a country</option>
