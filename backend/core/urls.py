@@ -192,7 +192,11 @@ def _guard_extras():
     from .access import extras_only
     modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github, shared_settings, games, translate, collab, collab_files, turn, discord_alerts}
     names = {m.__name__ for m in modules}
+    # (free for everyone: your own username, bio and photo — set in the profile setup after sign-up)
+    free = {'social_me', 'social_my_avatar'}
     for p in urlpatterns:
+        if getattr(p, "name", None) in free:
+            continue
         if getattr(p.callback, "__module__", "") in names and "<str:uid>" in str(p.pattern):
             p.callback = extras_only(p.callback)
 

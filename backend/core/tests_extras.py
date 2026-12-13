@@ -31,6 +31,17 @@ class ExtrasOnlyTests(TestCase):
                 self.assertEqual((r.status_code, r.json().get("error")), (403, "premium_only"), (uid, path))
             self.assertEqual(self.get("pro", path).status_code, 200, path)
 
+    def test_own_profile_is_free(self):
+        # (username, bio and photo: the profile setup after sign-up, for every account)
+        self.account("free")
+        r = self.get("free", "social/{uid}/me/")
+        self.assertEqual(r.status_code, 200)
+        r = self.c.patch("/api/users/social/free/me/?session_key=sk-free", {"username": "free_trader", "bio": "hi"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(TraderProfile.objects.get(uid="free").username, "free_trader")
+        r = self.c.delete("/api/users/social/free/me/avatar/?session_key=sk-free")
+        self.assertNotEqual(r.status_code, 403)
+
     def test_the_rest_of_the_site_is_unchanged(self):
         self.account("free")
         self.assertEqual(self.get("free", "settings/{uid}/").status_code, 200)
