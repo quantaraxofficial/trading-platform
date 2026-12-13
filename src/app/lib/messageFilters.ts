@@ -97,6 +97,7 @@ if (typeof window !== "undefined") setTimeout(startTabs, 0);
 // what this tab is called in the list ("XAUUSD 15m")
 export function setSignalTabLabel(label: string) { startTabs(); if (label !== tabLabel) { tabLabel = label; announce(); tabs.set(myTabId, { id: myTabId, label, seen: Date.now() }); tabsChanged(); } }
 export const thisTabId = () => { startTabs(); return myTabId; };
+export const signalTabsNow = () => { startTabs(); return tabSnap; };
 export function useSignalTabs(): SignalTabInfo[] {
   startTabs();
   return useSyncExternalStore(f => { tabSubs.add(f); return () => tabSubs.delete(f); }, () => tabSnap, () => tabSnap);
