@@ -12,6 +12,7 @@
 import { useEffect, useRef, useState } from "react";
 import { HistogramSeries, LineSeries, type IChartApi } from "@/app/lib/chart-engine";
 import { hasExtras } from "@/lib/access";
+import { LIQUIDITY_HEATMAP } from "../pine/usePineIndicators";
 import { cryptoNorm, isCryptoSymbol } from "@/app/lib/cryptoSymbols";
 import { acquireOrderFlow, releaseOrderFlow, tradeCounts, type OrderFlowHub } from "@/app/lib/orderFlow";
 import { acquireFlowWatch, flowEvents, flowThresholds, liquidations, subscribeFlowEvents, usdText, type FlowKind } from "@/app/lib/flowEvents";
@@ -170,6 +171,26 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
 }) {
   const [tools, setToolsState] = useState<Tools>(DEFAULT);
   const [menu, setMenu] = useState(false);
+  // (the menu closes on a click outside it or Escape, as TradingView's menus do)
+  const menuWrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const down = (e: MouseEvent) => { if (menuWrap.current && !menuWrap.current.contains(e.target as Node)) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("mousedown", down, true);
+    window.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", down, true); window.removeEventListener("keydown", esc); };
+  }, [menu]);
+  // Heatmap: the liquidity heatmap indicator (Binance's order book), added / removed from here too
+  const heatOn = () => ((window as any).__activeIndicatorNames || []).includes(LIQUIDITY_HEATMAP);
+  const [heat, setHeat] = useState(false);
+  useEffect(() => {
+    const f = () => setHeat(heatOn());
+    f();
+    window.addEventListener("tv:indicators-changed", f);
+    return () => window.removeEventListener("tv:indicators-changed", f);
+  }, []);
+  const toggleHeat = (on: boolean) => window.dispatchEvent(new CustomEvent(on ? "tv:add-indicator" : "tv:remove-indicator", { detail: { name: LIQUIDITY_HEATMAP } }));
   const [tab, setTab] = useState<"stats" | "tape" | "pressure" | "ice" | "events">("stats");
   const [evKind, setEvKind] = useState<FlowKind | "all">("all");
   const [evMine, setEvMine] = useState(false);
@@ -328,7 +349,7 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
 
   if (!available) return null;
   const bg = dark ? "#1e222d" : "#ffffff", fg = dark ? "#d1d4dc" : "#131722", line = dark ? "#363a45" : "#e0e3eb", sub = dark ? "#787b86" : "#6a6d78";
-  const anyOn = Object.keys(ORDER_FLOW_TOOLS).some(k => (tools as any)[k]);
+  const anyOn = heat || Object.keys(ORDER_FLOW_TOOLS).some(k => (tools as any)[k]);
   const hub = hubRef.current;
 
   const panel = () => {
@@ -428,7 +449,7 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
   };
 
   return (<>
-    <div style={{ position: "absolute", top: 6, right: 72, zIndex: 20 }} onMouseDown={e => e.stopPropagation()}>
+    <div ref={menuWrap} style={{ position: "absolute", top: 6, right: 72, zIndex: 20 }} onMouseDown={e => e.stopPropagation()}>
       <button type="button" data-name="order-flow-button" onClick={() => setMenu(m => !m)} title="Order flow tools"
         style={{ fontSize: 12, padding: "3px 8px", borderRadius: 4, cursor: "pointer", border: `1px solid ${line}`, background: anyOn ? "#2962FF" : bg, color: anyOn ? "#fff" : fg }}>Order flow</button>
       {menu && (
@@ -440,7 +461,10 @@ export default function OrderFlowTools({ chart, series, symbol, barSec, bars, da
                 style={{ background: "none", border: "none", color: sub, cursor: "pointer", fontSize: 15, padding: "0 2px" }}>⚙</button>
             </label>
           ))}
-          <div style={{ color: sub, fontSize: 11, padding: "4px 6px", borderTop: `1px solid ${line}`, marginTop: 4 }}>Footprint: chart type → Volume footprint. Liquidity heatmap and DOM: the trading panel.</div>
+          <label data-name="order-flow-heatmap" style={{ display: "flex", gap: 8, alignItems: "center", padding: "5px 6px", cursor: "pointer" }}>
+            <input type="checkbox" checked={heat} onChange={e => toggleHeat(e.target.checked)} /><span style={{ flex: 1 }}>Heatmap (order book liquidity)</span>
+          </label>
+          <div style={{ color: sub, fontSize: 11, padding: "4px 6px", borderTop: `1px solid ${line}`, marginTop: 4 }}>Footprint: chart type → Volume footprint. DOM: the trading panel.</div>
         </div>
       )}
     </div>

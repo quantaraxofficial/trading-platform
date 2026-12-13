@@ -1115,6 +1115,11 @@ function AppLayout() {
   const handleRemoveIndicator = (id: string) => {
     setActiveIndicators(prev => prev.filter(i => i.id !== id));
   };
+  // (the names of the indicators on the chart, for menus outside it — e.g. Order flow's Heatmap tick)
+  useEffect(() => {
+    (window as any).__activeIndicatorNames = activeIndicators.map(i => i.name);
+    window.dispatchEvent(new CustomEvent("tv:indicators-changed"));
+  }, [activeIndicators]);
   // The voice assistant adds / removes an indicator by name (tv:add-indicator, tv:remove-indicator
   // { name }: removes every one of that name), takes the chart image (tv:snapshot { action }),
   // changes the timeframe (tv:set-interval), opens / closes the Pine Editor (tv:pine-editor) and
