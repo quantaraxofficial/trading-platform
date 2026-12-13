@@ -9,8 +9,9 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useEscapeClose } from "../lib/useEscapeClose";
-import { parseSymbols, setMessagePrefs, useMessagePrefs, type SiteTarget, type SymbolMode } from "../lib/messageFilters";
+import { parseSymbols, setMessagePrefs, useMessagePrefs, useSignalTabs, thisTabId, type SiteTarget, type SymbolMode } from "../lib/messageFilters";
 import { collabApi } from "../lib/collab/session";
+import { sentToast } from "../lib/telegramAlerts";
 import { useDms, refreshDms } from "../lib/collab/dms";
 
 export default function SignalsDialog({ onClose }: { onClose: () => void }) {
@@ -18,6 +19,9 @@ export default function SignalsDialog({ onClose }: { onClose: () => void }) {
   const { user } = useAuth();
   const p = useMessagePrefs();
   const dms = useDms();
+  const openTabs = useSignalTabs();
+  const me = thisTabId();
+  const pickedGone = !!p.signalTab && !openTabs.some(t => t.id === p.signalTab);
   const [symbolsText, setSymbolsText] = useState(p.symbols.join(", "));
   const [rooms, setRooms] = useState<{ token: string; name: string }[]>([]);
   useEffect(() => {
@@ -34,7 +38,12 @@ export default function SignalsDialog({ onClose }: { onClose: () => void }) {
   ];
   const same = (a: SiteTarget, b: SiteTarget) => a.kind === b.kind && a.token === b.token && a.partner === b.partner;
   const picked = (t: SiteTarget) => p.siteTargets.some(x => same(x, t));
-  const toggle = (t: SiteTarget) => setMessagePrefs({ siteTargets: picked(t) ? p.siteTargets.filter(x => !same(x, t)) : [...p.siteTargets, t] });
+  const toggle = (t: SiteTarget) => {
+    const on = !picked(t);
+    setMessagePrefs({ siteTargets: on ? [...p.siteTargets, t] : p.siteTargets.filter(x => !same(x, t)) });
+    const what = [p.siteSignals && "strategy signals", p.siteTrades && "buy and sell messages"].filter(Boolean).join(" and ") || "signals";
+    sentToast(on ? `Connected: ${what} will be posted in ${t.name}` : `Disconnected: nothing more is posted in ${t.name}`);
+  };
   const label = { group: "Group", collab: "Collab", dm: "Chat" } as const;
 
   const muted: React.CSSProperties = { fontSize: 12, color: "var(--tv-color-text-muted, #868993)" };
@@ -84,6 +93,22 @@ export default function SignalsDialog({ onClose }: { onClose: () => void }) {
                   v => setMessagePrefs({ mutedStrategies: v ? p.mutedStrategies.filter(x => x !== n) : [...p.mutedStrategies, n] }),
                   <span data-no-translate>{n}</span>)}</React.Fragment>)}
           </div>
+        </div>
+
+        <div style={row} data-testid="signals-tabs">
+          <b>Which tab sends</b>
+          <div style={muted}>With the site open in several tabs, each running strategies: send signals from every tab, or only one.</div>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", cursor: "pointer" }}>
+            <input type="radio" name="sig-tab" checked={!p.signalTab} onChange={() => setMessagePrefs({ signalTab: null })} />Every tab
+          </label>
+          {openTabs.map((t, i) => (
+            <label key={t.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", cursor: "pointer" }}>
+              <input type="radio" name="sig-tab" checked={p.signalTab === t.id} onChange={() => setMessagePrefs({ signalTab: t.id })} />
+              <span data-no-translate>Tab {i + 1}: {t.label || "Chart"}</span>
+              {t.id === me && <span style={muted}>(this tab)</span>}
+            </label>
+          ))}
+          {pickedGone && <div style={{ ...muted, color: "#f23645" }}>The tab you picked is closed: no signals are sent until you pick another tab or Every tab.</div>}
         </div>
 
         <div style={row}>
