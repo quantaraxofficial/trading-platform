@@ -88,7 +88,7 @@ export default function PaneControls({ chart, host, dark, visibility, scaleW, sc
   const moveTo = (i: number, j: number) => { restore(); chart.panes()[i].moveTo(j); setTick(t => t + 1); window.dispatchEvent(new Event("tv-panes-changed")); };
   const del = (i: number) => { restore(); onDelete(i); setTick(t => t + 1); };
 
-  const fg = dark ? "#d1d4dc" : "#131722", bg = dark ? "#131722" : "#ffffff", border = dark ? "#434651" : "#d1d4dc";
+  const fg = dark ? "#dbdbdb" : "#131722", bg = dark ? "#0f0f0f" : "#ffffff", border = dark ? "#434651" : "#d1d4dc";
   const btn = (key: string, title: string, icon: React.ReactNode, onClick: () => void) => (
     <div key={key} role="button" title={title} aria-label={title} data-qa-id={`pane-button-${key}`}
       onMouseDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onClick(); }}
@@ -114,10 +114,10 @@ export default function PaneControls({ chart, host, dark, visibility, scaleW, sc
           <div style={{ position: "relative" }}>
             {btn("more", "Manage panes", ICON.more, () => setMenu(m => (m === i ? -1 : i)))}
             {menu === i && (
-              <div onMouseDown={e => e.stopPropagation()} style={{ position: "absolute", top: 28, right: 0, minWidth: 180, background: dark ? "#1e222d" : "#fff", color: fg, border: `1px solid ${border}`, borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,0.25)", padding: "4px 0", fontSize: 13 }}>
+              <div onMouseDown={e => e.stopPropagation()} style={{ position: "absolute", top: 28, right: 0, minWidth: 180, background: dark ? "#1a1a1a" : "#fff", color: fg, border: `1px solid ${border}`, borderRadius: 6, boxShadow: "0 4px 16px rgba(0,0,0,0.25)", padding: "4px 0", fontSize: 13 }}>
                 {items.map(([k, title, icon, f]) => (
                   <div key={k} role="menuitem" onClick={() => { setMenu(-1); f(); }} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 12px", cursor: "pointer" }}
-                    onMouseEnter={e => (e.currentTarget.style.background = dark ? "#2a2e39" : "#f0f3fa")} onMouseLeave={e => (e.currentTarget.style.background = "transparent")}>{icon}{title}</div>
+                    onMouseEnter={e => (e.currentTarget.style.background = dark ? "#2e2e2e" : "#f0f3fa")} onMouseLeave={e => (e.currentTarget.style.background = "transparent")}>{icon}{title}</div>
                 ))}
               </div>
             )}

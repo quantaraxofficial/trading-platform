@@ -52,7 +52,7 @@ export async function captureChartSnapshot(meta: SnapshotMeta): Promise<Blob> {
   if (!ctx) throw new Error('Canvas unavailable');
 
   const dark = meta.theme === 'dark';
-  ctx.fillStyle = dark ? '#131722' : '#ffffff';
+  ctx.fillStyle = dark ? '#0f0f0f' : '#ffffff';
   ctx.fillRect(0, 0, out.width, out.height);
   // Settings → Canvas → Background image: the photo under the see-through chart canvases
   const bgEl = (root.matches('[data-bg-image="on"]') ? root : root.querySelector('[data-bg-image="on"]')) as HTMLElement | null;
@@ -100,7 +100,7 @@ export async function captureChartSnapshot(meta: SnapshotMeta): Promise<Blob> {
       ctx.setLineDash([]);
       const w = ctx.measureText(l.text).width + 14;
       const x = pl + paneW - 64 - w;
-      ctx.fillStyle = dark ? '#1e222d' : '#ffffff';
+      ctx.fillStyle = dark ? '#1a1a1a' : '#ffffff';
       ctx.fillRect(x, l.y - 10, w, 20);
       ctx.strokeRect(x + 0.5, l.y - 9.5, w - 1, 19);
       ctx.fillStyle = l.color;
@@ -119,7 +119,7 @@ export async function captureChartSnapshot(meta: SnapshotMeta): Promise<Blob> {
   ctx.scale(dpr, dpr);
   ctx.textBaseline = 'middle';
   const font = '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
-  const textColor = dark ? '#d1d4dc' : '#131722';
+  const textColor = dark ? '#dbdbdb' : '#131722';
   const muted = dark ? '#787b86' : '#787b86';
   let x = 10;
   const y = 16;

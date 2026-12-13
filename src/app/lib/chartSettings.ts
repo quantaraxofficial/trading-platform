@@ -87,10 +87,10 @@ export const FONT_SIZES = [8, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 32, 40];
 
 export function themeCanvas(dark: boolean) {
   return {
-    background: dark ? "#131722" : "#ffffff", background2: dark ? "#131722" : "#ffffff",
-    gridVert: dark ? "rgba(42, 46, 57, 0.6)" : "rgba(42, 46, 57, 0.06)", gridHorz: dark ? "rgba(42, 46, 57, 0.6)" : "rgba(42, 46, 57, 0.06)",
+    background: dark ? "#0f0f0f" : "#ffffff", background2: dark ? "#0f0f0f" : "#ffffff",
+    gridVert: dark ? "rgba(242, 242, 242, 0.06)" : "rgba(42, 46, 57, 0.06)", gridHorz: dark ? "rgba(242, 242, 242, 0.06)" : "rgba(42, 46, 57, 0.06)",
     crosshair: { color: dark ? "#758696" : "#9598a1", width: 1, style: "Dashed" as LineStyleName },
-    text: dark ? "#d1d4dc" : "#131722", lines: dark ? "#2a2e39" : "#e0e3eb",
+    text: dark ? "#dbdbdb" : "#131722", lines: dark ? "#2e2e2e" : "#e0e3eb",
     watermarkColor: dark ? "rgba(178, 181, 190, 0.2)" : "rgba(80, 83, 94, 0.2)",
   };
 }
@@ -139,6 +139,18 @@ export function wheelSpeed(): number {
 }
 
 export const chartSettings = makeStore<ChartSettings>("tv:chartSettings", DEFAULT_CHART_SETTINGS);
+// The dark theme's old navy defaults (#131722 etc.) saved before it became TradingView's black:
+// a canvas still on them moves to the new ones, once (colours someone picked themselves stay)
+try {
+  const OLD: Record<string, string> = { "#131722": "#0f0f0f", "#1e222d": "#1a1a1a", "#2a2e39": "#2e2e2e", "#d1d4dc": "#dbdbdb", "rgba(42, 46, 57, 0.6)": "rgba(242, 242, 242, 0.06)" };
+  const c = chartSettings.get() as any;
+  const patch: Record<string, string> = {};
+  for (const k of ["background", "background2", "gridVert", "gridHorz", "text", "lines"]) {
+    const v = typeof c[k] === "string" ? c[k].toLowerCase() : "";
+    if (OLD[v]) patch[k] = OLD[v];
+  }
+  if (Object.keys(patch).length) chartSettings.set(patch as any);
+} catch { /* (no storage) */ }
 
 // Everything the dialog covers, for Cancel and for templates
 export type ChartSettingsSnapshot = {

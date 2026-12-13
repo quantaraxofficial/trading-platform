@@ -2734,7 +2734,13 @@ export default function ChartContainer({
   // would still carve out a gap for a candle's body even though that candle isn't
   // currently rendered (rewound past), leaving a hole in the line with nothing under it.
   useEffect(() => {
-    (window as any).__replayVisibleCutoff = mode !== 'idle' ? replayIndex : null;
+    const w = window as any;
+    w.__replayVisibleCutoff = mode !== 'idle' ? replayIndex : null;
+    // …and as a time (the replay's current bar), for the layout's other charts: they show their
+    // own candles only up to it, so every chart of the layout is in the replay (SecondaryChart)
+    const t = mode !== 'idle' ? w.__chartFullData?.[replayIndex]?.time : null;
+    const cut = typeof t === 'number' ? t : null;
+    if (w.__replayCutTime !== cut) { w.__replayCutTime = cut; window.dispatchEvent(new Event('tv:replay-cut')); }
   }, [mode, replayIndex]);
 
   // Call before the candles get a dataset with different bar times (new interval, symbol
@@ -5356,7 +5362,7 @@ export default function ChartContainer({
           <div role="dialog" aria-label={`${m.side === 'buy' ? 'Buy' : 'Sell'} executions`} data-exec-card={m.key}
             onMouseDown={e => e.stopPropagation()}
             style={{ position: 'absolute', left, top: Math.max(4, Math.min(top, dimensions.height - 120)), minWidth: 260, zIndex: 75, borderRadius: 6, overflow: 'hidden',
-              background: dark ? '#131722' : '#ffffff', color: dark ? '#d1d4dc' : '#131722', boxShadow: '0 2px 12px rgba(0,0,0,0.3)', borderLeft: `4px solid ${color}`, padding: '14px 18px 14px 16px' }}>
+              background: dark ? '#0f0f0f' : '#ffffff', color: dark ? '#dbdbdb' : '#131722', boxShadow: '0 2px 12px rgba(0,0,0,0.3)', borderLeft: `4px solid ${color}`, padding: '14px 18px 14px 16px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
               <span style={{ minWidth: 20, height: 20, padding: '0 5px', borderRadius: 10, background: color, color: '#fff', fontSize: 12, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box' }}>{m.fills.length}</span>
               <span style={{ fontSize: 18, fontWeight: 600 }}>{m.side === 'buy' ? 'Buy' : 'Sell'}</span>

@@ -1630,7 +1630,7 @@ function AppLayout() {
                       const w = window as any, views = (w.__paneViews ||= {});
                       // (kept as bars back from the last one, so the empty space past it comes too)
                       const grab = (chart: any, n: number) => { const r = chart?.timeScale().getVisibleLogicalRange(); return r && n ? { fromEnd: n - 1 - r.from, toEnd: n - 1 - r.to } : null; };
-                      try { const v = grab(w.__chartInstance, (w.__chartFullData || []).length); if (v) views[active] = v; } catch { /* no chart yet */ }
+                      try { const v = grab(w.__chartInstance, typeof w.__replayVisibleCutoff === "number" ? w.__replayVisibleCutoff + 1 : (w.__chartFullData || []).length); if (v) views[active] = v; } catch { /* no chart yet */ }
                       try { const s = w.__secondaryCharts?.[idx]; const v = grab(s?.chart, s?.bars?.() ?? 0); if (v) views[idx] = v; } catch { /* no chart yet */ }
                       // (frozen copies of both panes as they are now: shown until the charts in their new
                       // places have drawn, so neither pane blinks blank on the switch)
@@ -1995,7 +1995,8 @@ function SwitchCover({ index, cell, style, theme }: { index: number; cell: { sym
         // (put on a few times: the chart moves to its own saved view once as it settles)
         const put = () => {
           const v = w.__paneViews?.[index];
-          const n = (w.__chartFullData || []).length;
+          // (in replay the chart's last bar is the replay's: its bars end there)
+          const n = typeof w.__replayVisibleCutoff === "number" ? w.__replayVisibleCutoff + 1 : (w.__chartFullData || []).length;
           try { if (v && n && w.__chartDataKey === want) w.__chartInstance?.timeScale().setVisibleLogicalRange({ from: n - 1 - v.fromEnd, to: n - 1 - v.toEnd }); } catch { /* no chart */ }
         };
         [150, 400, 800].forEach(ms => setTimeout(put, ms));

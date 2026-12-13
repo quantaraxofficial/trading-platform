@@ -229,7 +229,7 @@ function NotificationsPage({ notify, setNotify, c, field, dark }: { notify: Aler
   const option = (key: 'app' | 'toast' | 'webhook' | 'telegram' | 'discord' | 'sound', title: string, desc: React.ReactNode, extra?: React.ReactNode) => (
     <div style={{ marginBottom: 18 }}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
-        <input type="checkbox" checked={!!notify[key]} onChange={e => set({ [key]: e.target.checked } as Partial<AlertNotify>)} style={{ width: 18, height: 18, accentColor: dark ? '#d1d4dc' : '#131722', margin: 0 }} />
+        <input type="checkbox" checked={!!notify[key]} onChange={e => set({ [key]: e.target.checked } as Partial<AlertNotify>)} style={{ width: 18, height: 18, accentColor: dark ? '#dbdbdb' : '#131722', margin: 0 }} />
         {title}
       </label>
       <div style={{ fontSize: 13, color: c.muted, marginTop: 6, lineHeight: '18px' }}>{desc}</div>
@@ -387,7 +387,7 @@ function SoundSelect({ value, onChange, c, field, dark }: { value: string; onCha
                   <div key={s.id} role="option" aria-selected={selected} onClick={() => { onChange(s.id); setOpen(false); }}
                     onMouseEnter={e => { if (!selected) e.currentTarget.style.background = c.hover; }} onMouseLeave={e => { if (!selected) e.currentTarget.style.background = 'transparent'; }}
                     style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 38, padding: '0 8px', borderRadius: 4, cursor: 'pointer', fontSize: 14,
-                      background: selected ? (dark ? '#d1d4dc' : '#131722') : 'transparent', color: selected ? (dark ? '#131722' : '#ffffff') : c.text }}>
+                      background: selected ? (dark ? '#dbdbdb' : '#131722') : 'transparent', color: selected ? (dark ? '#0f0f0f' : '#ffffff') : c.text }}>
                     {s.name}
                     <button type="button" aria-label={`Play ${s.name}`} title="Play" onClick={e => { e.stopPropagation(); playAlertSound(s.id); }}
                       style={{ display: 'flex', background: 'none', border: 'none', padding: 2, color: 'inherit', opacity: selected ? 1 : 0.6, cursor: 'pointer' }}>
