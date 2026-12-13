@@ -28,6 +28,7 @@ import { calendarDock, toggleCalendar } from "../lib/economicCalendar";
 import { VoiceAssistantIcon } from "./VoicePanel";
 import { useVoice, setVoiceUser } from "../lib/voice/assistant";
 import { useExtra, usePremiumExtras } from "@/lib/access";
+import { SHOW_EXTRAS_TEASERS, askPremium } from "../lib/premiumPrompt";
 import { useAuth } from "@/context/AuthContext";
 
 // Trading Agent — a small chat-bubble glyph (1px lines like the TradingView icons)
@@ -84,14 +85,17 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
   useEffect(() => { setVoiceUser(voiceAllowed ? voiceUser?.uid ?? null : null); }, [voiceUser?.uid, voiceAllowed]);
   // The merge branch's chats, notifications and community: premium with the extras
   const extras = usePremiumExtras();
+  // (VelorisCharts: the extras' buttons show for everyone; without the plan a click asks for it)
+  const showExtras = extras || SHOW_EXTRAS_TEASERS;
+  const EXTRA_PANELS = new Set(["collab", "chats", "notifications", "prop_guard", "prop_challenge", "games", "voice"]);
   const dock = useScreenerDock();
   const panels = [
     { id: "watchlist", icon: <TVWatchlistIcon size={28} />, tooltip: "Watchlist, details and news" },
     { id: "alerts", icon: <TVAlertsIcon size={28} />, tooltip: "Alerts" },
     { id: "object_tree", icon: <TVObjectTreeIcon size={28} />, tooltip: "Object tree" },
     // Collabs: the Pro plan (premium with live replay). Inside a collab, its chat and voice; otherwise the list of your collabs
-    ...(extras ? [{ id: "collab", icon: <CollabIcon size={28} />, tooltip: inCollab ? "Collab: group chat and voice" : "Collabs" }] : []),
-    ...(extras ? [
+    ...(showExtras ? [{ id: "collab", icon: <CollabIcon size={28} />, tooltip: inCollab ? "Collab: group chat and voice" : "Collabs" }] : []),
+    ...(showExtras ? [
     // Private chats with people in your collabs
       { id: "chats", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" aria-hidden><path d="M6.5 7.5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4.5 3.5v-3.5h-2.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1Z" /><path d="M10 12h8M10 15h5" /></svg>, tooltip: "Chats" },
       // New scripts from people you follow, followers, shared scripts, collab invites (community/NotificationsPanel)
@@ -99,15 +103,15 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
     ] : []),
     // Prop firm rule guard: trade under a prop firm's challenge rules (components/PropGuardPanel)
     // (premium with the extras, like the merge branch's features)
-    ...(extras ? [{ id: "prop_guard", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M14 5.5 7.5 8v5.5c0 4 2.8 7.4 6.5 8.5 3.7-1.1 6.5-4.5 6.5-8.5V8L14 5.5Z" /><path d="m11 14 2.2 2.2L17.5 12" /></svg>, tooltip: "Prop firm rule guard" }] : []),
+    ...(showExtras ? [{ id: "prop_guard", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M14 5.5 7.5 8v5.5c0 4 2.8 7.4 6.5 8.5 3.7-1.1 6.5-4.5 6.5-8.5V8L14 5.5Z" /><path d="m11 14 2.2 2.2L17.5 12" /></svg>, tooltip: "Prop firm rule guard" }] : []),
     // Prop challenge simulator: a firm-style challenge on a demo account, phase by phase (premium)
-    ...(extras ? [{ id: "prop_challenge", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M9 6.5h10v4a5 5 0 0 1-10 0v-4Z" /><path d="M9 8H6.5a2.5 2.5 0 0 0 2.6 3.5M19 8h2.5a2.5 2.5 0 0 1-2.6 3.5M14 15.5V19M10.5 21.5h7M11.5 19h5" /></svg>, tooltip: "Prop challenge simulator" }] : []),
+    ...(showExtras ? [{ id: "prop_challenge", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M9 6.5h10v4a5 5 0 0 1-10 0v-4Z" /><path d="M9 8H6.5a2.5 2.5 0 0 0 2.6 3.5M19 8h2.5a2.5 2.5 0 0 1-2.6 3.5M14 15.5V19M10.5 21.5h7M11.5 19h5" /></svg>, tooltip: "Prop challenge simulator" }] : []),
     // Trading games: everyone trades the same chart from the same bar; ranked (components/games, premium)
-    ...(extras ? [{ id: "games", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M8.5 6.5v15" /><path d="M8.5 7h11l-2.2 3.2 2.2 3.3h-11" /><path d="M6.5 21.5h4" /></svg>, tooltip: "Trading games" }] : []),
+    ...(showExtras ? [{ id: "games", icon: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width={28} height={28} fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden><path d="M8.5 6.5v15" /><path d="M8.5 7h11l-2.2 3.2 2.2 3.3h-11" /><path d="M6.5 21.5h4" /></svg>, tooltip: "Trading games" }] : []),
     // Your backtest sessions: one clicked opens in a new tab, carrying on where it was left
     { id: "backtest_sessions", icon: <BacktestSessionsIcon size={28} />, tooltip: "Backtest sessions" },
     // Talk to the site (premium accounts): spoken commands, answered aloud with subtitles (lib/voice/assistant)
-    ...(voiceAllowed ? [{ id: "voice", icon: <VoiceAssistantIcon size={28} />, tooltip: voiceState.listening ? "Voice assistant (listening)" : "Voice assistant" }] : []),
+    ...(voiceAllowed || SHOW_EXTRAS_TEASERS ? [{ id: "voice", icon: <VoiceAssistantIcon size={28} />, tooltip: voiceState.listening ? "Voice assistant (listening)" : "Voice assistant" }] : []),
   ];
 
   const i18 = { size: 18, strokeWidth: 1.5 };
@@ -119,8 +123,8 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
     { icon: <BarChart3 {...i18} />, label: "Analytics", onClick: () => window.open("/analytics", "_blank") },
     { icon: <Filter {...i18} />, label: "Screener", onClick: () => window.open("/screener", "_blank") },
     { icon: <Filter {...i18} />, label: "Pine Screener", onClick: () => window.open("/screener?mode=pine", "_blank") },
-    ...(extras ? [{ icon: <Users {...i18} />, label: "Community: people and scripts", onClick: () => window.open("/community", "_blank") }] : []),
-    ...(extras ? [{ icon: <Trophy {...i18} />, label: "Leaderboard and people search", onClick: () => window.open("/leaderboard", "_blank") }] : []),
+    ...(showExtras ? [{ icon: <Users {...i18} />, label: "Community: people and scripts", onClick: () => (extras ? window.open("/community", "_blank") : askPremium("Community")) }] : []),
+    ...(showExtras ? [{ icon: <Trophy {...i18} />, label: "Leaderboard and people search", onClick: () => (extras ? window.open("/leaderboard", "_blank") : askPremium("Leaderboard and people search")) }] : []),
     "divider",
   ];
   const helpItems: MenuItem[] = [
@@ -149,7 +153,7 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
       <div className="tv-rt-scroll" data-reorder="right" style={{ display: "flex", flexDirection: "column", gap: "2px", flex: "none" }}>
         {panels.map(p => (
           <div key={p.id} className="tv-tooltip-container">
-            <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => { setScreenerDock(null); onPanelChange(p.id); }}
+            <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => { if (EXTRA_PANELS.has(p.id) && !(p.id === "voice" ? voiceAllowed : extras)) { askPremium(p.tooltip); return; } setScreenerDock(null); onPanelChange(p.id); }}
               onDoubleClick={extras ? () => window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: p.id } })) : undefined} aria-label={p.tooltip} aria-pressed={isActive(p.id)} data-name={`right-toolbar-${p.id}`} style={{ position: "relative" }}>
               {p.icon}
               {p.id === "alerts" && unread > 0 && (

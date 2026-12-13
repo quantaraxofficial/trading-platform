@@ -6,6 +6,15 @@ import { VcBrand } from "../VcLogo";
 
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
+
+// Where to go once signed in: ?next=/a/path on this site (the referral claim page sends people here), else the chart
+function afterLogin(): string {
+  try {
+    const n = new URLSearchParams(window.location.search).get('next') || '';
+    if (n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/\\')) return n;
+  } catch { /* ignore */ }
+  return '/chart';
+}
 import TradingBackground from './TradingBackground';
 
 /**
@@ -42,7 +51,7 @@ export default function LoginPage() {
       } else {
         try { localStorage.setItem('tv_keep_me', '1'); } catch { /* ignore */ }
       }
-      router.push('/chart');
+      router.push(afterLogin());
     } catch (err: any) {
       setError(err.message || 'Sign-in failed');
     } finally {
@@ -55,7 +64,7 @@ export default function LoginPage() {
     setError('');
     setBusy(true);
     try {
-      if (await signInWithGoogle()) router.push('/chart');
+      if (await signInWithGoogle()) router.push(afterLogin());
     } catch (err: any) {
       setError(err.message || 'Google sign-in failed');
     } finally {

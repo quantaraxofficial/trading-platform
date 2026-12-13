@@ -1,5 +1,6 @@
 "use client";
 
+import PremiumPrompt from "@/app/components/PremiumPrompt";
 import { VcSpinner } from "@/app/components/VcLogo";
 import { OWN_DATA_ONLY, isOwnSymbol } from "@/app/lib/ownData";
 import { trackFeature } from "@/app/lib/featureUse";
@@ -1874,6 +1875,7 @@ function AppLayout() {
       {/* Collab charts: opening links and invites, keeping the shared chart in step, others' cursors and trades */}
       {extras && <CollabController />}
       <CollabDrawingSync />
+      <PremiumPrompt />
       <CollabChartSync
         symbol={symbol}
         interval={selectedInterval}

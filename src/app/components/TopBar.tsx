@@ -31,6 +31,7 @@ import { IntervalMenu, DownChevron } from "./IntervalMenu";
 import { intervalName, intervalShort, sortIntervals, removeCustomInterval } from "../lib/intervals";
 import { displaySymbol } from "@/app/lib/symbolDisplay";
 import { usePremiumExtras } from "@/lib/access";
+import { SHOW_EXTRAS_TEASERS, askPremium } from "../lib/premiumPrompt";
 import { useLayoutLocked, setLayoutLocked } from "./PanelResizer";
 import { registerVoiceCommands } from "../lib/voice/registry";
 import { newsGuard, useNewsGuard } from "../lib/newsGuard";
@@ -39,10 +40,10 @@ import { newsGuard, useNewsGuard } from "../lib/newsGuard";
 // Flow Radar (components/FlowRadar): markets near an order block or FVG — premium with live replay
 function FlowRadarButton() {
   const extras = usePremiumExtras();
-  if (!extras) return null;
+  if (!extras && !SHOW_EXTRAS_TEASERS) return null;
   return (
     <Tip text="Flow Radar: markets near an order block or FVG" placement="bottom">
-      <button type="button" className="tv-hdr-btn" aria-label="Flow Radar" data-name="open-flow-radar" onClick={() => window.dispatchEvent(new Event("tv:flow-radar"))}>
+      <button type="button" className="tv-hdr-btn" aria-label="Flow Radar" data-name="open-flow-radar" onClick={() => (extras ? window.dispatchEvent(new Event("tv:flow-radar")) : askPremium("Flow Radar"))}>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.3"><circle cx="10" cy="10" r="7.5" /><circle cx="10" cy="10" r="4.5" /><path d="M10 10 15.3 4.7" strokeLinecap="round" /><circle cx="13" cy="8" r="1" fill="currentColor" stroke="none" /></svg>
       </button>
     </Tip>
@@ -87,11 +88,11 @@ function LayoutLockButton() {
     ]);
     return () => registerVoiceCommands("layout-lock", null);
   }, [extras]);
-  if (!extras) return null;
+  if (!extras && !SHOW_EXTRAS_TEASERS) return null;
   const label = locked ? "Layout locked: click to allow resizing" : "Lock the layout: no resizing";
   return (
     <Tip text={label} placement="bottom">
-      <button type="button" className="tv-hdr-btn" aria-label={label} aria-pressed={locked} data-name="layout-lock" onClick={() => setLayoutLocked(!locked)}
+      <button type="button" className="tv-hdr-btn" aria-label={label} aria-pressed={locked} data-name="layout-lock" onClick={() => (extras ? setLayoutLocked(!locked) : askPremium("Layout lock"))}
         style={locked ? { color: "var(--tv-color-accent)" } : undefined}>
         <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
           <rect x="8.5" y="13" width="11" height="8.5" rx="1.5" />
