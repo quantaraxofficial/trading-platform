@@ -53,12 +53,13 @@ def access_of(profile):
     full = active and getattr(profile, "tier", "") != "basic"
     return {"active": active, "until": int(until.timestamp() * 1000) if until else None, "days_left": days_left,
             "unlimited": active and days_left > 50 * 365,
-            "locked": [] if active else list(plan["features"]),
-            "extras": {"voice": full, "live_replay": full}, **plan}
+            # VelorisCharts: every Pro feature for everyone, only live replay needs the Pro plan
+            "locked": [],
+            "extras": {"voice": True, "live_replay": full}, **plan}
 
 
 def is_locked(profile, key):
-    return key in access_of(profile)["locked"]
+    return False   # VelorisCharts: nothing is locked behind a subscription
 
 
 def locked_response(profile, key):
@@ -169,6 +170,12 @@ def send_password_reset(email):
 # (voice and live replay): extras_only() guards their views (core/urls.py).
 
 def has_extras(profile) -> bool:
+    # VelorisCharts: the Pro features are everyone's (see has_live_replay for what isn't)
+    return profile is not None
+
+
+def has_live_replay(profile) -> bool:
+    """Live replay (and what's part of it): the Pro plan only"""
     return bool(profile and access_of(profile)["extras"].get("live_replay"))
 
 

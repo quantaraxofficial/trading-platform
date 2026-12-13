@@ -81,9 +81,8 @@ function currentPlan(): Plan | null {
 export const planKnown = () => currentPlan() !== null;
 export const isSignedIn = () => signedIn === true;
 
-export function featureLocked(key: string): boolean {
-  const p = currentPlan();
-  return !!p && key in (p.features || {});
+export function featureLocked(_key: string): boolean {
+  return false;   // VelorisCharts: no subscription limits
 }
 
 // How many of `key` they may have: Infinity when it isn't limited for them
@@ -167,8 +166,10 @@ const serverSnap = { a: null, active: false, plan: null };
 // A premium extra (the voice assistant, the replay like the live market): premium, and their plan
 // includes it
 export type PremiumExtra = "voice" | "live_replay";
+// VelorisCharts: every Pro feature is everyone's; only live replay needs the Pro plan
 export function useExtra(key: PremiumExtra): boolean {
   const { access: a, active } = useAccess();
+  if (key !== "live_replay") return true;
   return active && a?.extras?.[key] !== false;
 }
 
@@ -183,10 +184,10 @@ export function useAccess(): { access: Access | null; active: boolean; plan: Pla
 // plan as the replay like the live market). The server refuses their requests for anyone else
 // (backend core/access.py extras_only); here their buttons, panels and pages are left out.
 export function hasExtras(): boolean {
-  return !!access && activeNow(access) && access.extras?.live_replay !== false;
+  return true;   // VelorisCharts: the Pro features are everyone's
 }
-export const usePremiumExtras = () => useExtra("live_replay");
+export const usePremiumExtras = () => true;
 // Any active subscription, with or without the extras (seconds timeframes are for both)
 export function hasSubscription(): boolean {
-  return !!access && activeNow(access);
+  return true;   // VelorisCharts
 }
