@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useAlerts, DEFAULT_NOTIFY } from "@/context/AlertsContext";
 import { useEscapeClose } from "../lib/useEscapeClose";
+import { sentToast } from "../lib/telegramAlerts";
 import { discordClear, discordSet, discordStatus, discordTest, tradesToDiscord, setTradesToDiscord, type DiscordDest, type DiscordStatus } from "../lib/discordAlerts";
 
 export function DiscordIcon({ size = 28 }: { size?: number }) {
@@ -29,7 +30,7 @@ export default function DiscordSettingsDialog({ onClose }: { onClose: () => void
   const [urls, setUrls] = useState<Record<DiscordDest, string>>({ alerts: "", trades: "" });
   const [trades, setTrades] = useState(tradesToDiscord);
   useEffect(() => { if (user?.uid) discordStatus(user.uid).then(setSt).catch(e => setMsg(e.message)); }, [user?.uid]);
-  const run = (f: () => Promise<unknown>) => { setMsg(""); setBusy(true); f().catch(e => setMsg(e.message)).finally(() => setBusy(false)); };
+  const run = (f: () => Promise<unknown>) => { setMsg(""); setBusy(true); f().catch(e => { setMsg(e.message); sentToast(`Discord: ${e.message}`); }).finally(() => setBusy(false)); };
   const withDc = alerts.filter(a => a.notify?.discord).length;
   const setAll = (on: boolean) => {
     alerts.forEach(a => updateAlert(a.id, { notify: { ...(a.notify ?? DEFAULT_NOTIFY), discord: on } }));
@@ -60,6 +61,7 @@ export default function DiscordSettingsDialog({ onClose }: { onClose: () => void
             const s = await discordSet(user.uid, dest, urls[dest].trim());
             setSt(s); setUrls(u => ({ ...u, [dest]: "" }));
             setMsg(`${title} go to ${s[dest]}: a first message was posted there.`);
+            sentToast(`Discord connected: ${title.toLowerCase()} go to ${s[dest]}`);
           })}>{name ? "Change" : "Save"}</button>
         </div>
       </div>

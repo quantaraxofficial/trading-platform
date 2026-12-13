@@ -5,6 +5,7 @@
 // URL), one for alerts and one for buy / sell messages (that one falls back to the alerts channel).
 // The links stay on the server; the site only sees the webhooks' names.
 import { BACKEND_URL, sessionKey } from "@/lib/backend";
+import { sentToast } from "./telegramAlerts";
 
 export type DiscordDest = "alerts" | "trades";
 export type DiscordStatus = { alerts: string | null; trades: string | null };
@@ -24,7 +25,9 @@ export const discordClear = (uid: string, dest: DiscordDest) => call<DiscordStat
 export const discordTest = (uid: string, dest: DiscordDest) => call<{ sent: boolean }>(uid, "POST", { action: "test", dest });
 
 export function discordSend(uid: string, msg: { symbol: string; title: string; text: string; price?: number; dest?: DiscordDest; side?: "buy" | "sell" }) {
-  return call<{ sent: boolean }>(uid, "POST", { action: "send", ...msg }).catch(() => undefined);
+  return call<{ sent: boolean }>(uid, "POST", { action: "send", ...msg })
+    .then(r => { sentToast(`Sent to Discord: ${msg.title}`); return r; })
+    .catch(e => { sentToast(`Couldn't send to Discord: ${e.message}`); return undefined; });
 }
 
 // Alerts to Discord by default for new alerts / buy and sell messages on: this browser's choice
