@@ -1348,3 +1348,7 @@ Posting signals out
     Spanish, Japanese, Chinese, Arabic …). The interface is machine-translated by Google Cloud Translation through our
     backend (core/translate.py), each string once and kept in the database (TranslationCache) and the browser; what
     people type, symbols and prices stay as they are. Voice "switch the site to Hindi".
+- Discord alerts and buy / sell messages (premium, left toolbar's Discord button): paste a channel's webhook link for
+    alerts and optionally another for buy / sell messages; alerts get a "Send to Discord" notification; each executed
+    order posts as a green / red card with entry, stop loss and take profit. Links kept encrypted on the server
+    (core/discord_alerts.py), never sent back to the browser; one message per channel every 2 s. Voice "open Discord settings".

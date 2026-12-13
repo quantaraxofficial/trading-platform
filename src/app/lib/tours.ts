@@ -70,6 +70,18 @@ const SETTINGS_IMPORT: TourStep = {
 
 export const TOURS: Tour[] = [
   {
+    id: "discord-alerts",
+    title: "Discord",
+    label: "New",
+    page: "chart",
+    premium: true,
+    steps: [{
+      target: '[data-name="discord-settings"]',
+      title: "Alerts and trades on Discord",
+      body: "Paste a Discord channel's webhook link (Edit Channel → Integrations → Webhooks) and your alerts post there. Tick Buy and sell messages to post each order with its entry, stop loss and take profit, in the same channel or another.",
+    }],
+  },
+  {
     id: "tool-settings",
     title: "Tool settings",
     label: "New",

@@ -1,6 +1,8 @@
 'use client';
 
 import { telegramSend, telegramSyncAlerts, seenLinked } from '@/app/lib/telegramAlerts';
+import { discordSend } from '@/app/lib/discordAlerts';
+import { hasExtras } from '@/lib/access';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { db } from '@/lib/firebase';
@@ -24,6 +26,7 @@ export interface AlertNotify {
   webhook: boolean;
   webhookUrl: string;
   telegram?: boolean;    // the message to your linked Telegram chat (app/lib/telegramAlerts)
+  discord?: boolean;     // the message to your Discord channel (app/lib/discordAlerts, premium)
 }
 export const DEFAULT_NOTIFY: AlertNotify = { app: true, toast: true, sound: false, soundId: DEFAULT_SOUND, soundRepeat: 0, webhook: false, webhookUrl: '' };
 
@@ -263,6 +266,7 @@ export const AlertsProvider = ({ children }: { children: ReactNode }) => {
       if (notify.webhook && notify.webhookUrl) postWebhook(notify.webhookUrl, message);
       const me = userRef.current;
       if (notify.telegram && me?.uid) telegramSend(me.uid, { symbol: a.symbol, title: `Alert on ${a.symbol}`, text: message, price });
+      if (notify.discord && me?.uid && hasExtras()) discordSend(me.uid, { symbol: a.symbol, title: `Alert on ${a.symbol}`, text: message, price });
       // The toast and the sound (AlertToasts)
       window.dispatchEvent(new CustomEvent<AlertFiredDetail>('tv:alert-fired', { detail: { alert: a, logId: entries[entries.length - 1 - i].id, time: now, price } }));
     });
