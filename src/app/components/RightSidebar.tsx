@@ -1,6 +1,6 @@
 "use client";
 
-import { toggleScreenerDock, useScreenerDock } from "./ScreenerDock";
+import { setScreenerDock, toggleScreenerDock, useScreenerDock } from "./ScreenerDock";
 import { TOURS, startTour } from "../lib/tours";
 import { FLOAT_EVENT } from "../lib/floatingPanels";
 import React, { useEffect, useRef, useState } from "react";
@@ -149,7 +149,7 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
       <div className="tv-rt-scroll" data-reorder="right" style={{ display: "flex", flexDirection: "column", gap: "2px", flex: "none" }}>
         {panels.map(p => (
           <div key={p.id} className="tv-tooltip-container">
-            <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => onPanelChange(p.id)}
+            <button className={`tv-rt-btn ${isActive(p.id) ? "active" : ""}`} onClick={() => { setScreenerDock(null); onPanelChange(p.id); }}
               onDoubleClick={extras ? () => window.dispatchEvent(new CustomEvent(FLOAT_EVENT, { detail: { id: p.id } })) : undefined} aria-label={p.tooltip} aria-pressed={isActive(p.id)} data-name={`right-toolbar-${p.id}`} style={{ position: "relative" }}>
               {p.icon}
               {p.id === "alerts" && unread > 0 && (
@@ -196,19 +196,19 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
           {tooltip("Pine Screener")}
         </div>
         <div className="tv-tooltip-container">
-          <button className={`tv-rt-btn ${pineOpen ? "active" : ""}`} onClick={() => onOpenPineEditor?.()} aria-label="Pine" aria-pressed={pineOpen}><TVPineIcon size={28} /></button>
+          <button className={`tv-rt-btn ${pineOpen ? "active" : ""}`} onClick={() => { setScreenerDock(null); onOpenPineEditor?.(); }} aria-label="Pine" aria-pressed={pineOpen}><TVPineIcon size={28} /></button>
           {tooltip("Pine")}
         </div>
         <div className="tv-tooltip-container">
-          <button className={`tv-rt-btn ${calendarOn ? "active" : ""}`} onClick={toggleCalendar} aria-label="Calendars" aria-pressed={calendarOn}><TVCalendarIcon size={28} /></button>
+          <button className={`tv-rt-btn ${calendarOn ? "active" : ""}`} onClick={() => { setScreenerDock(null); toggleCalendar(); }} aria-label="Calendars" aria-pressed={calendarOn}><TVCalendarIcon size={28} /></button>
           {tooltip("Calendars")}
         </div>
         <div className="tv-tooltip-container">
-          <button className="tv-rt-btn" onClick={() => window.dispatchEvent(new CustomEvent("tv:open-feedback"))} aria-label="Send feedback"><TVAgentIcon size={28} /></button>
+          <button className="tv-rt-btn" onClick={() => { setScreenerDock(null); window.dispatchEvent(new CustomEvent("tv:open-feedback")); }} aria-label="Send feedback"><TVAgentIcon size={28} /></button>
           {tooltip("Send feedback / report a bug")}
         </div>
         <div className="tv-tooltip-container">
-          <button ref={productsRef} className={`tv-rt-btn ${menu === "products" ? "active" : ""}`} onClick={() => setMenu(m => (m === "products" ? null : "products"))} aria-label="Products">
+          <button ref={productsRef} className={`tv-rt-btn ${menu === "products" ? "active" : ""}`} onClick={() => { setScreenerDock(null); setMenu(m => (m === "products" ? null : "products")); }} aria-label="Products">
             <TVProductsIcon size={36} />
           </button>
           {tooltip("Products", menu === "products")}
@@ -216,7 +216,7 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
       </div>
 
       <div className="tv-tooltip-container" style={{ marginTop: "13px" }}>
-        <button ref={helpRef} className={`tv-rt-btn ${menu === "help" ? "active" : ""}`} onClick={() => setMenu(m => (m === "help" ? null : "help"))} aria-label="Help Center">
+        <button ref={helpRef} className={`tv-rt-btn ${menu === "help" ? "active" : ""}`} onClick={() => { setScreenerDock(null); setMenu(m => (m === "help" ? null : "help")); }} aria-label="Help Center">
           <TVHelpIcon size={28} />
         </button>
         {tooltip("Help Center", menu === "help")}

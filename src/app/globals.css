@@ -775,3 +775,17 @@ body.tv-game-hide-dates [data-name="live-news-flash"], body.tv-game-hide-dates [
 /* A header menu that is open (the account menu and its submenus, …) shows above the floating
    favourite-tools toolbar (z 2500), not under it */
 .tv-chart-header:has([aria-expanded="true"]) { z-index: 3000 !important; }
+
+/* The Screener / Pine Screener panel on the chart follows the chart's theme (ScreenerViews is
+   styled for the dark /screener page; here its colours are remapped to the theme's) */
+.tv-screener-dock { background: var(--tv-color-pane-bg) !important; color: var(--tv-color-text) !important; }
+.tv-screener-dock .bg-black\/40, .tv-screener-dock .bg-gray-900, .tv-screener-dock .bg-gray-950,
+.tv-screener-dock .bg-gray-900\/70, .tv-screener-dock .bg-gray-900\/60 { background-color: var(--tv-color-pane-bg) !important; }
+.tv-screener-dock .bg-purple-600, .tv-screener-dock .bg-purple-800\/60, .tv-screener-dock .bg-purple-900\/60 { background-color: var(--tv-color-accent) !important; color: var(--tv-color-on-accent) !important; border-color: var(--tv-color-accent) !important; }
+.tv-screener-dock .hover\:bg-purple-700:hover { background-color: var(--tv-color-accent-hover) !important; }
+.tv-screener-dock .hover\:bg-purple-900\/20:hover, .tv-screener-dock .hover\:bg-purple-900\/30:hover, .tv-screener-dock .hover\:bg-purple-900\/40:hover { background-color: var(--tv-color-item-hover) !important; }
+.tv-screener-dock [class*="border-purple-"] { border-color: var(--tv-color-border) !important; }
+.tv-screener-dock .text-white:not(.bg-purple-600), .tv-screener-dock .text-purple-200, .tv-screener-dock .text-purple-300 { color: var(--tv-color-text) !important; }
+.tv-screener-dock [class*="text-purple-300\/"] { color: var(--tv-color-text-muted) !important; }
+.tv-screener-dock input, .tv-screener-dock select, .tv-screener-dock textarea { color: var(--tv-color-text); }
+.tv-screener-dock option { background: var(--tv-color-pane-bg); color: var(--tv-color-text); }
