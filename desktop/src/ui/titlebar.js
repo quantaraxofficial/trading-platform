@@ -18,7 +18,7 @@ function parse(title, url) {
   return { sym: "", text: t || "VelorisCharts" };
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const LOGO = '<svg width="14" height="14" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#7c3aed"/><path d="M18.5 8.5l-6 6-3.5-3.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO = '<svg width="14" height="14" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#000"/><g transform="translate(12 12) scale(0.0285) translate(-544 -545.5)" fill="#fff"><path d="M235 402H358L477 689H354Z"/><circle cx="470.5" cy="463.5" r="61.5"/><path d="M729 402H853L801 491H729A55 55 0 0 0 729 601H801L853 689H729A143.5 143.5 0 0 1 729 402Z"/></g></svg>';
 
 function render() {
   const c = state.colors;

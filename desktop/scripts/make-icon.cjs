@@ -1,14 +1,14 @@
-// Draws build/icon.png (512×512, transparent corners) from the VelorisCharts mark, with the site's
+// Draws build/icon.png (512×512, transparent corners) from the VelorisCharts VC mark (VC-logo-pack.pdf), white on black, with
 // Playwright (a headless Chromium): electron-builder makes the Windows .ico from it.
 const path = require("path");
 const fs = require("fs");
 const pw = require(path.join(__dirname, "..", "..", "node_modules", "playwright"));
 
-const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 24 24">
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs>
-  <rect x="0.5" y="0.5" width="23" height="23" rx="5.5" fill="url(#g)"/>
-  <path d="M18.5 8.5l-6 6-3.5-3.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M14.5 8.5h4v4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="#000"/>
+  <g transform="translate(256 256) scale(0.62) translate(-544 -545.5)" fill="#fff">
+    <path d="M235 402H358L477 689H354Z"/><circle cx="470.5" cy="463.5" r="61.5"/>
+    <path d="M729 402H853L801 491H729A55 55 0 0 0 729 601H801L853 689H729A143.5 143.5 0 0 1 729 402Z"/></g></svg>`;
 
 (async () => {
   const browser = await pw.chromium.launch({ headless: true });

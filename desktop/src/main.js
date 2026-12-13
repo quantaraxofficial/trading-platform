@@ -64,8 +64,8 @@ function linkToUrl(link) {
 // ---- theme: System / Dark / Light, for the app's title bar and the site
 const isDark = () => settings.theme === "dark" || (settings.theme === "system" && nativeTheme.shouldUseDarkColors);
 const COLORS = {
-  dark: { bar: "#0c0e15", tab: "#131722", text: "#d1d4dc", muted: "#787b86", border: "#2a2e39", hover: "#1e222d", accent: "#8b5cf6", page: "#131722" },
-  light: { bar: "#e7e9ef", tab: "#ffffff", text: "#131722", muted: "#6a6d78", border: "#d1d4dc", hover: "#f0f3fa", accent: "#7c3aed", page: "#ffffff" },
+  dark: { bar: "#0c0e15", tab: "#131722", text: "#d1d4dc", muted: "#787b86", border: "#2a2e39", hover: "#1e222d", accent: "#d1d4dc", page: "#131722" },
+  light: { bar: "#e7e9ef", tab: "#ffffff", text: "#131722", muted: "#6a6d78", border: "#d1d4dc", hover: "#f0f3fa", accent: "#131722", page: "#ffffff" },
 };
 const colors = () => COLORS[isDark() ? "dark" : "light"];
 function siteTheme(wc) {

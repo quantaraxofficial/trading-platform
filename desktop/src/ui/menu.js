@@ -14,7 +14,7 @@ const I = {
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
 };
-const LOGO = '<svg width="40" height="40" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#g)"/><path d="M18.5 8.5l-6 6-3.5-3.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 8.5h4v4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const LOGO = '<svg width="40" height="40" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#000"/><g transform="translate(12 12) scale(0.0285) translate(-544 -545.5)" fill="#fff"><path d="M235 402H358L477 689H354Z"/><circle cx="470.5" cy="463.5" r="61.5"/><path d="M729 402H853L801 491H729A55 55 0 0 0 729 601H801L853 689H729A143.5 143.5 0 0 1 729 402Z"/></g></svg>';
 const item = (action, icon, label, key = "", disabled = false, cls = "") =>
   `<button class="item ${cls}" role="menuitem" data-action="${action}" ${disabled ? "disabled" : ""}>${I[icon] || ""}<span class="lbl">${label}</span>${key ? `<kbd>${key}</kbd>` : ""}</button>`;
 let current = null;

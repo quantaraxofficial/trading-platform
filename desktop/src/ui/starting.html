@@ -15,18 +15,18 @@
   .status { font-size: 14px; min-height: 20px; }
   .detail { font-size: 12.5px; color: #787b86; min-height: 18px; max-width: 380px; }
   .bar { width: 220px; height: 3px; border-radius: 2px; background: #2a2e39; overflow: hidden; }
-  .bar span { display: block; width: 40%; height: 100%; background: linear-gradient(90deg, #a855f7, #6366f1); animation: slide 1.1s ease-in-out infinite; }
+  .bar span { display: block; width: 40%; height: 100%; background: #787b86; animation: slide 1.1s ease-in-out infinite; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
   .ask { display: none; flex-direction: column; gap: 12px; align-items: center; -webkit-app-region: no-drag; }
   .ask.show { display: flex; } .ask p { margin: 0; font-size: 13.5px; max-width: 380px; line-height: 20px; }
   .btns { display: flex; gap: 8px; }
   button { border: 1px solid #434651; background: #1e222d; border-radius: 8px; padding: 7px 14px; color: #d1d4dc; -webkit-app-region: no-drag; }
-  button.primary { background: #7c3aed; border-color: #7c3aed; color: #fff; }
+  button.primary { background: #131722; border-color: #131722; color: #fff; }
   .failed .bar { display: none; }
 </style>
 </head>
 <body>
-  <svg class="logo" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#g)"/><path d="M18.5 8.5l-6 6-3.5-3.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 8.5h4v4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <svg class="logo" viewBox="0 0 24 24"><rect width="24" height="24" rx="5.5" fill="#000"/><g transform="translate(12 12) scale(0.0285) translate(-544 -545.5)" fill="#fff"><path d="M235 402H358L477 689H354Z"/><circle cx="470.5" cy="463.5" r="61.5"/><path d="M729 402H853L801 491H729A55 55 0 0 0 729 601H801L853 689H729A143.5 143.5 0 0 1 729 402Z"/></g></svg>
   <h1>VelorisCharts</h1>
   <div class="status" id="status">Starting…</div>
   <div class="detail" id="detail"></div>
