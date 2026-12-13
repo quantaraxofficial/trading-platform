@@ -863,3 +863,12 @@ body.tv-game-hide-dates [data-name="live-news-flash"], body.tv-game-hide-dates [
 .ps-foot{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:20px}
 .ps-back{background:none;border:none;color:#a3a3a3;cursor:pointer}.ps-next{background:#2962ff;color:#fff;border:none;border-radius:8px;padding:9px 18px;font-weight:600;cursor:pointer}.ps-next:disabled{opacity:.6}
 @media (max-width:720px){.ps-side{display:none}.ps-grid3,.ps-grid4{grid-template-columns:repeat(2,1fr)}.ps-row{grid-template-columns:1fr}}
+
+/* Chart settings on a phone: the tabs as a row that scrolls sideways above the page, the footer wraps */
+@media (max-width: 700px) {
+  .cs-body { flex-direction: column; }
+  .cs-tabs { width: auto !important; flex-direction: row !important; overflow-x: auto; padding: 0 12px 8px !important; scrollbar-width: none; flex-shrink: 0; }
+  .cs-tabs > button { flex-shrink: 0; }
+  .cs-foot { flex-wrap: wrap; gap: 12px; padding: 12px !important; }
+  .cs-foot > div:last-child { margin-left: auto; }
+}

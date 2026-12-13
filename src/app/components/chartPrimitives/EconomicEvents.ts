@@ -98,7 +98,8 @@ export class EconomicEvents {
     const clock = d ? `${d}d ${p2(h)}:${p2(m)}` : h ? `${h}:${p2(m)}:${p2(sec)}` : `${p2(m)}:${p2(sec)}`;
     const title = top.title.length > 22 ? `${top.title.slice(0, 21)}…` : top.title;
     const more = n.events.length > 1 ? ` +${n.events.length - 1}` : "";
-    let text = `${top.currency} ${title}${more}  ${clock}`;
+    // (a phone-width chart: the currency and the time left, so the label leaves the time scale readable)
+    let text = width < 480 ? `${top.currency}${more}  ${clock}` : `${top.currency} ${title}${more}  ${clock}`;
     const half = text.length * 3.4 + 8;
     if (x === null || x > width - half) { x = width - half; text = `${text} →`; }
     else if (x < half) { x = half; text = `← ${text}`; }

@@ -127,6 +127,11 @@ export default function FeatureTour() {
     let timer = 0;
     const look = () => {
       const el = findTarget(s.target);
+      // (a target further down the page: shown once the user scrolls to it, not by jumping there)
+      if (el && s.whenVisible) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom <= 0 || r.top >= innerHeight) { timer = window.setTimeout(look, 500); return; }
+      }
       if (el) {
         findMs.current = FIND_MS;
         target.current = el;

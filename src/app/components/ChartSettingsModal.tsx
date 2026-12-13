@@ -711,8 +711,8 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3"><path d="M3 3l12 12M15 3L3 15" /></svg>
           </button>
         </div>
-        <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
-          <div role="tablist" aria-orientation="vertical" style={{ width: 206, flexShrink: 0, padding: '8px 0 20px 20px', display: 'flex', flexDirection: 'column', gap: 0 }}>
+        <div className="cs-body" style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+          <div className="cs-tabs" role="tablist" aria-orientation="vertical" style={{ width: 206, flexShrink: 0, padding: '8px 0 20px 20px', display: 'flex', flexDirection: 'column', gap: 0 }}>
             {TABS.filter(t => extras || t.id !== 'layout').map(t => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} data-value={t.id} onClick={() => setTab(t.id)}
                 onMouseEnter={e => { if (tab !== t.id) e.currentTarget.style.background = c.hover; }} onMouseLeave={e => { if (tab !== t.id) e.currentTarget.style.background = 'transparent'; }}
@@ -724,8 +724,8 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
           </div>
           <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '14px 20px 24px 20px' }}>{content[tab]}</div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderTop: `1px solid ${c.border}` }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="cs-foot" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderTop: `1px solid ${c.border}` }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <TemplateMenu c={c} isDark={isDark} uid={user?.uid} onDialog={setSubDialog} />
             <SettingsFileButtons c={c} account={user ? { name: user.displayName, email: user.email } : undefined} uid={user?.uid} onDialog={setSubDialog} />
           </div>

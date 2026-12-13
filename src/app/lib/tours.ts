@@ -19,6 +19,7 @@ export interface TourStep {
   body: string;
   path?: string;                    // the page it's on (e.g. "/analytics"), when the tour crosses pages
   before?: () => void;              // e.g. open the dialog the target is in
+  whenVisible?: boolean;            // wait until the user scrolls the target into view (no jump down the page)
 }
 
 export type TourPage = "chart" | "home";
@@ -134,6 +135,7 @@ export const TOURS: Tour[] = [
     steps: [
       {
         target: '[data-name="site-footer"] a[href="/faq"]',
+        whenVisible: true,
         title: "Questions & answers",
         body: "Down in the footer: answers about the chart, replay and backtesting, collab, the voice assistant and your account. Search them, and if something isn't there, ask us from the same page.",
       },
