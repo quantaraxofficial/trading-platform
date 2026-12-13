@@ -1,5 +1,6 @@
 "use client";
 
+import { VcSpinner, VcBadge, VcWordmark } from "./VcLogo";
 import { observeStrategy } from '../lib/messageFilters';
 import { gameRules } from "@/app/lib/games";
 import { corporateEvents, eventMarkers, hasCorporateEvents, type CorporateEvents } from "@/app/lib/corporateEvents";
@@ -5619,6 +5620,12 @@ export default function ChartContainer({
         />
       )}
 
+      {/* The site's logo and name in the chart's bottom-left corner, above the time axis (as TradingView's) */}
+      <div data-name="vc-chart-brand" aria-hidden style={{ position: 'absolute', left: 10, bottom: 38, zIndex: 3, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 6, opacity: 0.55, color: 'var(--tv-color-text)' }}>
+        <VcBadge size={22} round />
+        <VcWordmark size={15} />
+      </div>
+
       {/* Loading & API Limit Overlay */}
       {(isLoading || apiLimitReached) && (
         <div style={{
@@ -5645,10 +5652,7 @@ export default function ChartContainer({
               )}
             </div>
           ) : (
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ animation: "spin 1s linear infinite", color: "var(--tv-color-accent)" }}>
-              <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-              <style>{`@keyframes spin { 100% { transform: rotate(360deg); } }`}</style>
-            </svg>
+            <VcSpinner />
           )}
         </div>
       )}

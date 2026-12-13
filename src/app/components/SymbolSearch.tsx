@@ -7,6 +7,8 @@ import { displaySymbol } from "@/app/lib/symbolDisplay";
 import { CRYPTO_PAIRS, isCryptoSymbol } from "@/app/lib/cryptoSymbols";
 import { NSE_INDICES } from "@/app/lib/nseSymbols";
 import { hasExtras } from "@/lib/access";
+import { OWN_DATA_ONLY, isOwnSymbol } from "@/app/lib/ownData";
+import { VANTAGE_SYMBOLS } from "@/app/lib/vantageFeed";
 
 interface SymbolItem {
   symbol: string;
@@ -36,6 +38,9 @@ const SYMBOLS: SymbolItem[] = [
 const NSE_ITEMS: SymbolItem[] = NSE_INDICES.map(i => ({ symbol: i.symbol, name: i.name, type: "index", exchange: "NSE", color: "#1d4ed8" }));
 // Gold's Dukascopy prices, a chart of their own beside our Vantage gold (premium with live replay)
 const DUKAS_ITEMS: SymbolItem[] = [{ symbol: "XAUUSD.DUKAS", name: "Gold · Dukascopy", type: "commodity cfd", exchange: "Dukascopy", color: "#f7b500" }];
+// Our own forex and metals (VelorisCharts lists only these besides crypto, NSE and Dukascopy gold)
+const OWN_FX_ITEMS: SymbolItem[] = Array.from(VANTAGE_SYMBOLS).filter(s => /^[A-Z]{6}$/.test(s) && s !== "XAUUSD")
+  .map(s => ({ symbol: `${s.slice(0, 3)}/${s.slice(3)}`, name: `${s.slice(0, 3)} / ${s.slice(3)}`, type: /^XA[GU]/.test(s) ? "commodity cfd" : "physical currency", exchange: "", color: "#9598a1" }));
 const CRYPTO_ITEMS: SymbolItem[] = CRYPTO_PAIRS.map(p => ({ symbol: p.symbol, name: p.name, type: "spot crypto", exchange: "Binance", color: "#f0b90b" }));
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -79,7 +84,7 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
   // Matching ignores "/", spaces and case: "xauusd" finds XAU/USD, "eur usd" EUR/USD
   const q = search.trim();
   const nq = norm(q);
-  const local = [...SYMBOLS, ...(hasExtras() ? [...DUKAS_ITEMS, ...NSE_ITEMS] : []), ...(nq || activeCategory === "Crypto" ? CRYPTO_ITEMS : CRYPTO_ITEMS.slice(0, 2))]
+  const local = [...(OWN_DATA_ONLY ? [...SYMBOLS.filter(x => isOwnSymbol(x.symbol)), ...OWN_FX_ITEMS] : SYMBOLS), ...(hasExtras() ? [...DUKAS_ITEMS, ...NSE_ITEMS] : []), ...(nq || activeCategory === "Crypto" ? CRYPTO_ITEMS : CRYPTO_ITEMS.slice(0, 2))]
     .map(s => ({ s, rank: !nq ? 2 : norm(s.symbol) === nq ? 0 : norm(s.symbol).startsWith(nq) ? 1 : norm(s.symbol).includes(nq) || s.name.toLowerCase().includes(q.toLowerCase()) ? 2 : -1 }))
     .filter(x => x.rank >= 0).sort((a, b) => a.rank - b.rank).map(x => x.s);
   // …plus everything the data provider knows (any symbol), fetched as you type
@@ -95,11 +100,11 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
     } catch { return []; }
   }, []);
   useEffect(() => {
-    if (!q) { setRemote({ q: "", items: [] }); return; }
+    if (!q || OWN_DATA_ONLY) { setRemote({ q: "", items: [] }); return; }
     const t = setTimeout(() => { searchRemote(q); }, 250);
     return () => clearTimeout(t);
   }, [q, searchRemote]);
-  const merged = [...local, ...(remote.q === q ? remote.items.filter(r => !local.some(l => norm(l.symbol) === norm(r.symbol))) : [])];
+  const merged = [...local, ...(remote.q === q && !OWN_DATA_ONLY ? remote.items.filter(r => !local.some(l => norm(l.symbol) === norm(r.symbol))) : [])];
   const filteredSymbols = merged.filter(s => activeCategory === "All" || categoryOf(s.type) === activeCategory);
 
   // ↑ / ↓ move the highlight, Enter opens it — with nothing listed yet, the provider's best match
@@ -119,7 +124,7 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
     if (pick) { onSelect(pick.symbol); return; }
     const exact = merged.find(s => norm(s.symbol) === nq);
     if (exact) { onSelect(exact.symbol); return; }
-    const items = await searchRemote(q);
+    const items = OWN_DATA_ONLY ? [] : await searchRemote(q);
     const best = items.find(s => norm(s.symbol) === nq) || items[0] || filteredSymbols[0];
     // nothing the data provider knows (futures such as NQ or ES, a typo): said, not opened as an
     // empty chart that waits for candles that never come

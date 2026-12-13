@@ -1,4 +1,6 @@
 "use client";
+import { isCryptoSymbol } from "@/app/lib/cryptoSymbols";
+import { OWN_DATA_ONLY, isOwnSymbol } from "@/app/lib/ownData";
 
 // Watchlists as on TradingView: several named lists, each an ordered run of section headers and
 // symbols; colour flags on symbols; column and symbol-display choices; which sections the
@@ -37,9 +39,10 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 // A new user's list: TradingView's default mix of sections, limited to symbols this app's data
 // source (TwelveData, free plan) can quote and chart
-const DEFAULT_SYMBOLS = ["AAPL", "TSLA", "NFLX", "XAU/USD", "EUR/USD", "GBP/USD", "USD/JPY", "BTCUSDT", "ETHUSDT"];
+const DEFAULT_SYMBOLS = ["XAU/USD", "XAG/USD", "EUR/USD", "GBP/USD", "USD/JPY", "BTCUSDT", "ETHUSDT"];
 const CRYPTO_BASES = ["BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "LTC", "DOT", "AVAX"];
 export function assetKind(sym: string): "stock" | "commodity" | "forex" | "crypto" {
+  if (isCryptoSymbol(sym)) return "crypto";   // (our Binance pairs, BTCUSDT…, have no "/")
   if (!sym.includes("/")) return "stock";
   const base = sym.split("/")[0];
   if (CRYPTO_BASES.includes(base)) return "crypto";
@@ -98,9 +101,12 @@ try {
       const sym = c ?? i.symbol;
       if (sym !== i.symbol) changed = true;
       if (seen.has(sym)) { changed = true; return []; }
+      if (OWN_DATA_ONLY && !isOwnSymbol(sym)) { changed = true; return []; }
       seen.add(sym);
       return [{ kind: "symbol", symbol: sym }];
     });
+    // (VelorisCharts: with symbols taken out, the list is grouped again so no empty or wrong header stays)
+    if (OWN_DATA_ONLY && changed) return { ...l, items: groupedItems(items.flatMap(i => (i.kind === "symbol" ? [i.symbol] : []))) };
     return { ...l, items };
   });
   if (changed) watchlists.set({ lists });

@@ -38,3 +38,13 @@ export function VcBrand({ badge = 40, text = 22 }: { badge?: number; text?: numb
     </span>
   );
 }
+
+// The loading spinner: the round VC badge turning
+export function VcSpinner({ size = 48 }: { size?: number }) {
+  return (
+    <span role="status" aria-label="Loading" style={{ display: "inline-flex", animation: "vc-spin 1.2s linear infinite" }}>
+      <VcBadge size={size} round />
+      <style>{`@keyframes vc-spin { 100% { transform: rotate(360deg); } }`}</style>
+    </span>
+  );
+}

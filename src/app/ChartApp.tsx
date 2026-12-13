@@ -1,5 +1,7 @@
 "use client";
 
+import { VcSpinner } from "@/app/components/VcLogo";
+import { OWN_DATA_ONLY, isOwnSymbol } from "@/app/lib/ownData";
 import { trackFeature } from "@/app/lib/featureUse";
 import { useState, useEffect, useRef, useLayoutEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -331,7 +333,9 @@ function AppLayout() {
   const [showPanelsHiddenToast, setShowPanelsHiddenToast] = useState(false);
 
   // Initialize symbol from URL or default to AAPL
-  const [symbol, setSymbol] = useState(() => searchParams.get("symbol") || "AAPL");
+  const [symbol, setSymbol] = useState(() => { const u = searchParams.get("symbol"); return u && (!OWN_DATA_ONLY || isOwnSymbol(u)) ? u : "XAU/USD"; });
+  // (VelorisCharts: a symbol only TwelveData has, from a link or a saved layout, becomes gold)
+  useEffect(() => { if (OWN_DATA_ONLY && !isOwnSymbol(symbol)) setSymbol("XAU/USD"); }, [symbol]);
   // the symbol the page was opened for (?symbol=…): it wins over the saved chart's on opening
   const urlSymbolAtOpen = useRef(searchParams.get("symbol") || "");
   const { mode, enterSelectMode, hasStarted, getReplayTime } = useReplay();
@@ -1690,7 +1694,7 @@ function AppLayout() {
           />
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'var(--tv-color-text-muted)' }}>
-            Loading chart...
+            <VcSpinner />
           </div>
         )}
               </div>
