@@ -12,6 +12,7 @@ import { discordSend, discordStatus, setTradesToDiscord, tradesToDiscord } from 
 import { useAuth } from "@/context/AuthContext";
 import { usePremiumExtras } from "@/lib/access";
 import { registerVoiceCommands } from "../lib/voice/registry";
+import { symbolAllowed } from "../lib/messageFilters";
 
 const GAP_MS = 2100;   // (the server takes one message per channel every 2 s: a burst of fills waits its turn)
 
@@ -51,7 +52,7 @@ export function useDiscordTrades() {
       if (queue.length) timer = setTimeout(flush, GAP_MS);
     };
     const off = engine.onNotice(n => {
-      if (n.kind !== "executed" || engine.inReplay() || !uidRef.current || !ready.current || !tradesToDiscord()) return;
+      if (n.kind !== "executed" || engine.inReplay() || !uidRef.current || !ready.current || !tradesToDiscord() || !symbolAllowed(n.symbol)) return;
       queue.push(n);
       if (!timer) timer = setTimeout(flush, Math.max(50, GAP_MS - (Date.now() - last)));
     });

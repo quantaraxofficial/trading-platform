@@ -9,6 +9,7 @@ import { armAiRange, disarmAiRange, useAiRange } from "../lib/aiRange";
 import { useAuth as useAuthForAi } from "@/context/AuthContext";
 import TelegramSettingsDialog, { TelegramIcon } from "./TelegramSettingsDialog";
 import DiscordSettingsDialog, { DiscordIcon } from "./DiscordSettingsDialog";
+import SignalsDialog from "./SignalsDialog";
 import ToolSettingsDialog from "./ToolSettingsDialog";
 import { registerVoiceCommands } from "../lib/voice/registry";
 import { usePremiumExtras } from "@/lib/access";
@@ -134,6 +135,7 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
   const [zoomDepth, setZoomDepth] = useState(0);
   const [telegramOpen, setTelegramOpen] = useState(false);
   const [discordOpen, setDiscordOpen] = useState(false);
+  const [signalsOpen, setSignalsOpen] = useState(false);
   // Tool settings: every tool's settings in one place (premium with the extras)
   const toolSettingsOn = usePremiumExtras();
   const [toolSettings, setToolSettings] = useState<string | null>(null);
@@ -155,7 +157,10 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
   useEffect(() => { const on = () => setDiscordOpen(true); window.addEventListener("tv:open-discord", on); return () => window.removeEventListener("tv:open-discord", on); }, []);
   useEffect(() => {
     if (!toolSettingsOn) return;
-    registerVoiceCommands("discord-dialog", [{ id: "open-discord-alerts-and-trade-messages", run: () => setDiscordOpen(true) }]);
+    registerVoiceCommands("discord-dialog", [
+      { id: "open-discord-alerts-and-trade-messages", run: () => setDiscordOpen(true) },
+      { id: "open-signals-and-filters-symbols-strategy-signals-site-chats", run: () => setSignalsOpen(true) },
+    ]);
     return () => registerVoiceCommands("discord-dialog", null);
   }, [toolSettingsOn]);
   useEffect(() => { const on = () => setTelegramOpen(true); window.addEventListener("tv:open-telegram", on); return () => window.removeEventListener("tv:open-telegram", on); }, []);
@@ -583,6 +588,7 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
           </button>
         </Tip>}
         {discordOpen && <DiscordSettingsDialog onClose={() => setDiscordOpen(false)} />}
+        {signalsOpen && <SignalsDialog onClose={() => setSignalsOpen(false)} />}
         {toolSettingsOn && <Tip text="Tool settings" placement="right" delay={400}>
           <button className="tv-lt-btn" aria-label="Tool settings" data-name="tool-settings" onClick={() => setToolSettings("cross")}>
             <svg width={icon} height={icon} viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>

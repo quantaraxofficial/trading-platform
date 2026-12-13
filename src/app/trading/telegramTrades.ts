@@ -12,6 +12,7 @@ import { sentToast, telegramSend, telegramStatus } from "../lib/telegramAlerts";
 import { useAuth } from "@/context/AuthContext";
 import { usePremiumExtras } from "@/lib/access";
 import { registerVoiceCommands } from "../lib/voice/registry";
+import { setSignalsUser, symbolAllowed, tradeToSite } from "../lib/messageFilters";
 
 const KEY = "tv:tgTrades";
 export const tradesToTelegram = () => { try { return localStorage.getItem(KEY) !== "0"; } catch { return true; } };
@@ -45,6 +46,9 @@ export function useTelegramTrades() {
   const premium = usePremiumExtras();
   const uidRef = useRef<string | undefined>(undefined);
   uidRef.current = premium ? user?.uid : undefined;
+  const premiumRef = useRef(premium);
+  premiumRef.current = premium;
+  useEffect(() => { setSignalsUser(premium ? user?.uid ?? null : null); }, [premium, user?.uid]);
   // voice: "send my buys and sells to Telegram" / "stop trade messages on Telegram"
   useEffect(() => {
     if (!premium) return;
@@ -81,7 +85,10 @@ export function useTelegramTrades() {
       if (queue.length) timer = setTimeout(flush, GAP_MS);
     };
     const off = engine.onNotice(n => {
-      if (n.kind !== "executed" || engine.inReplay() || !uidRef.current || !ready.current || !tradesToTelegram()) return;
+      if (n.kind !== "executed" || engine.inReplay() || !uidRef.current || !symbolAllowed(n.symbol)) return;
+      // (to the chosen chats on this site too, lib/messageFilters)
+      if (premiumRef.current) { const m = tradeMessage(n); tradeToSite(uidRef.current, n.symbol, m.title, m.text, n.side); }
+      if (!ready.current || !tradesToTelegram()) return;
       queue.push(n);
       // (after the fill's exits are attached: the same tick)
       if (!timer) timer = setTimeout(flush, Math.max(50, GAP_MS - (Date.now() - last)));

@@ -177,6 +177,7 @@ urlpatterns = [
     path('collab/<str:uid>/room/<str:token>/summary/', collab.collab_room_summary, name='collab_room_summary'),
     path('collab/<str:uid>/room/<str:token>/theme-image/', collab.collab_theme_image, name='collab_theme_image'),
     path('collab/<str:uid>/room/<str:token>/upload/', collab_files.collab_upload, name='collab_upload'),
+    path('collab/<str:uid>/room/<str:token>/message/', collab_files.collab_message, name='collab_message'),
     path('collab/<str:uid>/room/<str:token>/file/<int:message_id>/', collab_files.collab_file, name='collab_file'),
     path('collab/<str:uid>/room/<str:token>/request/', collab.collab_request, name='collab_request'),
     path('collab/<str:uid>/room/<str:token>/requests/<str:member_uid>/', collab.collab_request_answer, name='collab_request_answer'),

@@ -10,6 +10,7 @@ import { useAlerts, DEFAULT_NOTIFY } from "@/context/AlertsContext";
 import { sentToast, telegramLink, telegramStatus, telegramTest, telegramUnlink, telegramTradesTarget, type TelegramStatus } from "../lib/telegramAlerts";
 import QRCode from "qrcode";
 import { useEscapeClose } from "../lib/useEscapeClose";
+import SignalsDialog from "./SignalsDialog";
 import { tradesToTelegram, setTradesToTelegram } from "../trading/telegramTrades";
 import { usePremiumExtras } from "@/lib/access";
 
@@ -28,7 +29,8 @@ export function TelegramIcon({ size = 28 }: { size?: number }) {
 }
 
 export default function TelegramSettingsDialog({ onClose }: { onClose: () => void }) {
-  useEscapeClose(onClose);
+  const [signalsOpen, setSignalsOpen] = useState(false);
+  useEscapeClose(signalsOpen ? () => {} : onClose);
   const { user } = useAuth();
   const premium = usePremiumExtras();
   const [trades, setTrades] = useState(tradesToTelegram);
@@ -152,6 +154,10 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
               <button type="button" style={btn} disabled={!withTg} onClick={() => setAll(false)}>All off</button>
             </div>
           </>}
+        {premium && user && <button type="button" data-testid="open-signals" onClick={() => setSignalsOpen(true)}
+          style={{ marginTop: 8, height: 32, padding: "0 12px", borderRadius: 6, border: "1px solid var(--tv-color-border, #2a2e39)", background: "transparent", color: "inherit", fontSize: 13, cursor: "pointer" }}>
+          Signals and filters…</button>}
+        {signalsOpen && <SignalsDialog onClose={() => setSignalsOpen(false)} />}
         {msg && <div style={{ ...muted, marginTop: 8 }} role="status">{msg}</div>}
       </div>
     </div>,

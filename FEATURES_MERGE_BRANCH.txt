@@ -1353,3 +1353,7 @@ Posting signals out
     order posts as a green / red card with entry, stop loss and take profit. Links kept encrypted on the server
     (core/discord_alerts.py), never sent back to the browser; one message per channel every 2 s. Voice "open Discord settings".
 - Telegram / Discord notices: "Sent to Telegram: …" / "Sent to Discord: …" on the page for each message, "… connected" when linked, and why when a send or a connection fails (Telegram blocked noticed when the page opens).
+- Signals and filters (premium, from the Telegram / Discord dialogs): buy / sell messages and strategy signals for all
+    symbols, only some, or all but some; strategy signals (a Pine strategy entering / exiting on the live bar, never its
+    history) to Telegram, Discord or both; choose which strategies send; signals and / or buy-sell messages posted in
+    chosen group chats, collabs and private chats on the site (new endpoint collab/<uid>/room/<token>/message/).

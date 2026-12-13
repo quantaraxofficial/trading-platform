@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useAlerts, DEFAULT_NOTIFY } from "@/context/AlertsContext";
 import { useEscapeClose } from "../lib/useEscapeClose";
+import SignalsDialog from "./SignalsDialog";
 import { sentToast } from "../lib/telegramAlerts";
 import { discordClear, discordSet, discordStatus, discordTest, tradesToDiscord, setTradesToDiscord, type DiscordDest, type DiscordStatus } from "../lib/discordAlerts";
 
@@ -21,7 +22,8 @@ export function DiscordIcon({ size = 28 }: { size?: number }) {
 }
 
 export default function DiscordSettingsDialog({ onClose }: { onClose: () => void }) {
-  useEscapeClose(onClose);
+  const [signalsOpen, setSignalsOpen] = useState(false);
+  useEscapeClose(signalsOpen ? () => {} : onClose);
   const { user } = useAuth();
   const { alerts, updateAlert } = useAlerts();
   const [st, setSt] = useState<DiscordStatus | null>(null);
@@ -97,6 +99,10 @@ export default function DiscordSettingsDialog({ onClose }: { onClose: () => void
               <button type="button" style={btn} disabled={!withDc} onClick={() => setAll(false)}>All off</button>
             </div>
           </>}
+        {true && user && <button type="button" data-testid="open-signals" onClick={() => setSignalsOpen(true)}
+          style={{ marginTop: 8, height: 32, padding: "0 12px", borderRadius: 6, border: "1px solid var(--tv-color-border, #2a2e39)", background: "transparent", color: "inherit", fontSize: 13, cursor: "pointer" }}>
+          Signals and filters…</button>}
+        {signalsOpen && <SignalsDialog onClose={() => setSignalsOpen(false)} />}
         {msg && st && <div style={{ ...muted, marginTop: 8 }} role="status">{msg}</div>}
       </div>
     </div>,
