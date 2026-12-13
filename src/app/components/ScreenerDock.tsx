@@ -21,17 +21,17 @@ function Dock({ mode }: { mode: Mode }) {
   const z = usePanelZ("screener");
   useEscapeClose(() => setScreenerDock(null));
   return (
-    <div data-testid="screener-dock" onPointerDownCapture={() => raisePanel("screener")}
+    <div data-testid="screener-dock" className="tv-screener-dock" onPointerDownCapture={() => raisePanel("screener")}
       style={{ position: "fixed", top: "var(--tv-header-height, 38px)", bottom: 0, right: "var(--tv-right-sidebar-width, 46px)", width: "min(50vw, 920px)", zIndex: z,
-        background: "#0b0712", color: "#fff", borderLeft: "1px solid var(--tv-color-border, #2a2e39)", display: "flex", flexDirection: "column", boxShadow: "-4px 0 16px rgba(0,0,0,.35)" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderBottom: "1px solid rgba(147,51,234,.3)" }}>
+        borderLeft: "1px solid var(--tv-color-border, #2a2e39)", display: "flex", flexDirection: "column", boxShadow: "-4px 0 16px rgba(0,0,0,.35)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 12px", borderBottom: "1px solid var(--tv-color-border)" }}>
         <select value={mode} onChange={e => setScreenerDock(e.target.value as Mode)} aria-label="Screener"
           style={{ background: "transparent", color: "inherit", border: 0, fontSize: 15, fontWeight: 700, cursor: "pointer" }}>
-          <option value="screener" style={{ background: "#111" }}>Screener</option>
-          <option value="pine" style={{ background: "#111" }}>Pine Screener</option>
+          <option value="screener">Screener</option>
+          <option value="pine">Pine Screener</option>
         </select>
         <span style={{ flex: 1 }} />
-        <a href={mode === "pine" ? "/screener?mode=pine" : "/screener"} target="_blank" rel="noreferrer" title="Open in a page of its own" style={{ fontSize: 12, color: "#c4b5fd" }}>Full page ↗</a>
+        <a href={mode === "pine" ? "/screener?mode=pine" : "/screener"} target="_blank" rel="noreferrer" title="Open in a page of its own" style={{ fontSize: 12, color: "var(--tv-color-text-muted)" }}>Full page ↗</a>
         <button type="button" aria-label="Close" onClick={() => setScreenerDock(null)} style={{ background: "none", border: 0, color: "inherit", fontSize: 20, cursor: "pointer", lineHeight: 1 }}>×</button>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: 12 }}>
