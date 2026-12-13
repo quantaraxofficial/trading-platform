@@ -40,10 +40,10 @@ export default function MiniChat({ chat, title, onClose }: { chat: OpenChat | nu
         }}
         onPointerUp={() => { drag.current = null; }}
         style={{ display: "flex", alignItems: "center", gap: 8, height: 36, padding: "0 6px 0 12px", cursor: "move", flex: "none",
-          background: "linear-gradient(90deg, #6d28d9, #4f46e5)", color: "#fff", userSelect: "none" }}>
+          background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", userSelect: "none" }}>
         <span style={{ flex: 1, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
         <button type="button" aria-label="Close the chat" onClick={onClose}
-          style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, borderRadius: 6, background: "transparent", color: "#fff", cursor: "pointer" }}>
+          style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, borderRadius: 6, background: "transparent", color: "var(--tv-color-on-accent)", cursor: "pointer" }}>
           <X size={16} />
         </button>
       </div>

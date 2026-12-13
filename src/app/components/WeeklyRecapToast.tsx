@@ -42,13 +42,13 @@ export default function WeeklyRecapToast() {
         <span aria-hidden style={{ fontSize: 26 }}>📊</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <b style={{ display: "block", fontSize: 14 }}>Your weekly recap is ready</b>
-          <span style={{ fontSize: 13, color: "#c4b5fd" }}>
+          <span style={{ fontSize: 13, color: "var(--tv-color-accent-soft)" }}>
             {toast.trades} trade{toast.trades === 1 ? "" : "s"} · <span style={{ color: up ? "#34d399" : "#f87171" }}>{up ? "+" : "-"}${Math.abs(toast.net).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span> · {toast.winRate.toFixed(0)}% won — see the full analysis
           </span>
         </span>
       </button>
-      <button type="button" aria-label="Close" onClick={close} style={{ position: "absolute", top: 8, right: 8, background: "none", border: 0, color: "#c4b5fd", fontSize: 18, cursor: "pointer" }}>×</button>
-      <div aria-hidden style={{ height: 3, background: "#7c3aed", animation: "tpRecapBar 20s linear forwards" }} />
+      <button type="button" aria-label="Close" onClick={close} style={{ position: "absolute", top: 8, right: 8, background: "none", border: 0, color: "var(--tv-color-accent-soft)", fontSize: 18, cursor: "pointer" }}>×</button>
+      <div aria-hidden style={{ height: 3, background: "var(--tv-color-accent)", animation: "tpRecapBar 20s linear forwards" }} />
     </div>
   );
 }

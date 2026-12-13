@@ -92,7 +92,7 @@ function LayoutLockButton() {
   return (
     <Tip text={label} placement="bottom">
       <button type="button" className="tv-hdr-btn" aria-label={label} aria-pressed={locked} data-name="layout-lock" onClick={() => setLayoutLocked(!locked)}
-        style={locked ? { color: "var(--tv-color-accent, #7c3aed)" } : undefined}>
+        style={locked ? { color: "var(--tv-color-accent)" } : undefined}>
         <svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
           <rect x="8.5" y="13" width="11" height="8.5" rx="1.5" />
           {locked ? <path d="M10.5 13v-2.5a3.5 3.5 0 0 1 7 0V13" /> : <path d="M10.5 13v-2.5a3.5 3.5 0 0 1 6.8-1.2" />}
@@ -471,7 +471,7 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
         {onRedesignClick && (
           <Tip text="Redesign: move the toolbars and panels anywhere" placement="bottom">
             <button className={`tv-hdr-btn tv-wide-only ${redesigning ? "active" : ""}`} onClick={onRedesignClick} aria-label="Redesign layout" data-name="redesign-layout"
-              style={redesigning ? { color: "#7c3aed" } : undefined}>
+              style={redesigning ? { color: "var(--tv-color-accent)" } : undefined}>
               <RedesignIcon />
             </button>
           </Tip>

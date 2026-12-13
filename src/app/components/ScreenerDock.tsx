@@ -31,7 +31,7 @@ function Dock({ mode }: { mode: Mode }) {
           <option value="pine" style={{ background: "#111" }}>Pine Screener</option>
         </select>
         <span style={{ flex: 1 }} />
-        <a href={mode === "pine" ? "/screener?mode=pine" : "/screener"} target="_blank" rel="noreferrer" title="Open in a page of its own" style={{ fontSize: 12, color: "#c4b5fd" }}>Full page ↗</a>
+        <a href={mode === "pine" ? "/screener?mode=pine" : "/screener"} target="_blank" rel="noreferrer" title="Open in a page of its own" style={{ fontSize: 12, color: "var(--tv-color-accent-soft)" }}>Full page ↗</a>
         <button type="button" aria-label="Close" onClick={() => setScreenerDock(null)} style={{ background: "none", border: 0, color: "inherit", fontSize: 20, cursor: "pointer", lineHeight: 1 }}>×</button>
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: 12 }}>

@@ -130,7 +130,7 @@ export class Pdf {
 
 // ---------------- the performance report ----------------
 
-const PURPLE = "#6d28d9", INK = "#111827", MUTED = "#6b7280", GREEN = "#059669", RED = "#e11d48", LINE = "#e5e7eb", TINT = "#f5f3ff";
+const PURPLE = "#787b86", INK = "#111827", MUTED = "#6b7280", GREEN = "#059669", RED = "#e11d48", LINE = "#e5e7eb", TINT = "#f5f3ff";
 const tone = (v: number) => (v > 0.004 ? GREEN : v < -0.004 ? RED : INK);
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -150,10 +150,10 @@ export function performancePdf(opts: { title: string; subtitle: string; trades: 
 
   // Header
   pdf.rect(0, 0, pdf.W, 92, { fill: PURPLE });
-  pdf.text(L, 40, "VelorisCharts", 11, { bold: true, color: "#ddd6fe" });
+  pdf.text(L, 40, "VelorisCharts", 11, { bold: true, color: "#b2b5be" });
   pdf.text(L, 64, pdf.fit(title, 20, CW, true), 20, { bold: true, color: "#ffffff" });
-  pdf.text(L, 82, pdf.fit(subtitle, 9.5, CW), 9.5, { color: "#ede9fe" });
-  pdf.text(R, 40, `Generated ${new Date().toLocaleString()}`, 8.5, { color: "#ddd6fe", align: "right" });
+  pdf.text(L, 82, pdf.fit(subtitle, 9.5, CW), 9.5, { color: "#b2b5be" });
+  pdf.text(R, 40, `Generated ${new Date().toLocaleString()}`, 8.5, { color: "#b2b5be", align: "right" });
 
   // Headline figures
   let y = 112;
@@ -166,7 +166,7 @@ export function performancePdf(opts: { title: string; subtitle: string; trades: 
   const bw = (CW - 3 * 8) / 4;
   kpis.forEach(([label, value, color], i) => {
     const x = L + (i % 4) * (bw + 8), yy = y + Math.floor(i / 4) * 56;
-    pdf.rect(x, yy, bw, 48, { fill: TINT, stroke: "#ddd6fe" });
+    pdf.rect(x, yy, bw, 48, { fill: TINT, stroke: "#b2b5be" });
     pdf.text(x + 10, yy + 16, label.toUpperCase(), 7.5, { bold: true, color: MUTED });
     pdf.text(x + 10, yy + 36, pdf.fit(value, 13, bw - 20, true), 13, { bold: true, color });
   });

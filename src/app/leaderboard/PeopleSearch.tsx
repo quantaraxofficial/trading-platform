@@ -32,7 +32,7 @@ export default function PeopleSearch() {
             : people.length === 0 ? <div className="p-3 text-sm text-slate-400">No one matches</div>
             : people.map(p => (
               <Link key={p.username} href={profileUrl(p.username)} className="flex items-center gap-3 px-3 py-2.5 hover:bg-slate-800 no-underline text-white" data-username={p.username}>
-                <span className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0" style={{ background: "linear-gradient(135deg,#8b5cf6,#4f46e5)" }}>{initials(p.name || p.username)}</span>
+                <span className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0" style={{ background: "var(--tv-color-accent)" }}>{initials(p.name || p.username)}</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-medium truncate">{p.name}</span>
                   <span className="block text-xs text-slate-400">@{p.username} · {p.followers} followers · {p.scripts} scripts</span>

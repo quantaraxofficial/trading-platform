@@ -110,7 +110,7 @@ export function ArrowIconTool({
           y={y + handleOffset}
           radius={handleRadius}
           fill="white"
-          stroke="#7c3aed"
+          stroke="#787b86"
           strokeWidth={2}
           draggable={!isLocked}
           onDragStart={(e) => { e.cancelBubble = true; setIsDragging(true); }}

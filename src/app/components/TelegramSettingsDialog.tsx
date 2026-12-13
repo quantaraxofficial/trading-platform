@@ -72,7 +72,7 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
   };
 
   const btn: React.CSSProperties = { height: 32, padding: "0 12px", borderRadius: 6, border: "1px solid var(--tv-color-border, #2a2e39)", background: "transparent", color: "inherit", fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" };
-  const primary: React.CSSProperties = { ...btn, background: "var(--tv-color-accent, #7c3aed)", borderColor: "transparent", color: "#fff", fontWeight: 600 };
+  const primary: React.CSSProperties = { ...btn, background: "var(--tv-color-accent)", borderColor: "transparent", color: "var(--tv-color-on-accent)", fontWeight: 600 };
   const row: React.CSSProperties = { display: "flex", alignItems: "center", gap: 10, padding: "12px 0", borderTop: "1px solid var(--tv-color-border, #2a2e39)" };
   const muted: React.CSSProperties = { fontSize: 12, color: "var(--tv-color-text-muted, #868993)" };
 
@@ -116,16 +116,16 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
                   <b>Press Start in Telegram</b>
                   <span style={muted}>Telegram opened in a new tab. No Telegram on this computer? Scan the code with your phone.</span>
                   <span style={muted}>Waiting for Telegram…</span>
-                  <span><a href={linkUrl} target="_blank" rel="noreferrer" style={{ color: "var(--tv-color-accent, #7c3aed)" }}>Open the bot again</a> · <button type="button" onClick={() => { setWaiting(false); setLinkUrl(""); }} style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", fontSize: 13 }}>Cancel</button></span>
+                  <span><a href={linkUrl} target="_blank" rel="noreferrer" style={{ color: "var(--tv-color-accent)" }}>Open the bot again</a> · <button type="button" onClick={() => { setWaiting(false); setLinkUrl(""); }} style={{ background: "none", border: 0, padding: 0, color: "inherit", textDecoration: "underline", cursor: "pointer", fontSize: 13 }}>Cancel</button></span>
                 </div>
               </div>
             )}
             <label style={{ ...row, cursor: "pointer" }}>
-              <input type="checkbox" checked={byDefault} onChange={e => { setByDefault(e.target.checked); writeDefault(e.target.checked); }} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
+              <input type="checkbox" checked={byDefault} onChange={e => { setByDefault(e.target.checked); writeDefault(e.target.checked); }} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent)" }} />
               <span style={{ flex: 1 }}>New alerts send to Telegram<div style={muted}>Ticked in the alert dialog&apos;s notifications from now on.</div></span>
             </label>
             {premium && <label style={{ ...row, cursor: "pointer" }} data-testid="telegram-trades">
-              <input type="checkbox" checked={trades} onChange={e => { setTrades(e.target.checked); setTradesToTelegram(e.target.checked); }} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
+              <input type="checkbox" checked={trades} onChange={e => { setTrades(e.target.checked); setTradesToTelegram(e.target.checked); }} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent)" }} />
               <span style={{ flex: 1 }}>Buy and sell messages<div style={muted}>Each executed order: entry, stop loss and take profit; a stop or target hit.</div></span>
             </label>}
             {premium && trades && <div style={{ padding: "0 0 12px 26px" }} data-testid="telegram-trades-target">

@@ -81,8 +81,8 @@ export function NewsCard({ symbol }: { symbol: string }) {
   const top = items[0];
   return (
     <>
-      <div data-testid="details-news" style={{ marginTop: 14, borderRadius: 8, padding: "10px 12px", background: "rgba(124, 77, 255, 0.14)", border: "1px solid rgba(124, 77, 255, 0.25)" }}>
-        <div style={{ fontSize: 12, lineHeight: "16px" }}><b style={{ color: "#a78bfa" }}>News</b><span style={{ color: muted }}> · {ago(top.at)}</span></div>
+      <div data-testid="details-news" style={{ marginTop: 14, borderRadius: 8, padding: "10px 12px", background: "var(--tv-color-item-hover)", border: "1px solid var(--tv-color-border)" }}>
+        <div style={{ fontSize: 12, lineHeight: "16px" }}><b style={{ color: "var(--tv-color-accent-soft)" }}>News</b><span style={{ color: muted }}> · {ago(top.at)}</span></div>
         <button type="button" onClick={() => setStory(0)} data-testid="details-news-headline"
           style={{ all: "unset", cursor: "pointer", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", marginTop: 4, fontSize: 13, lineHeight: "18px", color: "var(--tv-hdr-text)" }}>
           {top.title}

@@ -54,7 +54,7 @@ function Warn({ text }: { text: string }) {
         <b style={{ fontSize: 17, display: "block", marginBottom: 8 }}>Prop firm rules</b>
         <p style={{ margin: "0 0 16px", color: "var(--tv-color-text-muted, #868993)" }}>{text} Place the trade anyway?</p>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-          <button type="button" autoFocus onClick={() => answerProp(false)} style={{ ...btn, background: "var(--tv-color-accent, #7c3aed)", color: "#fff", borderColor: "transparent" }}>Don&apos;t trade</button>
+          <button type="button" autoFocus onClick={() => answerProp(false)} style={{ ...btn, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", borderColor: "transparent" }}>Don&apos;t trade</button>
           <button type="button" onClick={() => answerProp(true)} style={{ ...btn, background: "transparent", color: "inherit" }}>Trade anyway</button>
         </div>
       </div>
@@ -71,7 +71,7 @@ const MAXTYPE: Record<string, string> = { static: "static, from the starting bal
 
 function Meter({ label, used, total, danger }: { label: string; used: number; total: number; danger?: boolean }) {
   const p = total > 0 ? Math.max(0, Math.min(1, used / total)) : 0;
-  const col = danger || p > 0.75 ? "#f23645" : p > 0.5 ? "#ff9800" : "var(--tv-color-accent, #7c3aed)";
+  const col = danger || p > 0.75 ? "#f23645" : p > 0.5 ? "#ff9800" : "var(--tv-color-accent)";
   return (
     <div style={{ marginBottom: 10 }}>
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}><span>{label}</span><span style={{ color: "var(--tv-color-text-muted)" }}>{money(Math.max(0, used))} / {money(total)}</span></div>
@@ -88,9 +88,9 @@ export function GuardCard({ g, balance, equity, now }: { g: PropGuard; balance: 
   const st = g.track.status;
   const small: React.CSSProperties = { height: 26, padding: "0 8px", borderRadius: 6, border: "1px solid var(--tv-color-border)", background: "transparent", color: "var(--tv-color-text)", fontSize: 12, cursor: "pointer" };
   return (
-    <div data-testid="prop-guard-card" style={{ padding: "10px 12px", borderRadius: 8, border: `1px solid ${g.on ? "var(--tv-color-accent, #7c3aed)" : "var(--tv-color-border)"}`, marginBottom: 8, opacity: g.on ? 1 : 0.7 }}>
+    <div data-testid="prop-guard-card" style={{ padding: "10px 12px", borderRadius: 8, border: `1px solid ${g.on ? "var(--tv-color-accent)" : "var(--tv-color-border)"}`, marginBottom: 8, opacity: g.on ? 1 : 0.7 }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-        <input type="checkbox" checked={g.on} onChange={() => toggleGuard(g.id)} aria-label={`Guard on: ${v.program.firm} ${v.program.program}`} style={{ marginTop: 3, width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
+        <input type="checkbox" checked={g.on} onChange={() => toggleGuard(g.id)} aria-label={`Guard on: ${v.program.firm} ${v.program.program}`} style={{ marginTop: 3, width: 16, height: 16, accentColor: "var(--tv-color-accent)" }} />
         <button type="button" onClick={() => setOpen(o => !o)} style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: 0, padding: 0, color: "inherit", cursor: "pointer" }}>
           <div style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.program.firm} · {v.program.program}</div>
           <div style={{ fontSize: 12, color: "var(--tv-color-text-muted)" }}>{v.phase.name} · {money(v.size)}</div>
@@ -167,7 +167,7 @@ function CustomRules({ onAdd, onCancel, field, label, btn }: { onAdd: (custom: P
       </div>
       <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
         <button type="button" onClick={onCancel} style={{ ...btn, border: "1px solid var(--tv-color-border)", background: "transparent", color: "var(--tv-color-text)" }}>Cancel</button>
-        <button type="button" data-testid="prop-custom-add" disabled={!ok} onClick={add} style={{ ...btn, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff", opacity: ok ? 1 : 0.5 }}>Add guard</button>
+        <button type="button" data-testid="prop-custom-add" disabled={!ok} onClick={add} style={{ ...btn, border: 0, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", opacity: ok ? 1 : 0.5 }}>Add guard</button>
       </div>
     </div>
   );
@@ -221,7 +221,7 @@ function AddGuardForm({ onAdd, onCancel, onAddCustom, startCustom }: { onAdd: (p
       <div style={{ display: "flex", gap: 8 }}>
         <button type="button" onClick={onCancel} style={{ ...btn, border: "1px solid var(--tv-color-border)", background: "transparent", color: "var(--tv-color-text)" }}>Cancel</button>
         <button type="button" data-testid="prop-add" onClick={() => prog && ph && onAdd(prog.id, prog.phases.indexOf(ph), sz)}
-          style={{ ...btn, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff" }}>Add guard</button>
+          style={{ ...btn, border: 0, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)" }}>Add guard</button>
       </div>
       </>}
     </div>
@@ -250,12 +250,12 @@ export default function PropGuardPanel() {
       ) : (
         <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
           <button type="button" data-testid="prop-add-open" onClick={() => setAdding("firm")}
-            style={{ flex: 1, minWidth: 0, height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "transparent", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
+            style={{ flex: 1, minWidth: 0, height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent)", background: "transparent", color: "var(--tv-color-accent)", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
             + Prop firm guard
           </button>
           {/* (your own drawdown rules: also in the firm list, but easy to miss there) */}
           <button type="button" data-testid="prop-add-custom" onClick={() => setAdding("custom")}
-            style={{ flex: 1, minWidth: 0, height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "transparent", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
+            style={{ flex: 1, minWidth: 0, height: 36, borderRadius: 8, border: "1px dashed var(--tv-color-accent)", background: "transparent", color: "var(--tv-color-accent)", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap" }}>
             + Custom DD rules
           </button>
         </div>

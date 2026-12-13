@@ -59,7 +59,7 @@ const STYLE = `
 // The assistant's mark beside its messages: a little orb
 const Mark = () => (
   <span aria-hidden style={{ width: 20, height: 20, borderRadius: "50%", flex: "none", marginTop: 2,
-    background: "radial-gradient(circle at 35% 30%, #ddd6fe 0%, #8b5cf6 45%, #4f46e5 100%)", boxShadow: "0 0 8px rgba(139, 92, 246, 0.45)" }} />
+    background: "var(--tv-color-accent)", boxShadow: "0 0 8px color-mix(in srgb, var(--tv-color-accent) 45%, transparent)" }} />
 );
 
 export default function VoicePanel() {
@@ -88,7 +88,7 @@ export default function VoicePanel() {
       onDrop={e => { const f = imageIn(e.dataTransfer.files); setDragging(false); if (f) { e.preventDefault(); attachImage(f, f.name); } }}>
       <style>{STYLE}</style>
       {dragging && (
-        <div aria-hidden style={{ position: "absolute", inset: 8, zIndex: 3, borderRadius: 14, border: "2px dashed var(--tv-color-accent)", background: "rgba(124, 58, 237, 0.08)",
+        <div aria-hidden style={{ position: "absolute", inset: 8, zIndex: 3, borderRadius: 14, border: "2px dashed var(--tv-color-accent)", background: "color-mix(in srgb, var(--tv-color-accent) 8%, transparent)",
           display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: "var(--tv-color-accent)", pointerEvents: "none" }}>Drop the picture here</div>
       )}
 
@@ -135,7 +135,7 @@ export default function VoicePanel() {
         {v.messages.map(m => m.from === "user" ? (
           <div key={m.id} data-name="voice-user"
             style={{ alignSelf: "flex-end", maxWidth: "84%", padding: "8px 12px", borderRadius: 16, borderBottomRightRadius: 5, fontSize: 13, lineHeight: "20px",
-              background: "var(--tv-color-accent)", color: "#fff", boxShadow: "0 1px 2px rgba(0, 0, 0, 0.12)", overflowWrap: "anywhere" }}>
+              background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", boxShadow: "0 1px 2px rgba(0, 0, 0, 0.12)", overflowWrap: "anywhere" }}>
             {m.image && <img src={m.image} alt="Picture sent" data-name="voice-image" style={{ display: "block", maxWidth: "100%", maxHeight: 140, borderRadius: 10, marginBottom: m.text ? 6 : 0 }} />}
             {m.text}
           </div>
@@ -185,7 +185,7 @@ export default function VoicePanel() {
             label={v.supported ? (v.listening ? "Stop listening" : "Start listening") : "Speech recognition isn't available in this browser"} />
         </div>
         <div className="tv-voice-shadow" aria-hidden style={{ width: empty ? 110 : 66, height: 10, marginTop: empty ? 6 : 2, borderRadius: "50%",
-          background: "radial-gradient(ellipse at center, rgba(124, 58, 237, 0.35) 0%, rgba(124, 58, 237, 0) 70%)", transition: "width .45s ease" }} />
+          background: "radial-gradient(ellipse at center, color-mix(in srgb, var(--tv-color-accent) 35%, transparent) 0%, color-mix(in srgb, var(--tv-color-accent) 0%, transparent) 70%)", transition: "width .45s ease" }} />
         <div aria-live="polite" style={{ marginTop: 8, fontSize: 12, letterSpacing: 0.3, color: "var(--tv-color-text-muted)", display: "flex", alignItems: "center", gap: 6, minHeight: 16 }}>
           {status}{(v.thinking || (v.listening && !v.hearing)) && <span className="tv-voice-dots"><i /><i /><i /></span>}
         </div>
@@ -224,7 +224,7 @@ export default function VoicePanel() {
             onPaste={e => { const f = imageIn(e.clipboardData?.items); if (f) { e.preventDefault(); attachImage(f, f.name && f.name !== "image.png" ? f.name : "Pasted picture"); } }}
             style={{ flex: 1, minWidth: 0, height: 32, border: "none", background: "transparent", color: "var(--tv-color-text)", padding: "0 4px", fontSize: 13, fontFamily: "inherit", outline: "none" }} />
           <button type="submit" disabled={!canSend} aria-label="Send" title="Send"
-            style={{ width: 32, height: 32, borderRadius: 16, border: "none", background: "var(--tv-color-accent)", color: "#fff", cursor: canSend ? "pointer" : "default", opacity: canSend ? 1 : 0.4,
+            style={{ width: 32, height: 32, borderRadius: 16, border: "none", background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", cursor: canSend ? "pointer" : "default", opacity: canSend ? 1 : 0.4,
               display: "flex", alignItems: "center", justifyContent: "center", flex: "none", transition: "opacity .15s" }}>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" /></svg>
           </button>

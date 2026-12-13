@@ -57,11 +57,11 @@ export default function LiveNewsMarker({ chart, symbol, bars, dark }: { chart: I
   const bg = dark ? "#1e222d" : "#ffffff", fg = dark ? "#d1d4dc" : "#131722", line = dark ? "#363a45" : "#e0e3eb", sub = dark ? "#787b86" : "#6a6d78";
   return (
     <div ref={boxRef}>
-      {(hover || open) && <div aria-hidden style={{ position: "absolute", left, top: 0, height: paneH, borderLeft: "1px dashed #a855f7", pointerEvents: "none", zIndex: 6 }} />}
+      {(hover || open) && <div aria-hidden style={{ position: "absolute", left, top: 0, height: paneH, borderLeft: "1px dashed var(--tv-color-accent)", pointerEvents: "none", zIndex: 6 }} />}
       <button type="button" data-name="live-news-flash" title="News flash" aria-label="News flash"
         onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onMouseDown={e => e.stopPropagation()} onClick={() => setOpen(o => !o)}
-        style={{ position: "absolute", left: left - 10, bottom: axisH + 4, width: 20, height: 20, borderRadius: "50%", padding: 0, border: "1.5px solid #a855f7", background: bg, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 30 }}>
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="#a855f7" stroke="#a855f7" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+        style={{ position: "absolute", left: left - 10, bottom: axisH + 4, width: 20, height: 20, borderRadius: "50%", padding: 0, border: "1.5px solid var(--tv-color-accent)", background: bg, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", zIndex: 30 }}>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="var(--tv-color-accent)" stroke="var(--tv-color-accent)" strokeWidth="1.5" strokeLinejoin="round" aria-hidden><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
       </button>
       {open && (
         <div data-name="live-news-popup" onMouseDown={e => e.stopPropagation()} onWheel={e => e.stopPropagation()}

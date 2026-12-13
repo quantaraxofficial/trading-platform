@@ -50,7 +50,7 @@ export default function SignalsDialog({ onClose }: { onClose: () => void }) {
   const row: React.CSSProperties = { padding: "12px 0", borderTop: "1px solid var(--tv-color-border, #2a2e39)" };
   const check = (on: boolean, set: (v: boolean) => void, text: React.ReactNode, testid?: string) => (
     <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "4px 0" }} data-testid={testid}>
-      <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
+      <input type="checkbox" checked={on} onChange={e => set(e.target.checked)} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent)" }} />
       <span>{text}</span>
     </label>
   );
@@ -120,7 +120,7 @@ export default function SignalsDialog({ onClose }: { onClose: () => void }) {
             {!options.length ? <div style={{ ...muted, padding: "6px 0" }}>No group chats, collabs or chats yet.</div>
               : options.map(t => (
                 <label key={`${t.kind}:${t.token}:${t.partner || ""}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", cursor: "pointer" }}>
-                  <input type="checkbox" checked={picked(t)} onChange={() => toggle(t)} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent, #7c3aed)" }} />
+                  <input type="checkbox" checked={picked(t)} onChange={() => toggle(t)} style={{ width: 16, height: 16, accentColor: "var(--tv-color-accent)" }} />
                   <span style={{ flex: 1 }} data-no-translate>{t.name}</span>
                   <span style={muted}>{label[t.kind]}</span>
                 </label>

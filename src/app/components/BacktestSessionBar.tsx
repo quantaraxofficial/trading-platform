@@ -295,7 +295,7 @@ const btn: React.CSSProperties = {
   color: "inherit", cursor: "pointer", fontSize: 12, fontFamily: "inherit", display: "inline-flex", alignItems: "center",
 };
 const Badge = () => (
-  <span style={{ padding: "3px 8px", borderRadius: 6, background: "linear-gradient(90deg,#7c3aed,#4f46e5)", color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: 0.3 }}>
+  <span style={{ padding: "3px 8px", borderRadius: 6, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", fontSize: 11, fontWeight: 700, letterSpacing: 0.3 }}>
     BACKTEST SESSION
   </span>
 );

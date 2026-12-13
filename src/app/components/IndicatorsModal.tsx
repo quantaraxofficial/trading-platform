@@ -188,7 +188,7 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
             <SidebarItem icon={<TrendingUp size={18} strokeWidth={1.5} />} label="Top" active={source === "top"} onClick={() => setSource("top")} id="top" />
             <SidebarItem icon={<Sparkles size={18} strokeWidth={1.5} />} label="Newest" active={source === "new"} onClick={() => setSource("new")} id="new" />
             <SidebarItem icon={<Heart size={18} strokeWidth={1.5} />} label="Following" active={source === "following"} onClick={() => setSource("following")} id="following" />
-            <a href="/community" target="_blank" rel="noreferrer" style={{ fontSize: 13, color: "var(--tv-color-accent, #7c3aed)", padding: "12px 12px 4px", textDecoration: "none" }}>Browse the community ↗</a>
+            <a href="/community" target="_blank" rel="noreferrer" style={{ fontSize: 13, color: "var(--tv-color-accent)", padding: "12px 12px 4px", textDecoration: "none" }}>Browse the community ↗</a>
             </>}
           </div>
 
@@ -218,7 +218,7 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
                     <a key={p.username} href={profileUrl(p.username)} target="_blank" rel="noreferrer" data-username={p.username}
                       style={{ display: "flex", alignItems: "center", gap: 12, padding: "8px", borderRadius: 4, textDecoration: "none", color: "var(--tv-color-text)" }}
                       onMouseEnter={e => (e.currentTarget.style.backgroundColor = "var(--tv-color-item-hover)")} onMouseLeave={e => (e.currentTarget.style.backgroundColor = "transparent")}>
-                      <span style={{ width: 32, height: 32, borderRadius: "50%", background: "linear-gradient(135deg,#8b5cf6,#4f46e5)", color: "#fff", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{initials(p.name)}</span>
+                      <span style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", fontSize: 12, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{initials(p.name)}</span>
                       <span style={{ flex: 1, minWidth: 0 }}>
                         <span style={{ display: "block", fontSize: 14 }}>{p.name}</span>
                         <span style={{ display: "block", fontSize: 12, color: "var(--tv-color-text-muted)" }}>@{p.username} · {p.followers} followers · {p.scripts} scripts</span>

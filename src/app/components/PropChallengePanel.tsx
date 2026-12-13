@@ -24,14 +24,14 @@ const STYLE = `
 @keyframes tpcFall { 0% { transform: translateY(-20vh) rotate(0) } 100% { transform: translateY(110vh) rotate(720deg) } }
 @keyframes tpcSpin { to { transform: rotate(360deg) } }
 @keyframes tpcShake { 0%,100% { transform: translateX(0) } 20%,60% { transform: translateX(-10px) } 40%,80% { transform: translateX(10px) } }
-@keyframes tpcGlow { 0%,100% { box-shadow: 0 0 0 0 rgba(124,58,237,.5) } 50% { box-shadow: 0 0 40px 12px rgba(124,58,237,.35) } }
+@keyframes tpcGlow { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tv-color-accent) 50%, transparent) } 50% { box-shadow: 0 0 40px 12px color-mix(in srgb, var(--tv-color-accent) 35%, transparent) } }
 @keyframes tpcStep { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 `;
 
 function Confetti({ n = 70 }: { n?: number }) {
   const bits = useMemo(() => Array.from({ length: n }, (_, i) => ({
     left: Math.random() * 100, delay: Math.random() * 1.2, dur: 2.2 + Math.random() * 1.8, size: 6 + Math.random() * 6,
-    color: ["#7c3aed", "#f59e0b", "#10b981", "#ec4899", "#3b82f6", "#facc15"][i % 6],
+    color: ["var(--tv-color-accent)", "#f59e0b", "#10b981", "#ec4899", "#3b82f6", "#facc15"][i % 6],
   })), [n]);
   return <>{bits.map((b, i) => (
     <span key={i} aria-hidden style={{ position: "fixed", top: 0, left: `${b.left}vw`, width: b.size, height: b.size * 0.45, background: b.color, borderRadius: 2,
@@ -46,7 +46,7 @@ function Overlay({ anim, onClose }: { anim: NonNullable<Anim>; onClose: () => vo
     const t = [setTimeout(() => setStep(1), 700), setTimeout(() => setStep(2), 1400), setTimeout(() => setStep(3), 2100)];
     return () => t.forEach(clearTimeout);
   }, [anim.kind]);
-  const color = anim.kind === "failed" ? "#f23645" : anim.kind === "creating" ? "#7c3aed" : "#10b981";
+  const color = anim.kind === "failed" ? "#f23645" : anim.kind === "creating" ? "var(--tv-color-accent)" : "#10b981";
   const icon = anim.kind === "failed" ? "✕" : anim.kind === "funded" ? "🏆" : anim.kind === "passed" ? "✓" : "";
   return createPortal(
     <div role="dialog" aria-label={anim.title} onMouseDown={e => { if (e.target === e.currentTarget && anim.kind !== "creating") onClose(); }}
@@ -56,17 +56,17 @@ function Overlay({ anim, onClose }: { anim: NonNullable<Anim>; onClose: () => vo
       <div style={{ width: 380, maxWidth: "100%", textAlign: "center", padding: "28px 24px", borderRadius: 18, color: "#fff",
         background: "linear-gradient(160deg, #1c1030, #0d0718)", border: `1px solid ${color}66`, animation: `tpcPop .5s ease-out, ${anim.kind === "failed" ? "tpcShake .5s .5s" : "tpcGlow 2.4s ease-in-out infinite"}` }}>
         {anim.kind === "creating" ? (
-          <div aria-hidden style={{ width: 64, height: 64, margin: "0 auto 14px", borderRadius: "50%", border: "5px solid rgba(124,58,237,.25)", borderTopColor: "#a78bfa", animation: "tpcSpin .9s linear infinite" }} />
+          <div aria-hidden style={{ width: 64, height: 64, margin: "0 auto 14px", borderRadius: "50%", border: "5px solid color-mix(in srgb, var(--tv-color-accent) 25%, transparent)", borderTopColor: "var(--tv-color-accent-soft)", animation: "tpcSpin .9s linear infinite" }} />
         ) : (
           <div aria-hidden style={{ width: 72, height: 72, margin: "0 auto 14px", borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 36, fontWeight: 800,
             background: `${color}22`, color, border: `3px solid ${color}`, animation: "tpcPop .6s .1s ease-out both" }}>{icon}</div>
         )}
         <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 6 }}>{anim.title}</div>
-        <div style={{ fontSize: 14, color: "#c4b5fd", marginBottom: anim.kind === "creating" ? 14 : 18 }}>{anim.sub}</div>
+        <div style={{ fontSize: 14, color: "var(--tv-color-accent-soft)", marginBottom: anim.kind === "creating" ? 14 : 18 }}>{anim.sub}</div>
         {anim.kind === "creating" && (
           <div style={{ display: "grid", gap: 6, textAlign: "left", fontSize: 13, maxWidth: 260, margin: "0 auto" }}>
             {["Opening a demo account", "Loading the challenge's rules", "Setting the balance and limits"].map((t, i) => step > i && (
-              <div key={t} style={{ animation: "tpcStep .35s ease-out both", color: "#ddd6fe" }}><span style={{ color: "#10b981", marginRight: 8 }}>✓</span>{t}</div>
+              <div key={t} style={{ animation: "tpcStep .35s ease-out both", color: "var(--tv-color-accent-soft)" }}><span style={{ color: "#10b981", marginRight: 8 }}>✓</span>{t}</div>
             ))}
           </div>
         )}
@@ -187,7 +187,7 @@ export default function PropChallengePanel() {
             </div>
           )}
           <button type="button" data-testid="prop-challenge-start" onClick={start} disabled={!prog}
-            style={{ width: "100%", height: 36, borderRadius: 8, border: 0, background: "var(--tv-color-accent, #7c3aed)", color: "#fff", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            style={{ width: "100%", height: 36, borderRadius: 8, border: 0, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", fontWeight: 600, cursor: "pointer", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {active ? "Start a new challenge" : "Start the challenge"}
           </button>
         </div>

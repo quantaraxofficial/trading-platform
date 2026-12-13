@@ -45,7 +45,7 @@ export class SeriesSelection {
     target.useMediaCoordinateSpace(({ context: ctx }: any) => {
       ctx.save();
       ctx.lineWidth = 1.5;
-      ctx.strokeStyle = '#7c3aed';
+      ctx.strokeStyle = '#787b86';
       ctx.fillStyle = '#ffffff';
       for (let i = Math.ceil(first / step) * step; i <= last; i += step) {
         const b = bars[i];

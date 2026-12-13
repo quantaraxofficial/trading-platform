@@ -35,10 +35,10 @@ export default async function SnapshotPage({ params }: Params) {
   if (!meta) notFound();
 
   return (
-    <div style={{ minHeight: '100vh', background: '#000', color: '#fff', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', background: '#000', color: 'var(--tv-color-on-accent)', display: 'flex', flexDirection: 'column' }}>
       <header style={{ height: 68, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 32px', flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ width: 36, height: 36, borderRadius: 8, background: 'linear-gradient(90deg,#a855f7,#6366f1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ width: 36, height: 36, borderRadius: 8, background: 'var(--tv-color-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <TrendingUp size={22} color="#fff" />
           </div>
           <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.5px' }}>VelorisCharts</span>

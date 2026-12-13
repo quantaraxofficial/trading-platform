@@ -174,7 +174,7 @@ export function TextSettingsModal({ onClose, initialPosition }: TextSettingsModa
               onChange={e => updateProp('text', e.target.value)} 
               placeholder="Add text" 
               style={{ 
-                width: '100%', height: '140px', border: '1px solid #7c3aed', borderRadius: '4px', 
+                width: '100%', height: '140px', border: '1px solid var(--tv-color-accent)', borderRadius: '4px', 
                 padding: '10px 12px', fontSize: '14px', fontFamily: 'inherit', resize: 'none', 
                 outline: 'none', color: 'var(--tv-sub-text)', boxSizing: 'border-box' 
               }} 

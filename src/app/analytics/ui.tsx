@@ -168,7 +168,7 @@ export function PnlBars({ items, format }: { items: { label: string; value: numb
 
 export function Ring({ value, max = 100, size = 96, label }: { value: number; max?: number; size?: number; label?: React.ReactNode }) {
   const r = size / 2 - 7, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, value / max));
-  const color = f >= 0.7 ? "#34d399" : f >= 0.4 ? "#a78bfa" : "#fb7185";
+  const color = f >= 0.7 ? "#34d399" : f >= 0.4 ? "var(--tv-color-accent-soft)" : "#fb7185";
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg width={size} height={size}>

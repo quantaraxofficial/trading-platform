@@ -44,8 +44,8 @@ export const CLASSIC_ID = "classic";
 
 // The two classic looks (shown as cards, applied as "classic" on that base)
 export const CLASSIC_PREVIEW: Record<SiteThemeBase, { name: string; bg: string; panel: string; text: string; accent: string; up: string; down: string }> = {
-  light: { name: "Classic light", bg: "#ffffff", panel: "#f0f3fa", text: "#131722", accent: "#7c3aed", up: "#089981", down: "#f23645" },
-  dark: { name: "Classic dark", bg: "#131722", panel: "#1e222d", text: "#d1d4dc", accent: "#7c3aed", up: "#089981", down: "#f23645" },
+  light: { name: "Classic light", bg: "#ffffff", panel: "#f0f3fa", text: "#131722", accent: "#131722", up: "#089981", down: "#f23645" },
+  dark: { name: "Classic dark", bg: "#131722", panel: "#1e222d", text: "#d1d4dc", accent: "#ffffff", up: "#089981", down: "#f23645" },
 };
 
 export const SITE_THEMES: SiteTheme[] = [
@@ -126,7 +126,7 @@ export function themeVars(t: SiteTheme): Record<string, string> {
   return {
     "--tv-color-bg": p.bg, "--tv-color-pane-bg": p.bg, "--tv-color-border": p.border,
     "--tv-color-text": p.text, "--tv-color-text-muted": p.muted,
-    "--tv-color-accent": p.accent, "--tv-color-accent-hover": p.accentHover,
+    "--tv-color-accent": p.accent, "--tv-color-accent-hover": p.accentHover, "--tv-color-on-accent": "#ffffff", "--tv-color-accent-soft": p.active,
     "--tv-color-item-hover": p.hover, "--tv-color-item-active": p.active, "--tv-color-bg-hover": p.hover,
     "--tv-color-bull": p.up, "--tv-color-bear": p.down, "--tv-color-live": p.up,
     "--tv-ot-selected": alpha(p.accent, dark ? 0.35 : 0.25), "--tv-ot-selected-child": alpha(p.accent, dark ? 0.18 : 0.1),

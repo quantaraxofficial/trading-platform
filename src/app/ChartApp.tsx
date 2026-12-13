@@ -1695,7 +1695,7 @@ function AppLayout() {
         )}
               </div>
               {multi && cells[active] && <SwitchCover key={`cover-${active}`} index={active} cell={cells[active]} style={rect(active)} theme={theme} />}
-              {multi && <div aria-hidden style={{ ...rect(active), boxShadow: "inset 0 0 0 1px #7c3aed", pointerEvents: "none", zIndex: 60 }} />}
+              {multi && <div aria-hidden style={{ ...rect(active), boxShadow: "inset 0 0 0 1px var(--tv-color-accent)", pointerEvents: "none", zIndex: 60 }} />}
             </div>
           );
         })()}

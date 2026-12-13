@@ -4,6 +4,7 @@
 // submenu: plans, profile, settings), Home and Support, the theme and drawings-panel switches,
 // keyboard shortcuts, and Sign out. Every row leads somewhere real in this app.
 
+import { VcMark } from "./VcLogo";
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -18,7 +19,7 @@ import { LANGUAGES, currentLanguage, setLanguage } from "../lib/i18n";
 import { usePremiumExtras } from "@/lib/access";
 
 // Deterministic per-user avatar color, same idea as the colored initials used in the watchlist
-const AVATAR_COLORS = ["#8c7ae6", "#2962ff", "#00bcd4", "#e91e63", "#ff9800", "#4caf50", "#f23645", "#9c27b0"];
+const AVATAR_COLORS = ["#5d606b", "#2962ff", "#00bcd4", "#e91e63", "#ff9800", "#4caf50", "#f23645", "#434651"];
 function getAvatarColor(seed: string): string {
   let hash = 0;
   for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
@@ -225,9 +226,7 @@ function WhatsNewDialog({ onClose }: { onClose: () => void }) {
 
 // Icons: thin 24px outlines, as in TradingView's menu
 const ico = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.1, "aria-hidden": true } as const;
-const BrandMark = () => (
-  <svg width="26" height="26" viewBox="0 0 36 36" fill="currentColor" aria-hidden><path d="M18 4L4 32h28L18 4zm0 8l8 16H10l8-16z" /></svg>
-);
+const BrandMark = () => <VcMark size={26} />;
 const SupportIcon = () => <svg {...ico}><path d="M4.5 10.5h15v9h-15zM4.5 10.5L12 15l7.5-4.5M7.5 10.5v-5h9v5" /></svg>;
 const MoonIcon = () => <svg {...ico}><path d="M18.5 14.5A7 7 0 0 1 9.5 5.5a7 7 0 1 0 9 9z" /></svg>;
 const PanelIcon = () => <svg {...ico}><path d="M4.5 5.5h15v13h-15zM9.5 5.5v13" /></svg>;

@@ -37,7 +37,7 @@ function AskBox({ placeholder, onAsk }: { placeholder: string; onAsk: (q: string
       <input value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { e.stopPropagation(); if (e.key === "Enter") go(); }} placeholder={placeholder} aria-label={placeholder}
         style={{ flex: 1, minWidth: 0, background: "transparent", border: 0, outline: "none", color: "inherit", fontSize: 13 }} />
       <button type="button" aria-label="Ask" onClick={go} disabled={!q.trim()}
-        style={{ width: 28, height: 28, borderRadius: 6, border: 0, background: q.trim() ? "var(--tv-color-accent, #7c3aed)" : "transparent", color: q.trim() ? "#fff" : "inherit", cursor: q.trim() ? "pointer" : "default", fontSize: 15 }}>→</button>
+        style={{ width: 28, height: 28, borderRadius: 6, border: 0, background: q.trim() ? "var(--tv-color-accent)" : "transparent", color: q.trim() ? "#fff" : "inherit", cursor: q.trim() ? "pointer" : "default", fontSize: 15 }}>→</button>
     </div>
   );
 }
@@ -50,7 +50,7 @@ function Menu() {
   return (
     <div data-testid="ai-range-menu" style={{ ...card, position: "fixed", left, top, width: W, padding: 10, zIndex: 3500, display: "grid", gap: 6 }}>
       {SUGGESTIONS.map(s => (
-        <button key={s} type="button" style={suggestion} onClick={() => askAboutRange(s)}><span style={{ color: "var(--tv-color-accent, #7c3aed)" }}>✦</span>{s}</button>
+        <button key={s} type="button" style={suggestion} onClick={() => askAboutRange(s)}><span style={{ color: "var(--tv-color-accent)" }}>✦</span>{s}</button>
       ))}
       <AskBox placeholder="Ask about this range…" onAsk={askAboutRange} />
     </div>
@@ -65,7 +65,7 @@ function Answer() {
   return (
     <div data-testid="ai-range-answer" style={{ ...card, position: "fixed", right: 70, top: 80, width: 380, maxHeight: "calc(100vh - 140px)", display: "flex", flexDirection: "column", zIndex: 3400 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px", borderBottom: "1px solid var(--tv-color-border, #2a2e39)" }}>
-        <span style={{ color: "var(--tv-color-accent, #7c3aed)", display: "inline-flex" }}><AiSparkIcon size={22} /></span>
+        <span style={{ color: "var(--tv-color-accent)", display: "inline-flex" }}><AiSparkIcon size={22} /></span>
         <div style={{ flex: 1, minWidth: 0 }}>
           <b>AI range · {r.symbol}</b>
           <div style={{ fontSize: 11, color: "var(--tv-color-text-muted, #868993)" }}>{when(r.from)} – {when(r.to)}{f ? ` · ${f.bars} candles` : ""}</div>

@@ -20,15 +20,15 @@ export default function ExtrasGate({ children }: { children: React.ReactNode }) 
         background: "linear-gradient(135deg,#1a0b2e,#0b0717)", color: "#e9e3f5", fontFamily: "inherit" }}>
       <div style={{ maxWidth: 440, textAlign: "center" }}>
         <h1 style={{ fontSize: 24, fontWeight: 700, margin: "0 0 12px" }}>Part of the premium plan</h1>
-        <p style={{ fontSize: 15, lineHeight: 1.6, color: "#c4b5fd", margin: "0 0 20px" }}>
+        <p style={{ fontSize: 15, lineHeight: 1.6, color: "var(--tv-color-accent-soft)", margin: "0 0 20px" }}>
           {user
             ? "The community (people, posts and reels) comes with the premium plan that includes the voice assistant and the replay like the live market."
             : "Sign in with a premium account to see the community."}
         </p>
         <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
-          {!user && <a href="/login" style={{ padding: "10px 18px", borderRadius: 8, background: "#7c3aed", color: "#fff", textDecoration: "none", fontWeight: 600 }}>Log in</a>}
-          <a href="/contact" style={{ padding: "10px 18px", borderRadius: 8, border: "1px solid #6d28d9", color: "#e9e3f5", textDecoration: "none" }}>Contact us</a>
-          <a href="/chart" style={{ padding: "10px 18px", borderRadius: 8, border: "1px solid #6d28d9", color: "#e9e3f5", textDecoration: "none" }}>Open the chart</a>
+          {!user && <a href="/login" style={{ padding: "10px 18px", borderRadius: 8, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", textDecoration: "none", fontWeight: 600 }}>Log in</a>}
+          <a href="/contact" style={{ padding: "10px 18px", borderRadius: 8, border: "1px solid var(--tv-color-accent-hover)", color: "#e9e3f5", textDecoration: "none" }}>Contact us</a>
+          <a href="/chart" style={{ padding: "10px 18px", borderRadius: 8, border: "1px solid var(--tv-color-accent-hover)", color: "#e9e3f5", textDecoration: "none" }}>Open the chart</a>
         </div>
       </div>
     </div>

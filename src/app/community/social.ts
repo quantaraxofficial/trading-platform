@@ -89,7 +89,7 @@ export const LINK_KINDS: { kind: LinkKind; label: string; short: string; color: 
   { kind: "linkedin", label: "LinkedIn", short: "in", color: "#0a66c2", hint: "profile name or link" },
   { kind: "discord", label: "Discord", short: "DC", color: "#5865f2", hint: "invite code or link" },
   { kind: "threads", label: "Threads", short: "@", color: "#52525b", hint: "@handle or link" },
-  { kind: "website", label: "Website", short: "WWW", color: "#7c3aed", hint: "yoursite.com" },
+  { kind: "website", label: "Website", short: "WWW", color: "var(--tv-color-accent)", hint: "yoursite.com" },
 ];
 export const avatarSrc = (path?: string) => (path ? `${BACKEND}${path}` : "");
 

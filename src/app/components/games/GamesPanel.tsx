@@ -43,7 +43,7 @@ const S = {
 };
 // The panel's look: hover / focus states, section headings, pills, the header (inline styles can't)
 const GAMES_CSS = `
-.tpg { --tpg-accent: #7c3aed; }
+.tpg { --tpg-accent: var(--tv-color-accent); }
 .tpg button { transition: filter .15s, background .15s, border-color .15s, transform .1s; }
 .tpg button:hover:not(:disabled) { filter: brightness(1.08); }
 .tpg button:active:not(:disabled) { transform: translateY(1px); }
@@ -87,7 +87,7 @@ const ROLE_TEXT: Record<GameRole, string> = { owner: "Organiser", admin: "Admin"
 const ROLE_CHIPS: { key: "admin" | "controller" | "editor" | "player" | "spectator"; label: string; color: string; hint: string }[] = [
   { key: "admin", label: "Admin", color: "#f5a000", hint: "Runs the whole game with the organiser (only the organiser deletes it or makes admins)" },
   { key: "controller", label: "Controller", color: "#9c27b0", hint: "Helps run the game: what each may do is ticked one by one" },
-  { key: "editor", label: "Editor", color: "#7c3aed", hint: "Edits the game's settings, rules and teams" },
+  { key: "editor", label: "Editor", color: "var(--tv-color-accent)", hint: "Edits the game's settings, rules and teams" },
   { key: "player", label: "Player", color: "#2962ff", hint: "Plays the game" },
   { key: "spectator", label: "Viewer", color: "#787b86", hint: "Watches the game" },
 ];
@@ -436,7 +436,7 @@ function RoleSettings({ r, set }: { r: Rules; set: (p: Partial<Rules>) => void }
   const put = (role: string, k: string, v: boolean) => set({ restrict: { ...r.restrict, role_perms: { ...rp, [role]: { ...((rp as any)[role] || {}), [k]: v } } } });
   const rows: [string, string, string, string[]][] = [
     ["admin", "Admin", "#f5a000", []], ["controller", "Controller", "#9c27b0", ["start", "invite", "remove", "settings", "teams"]],
-    ["editor", "Editor", "#7c3aed", ["start", "invite", "remove", "settings", "teams", "watch"]], ["spectator", "Viewer", "#787b86", ["watch"]],
+    ["editor", "Editor", "var(--tv-color-accent)", ["start", "invite", "remove", "settings", "teams", "watch"]], ["spectator", "Viewer", "#787b86", ["watch"]],
   ];
   return (
     <div data-name="game-role-settings" style={{ display: "grid", gap: 10 }}>

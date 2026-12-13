@@ -19,7 +19,7 @@ function CoordInput({ value, onCommit, autoFocus, ariaLabel }: { value: string; 
       onChange={e => setText(e.target.value)}
       onBlur={() => { setFocused(false); if (text !== value) onCommit(text); }}
       onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); }}
-      style={{ width: 100, height: 34, boxSizing: "border-box", border: `1px solid ${focused ? "#7c3aed" : "var(--tv-sub-border)"}`, borderRadius: 6, padding: "0 12px", fontSize: 14, color: "var(--tv-sub-text)", outline: "none", background: "var(--tv-sub-bg)" }}
+      style={{ width: 100, height: 34, boxSizing: "border-box", border: `1px solid ${focused ? "var(--tv-color-accent)" : "var(--tv-sub-border)"}`, borderRadius: 6, padding: "0 12px", fontSize: 14, color: "var(--tv-sub-text)", outline: "none", background: "var(--tv-sub-bg)" }}
     />
   );
 }

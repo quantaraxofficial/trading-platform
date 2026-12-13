@@ -3,6 +3,7 @@
 // Small building blocks shared by the order ticket, dialogs and account manager, drawn after
 // TradingView's trading UI.
 
+import { VcBadge, VcMark } from "../components/VcLogo";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeClose } from "../lib/useEscapeClose";
@@ -183,23 +184,14 @@ export function MenuItem({ children, onClick, selected, icon, right, danger }: {
 
 export const MenuDivider = () => <div style={{ height: 1, background: C.border, margin: "6px 0" }} />;
 
-// The app's own mark (as on the sign-in page): a trend arrow in a purple-to-indigo square
+// The app's own mark: VelorisCharts' VC badge (components/VcLogo)
 export function BrandLogo({ size = 24 }: { size?: number }) {
-  return (
-    <span style={{ width: size, height: size, borderRadius: size / 4, background: "linear-gradient(90deg, #9333ea, #4f46e5)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-      <BrandMark size={size * 0.62} color="#ffffff" />
-    </span>
-  );
+  return <VcBadge size={size} />;
 }
 
-// The trend arrow on its own
+// The mark on its own
 export function BrandMark({ size = 17, color = "currentColor" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-      <polyline points="16 7 22 7 22 13" />
-    </svg>
-  );
+  return <VcMark size={size} color={color} />;
 }
 
 // Round avatar with the symbol's initials, colored per symbol (the watchlist's style)

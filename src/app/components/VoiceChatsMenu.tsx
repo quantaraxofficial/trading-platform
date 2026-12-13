@@ -25,7 +25,7 @@ function Row({ c, current, onDone }: { c: VoiceChat; current: boolean; onDone: (
         <input autoFocus value={title} onChange={e => setTitle(e.target.value)} aria-label="Chat name"
           onKeyDown={e => { e.stopPropagation(); if (e.key === "Enter") { renameChat(c.id, title); setEditing(false); } if (e.key === "Escape") { setTitle(c.title); setEditing(false); } }}
           onBlur={() => { renameChat(c.id, title); setEditing(false); }}
-          style={{ flex: 1, minWidth: 0, height: 26, padding: "0 6px", borderRadius: 4, border: "1px solid var(--tv-color-accent, #7c3aed)", background: "var(--tv-color-pane-bg)", color: "var(--tv-color-text)", fontSize: 13 }} />
+          style={{ flex: 1, minWidth: 0, height: 26, padding: "0 6px", borderRadius: 4, border: "1px solid var(--tv-color-accent)", background: "var(--tv-color-pane-bg)", color: "var(--tv-color-text)", fontSize: 13 }} />
       ) : (
         <button type="button" onClick={() => { openVoiceChat(c.id); onDone(); }} title={c.title}
           style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: 0, color: "var(--tv-color-text)", cursor: "pointer", padding: 0 }}>
@@ -85,7 +85,7 @@ export default function VoiceChatsMenu({ iconBtn }: { iconBtn: React.CSSProperti
           style={{ position: "fixed", left: at?.left ?? 8, top: at?.top ?? 0, zIndex: 1000, width: at?.width ?? 300, maxHeight: `min(420px, calc(100vh - ${(at?.top ?? 0) + 12}px))`, visibility: at ? "visible" : "hidden", overflowY: "auto", padding: 6, borderRadius: 8,
             background: "var(--st-menu-bg, var(--tv-color-pane-bg, #1e222d))", border: "1px solid var(--tv-color-border)", boxShadow: "0 10px 28px rgba(0,0,0,.4)" }}>
           <button type="button" onClick={() => { clearVoiceChat(); setOpen(false); }}
-            style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", padding: "8px 10px", marginBottom: 4, borderRadius: 6, border: "1px dashed var(--tv-color-accent, #7c3aed)", background: "none", color: "var(--tv-color-accent, #7c3aed)", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
+            style={{ display: "flex", alignItems: "center", gap: 6, width: "100%", padding: "8px 10px", marginBottom: 4, borderRadius: 6, border: "1px dashed var(--tv-color-accent)", background: "none", color: "var(--tv-color-accent)", fontWeight: 600, fontSize: 13, cursor: "pointer" }}>
             + New chat
           </button>
           {chats.length === 0

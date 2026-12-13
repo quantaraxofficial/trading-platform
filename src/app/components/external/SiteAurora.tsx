@@ -20,7 +20,7 @@ const GLOWS = [
 const COINS: [string, string, number, number, number][] = [
   ["BTC", "#f7931a", 1, 0.3, 0.05], ["ETH", "#8c8cff", 1, 2.4, 0.05], ["SOL", "#14f195", 2, 1.1, -0.035],
   ["GOLD", "#f5c542", 2, 3.6, -0.035], ["EUR", "#60a5fa", 3, 0.6, 0.025], ["USD", "#22c55e", 3, 2.2, 0.025],
-  ["NIFTY", "#a78bfa", 4, 1.6, -0.018], ["XRP", "#cbd5e1", 4, 3.4, -0.018],
+  ["NIFTY", "#b2b5be", 4, 1.6, -0.018], ["XRP", "#cbd5e1", 4, 3.4, -0.018],
   ["DOGE", "#c2a633", 4, 5.3, -0.018], ["BNB", "#f0b90b", 2, 5.6, -0.035], ["SILVER", "#d1d5db", 1, 4.6, 0.05],
   ["ADA", "#3b82f6", 5, 0.4, 0.012], ["GBP", "#f472b6", 5, 1.9, 0.012], ["JPY", "#f87171", 5, 3.1, 0.012],
   ["OIL", "#94a3b8", 5, 4.3, 0.012], ["AAPL", "#e5e7eb", 6, 0.9, -0.009], ["TSLA", "#ef4444", 6, 2.7, -0.009],
@@ -151,7 +151,7 @@ export default function SiteAurora() {
     // (rain) columns of tickers and changes falling
     const drops = Array.from({ length: 34 }, () => ({ x: rnd(0, 1), y: rnd(-1, 1), v: rnd(0.04, 0.12), s: pick(TICKERS), ch: rnd(-6, 6) }));
     // (climb) equity curves going up, trophies rising
-    const curves = Array.from({ length: 5 }, (_, i) => ({ seed: rnd(0, 100), color: ["#a78bfa", "#22c55e", "#818cf8", "#f472b6", "#f5c542"][i], base: 0.9 - i * 0.04 }));
+    const curves = Array.from({ length: 5 }, (_, i) => ({ seed: rnd(0, 100), color: ["#b2b5be", "#22c55e", "#818cf8", "#f472b6", "#f5c542"][i], base: 0.9 - i * 0.04 }));
     const medals = Array.from({ length: 9 }, () => ({ x: rnd(0.05, 0.95), y: rnd(0, 1.2), v: rnd(0.02, 0.05), l: pick(["🏆", "🥇", "🥈", "🥉", "★"]) }));
     // (bubbles) coins floating up, bouncing off the sides
     const bubbles = COINS.map(([l, c]) => ({ l, c, x: rnd(0.05, 0.95), y: rnd(0, 1.2), r: rnd(18, 38), vx: rnd(-0.01, 0.01), vy: rnd(0.015, 0.04), ph: rnd(0, 6) }));

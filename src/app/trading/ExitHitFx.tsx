@@ -78,7 +78,7 @@ const label = (f: Fx) => `${f.symbol}${f.price != null ? ` @ ${formatPrice(f.pri
 function Tp({ f }: { f: Fx }) {
   const bits = Array.from({ length: 22 }, (_, i) => {
     const a = (i / 22) * Math.PI * 2, d = 120 + (i % 5) * 28;
-    return { dx: `${Math.cos(a) * d}px`, dy: `${Math.sin(a) * d}px`, r: `${(i * 67) % 360}deg`, c: ["#089981", "#22c55e", "#ffd400", "#2962FF", "#a855f7"][i % 5] };
+    return { dx: `${Math.cos(a) * d}px`, dy: `${Math.sin(a) * d}px`, r: `${(i * 67) % 360}deg`, c: ["#089981", "#22c55e", "#ffd400", "#2962FF", "var(--tv-color-accent)"][i % 5] };
   });
   return (
     <>

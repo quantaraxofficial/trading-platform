@@ -83,11 +83,11 @@ export default function UnreadChatsToast() {
         <span aria-hidden style={{ fontSize: 26 }}>💬</span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <b style={{ display: "block", fontSize: 14 }}>{total} new message{total === 1 ? "" : "s"} while you were away</b>
-          <span style={{ fontSize: 13, color: "#c4b5fd" }}>{parts.join(" · ")}{from ? ` — from ${from}` : ""}</span>
+          <span style={{ fontSize: 13, color: "var(--tv-color-accent-soft)" }}>{parts.join(" · ")}{from ? ` — from ${from}` : ""}</span>
         </span>
       </button>
-      <button type="button" aria-label="Close" onClick={close} style={{ position: "absolute", top: 8, right: 8, background: "none", border: 0, color: "#c4b5fd", fontSize: 18, cursor: "pointer" }}>×</button>
-      <div aria-hidden style={{ height: 3, background: "#7c3aed", animation: "tpUnreadBar 15s linear forwards" }} />
+      <button type="button" aria-label="Close" onClick={close} style={{ position: "absolute", top: 8, right: 8, background: "none", border: 0, color: "var(--tv-color-accent-soft)", fontSize: 18, cursor: "pointer" }}>×</button>
+      <div aria-hidden style={{ height: 3, background: "var(--tv-color-accent)", animation: "tpUnreadBar 15s linear forwards" }} />
     </div>
   );
 }

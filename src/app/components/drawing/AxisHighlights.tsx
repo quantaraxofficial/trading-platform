@@ -14,8 +14,8 @@ import { paneGeometry } from "../../lib/priceScaleSide";
 import { withAlpha } from "@/app/lib/chartBackgroundImage";
 const solidOf = (c: string) => withAlpha(c, 1).replace(/,\s*[\d.]+\)$/, ", 1)");
 
-const BLUE = "#7c3aed";
-const BAND = "rgba(124, 58, 237, 0.25)";
+const BLUE = "#787b86";
+const BAND = "rgba(120, 123, 134, 0.25)";
 const TARGET = "#089981";
 const ENTRY = "#787b86";
 const STOP = "#f23645";

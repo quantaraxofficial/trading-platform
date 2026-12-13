@@ -240,7 +240,7 @@ function Links({ links }: { links: SocialLink[] }) {
         return (
           <a key={i} href={l.url} target="_blank" rel="noopener noreferrer nofollow" title={l.url}
             className="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-white/5 border border-purple-700/40 hover:border-purple-400/60 text-xs text-purple-100">
-            <span className="h-5 min-w-5 px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{ background: k?.color || "#7c3aed" }}>{k?.short || "↗"}</span>
+            <span className="h-5 min-w-5 px-1 rounded-full text-[9px] font-bold text-white flex items-center justify-center" style={{ background: k?.color || "var(--tv-color-accent)" }}>{k?.short || "↗"}</span>
             {k?.label || "Link"}
           </a>
         );

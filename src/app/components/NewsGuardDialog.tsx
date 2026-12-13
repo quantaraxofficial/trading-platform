@@ -41,7 +41,7 @@ function Dialog() {
         </ul>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
           <button type="button" autoFocus onClick={() => answerNews(false)} data-testid="news-guard-cancel"
-            style={{ ...btn, background: "var(--tv-color-accent, #7c3aed)", color: "#fff", borderColor: "transparent" }}>Don&apos;t trade</button>
+            style={{ ...btn, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", borderColor: "transparent" }}>Don&apos;t trade</button>
           <button type="button" onClick={() => answerNews(true)} data-testid="news-guard-anyway"
             style={{ ...btn, background: "transparent", color: "inherit" }}>Trade anyway</button>
         </div>

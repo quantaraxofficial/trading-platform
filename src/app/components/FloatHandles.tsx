@@ -30,7 +30,7 @@ export default function FloatHandles({ id, rect, label }: { id: string; rect: Fl
         onPointerDown={e => start(e, "move")} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
         onDoubleClick={e => { e.stopPropagation(); dockPanel(id); }}
         style={{ position: "absolute", left: 0, right: 0, top: 0, height: 8, cursor: "move", zIndex: 50,
-          background: "linear-gradient(var(--tv-color-accent, #7c3aed), transparent)", opacity: 0.55 }} />
+          background: "linear-gradient(var(--tv-color-accent), transparent)", opacity: 0.55 }} />
       <ResizeEdges id={id} rect={rect} />
     </>
   );

@@ -306,7 +306,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
                   style={{
                     width: '100%',
                     padding: '10px 12px',
-                    border: '2px solid #7c3aed',
+                    border: '2px solid var(--tv-color-accent)',
                     borderRadius: '6px',
                     fontSize: '14px',
                     outline: 'none',
@@ -349,7 +349,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
                   padding: '10px 24px', 
                   borderRadius: '6px', 
                   border: 'none', 
-                  background: templateName ? '#7c3aed' : 'var(--tv-sub-hover)', 
+                  background: templateName ? 'var(--tv-color-accent)' : 'var(--tv-sub-hover)', 
                   color: templateName ? '#ffffff' : '#b2b5be',
                   fontSize: '14px',
                   fontWeight: 600,
@@ -590,7 +590,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
       stroke: '#2962ff',
       strokeWidth: 2,
       fill: 'transparent',
-      textColor: '#7c3aed',
+      textColor: '#2962ff',
       fontSize: 16,
       lineStyle: 'Solid'
     };
@@ -689,7 +689,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
                       else if (e.key === 'Escape') { e.preventDefault(); setRenamingId(null); }
                     }}
                     onBlur={e => commitRename(tmp, e.target.value)}
-                    style={{ flex: 1, margin: '4px 8px 4px 12px', height: 30, padding: '0 8px', fontSize: 14, borderRadius: 4, border: '1px solid #7c3aed', outline: 'none', background: 'transparent', color: 'var(--tv-sub-text)' }} />
+                    style={{ flex: 1, margin: '4px 8px 4px 12px', height: 30, padding: '0 8px', fontSize: 14, borderRadius: 4, border: '1px solid var(--tv-color-accent)', outline: 'none', background: 'transparent', color: 'var(--tv-sub-text)' }} />
                 ) : (
                   <button
                     onClick={() => applyTemplate(tmp)}
@@ -1148,7 +1148,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -1238,7 +1238,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -1330,7 +1330,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -1428,7 +1428,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -1538,7 +1538,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -1636,7 +1636,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -1790,7 +1790,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -1889,7 +1889,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -2062,7 +2062,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -2245,7 +2245,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -2515,7 +2515,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -2624,7 +2624,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -2730,7 +2730,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -2821,7 +2821,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -2914,7 +2914,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3005,7 +3005,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={e => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3122,7 +3122,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3249,7 +3249,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3352,7 +3352,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3452,7 +3452,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3551,7 +3551,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3652,7 +3652,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3792,7 +3792,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -3892,7 +3892,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -4069,7 +4069,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -4176,7 +4176,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -4274,7 +4274,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -4408,7 +4408,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </button>
 
         {/* Lock */}
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
           <SubLockIcon locked={isLocked} />
         </button>
 
@@ -4459,7 +4459,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
         </div>
         <TemplateButton />
         <button className="tv-icon-btn" title="Settings" onClick={handleSettingsClick} style={btn} {...hover}><SubSettingsIcon /></button>
-        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ ...btn, color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)' }} {...hover}><SubLockIcon locked={isLocked} /></button>
+        <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ ...btn, color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)' }} {...hover}><SubLockIcon locked={isLocked} /></button>
         <button className="tv-icon-btn" title="Remove" onClick={handleDelete} style={btn} {...hover}><SubTrashIcon /></button>
         <MoreMenu />
       </div>
@@ -4535,7 +4535,7 @@ const onStrokeWidthChange = (id: string, width: number) => {
       </button>
 
       {/* Lock */}
-      <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? '#7c3aed' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
+      <button className="tv-icon-btn" title="Lock" onClick={handleLockToggle} style={{ width: '34px', height: '34px', color: isLocked ? 'var(--tv-color-accent)' : 'var(--tv-sub-text)', borderRadius: '4px', border: 'none', background: 'transparent' }} onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--tv-sub-hover)'} onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}>
         <SubLockIcon locked={isLocked} />
       </button>
 

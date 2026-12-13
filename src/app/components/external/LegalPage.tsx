@@ -13,7 +13,7 @@ export default function LegalPage({ title, intro, updated, sections, active }: {
 }) {
   return (
     <div data-site-page className="min-h-screen relative text-white" style={{ backgroundColor: '#0f172a', overflow: 'clip', fontFamily: 'Inter, sans-serif' }}>
-      <div style={{ position: 'absolute', top: '-10%', left: '-10%', width: '40%', height: '40%', backgroundColor: 'rgba(139, 92, 246, 0.25)', filter: 'blur(120px)', borderRadius: '50%', pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', top: '-10%', left: '-10%', width: '40%', height: '40%', backgroundColor: 'color-mix(in srgb, var(--tv-color-accent) 25%, transparent)', filter: 'blur(120px)', borderRadius: '50%', pointerEvents: 'none' }} />
       <SiteNav active={active} />
       <main className="relative mx-auto max-w-3xl px-6 pt-16 pb-20" style={{ zIndex: 10 }} data-name={`legal-${active.slice(1)}`}>
         <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight">{title}</h1>
@@ -36,7 +36,7 @@ export default function LegalPage({ title, intro, updated, sections, active }: {
       <style jsx global>{`
         .legal-body ul { list-style: disc; padding-left: 1.25rem; }
         .legal-body li { margin: 0.35rem 0; }
-        .legal-body a { color: #a78bfa; text-decoration: underline; }
+        .legal-body a { color: var(--tv-color-accent-soft); text-decoration: underline; }
         .legal-body b { color: #e2e8f0; }
       `}</style>
     </div>

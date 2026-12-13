@@ -114,9 +114,9 @@ export function EmojiTool({
           keepRatio
           rotateEnabled={false}
           enabledAnchors={isLocked ? [] : ['top-left', 'top-right', 'bottom-left', 'bottom-right']}
-          borderStroke="#7c3aed"
+          borderStroke="#787b86"
           borderStrokeWidth={1}
-          anchorStroke="#7c3aed"
+          anchorStroke="#787b86"
           anchorStrokeWidth={2}
           anchorFill="#ffffff"
           anchorSize={11}

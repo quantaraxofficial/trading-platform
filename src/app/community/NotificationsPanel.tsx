@@ -43,16 +43,16 @@ export default function NotificationsPanel() {
     <div data-testid="notifications-panel" style={{ display: "flex", flexDirection: "column", height: "100%", color: "var(--tv-color-text)", fontSize: 13 }}>
       <div style={{ display: "flex", alignItems: "center", padding: "12px 12px 8px", gap: 8 }}>
         <span style={{ fontSize: 16, fontWeight: 600, flex: 1 }}>Notifications</span>
-        {data.unread > 0 && <button onClick={readAll} style={{ border: "none", background: "transparent", color: "var(--tv-color-accent, #7c3aed)", cursor: "pointer", fontSize: 13 }}>Mark all read</button>}
+        {data.unread > 0 && <button onClick={readAll} style={{ border: "none", background: "transparent", color: "var(--tv-color-accent)", cursor: "pointer", fontSize: 13 }}>Mark all read</button>}
       </div>
       <div style={{ flex: 1, overflowY: "auto" }}>
         {!user ? <Empty>Sign in to get notifications</Empty> : !loaded && !data.items.length ? <Empty>Loading…</Empty> : data.items.length === 0 ? (
-          <Empty>Nothing yet. Follow traders in the <a href="/community" target="_blank" rel="noreferrer" style={{ color: "var(--tv-color-accent, #7c3aed)" }}>community</a> to hear when they publish an indicator or strategy.</Empty>
+          <Empty>Nothing yet. Follow traders in the <a href="/community" target="_blank" rel="noreferrer" style={{ color: "var(--tv-color-accent)" }}>community</a> to hear when they publish an indicator or strategy.</Empty>
         ) : data.items.map(n => {
           const href = noticeHref(n);
           const row = (
             <div style={{ display: "flex", gap: 10, padding: "10px 12px", borderBottom: "1px solid var(--tv-color-border)", background: n.read ? "transparent" : "var(--tv-color-item-hover)" }}>
-              <span style={{ width: 30, height: 30, borderRadius: "50%", background: "var(--tv-color-accent, #7c3aed)", color: "#fff", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <span style={{ width: 30, height: 30, borderRadius: "50%", background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                 {initials(n.actor?.name || "TP")}</span>
               <span style={{ minWidth: 0 }}>
                 <span style={{ display: "block", lineHeight: "18px" }}>{n.text}</span>
@@ -65,7 +65,7 @@ export default function NotificationsPanel() {
             onClick={() => user?.uid && !n.read && markNotificationsRead(user.uid, [n.id]).then(set, () => {})}>{row}</a> : <div key={n.id}>{row}</div>;
         })}
       </div>
-      <a href="/community" target="_blank" rel="noreferrer" style={{ padding: "10px 12px", borderTop: "1px solid var(--tv-color-border)", color: "var(--tv-color-accent, #7c3aed)", textDecoration: "none" }}>Open the community ↗</a>
+      <a href="/community" target="_blank" rel="noreferrer" style={{ padding: "10px 12px", borderTop: "1px solid var(--tv-color-border)", color: "var(--tv-color-accent)", textDecoration: "none" }}>Open the community ↗</a>
     </div>
   );
 }

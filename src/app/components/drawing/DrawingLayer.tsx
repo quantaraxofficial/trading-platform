@@ -198,7 +198,7 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
     const isHandle = (n: any) => {
       const a = n.attrs;
       // (a selection handle: white with the accent outline, VelorisCharts purple, or the earlier blue)
-      return a && a.fill === 'white' && (a.stroke === '#7c3aed' || a.stroke === '#2962ff') && (n.className === 'Circle' || n.className === 'Rect');
+      return a && a.fill === 'white' && (a.stroke === '#787b86' || a.stroke === '#2962ff') && (n.className === 'Circle' || n.className === 'Rect');
     };
 
     const cutCandleBodies = () => {
@@ -2515,7 +2515,7 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
                   width={w}
                   height={h}
                   fill="rgba(41, 98, 255, 0.2)"
-                  stroke="#7c3aed"
+                  stroke="#787b86"
                   strokeWidth={1}
                   listening={false}
                 />

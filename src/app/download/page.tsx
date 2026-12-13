@@ -21,7 +21,7 @@ const APK = '/desktop/TradePilot.apk';
 // The Android app is built (public/desktop/TradePilot.apk) but not offered yet: true shows its
 // download and install notes
 const SHOW_ANDROID = false;
-const grad = { background: 'linear-gradient(90deg, #c4b5fd, #818cf8, #c4b5fd)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'tp-shine 6s linear infinite' } as const;
+const grad = { background: 'linear-gradient(90deg, var(--tv-color-accent-soft), #818cf8, var(--tv-color-accent-soft))', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'tp-shine 6s linear infinite' } as const;
 
 const WinIcon = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden><path d="M1 3.2 8.2 2.2v7.1H1V3.2Zm8.1-1.1L19 .7v8.6H9.1V2.1ZM1 10.4h7.2v7.1L1 16.5v-6.1Zm8.1 0H19V19l-9.9-1.4v-7.2Z" /></svg>
@@ -89,7 +89,7 @@ const FEATURES: { title: string; body: string; tag: string; art: React.ReactNode
       <div className="flex gap-4 items-end">
         {[1, 2].map(n => (
           <div key={n} className="tp-float rounded-lg overflow-hidden" style={{ width: 170, height: 110, background: '#131722', border: '1px solid #2a2e39', padding: 8, animationDelay: `${n * 700}ms`, boxShadow: '0 20px 50px rgba(0,0,0,.45)' }}>
-            <MiniChart seed={n} color={n === 1 ? '#a78bfa' : '#818cf8'} h={94} />
+            <MiniChart seed={n} color={n === 1 ? 'var(--tv-color-accent-soft)' : '#818cf8'} h={94} />
           </div>
         ))}
       </div>
@@ -117,7 +117,7 @@ const FEATURES: { title: string; body: string; tag: string; art: React.ReactNode
           <div key={k as string}>
             <div className="flex justify-between text-xs text-slate-400 mb-1"><span>{k}</span><span>{k === 'Update' ? 'up to date' : `${v}%`}</span></div>
             <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,.08)' }}>
-              <div className="tp-bar h-full rounded-full" style={{ width: `${v}%`, background: 'linear-gradient(90deg,#7c3aed,#818cf8)', animationDelay: `${300 + i * 200}ms` }} />
+              <div className="tp-bar h-full rounded-full" style={{ width: `${v}%`, background: 'linear-gradient(90deg,var(--tv-color-accent),#818cf8)', animationDelay: `${300 + i * 200}ms` }} />
             </div>
           </div>
         ))}
@@ -135,19 +135,19 @@ export default function DownloadPage() {
     <div data-site-page className="min-h-screen relative text-white" style={{ backgroundColor: '#0b1020', overflow: 'clip', fontFamily: 'Inter, sans-serif' }}>
       <style>{CSS}</style>
       {/* drifting glows behind everything */}
-      <div className="tp-glow" style={{ top: '-12%', left: '-8%', background: 'rgba(139, 92, 246, 0.35)' }} />
+      <div className="tp-glow" style={{ top: '-12%', left: '-8%', background: 'color-mix(in srgb, var(--tv-color-accent) 35%, transparent)' }} />
       <div className="tp-glow" style={{ top: '28%', right: '-12%', background: 'rgba(99, 102, 241, 0.25)', animationDelay: '-6s' }} />
       <div className="tp-glow" style={{ top: '70%', left: '20%', background: 'rgba(168, 85, 247, 0.18)', animationDelay: '-12s' }} />
       <div className="tp-grid" aria-hidden />
       <SiteNav />
 
       <header className="relative mx-auto max-w-5xl px-6 pt-28 pb-10 text-center" style={{ zIndex: 10 }}>
-        <Reveal><span className="inline-block text-xs font-semibold tracking-widest uppercase px-3 py-1 rounded-full mb-6" style={{ color: '#c4b5fd', background: 'rgba(139,92,246,.12)', border: '1px solid rgba(139,92,246,.35)' }}>Windows · Linux</span></Reveal>
+        <Reveal><span className="inline-block text-xs font-semibold tracking-widest uppercase px-3 py-1 rounded-full mb-6" style={{ color: 'var(--tv-color-accent-soft)', background: 'color-mix(in srgb, var(--tv-color-accent) 12%, transparent)', border: '1px solid color-mix(in srgb, var(--tv-color-accent) 35%, transparent)' }}>Windows · Linux</span></Reveal>
         <Reveal delay={80}><h1 className="text-5xl sm:text-7xl font-extrabold tracking-tight">VelorisCharts <span style={grad}>Desktop</span></h1></Reveal>
         <Reveal delay={180}><p className="mt-6 text-lg sm:text-xl text-slate-300 max-w-2xl mx-auto">Everything you use on the site, in its own fast app: chart tabs, several windows across your monitors, and your workspace just as you left it.</p></Reveal>
         <Reveal delay={280}>
           <div className="mt-10 flex flex-wrap gap-3 justify-center">
-            <a href={INSTALLER} download data-name="download-windows" className={btnPrimary} style={{ background: 'linear-gradient(to right, #7c3aed, #6366f1)', boxShadow: '0 10px 30px rgba(99,102,241,.4)' }}><WinIcon /> Download for Windows</a>
+            <a href={INSTALLER} download data-name="download-windows" className={btnPrimary} style={{ background: 'var(--tv-color-accent)', boxShadow: '0 10px 30px rgba(99,102,241,.4)' }}><WinIcon /> Download for Windows</a>
             <a href={APPIMAGE} download data-name="download-linux" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Download for Linux</a>
             {SHOW_ANDROID && <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><AndroidIcon /> Android</a>}
             <a href="/chart" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Launch in browser</a>
@@ -170,7 +170,7 @@ export default function DownloadPage() {
               <div className="hidden sm:flex flex-col gap-3 p-3" style={{ borderRight: '1px solid #2a2e39' }}>
                 {Array.from({ length: 7 }, (_, i) => <span key={i} className="w-5 h-5 rounded" style={{ background: 'rgba(255,255,255,.07)' }} />)}
               </div>
-              <div className="flex-1 p-4" style={{ height: 300 }}><MiniChart seed={1} color="#a78bfa" h={270} /></div>
+              <div className="flex-1 p-4" style={{ height: 300 }}><MiniChart seed={1} color="var(--tv-color-accent-soft)" h={270} /></div>
             </div>
           </div>
         </Reveal>
@@ -181,7 +181,7 @@ export default function DownloadPage() {
           <Reveal key={f.title} from={i % 2 ? 'right' : 'left'}>
             <section className={`tp-card flex flex-col ${i % 2 ? 'md:flex-row-reverse' : 'md:flex-row'} items-center gap-10 p-10 rounded-3xl`}>
               <div className="flex-1">
-                <div className="text-xs font-semibold tracking-widest uppercase mb-3" style={{ color: '#a78bfa' }}>{f.tag}</div>
+                <div className="text-xs font-semibold tracking-widest uppercase mb-3" style={{ color: 'var(--tv-color-accent-soft)' }}>{f.tag}</div>
                 <h2 className="text-2xl sm:text-3xl font-bold">{f.title}</h2>
                 <p className="mt-4 text-slate-300 leading-relaxed">{f.body}</p>
               </div>

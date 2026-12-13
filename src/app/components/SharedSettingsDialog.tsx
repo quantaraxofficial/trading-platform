@@ -48,7 +48,7 @@ export default function SharedSettingsDialog({ c, uid, accountName, onClose }: {
 
   const input: React.CSSProperties = { height: 34, boxSizing: "border-box", borderRadius: 6, border: `1px solid ${c.border}`, padding: "0 10px", fontSize: 14, background: "transparent", color: c.text, outline: "none" };
   const btn: React.CSSProperties = { height: 32, padding: "0 12px", borderRadius: 6, border: `1px solid ${c.border}`, background: "transparent", color: c.text, fontSize: 13, cursor: "pointer", whiteSpace: "nowrap" };
-  const primary: React.CSSProperties = { ...btn, border: "none", background: "#7c3aed", color: "#fff" };
+  const primary: React.CSSProperties = { ...btn, border: "none", background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)" };
   const row = (it: SharedItem, mine: boolean) => (
     <div key={it.id} data-name="shared-settings-item" style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 4px", borderBottom: `1px solid ${c.border}` }}>
       <div style={{ flex: 1, minWidth: 0 }}>

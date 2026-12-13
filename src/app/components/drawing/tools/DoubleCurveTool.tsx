@@ -106,7 +106,7 @@ export function DoubleCurveTool({ id, points, stroke, strokeWidth, isSelected, i
           y={pt.y}
           radius={6}
           fill="white"
-          stroke="#7c3aed"
+          stroke="#787b86"
           strokeWidth={2}
           draggable
           onDragStart={handleDragStart}

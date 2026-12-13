@@ -220,7 +220,7 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
       {sessionUi && !collabNote && !(inCollab && shared && replayDetached) && (
         <div data-testid="bt-session-chip" title={`Backtest session: ${sessionUi.name} · equity $${sessionUi.equity.toFixed(2)} · ${sessionUi.spent} spent`}
           style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, pointerEvents: "auto", paddingLeft: 10, flex: "0 1 auto", minWidth: 0, overflow: "hidden" }}>
-          <span style={{ padding: "2px 6px", borderRadius: 5, background: "linear-gradient(90deg,#7c3aed,#4f46e5)", color: "#fff", fontSize: 10, fontWeight: 700, flex: "none" }}>BT</span>
+          <span style={{ padding: "2px 6px", borderRadius: 5, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", fontSize: 10, fontWeight: 700, flex: "none" }}>BT</span>
           <span style={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{sessionUi.name}</span>
           <span data-testid="bt-session-pnl" style={{ fontWeight: 600, flex: "none", color: sessionUi.pnl > 0.004 ? "#089981" : sessionUi.pnl < -0.004 ? "#f23645" : undefined }}>
             {sessionUi.pnl >= 0 ? "+" : "-"}${Math.abs(sessionUi.pnl).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -233,7 +233,7 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
             title={sessionUi.positionOrders ? "Long / Short Position drawings place orders: on (click to turn off)" : "Make Long / Short Position drawings place orders"}
             aria-label="Long / Short Position drawings place orders"
             style={{ width: 26, height: 26, padding: 0, flex: "none", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: 4,
-              color: sessionUi.positionOrders ? "#fff" : undefined, background: sessionUi.positionOrders ? "#7c3aed" : undefined }}>
+              color: sessionUi.positionOrders ? "#fff" : undefined, background: sessionUi.positionOrders ? "var(--tv-color-accent)" : undefined }}>
             {/* (a Long Position: target over entry over stop) */}
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
               <rect x="2.5" y="2" width="11" height="5.5" rx="1" /><rect x="2.5" y="8.5" width="11" height="5.5" rx="1" strokeDasharray="2 1.5" /><path d="M1 8h14" />
@@ -297,7 +297,7 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
                     <button key={s.id} type="button" role="menuitem" onClick={() => continueSession(s.id)} className="tv-bb-btn" data-session={s.id}
                       style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", height: 42, padding: "0 12px", border: "none", borderRadius: 0,
                         justifyContent: "flex-start", fontSize: 14, fontFamily: "inherit", cursor: "pointer", color: "var(--tv-hdr-text)" }}>
-                      <span aria-hidden style={{ width: 22, height: 22, borderRadius: 6, background: "linear-gradient(135deg,#7c3aed,#4f46e5)", color: "#fff", fontSize: 10, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>BT</span>
+                      <span aria-hidden style={{ width: 22, height: 22, borderRadius: 6, background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", fontSize: 10, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>BT</span>
                       <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", lineHeight: "16px", minWidth: 0 }}>
                         <span style={{ maxWidth: 190, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Continue: {s.name}</span>
                         <span style={{ fontSize: 11, color: "var(--tv-legend-args)" }}>{s.interval_label || s.interval} · {new Date(s.current_time * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</span>
@@ -530,7 +530,7 @@ function LiveChoice({ onPick }: { onPick: (live: boolean) => void }) {
   const option = (live: boolean, title: string, text: string) => (
     <button type="button" data-testid={live ? "replay-choice-live" : "replay-choice-bars"} onClick={() => onPick(live)} autoFocus={live}
       style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 4, width: "100%", padding: "12px 14px", borderRadius: 8, cursor: "pointer", textAlign: "left",
-        border: `1px solid ${live ? "#7c3aed" : "var(--tv-color-border)"}`, background: live ? "rgba(124, 58, 237, 0.08)" : "transparent", color: "var(--tv-color-text)", fontFamily: "inherit" }}>
+        border: `1px solid ${live ? "var(--tv-color-accent)" : "var(--tv-color-border)"}`, background: live ? "color-mix(in srgb, var(--tv-color-accent) 8%, transparent)" : "transparent", color: "var(--tv-color-text)", fontFamily: "inherit" }}>
       <span style={{ fontSize: 14, fontWeight: 600 }}>{title}</span>
       <span style={{ fontSize: 12, lineHeight: "17px", color: "var(--tv-color-text-muted)" }}>{text}</span>
     </button>

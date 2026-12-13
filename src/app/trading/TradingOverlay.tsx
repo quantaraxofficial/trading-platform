@@ -20,7 +20,7 @@ import { C, Tip, Popover, MenuItem, MenuDivider } from "./ui";
 import { paneGeometry } from "../lib/priceScaleSide";
 import { displaySymbol } from "@/app/lib/symbolDisplay";
 
-const BUY = "#7c3aed";
+const BUY = "var(--tv-color-accent)";
 const SELL = "#f23645";
 const TP = "#089981";
 const SL = "#ff9800";
