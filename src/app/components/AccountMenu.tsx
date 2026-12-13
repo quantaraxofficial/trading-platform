@@ -6,7 +6,6 @@
 
 import { VcMark } from "./VcLogo";
 import React, { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useAccess } from "@/lib/access";
 import { useEscapeClose } from "../lib/useEscapeClose";
@@ -32,7 +31,6 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
 }) {
   const { user, logout } = useAuth();
   const { access, active } = useAccess();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [subOpen, setSubOpen] = useState<null | "account" | "language">(null);
   const [newsOpen, setNewsOpen] = useState(false);
@@ -66,7 +64,8 @@ export default function AccountMenu({ isDark, onToggleTheme, height, drawingsPan
     : active ? <span style={{ color: access.days_left <= 7 ? "#b26a00" : undefined }}>{access.days_left} day{access.days_left === 1 ? "" : "s"} left · until {fmtDate(access.until!)}</span>
     : access.until ? <span style={{ color: "var(--tv-color-bear, #f23645)" }}>Ended on {fmtDate(access.until)}{lockedNames ? ` · ${lockedNames} locked` : ""}</span>
     : lockedNames ? <span>No subscription · {lockedNames} locked</span> : null;
-  const go = (path: string) => { close(); router.push(path); };
+  // (a full page load: from the chart, router.push fetched the page but never switched to it)
+  const go = (path: string) => { close(); window.location.assign(path); };
 
   const showSub = (which: "account" | "language") => { clearTimeout(subTimer.current); setSubOpen(which); };
   const hideSubSoon = () => { clearTimeout(subTimer.current); subTimer.current = setTimeout(() => setSubOpen(null), 150); };
