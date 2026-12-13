@@ -87,7 +87,7 @@ function BrokerDialog({ then, onClose }: { then?: { side: "buy" | "sell"; symbol
         >
           <BrandLogo size={48} />
           <span style={{ fontSize: 14 }}>Paper Trading</span>
-          <span style={{ fontSize: 11, color: C.muted, lineHeight: "14px", textAlign: "center" }}>Brokerage simulator by<br />TradingView</span>
+          <span style={{ fontSize: 11, color: C.muted, lineHeight: "14px", textAlign: "center" }}>Brokerage simulator by<br />VelorisCharts</span>
         </button>
       </div>
     </Modal>

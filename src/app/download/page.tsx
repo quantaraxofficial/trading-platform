@@ -152,7 +152,7 @@ export default function DownloadPage() {
             {SHOW_ANDROID && <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#111113' }}><AndroidIcon /> Android</a>}
             <a href="/chart" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Launch in browser</a>
           </div>
-          <p className="mt-4 text-sm text-slate-400">Windows 10 or 11, 64-bit · Linux 64-bit (AppImage, or <a href={DEB} download className="underline hover:text-white">.deb for Ubuntu / Debian</a>) · macOS coming later</p>
+          <p className="relative z-10 mt-4 inline-block rounded-md bg-black/70 px-3 py-1 text-sm text-slate-400">Windows 10 or 11, 64-bit · Linux 64-bit (AppImage, or <a href={DEB} download className="underline hover:text-white">.deb for Ubuntu / Debian</a>) · macOS coming later</p>
         </Reveal>
 
         {/* the app, rising into view: a window with tabs and a chart drawing itself */}
