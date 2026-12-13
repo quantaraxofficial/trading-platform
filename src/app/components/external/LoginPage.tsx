@@ -130,13 +130,13 @@ export default function LoginPage() {
               </div>
 
               {/* Remember me + Forgot password */}
-              <div className="flex items-center justify-between">
-                <label className="flex items-center cursor-pointer select-none">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <label className="flex items-center cursor-pointer select-none whitespace-nowrap">
                   <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}
                     className="w-4 h-4 rounded accent-purple-600 cursor-pointer" />
                   <span className="ml-2 text-purple-300 text-sm">Remember me</span>
                 </label>
-                <a href="#" className="text-purple-400 hover:text-purple-300 text-sm"
+                <a href="#" className="text-purple-400 hover:text-purple-300 text-sm whitespace-nowrap"
                   onClick={e => {
                     e.preventDefault();
                     // No self-service password reset in this build (accounts are operator-managed)

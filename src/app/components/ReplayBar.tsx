@@ -55,7 +55,8 @@ export default function ReplayBar({ intervalLabel = "5m", interval = "", symbol 
   // (a trading game doesn't ask: the organiser chose, the same for every player)
   const play = useGamePlay();
   const inGame = play.phase !== "idle";
-  const gameLive = !!play.game?.restrict?.replay_live || !!play.chart?.sim;   // (a simulated live chart: its ticks)
+  // (VelorisCharts: past games replay bar by bar; only the real-time live game follows the market)
+  const gameLive = false;
   useEffect(() => {
     if (!inGame || !askLive) return;
     if (gameLive && liveAvailable) void setLive(true); else dismissAskLive();

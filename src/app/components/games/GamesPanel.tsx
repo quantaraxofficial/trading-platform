@@ -1398,7 +1398,7 @@ function MoreCharts({ extra, setExtra, r, set, live }: { extra: ExtraChart[]; se
       {!live && <TvSelect style={{ ...S.input, width: 90, margin: 0 }} value={liveMode ? "live" : "replay"} onChange={e => setLiveMode(e.target.value === "live")} aria-label="Replay or live" data-name="game-chart-mode">
         <option value="replay">Replay</option><option value="live">Live</option></TvSelect>}
       <button type="button" style={S.btn2} data-name="game-add-market" onClick={() => setExtra(l => [...l, { symbol: sym, interval: iv, interval_label: label(iv), live: live || liveMode }])}>＋ Market</button>
-      {!live && <label style={{ ...S.btn2, cursor: "pointer" }} data-name="game-add-ticks">＋ Own ticks<input type="file" accept=".csv,.txt" style={{ display: "none" }} onChange={e => { void addTicks(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+      {false && !live && <label style={{ ...S.btn2, cursor: "pointer" }} data-name="game-add-ticks">＋ Own ticks<input type="file" accept=".csv,.txt" style={{ display: "none" }} onChange={e => { void addTicks(e.target.files?.[0]); e.target.value = ""; }} /></label>}
       {!live && <label style={{ ...S.btn2, cursor: "pointer" }} data-name="game-add-own">＋ Own candles<input type="file" accept=".csv,.txt,.xlsx" style={{ display: "none" }} onChange={e => { void addFile(e.target.files?.[0]); e.target.value = ""; }} /></label>}
     </div>}
     {err && <div style={S.err}>{err}</div>}

@@ -872,3 +872,6 @@ body.tv-game-hide-dates [data-name="live-news-flash"], body.tv-game-hide-dates [
   .cs-foot { flex-wrap: wrap; gap: 12px; padding: 12px !important; }
   .cs-foot > div:last-child { margin-left: auto; }
 }
+
+/* The chart's bottom-left logo on the narrowest phones: the badge alone (the name would run into the chart's buttons) */
+@media (max-width: 360px) { .vc-chart-wordmark { display: none; } }
