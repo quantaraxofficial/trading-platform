@@ -4,6 +4,7 @@
 // for the active tool, a flyout arrow that appears on hover, and separators between the tool
 // groups, the zoom tools, the drawing modes and Remove objects.
 
+import { SHOW_EXTRAS_TEASERS, askPremium } from "../lib/premiumPrompt";
 import { AiSparkIcon } from "./AiRangeOverlay";
 import { armAiRange, disarmAiRange, useAiRange } from "../lib/aiRange";
 import { useAuth as useAuthForAi } from "@/context/AuthContext";
@@ -582,15 +583,15 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
         </Tip>
         {telegramOpen && <TelegramSettingsDialog onClose={() => setTelegramOpen(false)} />}
         {/* Discord: alerts and buy / sell messages to your Discord channels (premium) */}
-        {toolSettingsOn && <Tip text="Discord alerts" placement="right" delay={400}>
-          <button className="tv-lt-btn" aria-label="Discord alerts" data-name="discord-settings" onClick={() => setDiscordOpen(true)}>
+        {(toolSettingsOn || SHOW_EXTRAS_TEASERS) && <Tip text="Discord alerts" placement="right" delay={400}>
+          <button className="tv-lt-btn" aria-label="Discord alerts" data-name="discord-settings" onClick={() => (toolSettingsOn ? setDiscordOpen(true) : askPremium("Discord alerts"))}>
             <DiscordIcon size={icon} />
           </button>
         </Tip>}
         {discordOpen && <DiscordSettingsDialog onClose={() => setDiscordOpen(false)} />}
         {signalsOpen && <SignalsDialog onClose={() => setSignalsOpen(false)} />}
-        {toolSettingsOn && <Tip text="Tool settings" placement="right" delay={400}>
-          <button className="tv-lt-btn" aria-label="Tool settings" data-name="tool-settings" onClick={() => setToolSettings("cross")}>
+        {(toolSettingsOn || SHOW_EXTRAS_TEASERS) && <Tip text="Tool settings" placement="right" delay={400}>
+          <button className="tv-lt-btn" aria-label="Tool settings" data-name="tool-settings" onClick={() => (toolSettingsOn ? setToolSettings("cross") : askPremium("Tool settings"))}>
             <svg width={icon} height={icon} viewBox="0 0 28 28" fill="none" stroke="currentColor" strokeWidth="1.2" aria-hidden>
               <circle cx="14" cy="14" r="3.2" />
               <path d="M14 5.5v2.2M14 20.3v2.2M5.5 14h2.2M20.3 14h2.2M8 8l1.6 1.6M18.4 18.4 20 20M8 20l1.6-1.6M18.4 9.6 20 8" strokeLinecap="round" />

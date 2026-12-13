@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOW_EXTRAS_TEASERS, askPremium } from "./lib/premiumPrompt";
 import PremiumPrompt from "@/app/components/PremiumPrompt";
 import { VcSpinner } from "@/app/components/VcLogo";
 import { OWN_DATA_ONLY, isOwnSymbol } from "@/app/lib/ownData";
@@ -1586,7 +1587,7 @@ function AppLayout() {
             onApplyIndicatorTemplate={applyIndicatorTemplate}
             onQuickSearchClick={() => setShowQuickSearch(true)}
             onMenuClick={() => setShowMobileMenu(true)}
-            onRedesignClick={extras ? beginRedesign : undefined}
+            onRedesignClick={extras ? beginRedesign : (SHOW_EXTRAS_TEASERS ? () => askPremium("Redesign layout") : undefined)}
             redesigning={!!redesign}
           />
           {extras && !app && <ChartTabs symbol={symbol} interval={selectedInterval} />}
