@@ -105,13 +105,21 @@ class SignInTests(TestCase):
         self.assertEqual((r.status_code, r.json()), (401, {"error": "Session expired or logged out from another device"}))
 
     def test_token_issuer_is_checked(self):
+        import base64, json
         from .auth import verified_claims
+        tok = lambda aud: "h." + base64.urlsafe_b64encode(json.dumps({"aud": aud}).encode()).decode().rstrip("=") + ".s"
         fake = {"user_id": "u1", "iss": "https://securetoken.google.com/someone-elses-project", "aud": "quantarax"}
         with mock.patch("google.oauth2.id_token.verify_firebase_token", return_value=fake):
-            self.assertIsNone(verified_claims("a.b.c"))
+            self.assertIsNone(verified_claims(tok("quantarax")))
         good = {**fake, "iss": "https://securetoken.google.com/quantarax"}
         with mock.patch("google.oauth2.id_token.verify_firebase_token", return_value=good):
-            self.assertEqual(verified_claims("a.b.c")["user_id"], "u1")
+            c = verified_claims(tok("quantarax"))
+            self.assertEqual((c["user_id"], c["_site"]), ("u1", "tradepilot"))
+        # VelorisCharts' project: its own site; a project of neither site is refused
+        vc = {"user_id": "u2", "iss": "https://securetoken.google.com/velorischarts", "aud": "velorischarts"}
+        with mock.patch("google.oauth2.id_token.verify_firebase_token", return_value=vc):
+            self.assertEqual(verified_claims(tok("velorischarts"))["_site"], "veloris")
+            self.assertIsNone(verified_claims(tok("someone-elses-project")))
 
     @override_settings(REST_FRAMEWORK={"DEFAULT_THROTTLE_CLASSES": ["core.throttles.ApiThrottle"],
                                        "DEFAULT_THROTTLE_RATES": {"api": "1000/min", "signin": "3/min", "report": "100/min", "feedback": "10/hour", "upload": "10/hour"}})

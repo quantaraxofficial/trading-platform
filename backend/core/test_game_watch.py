@@ -11,7 +11,7 @@ from .routing import websocket_urlpatterns
 
 class GameWatchTests(TransactionTestCase):
     def setUp(self):
-        self.extras = mock.patch("core.game_watch.has_extras", return_value=True)
+        self.extras = mock.patch("core.game_watch.has_live_replay", return_value=True)
         self.extras.start()
         self.addCleanup(self.extras.stop)
         ps = {}

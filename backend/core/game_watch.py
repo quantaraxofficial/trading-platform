@@ -12,7 +12,7 @@ from urllib.parse import unquote
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
-from .access import has_extras
+from .access import has_live_replay
 from .auth import live_session
 from .games import is_player, perms_of
 from .models import GameMember, TradingGame, UserSession
@@ -83,7 +83,7 @@ class GameWatchConsumer(AsyncJsonWebsocketConsumer):
         if not uid or not key:
             return None
         session = live_session(UserSession.objects.filter(session_key=key, user__uid=uid))
-        if not session or not has_extras(session.user):
+        if not session or not has_live_replay(session.user):
             return None
         game = TradingGame.objects.filter(token=token).first()
         if not game:

@@ -178,9 +178,9 @@ def book(request):
     window, at most `cols` of them evenly spread (a column = the resting quantity per price bin, bids and
     asks together). Premium accounts with live replay only.
     -> {"grain": price step, "cols": [[t, base bin, [quantities…]], …]} oldest first"""
-    from .access import has_extras
+    from .access import has_live_replay
     from .auth import session_owner
-    if not has_extras(session_owner(request)):
+    if not has_live_replay(session_owner(request)):
         return Response({"error": "The liquidity heatmap's history is for premium accounts with live replay"}, status=status.HTTP_403_FORBIDDEN)
     sym = (request.query_params.get("symbol") or "").strip().upper().replace("/", "").split(":")[-1]
     if sym not in BOOK_SYMBOLS:

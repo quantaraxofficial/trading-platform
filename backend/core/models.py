@@ -4,8 +4,12 @@ from django.utils import timezone
 
 class TraderProfile(models.Model):
     uid = models.CharField(max_length=128, unique=True)
+    # Which site the account belongs to (the Firebase project it signs in with): accounts are separate
+    # per site, the same email can have one on each
+    site = models.CharField(max_length=12, default='tradepilot', db_index=True,
+                            choices=[('tradepilot', 'TradePilot'), ('veloris', 'VelorisCharts')])
     name = models.CharField(max_length=255)
-    email = models.EmailField(unique=True)
+    email = models.EmailField()
     phone = models.CharField(max_length=20, blank=True, null=True)
     # (with a subscription, every tier has premium; 'basic' has it without the voice assistant and the
     # replay like the live market: core/access.py's extras)
@@ -35,7 +39,7 @@ class TraderProfile(models.Model):
     categories = models.ManyToManyField('TraderCategory', blank=True, related_name='traders')
     # The public profile (core/social.py): how people find you (@username), a bio, what it shows
     # (each off until you turn it on) and who may message you or invite you to a collab
-    username = models.CharField(max_length=30, unique=True, null=True, blank=True)
+    username = models.CharField(max_length=30, null=True, blank=True)
     bio = models.CharField(max_length=300, blank=True)
     show_trading_stats = models.BooleanField(default=False)
     show_backtests = models.BooleanField(default=False)
@@ -61,6 +65,12 @@ class TraderProfile(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.email})"
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['site', 'email'], name='trader_email_per_site'),
+            models.UniqueConstraint(fields=['site', 'username'], name='trader_username_per_site'),
+        ]
 
 class DrawingTemplate(models.Model):
     owner = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='templates')

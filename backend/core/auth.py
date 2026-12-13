@@ -27,7 +27,7 @@ TOUCH_EVERY = timedelta(hours=1)   # how often a session's last use is written d
 
 
 def verified_claims(id_token):
-    """The claims of a valid Firebase ID token for this project, else None"""
+    """The claims of a valid Firebase ID token from one of the sites' projects (with '_site'), else None"""
     global _google_request
     if not id_token or not isinstance(id_token, str) or len(id_token) > 4096:
         return None
@@ -36,11 +36,19 @@ def verified_claims(id_token):
         from google.auth.transport import requests as google_requests
         if _google_request is None:
             _google_request = google_requests.Request()  # caches Google's signing keys
-        claims = google_id_token.verify_firebase_token(id_token, _google_request, audience=settings.FIREBASE_PROJECT_ID)
+        # (the token's own project, read before checking; then checked against that project)
+        import base64, json
+        body = id_token.split('.')[1]
+        project = json.loads(base64.urlsafe_b64decode(body + '=' * (-len(body) % 4))).get('aud')
+        site = settings.FIREBASE_PROJECT_SITES.get(project)
+        if not site:
+            return None
+        claims = google_id_token.verify_firebase_token(id_token, _google_request, audience=project)
     except Exception:
         return None
-    if not claims or claims.get('iss') != f"https://securetoken.google.com/{settings.FIREBASE_PROJECT_ID}":
+    if not claims or claims.get('aud') != project or claims.get('iss') != f"https://securetoken.google.com/{project}":
         return None
+    claims['_site'] = site
     if not (claims.get('user_id') or claims.get('sub')):
         return None
     return claims

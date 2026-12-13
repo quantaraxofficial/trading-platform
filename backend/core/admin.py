@@ -475,7 +475,7 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
             d = form.cleaned_data
             email = d['login']
             user_id = access.user_id_of(email)
-            if TraderProfile.objects.filter(email__iexact=email).exists():
+            if TraderProfile.objects.filter(site="tradepilot", email__iexact=email).exists():
                 ctx.update(form=form, error=f"An account with this {'user ID' if user_id else 'email'} already exists here: open it and extend its subscription instead")
                 return TemplateResponse(request, "admin/core/create_account.html", ctx)
             password = access.new_password()

@@ -51,6 +51,11 @@ def access_of(profile):
     # The premium extras an account's plan includes: everyone premium has them, except the plan
     # without them (tier 'basic', set in admin)
     full = active and getattr(profile, "tier", "") != "basic"
+    if getattr(profile, "site", "") == "veloris":
+        # VelorisCharts: every Pro feature for everyone, only live replay needs the Pro plan
+        return {"active": active, "until": int(until.timestamp() * 1000) if until else None, "days_left": days_left,
+                "unlimited": active and days_left > 50 * 365, "locked": [],
+                "extras": {"voice": True, "live_replay": full}, **plan}
     return {"active": active, "until": int(until.timestamp() * 1000) if until else None, "days_left": days_left,
             "unlimited": active and days_left > 50 * 365,
             "locked": [] if active else list(plan["features"]),
@@ -58,6 +63,8 @@ def access_of(profile):
 
 
 def is_locked(profile, key):
+    if getattr(profile, "site", "") == "veloris":
+        return False   # VelorisCharts: nothing is locked behind a subscription
     return key in access_of(profile)["locked"]
 
 
@@ -169,6 +176,13 @@ def send_password_reset(email):
 # (voice and live replay): extras_only() guards their views (core/urls.py).
 
 def has_extras(profile) -> bool:
+    if getattr(profile, "site", "") == "veloris":
+        return True    # VelorisCharts: the Pro features are everyone's (has_live_replay: what isn't)
+    return bool(profile and access_of(profile)["extras"].get("live_replay"))
+
+
+def has_live_replay(profile) -> bool:
+    """Live replay (and what's part of it): the Pro plan only, on both sites"""
     return bool(profile and access_of(profile)["extras"].get("live_replay"))
 
 

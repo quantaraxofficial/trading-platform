@@ -263,6 +263,11 @@ FIREBASE_PROJECT_ID = env('FIREBASE_PROJECT_ID', default='quantarax')
 # The web app's Firebase apiKey (public, as in src/lib/firebase.ts): admin's "Create account" makes
 # sign-in accounts with it (core/access.py)
 FIREBASE_WEB_API_KEY = env('FIREBASE_WEB_API_KEY', default='')
+# One backend, two sites with separate accounts: VelorisCharts signs in through its own Firebase project.
+# A token's project says which site the account belongs to (TraderProfile.site)
+VELORIS_FIREBASE_PROJECT_ID = env('VELORIS_FIREBASE_PROJECT_ID', default='velorischarts')
+VELORIS_FIREBASE_WEB_API_KEY = env('VELORIS_FIREBASE_WEB_API_KEY', default='')
+FIREBASE_PROJECT_SITES = {FIREBASE_PROJECT_ID: 'tradepilot', VELORIS_FIREBASE_PROJECT_ID: 'veloris'}
 # Development only: let sync/ open sessions without a Firebase token (local test accounts).
 # Never in production: anyone could sign in as anyone.
 ALLOW_UNVERIFIED_SIGNIN = env.bool('ALLOW_UNVERIFIED_SIGNIN', default=False)

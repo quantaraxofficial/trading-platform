@@ -40,6 +40,12 @@ def sync_user(request):
             return Response({"error": "Sign-in could not be verified"}, status=status.HTTP_401_UNAUTHORIZED)
     email = (claims.get('email') if claims else data.get('email')) or ''
     defaults = {'email': str(email)[:254], 'last_login': timezone.now()}
+    # (the site is the Firebase project the token came from; local test accounts say it themselves)
+    site = (claims.get('_site') or 'tradepilot') if claims else (data.get('site') if data.get('site') in ('tradepilot', 'veloris') else 'tradepilot')
+    existing = TraderProfile.objects.filter(uid=uid).only('site').first()
+    if existing and existing.site != site:
+        return Response({"error": "Sign-in could not be verified"}, status=status.HTTP_401_UNAUTHORIZED)
+    defaults['site'] = site
     name = str(data.get('name') or '').strip()[:255]
     if name:
         defaults['name'] = name
