@@ -175,7 +175,12 @@ function AppLayout() {
   // button again collapses it and the chart takes the width, as on TradingView (remembered)
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   useEffect(() => {
-    try { if (localStorage.getItem(RIGHT_PANEL_KEY) === "false") setRightPanelOpen(false); } catch { /* ignore */ }
+    // (a tablet in portrait, or any screen under 1000px: the panel starts closed so the chart keeps
+    // the width; it opens from the right toolbar, and that choice is kept on this device)
+    try {
+      const saved = localStorage.getItem(RIGHT_PANEL_KEY);
+      if (saved === "false" || (saved === null && window.innerWidth < 1000)) setRightPanelOpen(false);
+    } catch { /* ignore */ }
   }, []);
   const setRightPanel = (open: boolean) => {
     setRightPanelOpen(open);
