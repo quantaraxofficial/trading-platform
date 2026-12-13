@@ -157,6 +157,8 @@ class ActiveNowFilter(admin.SimpleListFilter):
 
 
 class CreateAccountForm(forms.Form):
+    site = forms.ChoiceField(choices=TraderProfile._meta.get_field('site').choices, initial='tradepilot', required=False,
+                             help_text="Which site the account is for: TradePilot and VelorisCharts accounts are separate")
     name = forms.CharField(max_length=255)
     login = forms.CharField(max_length=254, label="Email or user ID",
                             help_text="An email, or a user ID (3–32 letters, digits, . - _) they sign in with instead")
@@ -262,10 +264,10 @@ class ResellerAdmin(admin.ModelAdmin):
 
 @admin.register(TraderProfile)
 class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
-    list_display = ('name', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'paid_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
-    list_filter = (ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', 'categories', 'created_at')
+    list_display = ('name', 'site', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'paid_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
+    list_filter = ('site', ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', 'categories', 'created_at')
     filter_horizontal = ('categories',)
-    readonly_fields = ('payment', 'extend_access', 'arrival_details',)
+    readonly_fields = ('site', 'payment', 'extend_access', 'arrival_details',)
 
     # What they paid: the amounts entered on their subscriptions (on creating the account, or added later)
     def get_fields(self, request, obj=None):
@@ -435,7 +437,7 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
                 self.message_user(request, f"{p.name}: signs in with a user ID, so there's no email to send to (create a new password for them in Firebase)", messages.WARNING)
                 continue
             try:
-                access.send_password_reset(p.email)
+                access.send_password_reset(p.email, p.site)
                 sent += 1
             except access.FirebaseError as e:
                 self.message_user(request, f"{p.email}: {e}", messages.ERROR)
@@ -475,17 +477,18 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
             d = form.cleaned_data
             email = d['login']
             user_id = access.user_id_of(email)
-            if TraderProfile.objects.filter(site="tradepilot", email__iexact=email).exists():
+            site = d.get('site') or 'tradepilot'
+            if TraderProfile.objects.filter(site=site, email__iexact=email).exists():
                 ctx.update(form=form, error=f"An account with this {'user ID' if user_id else 'email'} already exists here: open it and extend its subscription instead")
                 return TemplateResponse(request, "admin/core/create_account.html", ctx)
             password = access.new_password()
             try:
-                uid = access.create_login(email, password, d['name'])
+                uid = access.create_login(email, password, d['name'], site)
             except (access.FirebaseError, Exception) as e:
                 ctx.update(form=form, error=f"Couldn't create the sign-in: {e}")
                 return TemplateResponse(request, "admin/core/create_account.html", ctx)
             with transaction.atomic():
-                p = TraderProfile.objects.create(uid=uid, name=d['name'], email=email, phone=d.get('phone') or '', tier=d.get('plan') or 'pro',
+                p = TraderProfile.objects.create(uid=uid, site=site, name=d['name'], email=email, phone=d.get('phone') or '', tier=d.get('plan') or 'pro',
                                                referred_by=(reseller if reseller and not request.user.is_superuser else d.get('referred_by')),
                                                device_policy=d.get('device_policy') or '', max_devices=d.get('max_devices') or 0)
                 if d['months'] == -1:

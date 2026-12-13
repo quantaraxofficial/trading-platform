@@ -21,7 +21,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
-from .sites import site_of   # (each site's leaderboards show only its own people)
+from .sites import site_name, site_of   # (each site's leaderboards show only its own people)
 from . import broker_mt5 as mt
 from . import ctrader_api as ct
 from . import prop_rules
@@ -585,7 +585,7 @@ def algo_leaderboard(request):
                 continue
             rows.append({
                 **m, "id": f"{acc.id}:{key[0]}:{key[1]}", "algo": _algo_name(key, trades, strategies),
-                "kind": {"tp": "TradePilot algo", "ea": "Expert Advisor", "cbot": "cBot"}[key[0]],
+                "kind": {"tp": f"{site_name(acc.owner)} algo", "ea": "Expert Advisor", "cbot": "cBot"}[key[0]],
                 "name": acc.owner.name, "username": username_of(acc.owner), "platform": acc.platform, "broker": acc.broker,
                 "mode": acc.mode, "currency": acc.currency or "USD",
             })

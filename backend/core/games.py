@@ -1413,7 +1413,7 @@ def game_play(request, uid, token):
             and now.timestamp() - cam['seen'] > CAMERA_SILENT_S:
         mine.disqualified, mine.done = 'Camera switched off or blocked', True
     if (game.restrict or {}).get('strict') is True and not mine.disqualified:
-        why = ('Left the game window (strict game)' if count else 'Opened another TradePilot tab (strict game)' if tabs
+        why = ('Left the game window (strict game)' if count else 'Opened another tab of the site (strict game)' if tabs
                else 'Left full screen (strict game)' if fs_out else None)
         if why:
             mine.disqualified, mine.done = why, True

@@ -28,3 +28,11 @@ def site_of(request=None, me=None):
 def same_site(a, b):
     """Two accounts of the same site (either missing: no)"""
     return bool(a and b and getattr(a, 'site', 'tradepilot') == getattr(b, 'site', 'tradepilot'))
+
+
+NAMES = {'tradepilot': 'TradePilot', 'veloris': 'VelorisCharts'}
+
+
+def site_name(profile=None, site=None):
+    """The name to show someone: their site's (messages, Discord / Telegram posts, labels)"""
+    return NAMES.get(site or getattr(profile, 'site', None) or 'tradepilot', 'TradePilot')

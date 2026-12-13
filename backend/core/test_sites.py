@@ -97,3 +97,24 @@ class SiteSeparationTests(TestCase):
         names = lambda origin: [r["username"] for r in self.c.get("/api/users/stats/leaderboard/followers/", HTTP_ORIGIN=origin).json()["rows"]]
         self.assertEqual(names("https://velorischarts.test"), ["vca"])
         self.assertEqual(names("https://tradepilot.test"), ["tpa"])
+
+
+class SiteAdminTests(TestCase):
+    def test_create_a_veloris_account_from_admin(self):
+        from django.contrib.auth import get_user_model
+        from . import access
+        TraderProfile.objects.create(uid="tp-same", name="A", email="same@x.com")   # TradePilot's: no clash
+        admin = get_user_model().objects.create_superuser("boss", "b@x.com", "x-pass-123")
+        self.client.force_login(admin)
+        with patch.object(access, "create_login", return_value="vc-uid") as made:
+            r = self.client.post("/admin/core/traderprofile/create-account/", {
+                "site": "veloris", "name": "Buyer", "login": "same@x.com", "months": 1, "days": 0, "amount": "", "note": "",
+                "phone": "", "plan": "pro", "device_policy": "", "max_devices": 0})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(made.call_args.args[3], "veloris")   # (its sign-in made in VelorisCharts' Firebase project)
+        self.assertEqual(TraderProfile.objects.get(uid="vc-uid").site, "veloris")
+
+    def test_site_names(self):
+        from .sites import site_name
+        self.assertEqual(site_name(TraderProfile(site="veloris")), "VelorisCharts")
+        self.assertEqual(site_name(TraderProfile()), "TradePilot")

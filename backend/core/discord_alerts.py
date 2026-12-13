@@ -30,6 +30,7 @@ from rest_framework.response import Response
 
 from .auth import require_session
 from .models import UserSetting
+from .sites import site_name
 
 KEY = "srv:discord"
 DESTS = ("alerts", "trades")
@@ -92,13 +93,17 @@ def _save(me, data):
 
 def _site(request):
     import os
+    # (the page that asked: TradePilot's or VelorisCharts' own address, for links back to the chart)
+    origin = (request.headers.get("Origin") or "").rstrip("/")
+    if origin.startswith("https://") or origin.startswith("http://localhost"):
+        return origin
     return os.environ.get("SITE_URL", "").rstrip("/") or request.build_absolute_uri("/").rstrip("/")
 
 
-def _post(url, embed):
+def _post(url, embed, name="TradePilot"):
     # wait=true: Discord answers with the message (and errors come back now, not silently)
     _http("POST", url + ("&" if "?" in url else "?") + "wait=true",
-          {"username": "TradePilot", "embeds": [embed], "allowed_mentions": {"parse": []}})
+          {"username": name, "embeds": [embed], "allowed_mentions": {"parse": []}})
 
 
 def _status(data):
@@ -131,7 +136,7 @@ def discord(request, uid):
             guild = (info.get("guild") or {}).get("name") if isinstance(info.get("guild"), dict) else None
             label = f"{info.get('name') or 'Webhook'}" + (f" ({guild})" if guild else "")
             what = "Alerts" if dest == "alerts" else "Buy and sell messages"
-            _post(url, {"title": "✅ TradePilot", "description": f"{what} will be posted here.", "color": COLOURS["ok"]})
+            _post(url, {"title": f"✅ {site_name(me)}", "description": f"{what} will be posted here.", "color": COLOURS["ok"]}, site_name(me))
             _save(me, {**data, dest: {"url": _enc(url), "name": label}})
             return Response(_status({**data, dest: {"name": label}}))
         if action == "clear":
@@ -149,7 +154,7 @@ def discord(request, uid):
             _last_send[k] = now
             site = _site(request)
             if action == "test":
-                _post(url, {"title": "🔔 TradePilot", "description": "A test message. Your alerts and trades arrive like this.", "url": site + "/chart", "color": COLOURS["alert"]})
+                _post(url, {"title": f"🔔 {site_name(me)}", "description": "A test message. Your alerts and trades arrive like this.", "url": site + "/chart", "color": COLOURS["alert"]}, site_name(me))
             else:
                 sym = str(body.get("symbol") or "")[:30]
                 side = body.get("side") if body.get("side") in ("buy", "sell") else None
@@ -158,14 +163,14 @@ def discord(request, uid):
                     "description": str(body.get("text") or "")[:MAX_TEXT],
                     "color": COLOURS[side] if side else COLOURS["alert"],
                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                    "footer": {"text": "TradePilot"},
+                    "footer": {"text": site_name(me)},
                 }
                 if sym:
                     embed["url"] = f"{site}/chart?symbol={urllib.parse.quote(sym)}"
                 price = body.get("price")
                 if isinstance(price, (int, float)) and dest == "alerts":
                     embed["fields"] = [{"name": "Price", "value": f"{price:g}", "inline": True}]
-                _post(url, embed)
+                _post(url, embed, site_name(me))
             return Response({"sent": True})
     except DiscordError as e:
         if e.code in (401, 403, 404):

@@ -101,15 +101,17 @@ class FirebaseError(Exception):
     pass
 
 
-def _api_key():
-    key = getattr(settings, 'FIREBASE_WEB_API_KEY', '')
+def _api_key(site='tradepilot'):
+    # (each site's accounts live in its own Firebase project: its own web apiKey)
+    name = 'VELORIS_FIREBASE_WEB_API_KEY' if site == 'veloris' else 'FIREBASE_WEB_API_KEY'
+    key = getattr(settings, name, '')
     if not key:
-        raise FirebaseError("Set FIREBASE_WEB_API_KEY (the web app's apiKey from src/lib/firebase.ts) to create accounts from admin")
+        raise FirebaseError(f"Set {name} (that site's web apiKey, from its src/lib/firebase.ts) to create its accounts from admin")
     return key
 
 
-def _post(path, body):
-    r = requests.post(f"{IDENTITY}/{path}?key={_api_key()}", json=body, timeout=20)
+def _post(path, body, site='tradepilot'):
+    r = requests.post(f"{IDENTITY}/{path}?key={_api_key(site)}", json=body, timeout=20)
     data = r.json() if r.content else {}
     if r.status_code != 200:
         code = ((data.get('error') or {}).get('message') or str(r.status_code)).split(' ')[0]
@@ -155,19 +157,19 @@ def new_password(length=12):
             return p
 
 
-def create_login(email, password, name):
-    """A Firebase email/password account, its display name set; its uid back"""
-    data = _post("accounts:signUp", {"email": email, "password": password, "returnSecureToken": True})
+def create_login(email, password, name, site='tradepilot'):
+    """A Firebase email/password account (in that site's project), its display name set; its uid back"""
+    data = _post("accounts:signUp", {"email": email, "password": password, "returnSecureToken": True}, site)
     try:
-        _post("accounts:update", {"idToken": data["idToken"], "displayName": name, "returnSecureToken": False})
+        _post("accounts:update", {"idToken": data["idToken"], "displayName": name, "returnSecureToken": False}, site)
     except FirebaseError:
         pass   # the name is kept in the profile anyway
     return data["localId"]
 
 
-def send_password_reset(email):
-    """Firebase emails them a link to set a new password"""
-    _post("accounts:sendOobCode", {"requestType": "PASSWORD_RESET", "email": email})
+def send_password_reset(email, site='tradepilot'):
+    """Firebase (that site's project, with its own email template) emails them a link to set a new password"""
+    _post("accounts:sendOobCode", {"requestType": "PASSWORD_RESET", "email": email}, site)
 
 
 # ---------------------------------------------------------------- the premium extras' features
