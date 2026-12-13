@@ -118,15 +118,15 @@ export default function LeaderboardPage() {
   const intro = TABS.find(t => t.id === tab)!.intro;
 
   return (
-    <div data-site-page className="min-h-screen relative text-white" style={{ backgroundColor: "#0f172a", overflow: "clip", fontFamily: "Inter, sans-serif" }}>
-      <div className="pointer-events-none absolute -top-[10%] -left-[10%] w-[40%] h-[40%] rounded-full" style={{ backgroundColor: "color-mix(in srgb, var(--tv-color-accent) 30%, transparent)", filter: "blur(120px)" }} />
-      <div className="pointer-events-none absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] rounded-full" style={{ backgroundColor: "rgba(99, 102, 241, 0.3)", filter: "blur(120px)" }} />
+    <div data-site-page className="min-h-screen relative text-white" style={{ backgroundColor: "#111113", overflow: "clip", fontFamily: "Inter, sans-serif" }}>
+      <div className="pointer-events-none absolute -top-[10%] -left-[10%] w-[40%] h-[40%] rounded-full" style={{ backgroundColor: "color-mix(in srgb, var(--tv-color-accent) 8%, transparent)", filter: "blur(120px)" }} />
+      <div className="pointer-events-none absolute -bottom-[10%] -right-[10%] w-[40%] h-[40%] rounded-full" style={{ backgroundColor: "rgba(180, 180, 190, 0.08)", filter: "blur(120px)" }} />
       <SiteNav active="/leaderboard" />
 
       <main className="relative z-10 mx-auto max-w-[1200px] px-4 sm:px-8 pb-24">
         <div className="text-center pt-8 pb-8">
           <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-3">
-            <span style={{ background: "linear-gradient(to right, var(--tv-color-accent-soft), #818cf8)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Leaderboard</span>
+            <span style={{ background: "linear-gradient(to right, var(--tv-color-accent-soft), #e4e4e7)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Leaderboard</span>
           </h1>
           <p className="text-slate-400 max-w-2xl mx-auto">{intro}</p>
         </div>

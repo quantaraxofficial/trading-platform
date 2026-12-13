@@ -21,7 +21,7 @@ const APK = '/desktop/TradePilot.apk';
 // The Android app is built (public/desktop/TradePilot.apk) but not offered yet: true shows its
 // download and install notes
 const SHOW_ANDROID = false;
-const grad = { background: 'linear-gradient(90deg, var(--tv-color-accent-soft), #818cf8, var(--tv-color-accent-soft))', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'tp-shine 6s linear infinite' } as const;
+const grad = { background: 'linear-gradient(90deg, var(--tv-color-accent-soft), #e4e4e7, var(--tv-color-accent-soft))', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', animation: 'tp-shine 6s linear infinite' } as const;
 
 const WinIcon = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden><path d="M1 3.2 8.2 2.2v7.1H1V3.2Zm8.1-1.1L19 .7v8.6H9.1V2.1ZM1 10.4h7.2v7.1L1 16.5v-6.1Zm8.1 0H19V19l-9.9-1.4v-7.2Z" /></svg>
@@ -89,7 +89,7 @@ const FEATURES: { title: string; body: string; tag: string; art: React.ReactNode
       <div className="flex gap-4 items-end">
         {[1, 2].map(n => (
           <div key={n} className="tp-float rounded-lg overflow-hidden" style={{ width: 170, height: 110, background: '#131722', border: '1px solid #2a2e39', padding: 8, animationDelay: `${n * 700}ms`, boxShadow: '0 20px 50px rgba(0,0,0,.45)' }}>
-            <MiniChart seed={n} color={n === 1 ? 'var(--tv-color-accent-soft)' : '#818cf8'} h={94} />
+            <MiniChart seed={n} color={n === 1 ? 'var(--tv-color-accent-soft)' : '#e4e4e7'} h={94} />
           </div>
         ))}
       </div>
@@ -101,8 +101,8 @@ const FEATURES: { title: string; body: string; tag: string; art: React.ReactNode
     body: 'Tabs and windows come back exactly where they were, at the same size and place. Start with Windows if you like, and open tradepilot:// links straight in the app.',
     art: (
       <div className="relative flex items-center justify-center" style={{ width: 150, height: 150 }}>
-        <div className="tp-spin absolute inset-0 rounded-full" style={{ border: '2px dashed rgba(167,139,250,.45)' }} />
-        <div className="tp-pulse absolute rounded-full" style={{ inset: 28, background: 'radial-gradient(circle, rgba(129,140,248,.35), transparent 70%)' }} />
+        <div className="tp-spin absolute inset-0 rounded-full" style={{ border: '2px dashed rgba(180, 180, 190,.45)' }} />
+        <div className="tp-pulse absolute rounded-full" style={{ inset: 28, background: 'radial-gradient(circle, rgba(180, 180, 190,.35), transparent 70%)' }} />
         <div className="text-5xl" aria-hidden>↺</div>
       </div>
     ),
@@ -117,7 +117,7 @@ const FEATURES: { title: string; body: string; tag: string; art: React.ReactNode
           <div key={k as string}>
             <div className="flex justify-between text-xs text-slate-400 mb-1"><span>{k}</span><span>{k === 'Update' ? 'up to date' : `${v}%`}</span></div>
             <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,.08)' }}>
-              <div className="tp-bar h-full rounded-full" style={{ width: `${v}%`, background: 'linear-gradient(90deg,var(--tv-color-accent),#818cf8)', animationDelay: `${300 + i * 200}ms` }} />
+              <div className="tp-bar h-full rounded-full" style={{ width: `${v}%`, background: 'linear-gradient(90deg,var(--tv-color-accent),#e4e4e7)', animationDelay: `${300 + i * 200}ms` }} />
             </div>
           </div>
         ))}
@@ -148,8 +148,8 @@ export default function DownloadPage() {
         <Reveal delay={280}>
           <div className="mt-10 flex flex-wrap gap-3 justify-center">
             <a href={INSTALLER} download data-name="download-windows" className={btnPrimary} style={{ background: 'var(--tv-color-accent)', boxShadow: '0 10px 30px rgba(180,180,190,.4)' }}><WinIcon /> Download for Windows</a>
-            <a href={APPIMAGE} download data-name="download-linux" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Download for Linux</a>
-            {SHOW_ANDROID && <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><AndroidIcon /> Android</a>}
+            <a href={APPIMAGE} download data-name="download-linux" className={btnLight} style={{ background: '#fff', color: '#111113' }}><LinuxIcon /> Download for Linux</a>
+            {SHOW_ANDROID && <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#111113' }}><AndroidIcon /> Android</a>}
             <a href="/chart" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Launch in browser</a>
           </div>
           <p className="mt-4 text-sm text-slate-400">Windows 10 or 11, 64-bit · Linux 64-bit (AppImage, or <a href={DEB} download className="underline hover:text-white">.deb for Ubuntu / Debian</a>) · macOS coming later</p>
@@ -195,10 +195,10 @@ export default function DownloadPage() {
           <Reveal delay={120}><p className="mt-4 text-slate-300 max-w-xl mx-auto">Your layouts, watchlists, drawings and settings follow your account: the desktop app, the site and your phone show the same charts.</p></Reveal>
           <Reveal delay={240}>
             <div className="mt-9 flex flex-wrap gap-3 justify-center">
-              <a href={INSTALLER} download className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><WinIcon /> Windows</a>
-              <a href={APPIMAGE} download className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Linux</a>
+              <a href={INSTALLER} download className={btnLight} style={{ background: '#fff', color: '#111113' }}><WinIcon /> Windows</a>
+              <a href={APPIMAGE} download className={btnLight} style={{ background: '#fff', color: '#111113' }}><LinuxIcon /> Linux</a>
               {SHOW_ANDROID
-                ? <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><AndroidIcon /> Android</a>
+                ? <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#111113' }}><AndroidIcon /> Android</a>
                 : <a href="/m" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Phone</a>}
               <a href="/chart" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Browser</a>
             </div>
@@ -246,7 +246,7 @@ const CSS = `
 .tp-glow { position: absolute; width: 42%; height: 42%; filter: blur(120px); border-radius: 50%; pointer-events: none; animation: tp-drift 18s ease-in-out infinite; }
 .tp-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); }
 .tp-card { background: linear-gradient(180deg, rgba(30,41,59,.6), rgba(30,41,59,.35)); border: 1px solid rgba(255,255,255,.07); transition: border-color .3s, transform .3s, box-shadow .3s; }
-.tp-card:hover { border-color: rgba(167,139,250,.35); transform: translateY(-4px); box-shadow: 0 24px 60px rgba(40,40,45,.25); }
+.tp-card:hover { border-color: rgba(180, 180, 190,.35); transform: translateY(-4px); box-shadow: 0 24px 60px rgba(40,40,45,.25); }
 .tp-btn { transition: transform .2s, box-shadow .2s, filter .2s; }
 .tp-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .tp-window { transition: transform .6s; }

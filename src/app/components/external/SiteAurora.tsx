@@ -11,10 +11,10 @@ import { currencyFlagImage } from "../../trading/symbolLogos";
 import { useEffect, useRef } from "react";
 
 const GLOWS = [
-  { r: 124, g: 58, b: 237, size: 0.42, x: 0.15, y: 0.1, ax: 0.16, ay: 0.10, speed: 0.16, phase: 0 },
-  { r: 79, g: 70, b: 229, size: 0.38, x: 0.85, y: 0.3, ax: 0.12, ay: 0.14, speed: 0.12, phase: 2 },
-  { r: 217, g: 70, b: 239, size: 0.3, x: 0.55, y: 0.02, ax: 0.22, ay: 0.06, speed: 0.14, phase: 4 },
-  { r: 59, g: 130, b: 246, size: 0.34, x: 0.3, y: 0.85, ax: 0.18, ay: 0.08, speed: 0.10, phase: 1 },
+  { r: 120, g: 120, b: 128, size: 0.42, x: 0.15, y: 0.1, ax: 0.16, ay: 0.10, speed: 0.16, phase: 0 },
+  { r: 120, g: 120, b: 128, size: 0.38, x: 0.85, y: 0.3, ax: 0.12, ay: 0.14, speed: 0.12, phase: 2 },
+  { r: 120, g: 120, b: 128, size: 0.3, x: 0.55, y: 0.02, ax: 0.22, ay: 0.06, speed: 0.14, phase: 4 },
+  { r: 120, g: 120, b: 128, size: 0.34, x: 0.3, y: 0.85, ax: 0.18, ay: 0.08, speed: 0.10, phase: 1 },
 ];
 // the markets riding the orbits: label, colour, which ring, where on it, how fast (+ = clockwise)
 const COINS: [string, string, number, number, number][] = [
