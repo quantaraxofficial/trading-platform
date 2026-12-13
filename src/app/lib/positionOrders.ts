@@ -13,7 +13,7 @@ type Pt = { logical: number; price: number };
 interface PositionDrawing {
   id: string; type: string; points: Pt[];
   accountSize?: number; risk?: number; riskType?: string; lotSize?: number; qtyPrecision?: string;
-  orderId?: string; orderSymbol?: string;
+  orderId?: string; orderSymbol?: string; awaitEnter?: boolean;
 }
 
 // A trading game being played (components/games/GamePlayer) turns it on too, in the game's own account,
@@ -75,44 +75,77 @@ export function setSessionRiskPct(v: number) {
   window.dispatchEvent(new CustomEvent("tv:session-risk", { detail: v }));
 }
 
-// a new drawing: its starting size from the session's balance at the risk per trade, and its order. Returns
-// what to add to the drawing (the order's id), or null when nothing's done.
+// A new drawing doesn't trade straight away (the student's ask): it's sized from the session's balance
+// at the risk per trade and waits, marked awaitEnter, while its take profit and stop loss are set. The
+// Enter button beside it (PositionBookButtons) then places the trade — sized so the stop loses the
+// risk per trade, the target at the drawing's reward : risk. After that only Book is offered.
+function sizedFrom(d: PositionDrawing): PositionDrawing {
+  return { ...d, accountSize: Math.round((gameOrders ? gameEquity() : sessionRiskAmountBase()) || 10000), risk: sessionRiskPct(), riskType: "%" };
+}
+const awaiting = new Map<string, PositionDrawing>();
 export function positionDrawingAdded(d: PositionDrawing): Partial<PositionDrawing> | null {
-  if (!isPosition(d) || !ordersOn()) return null;
+  if (!isPosition(d) || !ordersOn() || !chartSymbol()) return null;
+  const sized = sizedFrom(d);
+  const add = { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType, awaitEnter: true };
+  awaiting.set(d.id, { ...sized, ...add });
+  bookPing();
+  return add;
+}
+/** the drawings waiting for Enter (the drawing layer keeps it in step with its drawings: undo, delete, reload) */
+export const awaitingEnter = () => Array.from(awaiting.values());
+export function syncAwaitingEnter(drawings: PositionDrawing[]) {
+  const on = ordersOn();
+  const next = new Map<string, PositionDrawing>();
+  if (on) for (const d of drawings) if (isPosition(d) && d.awaitEnter && !d.orderId) next.set(d.id, d);
+  if (next.size === awaiting.size && Array.from(next).every(([k, v]) => awaiting.get(k) === v)) return;
+  awaiting.clear(); next.forEach((v, k) => awaiting.set(k, v));
+  bookPing();
+}
+// Enter: the trade is placed from the drawing as it is now; the drawing then gets its order's id
+// ("tv:position-entered" — the drawing layer patches it)
+export function enterPositionDrawing(id: string) {
+  const d0 = awaiting.get(id);
+  if (!d0) return;
   const symbol = chartSymbol();
-  if (!symbol) return null;
-  const sized: PositionDrawing = { ...d };
-  // (sized from the session: its balance, at the risk per trade set on the replay bar — sessionRiskPct)
-  sized.accountSize = Math.round((gameOrders ? gameEquity() : sessionRiskAmountBase()) || 10000); sized.risk = sessionRiskPct(); sized.riskType = "%";
+  if (!symbol) return;
+  const sized = sizedFrom(d0);
   const p = plan(sized, symbol);
-  if (!p || !(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
+  if (!p || !(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return; }
   const price = engine.getState().quotes[symbol]?.price ?? 0;
   const type = orderType(p.side, p.entry, price);
-  // (a market order fills at the price now, not the drawn entry: sized from there, so the stop
-  // still loses the risk set — a game with a fixed risk checks it)
+  // (a market order fills at the price now, not the drawn entry: sized from there, so the stop still loses the risk set)
   if (type === "market" && price > 0 && Math.abs(price - p.sl) > 0 && Math.abs(p.entry - p.sl) > 0) {
     const step = !sized.qtyPrecision || sized.qtyPrecision === "Default" ? qtyStepOf(symbol) : Math.pow(10, -Number(sized.qtyPrecision));
     p.qty = Math.floor(p.qty * Math.abs(p.entry - p.sl) / Math.abs(price - p.sl) / step + 1e-9) * step;
-    if (!(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
+    if (!(p.qty > 0)) { notify("The position is too small to place: widen the stop or raise the risk"); return; }
   }
-  // (good till cancelled, as TradingView's chart orders are: a Day order expired at the replay's midnight,
-  // taking its stop loss and take profit with it)
+  // (good till cancelled, as TradingView's chart orders are)
   const r = engine.placeOrder({ symbol, side: p.side, type, qty: p.qty, price: type === "market" ? undefined : p.entry, levels: [{ qty: p.qty, tp: p.tp, sl: p.sl }], tif: "GTD", expiresAt: Date.UTC(2100, 0, 1) });
-  if (!r.ok) { notify(`Order not placed: ${r.error || "the account refused it"}`); return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType }; }
-  notify(`${p.side === "buy" ? "Buy" : "Sell"} ${type} ${p.qty} placed from the drawing`);
-  return { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType, orderId: r.orderId, orderSymbol: symbol };
+  if (!r.ok) { notify(`Order not placed: ${r.error || "the account refused it"}`); return; }
+  awaiting.delete(id);
+  bookPing();
+  entered.set(id, JSON.stringify(d0.points));
+  notify(`${p.side === "buy" ? "Buy" : "Sell"} ${type} ${p.qty} entered (risking ${sized.risk}%)`);
+  window.dispatchEvent(new CustomEvent("tv:position-entered", { detail: { id, patch: { accountSize: sized.accountSize, risk: sized.risk, riskType: sized.riskType, awaitEnter: false, orderId: r.orderId, orderSymbol: symbol } } }));
 }
+// (the levels each drawing was entered at: Book is offered once they're moved off them)
+const entered = new Map<string, string>();
 
 // a drawing moved or resized: its new levels wait for the Book button beside it (PositionBookButtons);
 // Book places them — the pending order moves (entry, quantity, take profit, stop loss), or a filled
 // position's take profit / stop loss move
 const pendingBook = new Map<string, PositionDrawing>();
 const bookSubs = new Set<() => void>();
-const bookPing = () => bookSubs.forEach(f => f());
+// (deferred: drawings change inside React state updates, where other components mustn't be set)
+let pingQueued = false;
+const bookPing = () => { if (pingQueued) return; pingQueued = true; queueMicrotask(() => { pingQueued = false; bookSubs.forEach(f => f()); }); };
 export const subscribePendingBooks = (f: () => void) => { bookSubs.add(f); return () => { bookSubs.delete(f); }; };
 export const pendingBooks = () => Array.from(pendingBook.values());
 export function positionDrawingChanged(d: PositionDrawing) {
-  if (!isPosition(d) || !d.orderId || !ordersOn()) return;
+  if (!isPosition(d) || !ordersOn()) return;
+  if (d.awaitEnter && !d.orderId) { if (awaiting.has(d.id)) { awaiting.set(d.id, d); bookPing(); } return; }
+  if (!d.orderId) return;
+  if (entered.get(d.id) === JSON.stringify(d.points)) { discardPendingBook(d.id); return; }   // (the Enter patch itself isn't a move)
   pendingBook.set(d.id, d);
   bookPing();
 }
@@ -122,6 +155,7 @@ export function bookPositionDrawing(id: string) {
   if (!d) return;
   pendingBook.delete(id);
   bookPing();
+  entered.set(id, JSON.stringify(d.points));
   const symbol = d.orderSymbol || chartSymbol();
   const p = plan(d, symbol);
   if (!p || !(p.qty > 0)) { notify("The position is too small to book: widen the stop or raise the risk"); return; }
@@ -145,7 +179,9 @@ export function bookPositionDrawing(id: string) {
 
 // a drawing deleted: its order goes too while it hasn't filled (a filled position stays open)
 export function positionDrawingDeleted(d: PositionDrawing | undefined) {
-  if (!d || !isPosition(d) || !d.orderId) return;
+  if (!d || !isPosition(d)) return;
+  if (awaiting.delete(d.id)) bookPing();
+  if (!d.orderId) return;
   discardPendingBook(d.id);
   const book = activeBook(engine.getState());
   if (book.orders.some(o => o.id === d.orderId)) { engine.cancelOrder(d.orderId); notify("The drawing's order was cancelled"); }

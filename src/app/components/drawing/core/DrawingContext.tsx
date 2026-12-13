@@ -1,7 +1,7 @@
 "use client";
 
 import { gameRules, useGamePlay, useGameWatching } from "@/app/lib/games";
-import { positionDrawingAdded, positionDrawingChanged, positionDrawingDeleted, setLinkedPositionSymbols } from "@/app/lib/positionOrders";
+import { positionDrawingAdded, positionDrawingChanged, positionDrawingDeleted, setLinkedPositionSymbols, syncAwaitingEnter } from "@/app/lib/positionOrders";
 import { trackFeature } from "@/app/lib/featureUse";
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
 import { registerVoiceCommands, registerToolPicker } from '@/app/lib/voice/registry';
@@ -229,6 +229,7 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
   // (which symbols' trades a Long / Short drawing drives: their own lines aren't drawn too, lib/positionOrders)
   useEffect(() => {
     setLinkedPositionSymbols(drawings.filter((d: any) => d.orderId && d.orderSymbol && (d.type === 'long_position' || d.type === 'short_position')).map((d: any) => d.orderSymbol));
+    syncAwaitingEnter(drawings as any);
   }, [drawings]);
   drawingsRef.current = drawings;
   const historyIndexRef = useRef(historyIndex);
@@ -622,6 +623,13 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
       ? { fill: ((d as any).stroke || DERIVED_FILL[d.type]) + '33' } as any
       : {};
 
+  // (a Long / Short entered with its Enter button: it takes its order's id — lib/positionOrders)
+  const updateDrawingRef = useRef<(id: string, u: Partial<BaseDrawing>) => void>(() => {});
+  useEffect(() => {
+    const f = (e: Event) => { const { id, patch } = (e as CustomEvent).detail || {}; if (id) updateDrawingRef.current(id, patch); };
+    window.addEventListener('tv:position-entered', f);
+    return () => window.removeEventListener('tv:position-entered', f);
+  }, []);
   const updateDrawing = (id: string, updates: Partial<BaseDrawing>) => {
     markEdited();
     setDrawings(prev => prev.map(d => {
@@ -667,6 +675,7 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
     setHistoryIndex(index);
   }, []);
 
+  updateDrawingRef.current = updateDrawing;
   const deleteDrawing = (id: string) => {
     positionDrawingDeleted(drawingsRef.current.find(d => d.id === id) as any);
     const newDrawings = drawingsRef.current.filter(d => d.id !== id);
