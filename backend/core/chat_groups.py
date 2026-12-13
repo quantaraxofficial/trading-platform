@@ -35,7 +35,7 @@ def contacts_of(me):
     """Who you can add to a group: people in your collabs and in your other groups"""
     rooms = CollabMember.objects.filter(profile=me, room__active=True).values_list('room_id', flat=True)
     groups = ChatGroupMember.objects.filter(profile=me).values_list('group_id', flat=True)
-    return TraderProfile.objects.filter(Q(collabs__room_id__in=rooms) | Q(chat_groups__group_id__in=groups)).exclude(id=me.id).distinct()
+    return TraderProfile.objects.filter(site=me.site).filter(Q(collabs__room_id__in=rooms) | Q(chat_groups__group_id__in=groups)).exclude(id=me.id).distinct()
 
 
 def _person(p):

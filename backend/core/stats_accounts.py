@@ -21,6 +21,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
+from .sites import site_of   # (each site's leaderboards show only its own people)
 from . import broker_mt5 as mt
 from . import ctrader_api as ct
 from . import prop_rules
@@ -349,7 +350,7 @@ def leaderboard(request):
     days = PERIODS.get(period, 30)
     since = int((time.time() - days * 86400) * 1000) if days else None
     sort = request.query_params.get('sort') or 'return'
-    qs = StatsAccount.objects.filter(on_leaderboard=True).select_related('owner')
+    qs = StatsAccount.objects.filter(on_leaderboard=True, owner__site=site_of(request)).select_related('owner')
     if request.query_params.get('platform') in ('mt5', 'ctrader'):
         qs = qs.filter(platform=request.query_params['platform'])
     if request.query_params.get('mode') in ('real', 'demo'):
@@ -427,7 +428,7 @@ def backtest_leaderboard(request):
     from .models import BacktestRun, PublishedScript
     from .social import username_of
     sort = request.query_params.get('sort') or 'return'
-    qs = BacktestRun.objects.filter(on_leaderboard=True).select_related('owner')
+    qs = BacktestRun.objects.filter(on_leaderboard=True, owner__site=site_of(request)).select_related('owner')
     market = _market(request)
     published = {(p.owner_id, p.name.strip().lower()): p for p in PublishedScript.objects.filter(owner__in=qs.values('owner'))}
     rows = []
@@ -450,7 +451,7 @@ def manual_leaderboard(request):
     from .models import ReplaySession
     from .social import username_of
     sort = request.query_params.get('sort') or 'return'
-    qs = ReplaySession.objects.filter(on_leaderboard=True).select_related('owner')
+    qs = ReplaySession.objects.filter(on_leaderboard=True, owner__site=site_of(request)).select_related('owner')
     market = _market(request)
     rows = []
     for r in qs:
@@ -470,11 +471,11 @@ def markets(request):
     """The markets to pick from: the groups, and the symbols traded on the boards (most traded first)"""
     from .models import BacktestRun, ReplaySession
     seen = []
-    for acc in StatsAccount.objects.filter(on_leaderboard=True).only('trades'):
+    for acc in StatsAccount.objects.filter(on_leaderboard=True, owner__site=site_of(request)).only('trades'):
         seen += [t.get("symbol") for t in acc.trades or []]
-    for r in ReplaySession.objects.filter(on_leaderboard=True).only('book', 'symbol'):
+    for r in ReplaySession.objects.filter(on_leaderboard=True, owner__site=site_of(request)).only('book', 'symbol'):
         seen += [t.get("symbol") or r.symbol for t in ((r.book or {}).get("trades") or []) if isinstance(t, dict)]
-    seen += list(BacktestRun.objects.filter(on_leaderboard=True).values_list('symbol', flat=True))
+    seen += list(BacktestRun.objects.filter(on_leaderboard=True, owner__site=site_of(request)).values_list('symbol', flat=True))
     counts = {}
     for x in seen:
         k = sg.normalize(x)
@@ -496,7 +497,7 @@ def followers_leaderboard(request):
     days = PERIODS.get(period)
     since = timezone.now() - timedelta(days=days) if days else None
     sort = 'gained' if request.query_params.get('sort') == 'gained' and since else 'followers'
-    qs = (TraderProfile.objects.annotate(
+    qs = (TraderProfile.objects.filter(site=site_of(request)).annotate(
         n_followers=Count('followers_set', distinct=True),
         n_gained=Count('followers_set', filter=Q(followers_set__created_at__gte=since), distinct=True) if since else Count('followers_set', distinct=True),
         n_posts=Count('posts', filter=Q(posts__visibility='public'), distinct=True),
@@ -563,7 +564,7 @@ def algo_leaderboard(request):
     since = int((time.time() - days * 86400) * 1000) if days else None
     sort = request.query_params.get('sort') or 'return'
     market = _market(request)
-    qs = StatsAccount.objects.filter(on_leaderboard=True).select_related('owner')
+    qs = StatsAccount.objects.filter(on_leaderboard=True, owner__site=site_of(request)).select_related('owner')
     if request.query_params.get('platform') in ('mt5', 'ctrader'):
         qs = qs.filter(platform=request.query_params['platform'])
     if request.query_params.get('mode') in ('real', 'demo'):

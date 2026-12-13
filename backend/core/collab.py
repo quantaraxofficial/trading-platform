@@ -328,7 +328,8 @@ def collab_preview(request, token):
     """What a collab link is, for its preview where it's shared (WhatsApp, Telegram…) and the invite
     text: its name, what's shared, who invites and how many are in it. Public (whoever has the link
     can already ask to join and see the owner's name); never the others' names. An ended collab: 404."""
-    room = CollabRoom.objects.filter(token=str(token)[:32], active=True).select_related('owner').first()
+    from .sites import site_of
+    room = CollabRoom.objects.filter(token=str(token)[:32], active=True, owner__site=site_of(request)).select_related('owner').first()
     if not room:
         return Response({"error": "Not found"}, status=status.HTTP_404_NOT_FOUND)
     joined = room.members.filter(Q(role='owner') | Q(last_seen__isnull=False)).count()
@@ -348,7 +349,7 @@ def collab_room(request, uid, token):
         return denied
     if request.method == 'GET' and not request.query_params.get('peek') and (locked := locked_response(me, 'collab')):
         return locked   # (opening or joining one needs an active subscription)
-    room = CollabRoom.objects.filter(token=token).select_related('owner').first()
+    room = CollabRoom.objects.filter(token=token, owner__site=me.site).select_related('owner').first()
     if not room or not room.active:
         return Response({"error": "This collab has ended or the link is wrong"}, status=status.HTTP_404_NOT_FOUND)
     member = CollabMember.objects.filter(room=room, profile=me).first()
@@ -432,7 +433,7 @@ def collab_request(request, uid, token):
         return denied
     if request.method == 'POST' and (locked := locked_response(me, 'collab')):
         return locked
-    room = CollabRoom.objects.filter(token=token, active=True).select_related('owner').first()
+    room = CollabRoom.objects.filter(token=token, active=True, owner__site=me.site).select_related('owner').first()
     if not room:
         return Response({"error": "This collab has ended or the link is wrong"}, status=status.HTTP_404_NOT_FOUND)
     if CollabMember.objects.filter(room=room, profile=me).exists():
@@ -585,9 +586,9 @@ def collab_invite(request, uid, token):
         if not query:
             continue
         if '@' in query:
-            matches = list(TraderProfile.objects.filter(email__iexact=query)[:2])
+            matches = list(TraderProfile.objects.filter(site=me.site, email__iexact=query)[:2])
         else:
-            matches = list(TraderProfile.objects.filter(name__iexact=query)[:2])
+            matches = list(TraderProfile.objects.filter(site=me.site, name__iexact=query)[:2])
         if not matches:
             errors.append({"query": query, "error": "No account with this email" if '@' in query else "No one with this name — try their email"})
             continue

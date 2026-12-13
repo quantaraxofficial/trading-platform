@@ -46,3 +46,54 @@ class SiteSignInTests(TestCase):
         with patch("core.views.verified_claims", return_value={"user_id": "tpx", "email": "y@example.com", "_site": "veloris"}):
             r = c.post("/api/users/sync/", {"uid": "tpx", "id_token": "t"}, format="json")
         self.assertEqual(r.status_code, 401)
+
+
+@override_settings(VELORIS_HOSTS=["velorischarts.test"])
+class SiteSeparationTests(TestCase):
+    """People of one site never meet the other's: search, profiles, follows, collab links, leaderboards"""
+    def setUp(self):
+        from .models import UserSession
+        self.c = APIClient()
+        for uid, site in (("tpa", "tradepilot"), ("tpb", "tradepilot"), ("vca", "veloris"), ("vcb", "veloris")):
+            p = TraderProfile.objects.create(uid=uid, name=f"Asha {uid}", email=f"{uid}@example.com", site=site, username=uid)
+            UserSession.objects.create(user=p, session_key=f"sk-{uid}")
+            if site == "tradepilot":   # (TradePilot's community needs the Pro plan)
+                from datetime import timedelta
+                from django.utils import timezone
+                from .models import Subscription
+                Subscription.objects.create(profile=p, starts_at=timezone.now(), ends_at=timezone.now() + timedelta(days=30))
+
+    def api(self, uid, rest, method="get", body=None, query=""):
+        return getattr(self.c, method)(f"/api/users/social/{uid}/{rest}?session_key=sk-{uid}{query}", body or {}, format="json")
+
+    def test_search_only_own_site(self):
+        found = sorted(p["username"] for p in self.api("vca", "search/", query="&q=asha").json()["people"])
+        self.assertEqual(found, ["vca", "vcb"])
+        found = sorted(p["username"] for p in self.api("tpa", "search/", query="&q=asha").json()["people"])
+        self.assertEqual(found, ["tpa", "tpb"])
+
+    def test_other_sites_profile_and_follow_not_found(self):
+        self.assertEqual(self.api("vca", "people/tpa/").status_code, 404)
+        self.assertEqual(self.api("vca", "people/tpa/follow/", "post").status_code, 404)
+        self.assertEqual(self.api("vca", "people/vcb/").status_code, 200)
+
+    def test_same_username_on_each_site(self):
+        self.assertEqual(self.api("vca", "me/", "patch", {"username": "tpb"}).status_code, 200)   # TradePilot's tpb doesn't count
+        self.assertEqual(self.api("vcb", "me/", "patch", {"username": "tpb"}).status_code, 409)
+
+    def test_collab_link_of_the_other_site(self):
+        from .models import CollabMember, CollabRoom
+        tp = TraderProfile.objects.get(uid="tpa")
+        room = CollabRoom.objects.create(owner=tp, name="Gold", token="tok123", active=True)
+        CollabMember.objects.create(room=room, profile=tp, role="owner")
+        self.assertEqual(self.c.get("/api/users/collab/preview/tok123/", HTTP_ORIGIN="https://velorischarts.test").status_code, 404)
+        self.assertEqual(self.c.get("/api/users/collab/preview/tok123/", HTTP_ORIGIN="https://tradepilot.test").status_code, 200)
+
+    def test_followers_leaderboard_by_site(self):
+        from .models import Follow
+        P = lambda u: TraderProfile.objects.get(uid=u)
+        Follow.objects.create(follower=P("tpb"), following=P("tpa"))
+        Follow.objects.create(follower=P("vcb"), following=P("vca"))
+        names = lambda origin: [r["username"] for r in self.c.get("/api/users/stats/leaderboard/followers/", HTTP_ORIGIN=origin).json()["rows"]]
+        self.assertEqual(names("https://velorischarts.test"), ["vca"])
+        self.assertEqual(names("https://tradepilot.test"), ["tpa"])

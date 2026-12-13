@@ -44,7 +44,7 @@ def make_username(profile):
     if len(base) < 3:
         base = (base + '_trader')[:24]
     name, n = base, 1
-    while TraderProfile.objects.filter(username=name).exclude(id=profile.id).exists():
+    while TraderProfile.objects.filter(site=profile.site, username=name).exclude(id=profile.id).exists():
         n += 1
         name = f"{base[:24 - len(str(n))]}{n}"
     return name
@@ -78,8 +78,9 @@ def notify(recipient, actor, kind, text, **data):
         Notification.objects.create(recipient=recipient, actor=actor, kind=kind, text=text[:300], data=data)
 
 
-def _target(username):
-    return TraderProfile.objects.filter(username=str(username or '').lower()).first()
+def _target(username, me):
+    # (only people of your own site: core/sites.py)
+    return TraderProfile.objects.filter(site=me.site, username=str(username or '').lower()).first()
 
 
 # ---------------------------------------------------------------- people
@@ -93,9 +94,9 @@ def search(request, uid):
     q = str(request.query_params.get('q') or '').strip().lstrip('@')
     if len(q) < 1:
         return Response({"people": []})
-    for p in TraderProfile.objects.filter(username__isnull=True, name__icontains=q)[:50]:
+    for p in TraderProfile.objects.filter(site=me.site, username__isnull=True, name__icontains=q)[:50]:
         username_of(p)   # (people from before usernames get theirs when first found)
-    found = (TraderProfile.objects.filter(Q(name__icontains=q) | Q(username__icontains=q.lower()))
+    found = (TraderProfile.objects.filter(site=me.site).filter(Q(name__icontains=q) | Q(username__icontains=q.lower()))
              .annotate(n_followers=Count('followers_set', distinct=True), n_scripts=Count('published_scripts', filter=Q(published_scripts__visibility='public'), distinct=True))
              .order_by('-n_followers', 'name')[:30])
     mine = set(Follow.objects.filter(follower=me).values_list('following_id', flat=True))
@@ -103,11 +104,15 @@ def search(request, uid):
 
 
 def can_use(s, viewer):
+    if s.owner_id != viewer.id and s.owner.site != viewer.site:
+        return False   # (another site's script: core/sites.py)
     return s.owner_id == viewer.id or s.visibility == 'public' or s.invited.filter(id=viewer.id).exists()
 
 
 def can_view_code(s, viewer):
     """Whether its code may reach this person's browser"""
+    if s.owner_id != viewer.id and s.owner.site != viewer.site:
+        return False
     if s.owner_id == viewer.id or s.code_access == 'open':
         return True
     return s.code_access == 'allowed' and s.code_viewers.filter(id=viewer.id).exists()
@@ -146,7 +151,7 @@ def profile(request, uid, username):
     me, denied = require_session(request, uid)
     if denied:
         return denied
-    p = _target(username)
+    p = _target(username, me)
     if not p:
         return Response({"error": "No one has that username"}, status=status.HTTP_404_NOT_FOUND)
     is_me = p.id == me.id
@@ -189,7 +194,7 @@ def me_settings(request, uid):
             u = str(d.get('username') or '').strip().lstrip('@').lower()
             if not USERNAME_RE.match(u):
                 return Response({"error": "A username is 3–30 letters, numbers or _"}, status=status.HTTP_400_BAD_REQUEST)
-            if TraderProfile.objects.filter(username=u).exclude(id=me.id).exists():
+            if TraderProfile.objects.filter(site=me.site, username=u).exclude(id=me.id).exists():
                 return Response({"error": "That username is taken"}, status=status.HTTP_409_CONFLICT)
             me.username = u
         if 'bio' in d:
@@ -251,7 +256,7 @@ def follow(request, uid, username):
     me, denied = require_session(request, uid)
     if denied:
         return denied
-    p = _target(username)
+    p = _target(username, me)
     if not p:
         return Response({"error": "No one has that username"}, status=status.HTTP_404_NOT_FOUND)
     if p.id == me.id:
@@ -269,7 +274,7 @@ def follow_list(request, uid, username):
     me, denied = require_session(request, uid)
     if denied:
         return denied
-    p = _target(username)
+    p = _target(username, me)
     if not p:
         return Response({"error": "No one has that username"}, status=status.HTTP_404_NOT_FOUND)
     if request.query_params.get('which') == 'following':
@@ -285,7 +290,7 @@ def message(request, uid, username):
     me, denied = require_session(request, uid)
     if denied:
         return denied
-    p = _target(username)
+    p = _target(username, me)
     if not p:
         return Response({"error": "No one has that username"}, status=status.HTTP_404_NOT_FOUND)
     key = "|".join(sorted([me.uid, p.uid]))
@@ -308,7 +313,7 @@ def invite(request, uid, username):
     me, denied = require_session(request, uid)
     if denied:
         return denied
-    p = _target(username)
+    p = _target(username, me)
     if not p:
         return Response({"error": "No one has that username"}, status=status.HTTP_404_NOT_FOUND)
     mine = [m for m in CollabMember.objects.filter(profile=me, room__active=True).select_related('room') if perms_of(m)["invite"]]
@@ -370,9 +375,9 @@ def scripts(request, uid):
     elif scope == 'shared':
         qs = PublishedScript.objects.filter(visibility='private', invited=me)
     elif scope == 'following':
-        qs = PublishedScript.objects.filter(visibility='public', owner__followers_set__follower=me)
+        qs = PublishedScript.objects.filter(visibility='public', owner__site=me.site, owner__followers_set__follower=me)
     else:
-        qs = PublishedScript.objects.filter(visibility='public')
+        qs = PublishedScript.objects.filter(visibility='public', owner__site=me.site)
     kind = request.query_params.get('kind')
     if kind in ('indicator', 'strategy'):
         qs = qs.filter(kind=kind)
@@ -459,13 +464,13 @@ def _set_code_viewers(s, me, usernames):
     if usernames is None:
         return
     wanted = {str(u).strip().lstrip('@').lower() for u in usernames if str(u).strip()} if isinstance(usernames, list) else set()
-    s.code_viewers.set(TraderProfile.objects.filter(username__in=wanted).exclude(id=me.id) if wanted else [])
+    s.code_viewers.set(TraderProfile.objects.filter(site=me.site, username__in=wanted).exclude(id=me.id) if wanted else [])
 
 
 def _set_invited(s, me, usernames):
     """The people a private script is shared with (by username); the newly added ones back"""
     wanted = {str(u).strip().lstrip('@').lower() for u in (usernames or []) if str(u).strip()} if isinstance(usernames, list) else set()
-    people = list(TraderProfile.objects.filter(username__in=wanted).exclude(id=me.id)) if wanted else []
+    people = list(TraderProfile.objects.filter(site=me.site, username__in=wanted).exclude(id=me.id)) if wanted else []
     before = set(s.invited.values_list('id', flat=True))
     s.invited.set(people)
     return [p for p in people if p.id not in before]

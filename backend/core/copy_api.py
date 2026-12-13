@@ -227,7 +227,7 @@ def join(request, uid):
     me, denied = require_session(request, uid)
     if denied:
         return denied
-    c = CopyChannel.objects.filter(code=str(request.data.get('code') or '').strip().upper(), active=True).first()
+    c = CopyChannel.objects.filter(code=str(request.data.get('code') or '').strip().upper(), active=True, owner__site=me.site).first()
     if not c:
         return Response({"error": "No active channel has that code"}, status=status.HTTP_404_NOT_FOUND)
     if c.owner_id == me.id:

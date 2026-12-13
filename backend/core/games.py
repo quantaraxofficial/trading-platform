@@ -941,7 +941,7 @@ def _game_and_member(request, uid, token):
     me, denied = require_session(request, uid)
     if denied:
         return None, None, None, denied
-    game = TradingGame.objects.filter(token=token).select_related('owner').first()
+    game = TradingGame.objects.filter(token=token, owner__site=me.site).select_related('owner').first()
     if not game:
         return me, None, None, Response({'error': 'This game was deleted or the link is wrong'}, status=status.HTTP_404_NOT_FOUND)
     return me, game, game.members.filter(profile=me).first(), None
@@ -1191,7 +1191,7 @@ def game_members(request, uid, token):
     team = str(request.data.get('team') or '').strip()[:40] if game.mode == 'team' else ''
     added, errors = [], []
     for q in [str(p).strip() for p in people if str(p).strip()][:MAX_ADD]:
-        p = TraderProfile.objects.filter(Q(email__iexact=q) | Q(uid=q)).first()
+        p = TraderProfile.objects.filter(site=me.site).filter(Q(email__iexact=q) | Q(uid=q)).first()
         if not p:
             errors.append({'query': q, 'error': 'No account with that email'})
             continue

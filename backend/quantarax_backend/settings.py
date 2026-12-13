@@ -267,6 +267,8 @@ FIREBASE_WEB_API_KEY = env('FIREBASE_WEB_API_KEY', default='')
 # A token's project says which site the account belongs to (TraderProfile.site)
 VELORIS_FIREBASE_PROJECT_ID = env('VELORIS_FIREBASE_PROJECT_ID', default='velorischarts')
 VELORIS_FIREBASE_WEB_API_KEY = env('VELORIS_FIREBASE_WEB_API_KEY', default='')
+# The VelorisCharts site's host names (signed-out pages: which site's people to show, core/sites.py)
+VELORIS_HOSTS = env.list('VELORIS_HOSTS', default=[])
 FIREBASE_PROJECT_SITES = {FIREBASE_PROJECT_ID: 'tradepilot', VELORIS_FIREBASE_PROJECT_ID: 'veloris'}
 # Development only: let sync/ open sessions without a Firebase token (local test accounts).
 # Never in production: anyone could sign in as anyone.

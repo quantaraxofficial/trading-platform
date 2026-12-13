@@ -189,7 +189,8 @@ def my_avatar(request, uid):
 @api_view(['GET'])
 def avatar(request, username):
     """Someone's profile photo (everyone may see it)"""
-    p = TraderProfile.objects.filter(username=str(username).lower()).only('avatar').first()
+    from .sites import site_of
+    p = TraderProfile.objects.filter(site=site_of(request), username=str(username).lower()).only('avatar').first()
     if not p or not p.avatar or not storage().exists(p.avatar):
         return HttpResponse(status=404)
     ext = os.path.splitext(p.avatar)[1]
@@ -206,6 +207,8 @@ def following_ids(viewer):
 
 
 def can_see(post, viewer, following=None):
+    if post.owner_id != viewer.id and post.owner.site != viewer.site:
+        return False   # (another site's: core/sites.py)
     if post.owner_id == viewer.id or post.visibility == 'public':
         return True
     following = following if following is not None else following_ids(viewer)
@@ -213,7 +216,7 @@ def can_see(post, viewer, following=None):
 
 
 def visible_posts(viewer):
-    return Post.objects.filter(Q(visibility='public') | Q(owner=viewer) | Q(visibility='followers', owner__followers_set__follower=viewer)).distinct()
+    return Post.objects.filter(owner__site=viewer.site).filter(Q(visibility='public') | Q(owner=viewer) | Q(visibility='followers', owner__followers_set__follower=viewer)).distinct()
 
 
 def tags_of(caption):
@@ -555,7 +558,7 @@ def share_profile(request, uid, username):
     me, denied = require_session(request, uid)
     if denied:
         return denied
-    t = TraderProfile.objects.filter(username=str(username or '').lower()).first()
+    t = TraderProfile.objects.filter(site=me.site, username=str(username or '').lower()).first()
     if not t:
         return Response({"error": "No one has that username"}, status=status.HTTP_404_NOT_FOUND)
     sent, problems = send_card(me, request.data.get('targets'), profile_card(t), f"{me.name} shared {t.name}'s profile: /u/{t.username}", request.data.get('note'))
@@ -586,7 +589,7 @@ def reel_posts(viewer):
     """Reels: public posts whose first photo / video is a video (and your own)"""
     from django.db.models import OuterRef, Subquery
     first_kind = PostMedia.objects.filter(post=OuterRef('pk')).order_by('order').values('kind')[:1]
-    return (Post.objects.filter(Q(visibility='public') | Q(owner=viewer)).annotate(first_kind=Subquery(first_kind))
+    return (Post.objects.filter(owner__site=viewer.site).filter(Q(visibility='public') | Q(owner=viewer)).annotate(first_kind=Subquery(first_kind))
             .filter(first_kind='video'))
 
 
