@@ -183,3 +183,18 @@ def _remove_file(sender, instance, **kwargs):
             storage().delete(a['path'])
         except Exception:
             pass
+
+
+@api_view(['POST'])
+def collab_message(request, uid, token):
+    """{text}: a text message to the collab's group chat without its live connection (strategy
+    signals sent from the chart, lib/messageFilters), shown at once to everyone connected"""
+    room, member, denied = _member(request, uid, token)
+    if denied:
+        return denied
+    text = str(request.data.get('text') or '').strip()[:MAX_CAPTION]
+    if not text:
+        return Response({"error": "Write a message"}, status=status.HTTP_400_BAD_REQUEST)
+    msg = CollabMessage.objects.create(room=room, author=member.profile, kind='text', text=text)
+    notify_room(room, {"type": "chat.saved", "message": message_json(msg), "exclude": None, "only": None})
+    return Response(message_json(msg), status=status.HTTP_201_CREATED)

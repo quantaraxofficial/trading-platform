@@ -8,6 +8,8 @@ import { useSyncExternalStore } from "react";
 export type NewsItem = { id: string; date: string; title: string; text: string; premium?: boolean };
 
 export const WHATS_NEW: NewsItem[] = [
+  { id: "2026-12-13-signals", date: "2026-12-13", title: "Strategy signals, your way",
+    text: "Telegram or Discord → Signals and filters: pick symbols and strategies, and send strategy signals and trades to Telegram, Discord, group chats, collabs and chats.", premium: true },
   { id: "2026-12-13-discord", date: "2026-12-13", title: "Alerts and trades on Discord",
     text: "The Discord button on the left toolbar: paste a channel's webhook link and your alerts and buys / sells post there as cards.", premium: true },
   { id: "2026-12-13-languages", date: "2026-12-13", title: "The site in your language",

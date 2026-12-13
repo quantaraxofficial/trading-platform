@@ -1,5 +1,6 @@
 "use client";
 
+import { observeStrategy } from '../lib/messageFilters';
 import { gameRules } from "@/app/lib/games";
 import { corporateEvents, eventMarkers, hasCorporateEvents, type CorporateEvents } from "@/app/lib/corporateEvents";
 import { useVolumeColors, volumeColors } from "../lib/volumeColors";
@@ -2151,6 +2152,12 @@ export default function ChartContainer({
     const report = result?.strategyReport;
     setStrategyReport(report || null);
     setStrategyScriptName(report ? (scriptName || "Strategy") : "");
+    // New live entries / exits to Telegram, Discord and the chosen chats (lib/messageFilters)
+    if (report) {
+      const raw = barsRef.current.raw;
+      observeStrategy({ symbol: symbolRef.current, interval: intervalLabel || intervalRef.current, name: result?.meta?.shortTitle || scriptName || "Strategy",
+        report, lastBarTime: raw.length ? Number(raw[raw.length - 1].time) : undefined, precision: result?.meta?.precision });
+    }
     setPineLegend({
       // The legend uses the script's short title ("RSI"), as TradingView's does
       name: result?.meta?.shortTitle || scriptName || (report ? "Strategy" : "Script"),

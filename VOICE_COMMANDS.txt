@@ -284,3 +284,4 @@ Knowledge:
 - Telegram buy / sell messages (premium): "send my buys and sells to Telegram", "stop trade messages on Telegram".
 - Site language (premium): "switch the site to Hindi", "change language to Spanish", "English please".
 - Discord (premium): "open Discord settings", "send my buys and sells to Discord", "stop trade messages on Discord".
+- Signals and filters (premium): "open signal settings", "which symbols are sent", "send strategy signals to my group".
