@@ -14,7 +14,10 @@ import { useTelegramTrades } from "./telegramTrades";
 import { useDiscordTrades } from "./discordTrades";
 import { useSignalsVoice } from "../lib/signalsVoice";
 
-const AUTO_HIDE_MS = 30000;
+// (gone by themselves in 3 s, as students asked — a rejection stays 8 s so its reason can be read; hovering keeps them up)
+const AUTO_HIDE_MS = 3000;
+const REJECT_HIDE_MS = 8000;
+const hideAfter = (n: TradeNotice) => (n.kind === "rejected" ? REJECT_HIDE_MS : AUTO_HIDE_MS);
 const MAX_KEPT = 20;
 
 export default function TradingNotifications() {
@@ -28,7 +31,7 @@ export default function TradingNotifications() {
   useEffect(() => engine.onNotice(n => {
     if (tradingSettings.get().onlyRejectionNotifications && n.kind !== "rejected") return;
     setNotices(prev => [...prev, n].slice(-MAX_KEPT));
-    timers.current.set(n.id, setTimeout(() => dismiss(n.id), AUTO_HIDE_MS));
+    timers.current.set(n.id, setTimeout(() => dismiss(n.id), hideAfter(n)));
   }), []);
   useEffect(() => () => { timers.current.forEach(t => clearTimeout(t)); }, []);
   useEffect(() => { if (notices.length <= 1) setExpanded(false); }, [notices.length]);
@@ -41,7 +44,7 @@ export default function TradingNotifications() {
   const dismissAll = () => { timers.current.forEach(t => clearTimeout(t)); timers.current.clear(); setNotices([]); };
   // Hovering keeps them up
   const pause = () => { timers.current.forEach(t => clearTimeout(t)); timers.current.clear(); };
-  const resume = () => { for (const n of notices) if (!timers.current.has(n.id)) timers.current.set(n.id, setTimeout(() => dismiss(n.id), AUTO_HIDE_MS)); };
+  const resume = () => { for (const n of notices) if (!timers.current.has(n.id)) timers.current.set(n.id, setTimeout(() => dismiss(n.id), hideAfter(n))); };
 
   if (notices.length === 0) return null;
   const shown = expanded ? notices : notices.slice(-1);
