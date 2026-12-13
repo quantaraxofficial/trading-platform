@@ -128,7 +128,7 @@ export function EquityChart({ points, mode, format, height = 260 }: { points: Eq
             <stop offset="100%" stopColor={stroke} stopOpacity={mode === "drawdown" ? 0.35 : 0.02} />
           </linearGradient>
         </defs>
-        {grid.map((g, i) => <line key={i} x1={0} x2={W} y1={g} y2={g} stroke="rgba(168,85,247,0.12)" vectorEffect="non-scaling-stroke" />)}
+        {grid.map((g, i) => <line key={i} x1={0} x2={W} y1={g} y2={g} stroke="rgba(180,180,190,0.12)" vectorEffect="non-scaling-stroke" />)}
         <path d={area} fill={`url(#eq-${mode})`} />
         <path d={line} fill="none" stroke={stroke} strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={PAD_T} y2={H - PAD_B} stroke="rgba(216,180,254,0.5)" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
@@ -172,7 +172,7 @@ export function Ring({ value, max = 100, size = 96, label }: { value: number; ma
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg width={size} height={size}>
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(88,28,135,0.45)" strokeWidth={7} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(40,40,45,0.45)" strokeWidth={7} fill="none" />
         <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={7} fill="none" strokeLinecap="round"
           strokeDasharray={`${c * f} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </svg>

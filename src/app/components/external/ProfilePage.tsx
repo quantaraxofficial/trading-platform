@@ -179,9 +179,9 @@ export default function ProfilePage() {
 
       <style jsx global>{`
         .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.15; will-change: opacity; transform: translateZ(0); animation: pulse-blob 6s ease-in-out infinite; }
-        .blob-1 { width: 320px; height: 320px; background: #581c87; top: -80px; right: -80px; }
-        .blob-2 { width: 320px; height: 320px; background: #581c87; bottom: -80px; left: -80px; }
-        .blob-3 { width: 384px; height: 384px; background: #4c1d95; top: 50%; left: 50%; transform: translate3d(-50%, -50%, 0); opacity: 0.08; }
+        .blob-1 { width: 320px; height: 320px; background: #2a2a2e; top: -80px; right: -80px; }
+        .blob-2 { width: 320px; height: 320px; background: #2a2a2e; bottom: -80px; left: -80px; }
+        .blob-3 { width: 384px; height: 384px; background: #2a2a2e; top: 50%; left: 50%; transform: translate3d(-50%, -50%, 0); opacity: 0.08; }
         @keyframes pulse-blob { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.25; } }
         /* phones: the tiles' big numbers a size smaller, so "$101,055.00" fits half the width */
         @media (max-width: 639px) { .profile-tiles .tabular-nums.leading-8 { font-size: 20px; line-height: 28px; } }

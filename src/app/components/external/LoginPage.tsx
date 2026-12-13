@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { inApp } from '@/app/lib/appBridge';
 import { Eye, EyeOff, TrendingUp, Mail, Lock, LogIn, ArrowRight } from 'lucide-react';
+import { VcBrand } from "../VcLogo";
 
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
@@ -79,8 +80,8 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           {/* Logo and title */}
           <div className="text-center mb-8">
-            <a href="/" aria-label="VelorisCharts home" className="w-16 h-16 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-2xl shadow-purple-500/20">
-              <TrendingUp className="w-10 h-10 text-white" />
+            <a href="/" aria-label="VelorisCharts home" className="inline-flex justify-center mx-auto mb-5">
+              <VcBrand badge={52} text={30} />
             </a>
             <h1 className="text-3xl font-bold mb-2">
               <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-indigo-400 bg-clip-text text-transparent">Welcome back</span>
@@ -188,9 +189,9 @@ export default function LoginPage() {
       {/* The same blobs as the home page (LandingPage) */}
       <style jsx global>{`
         .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.15; will-change: opacity; transform: translateZ(0); animation: pulse-blob 6s ease-in-out infinite; }
-        .blob-1 { width: 320px; height: 320px; background: #581c87; top: -80px; right: -80px; }
-        .blob-2 { width: 320px; height: 320px; background: #581c87; bottom: -80px; left: -80px; }
-        .blob-3 { width: 384px; height: 384px; background: #4c1d95; top: 50%; left: 50%; transform: translate3d(-50%, -50%, 0); opacity: 0.08; }
+        .blob-1 { width: 320px; height: 320px; background: #2a2a2e; top: -80px; right: -80px; }
+        .blob-2 { width: 320px; height: 320px; background: #2a2a2e; bottom: -80px; left: -80px; }
+        .blob-3 { width: 384px; height: 384px; background: #2a2a2e; top: 50%; left: 50%; transform: translate3d(-50%, -50%, 0); opacity: 0.08; }
         @keyframes pulse-blob { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.25; } }
       `}</style>
     </div>

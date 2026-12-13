@@ -118,7 +118,7 @@ export default function SiteAurora() {
         ctx.globalAlpha = 1;
         return;
       }
-      ctx.fillStyle = "rgba(15,15,30,0.85)";
+      ctx.fillStyle = "rgba(15,15,15,0.85)";
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.stroke(); ctx.lineWidth = 1;
       ctx.fillStyle = color; ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -151,13 +151,13 @@ export default function SiteAurora() {
     // (rain) columns of tickers and changes falling
     const drops = Array.from({ length: 34 }, () => ({ x: rnd(0, 1), y: rnd(-1, 1), v: rnd(0.04, 0.12), s: pick(TICKERS), ch: rnd(-6, 6) }));
     // (climb) equity curves going up, trophies rising
-    const curves = Array.from({ length: 5 }, (_, i) => ({ seed: rnd(0, 100), color: ["#b2b5be", "#22c55e", "#818cf8", "#f472b6", "#f5c542"][i], base: 0.9 - i * 0.04 }));
+    const curves = Array.from({ length: 5 }, (_, i) => ({ seed: rnd(0, 100), color: ["#b2b5be", "#22c55e", "#e4e4e7", "#2962ff", "#f5c542"][i], base: 0.9 - i * 0.04 }));
     const medals = Array.from({ length: 9 }, () => ({ x: rnd(0.05, 0.95), y: rnd(0, 1.2), v: rnd(0.02, 0.05), l: pick(["🏆", "🥇", "🥈", "🥉", "★"]) }));
     // (bubbles) coins floating up, bouncing off the sides
     const bubbles = COINS.map(([l, c]) => ({ l, c, x: rnd(0.05, 0.95), y: rnd(0, 1.2), r: rnd(18, 38), vx: rnd(-0.01, 0.01), vy: rnd(0.015, 0.04), ph: rnd(0, 6) }));
 
     const priceLine = (t: number, at: number) => {
-      ctx.strokeStyle = "rgba(129,140,248,0.4)"; ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(200,200,210,0.4)"; ctx.lineWidth = 2;
       ctx.beginPath();
       for (let x = 0; x <= W; x += 8) {
         const v = Math.sin(x / 90 + t * 0.6) * 18 + Math.sin(x / 33 + t * 1.1) * 7 + Math.sin(x / 210 - t * 0.3) * 26;
@@ -269,7 +269,7 @@ export default function SiteAurora() {
         risingCandles(dt);
         const ox = W / 2, oy = -H * 0.05, base = Math.min(W, H * 1.4) * 0.17;
         for (let k = 1; k <= 6; k++) {
-          ctx.strokeStyle = `rgba(167,139,250,${0.26 - k * 0.025})`;
+          ctx.strokeStyle = `rgba(200,200,210,${0.26 - k * 0.025})`;
           ctx.beginPath(); ctx.arc(ox, oy, base * k, 0, Math.PI * 2); ctx.stroke();
         }
         for (const [label, color, ring, at, speed] of COINS) {
@@ -291,7 +291,7 @@ export default function SiteAurora() {
           const dx = (nodes[i].x - nodes[j].x) * W, dy = (nodes[i].y - nodes[j].y) * H, d = Math.hypot(dx, dy);
           if (d < Math.max(W, H) * 0.32) {
             near.push([i, j]);
-            ctx.strokeStyle = `rgba(167,139,250,${0.28 * (1 - d / (Math.max(W, H) * 0.32))})`;
+            ctx.strokeStyle = `rgba(200,200,210,${0.28 * (1 - d / (Math.max(W, H) * 0.32))})`;
             ctx.beginPath(); ctx.moveTo(nodes[i].x * W, nodes[i].y * H); ctx.lineTo(nodes[j].x * W, nodes[j].y * H); ctx.stroke();
           }
         }
@@ -301,9 +301,9 @@ export default function SiteAurora() {
           if (q.p >= 1) { pulses.splice(k, 1); continue; }
           const A = nodes[q.a], B = nodes[q.b];
           const x = (A.x + (B.x - A.x) * q.p) * W, y = (A.y + (B.y - A.y) * q.p) * H;
-          ctx.fillStyle = "rgba(196,181,253,0.9)";
+          ctx.fillStyle = "rgba(230,230,235,0.9)";
           ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = "rgba(196,181,253,0.25)";
+          ctx.fillStyle = "rgba(230,230,235,0.25)";
           ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
         }
         for (const n of nodes) coin(n.l, n.c, n.x * W, n.y * H, n.l.length > 2 ? 24 : 21);
@@ -380,7 +380,7 @@ export default function SiteAurora() {
           ctx.fillRect((i + 0.5) * w - 0.5, hi * H, 1, (lo - hi) * H);
           ctx.fillRect(i * w + w * 0.2, Math.min(o, c) * H, w * 0.6, Math.max(2, Math.abs(c - o) * H));
         }
-        ctx.strokeStyle = `rgba(167,139,250,${p > 0.9 ? (1 - p) * 5 : 0.55})`; ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgba(200,200,210,${p > 0.9 ? (1 - p) * 5 : 0.55})`; ctx.lineWidth = 2;
         ctx.beginPath(); pts.slice(0, shown).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.lineWidth = 1;
       },
       bubbles(t: number, dt: number) {
@@ -638,9 +638,9 @@ export default function SiteAurora() {
         ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.setLineDash([4, 4]);
         for (const lv of [30, 70]) { const y = rTop + rH * (1 - lv / 100); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
         ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(126,87,194,0.05)"; ctx.fillRect(0, rTop + rH * 0.3, W, rH * 0.4);
+        ctx.fillStyle = "rgba(180,180,190,0.05)"; ctx.fillRect(0, rTop + rH * 0.3, W, rH * 0.4);
         const rsi = P.map((_, i) => { let g = 0, l = 0; for (let j = Math.max(1, i - 13); j <= i; j++) { const d = P[j] - P[j - 1]; if (d > 0) g += d; else l -= d; } return 100 - 100 / (1 + g / (l || 1e-6)); });
-        ctx.strokeStyle = "rgba(167,139,250,0.6)"; ctx.lineWidth = 1.3; ctx.beginPath();
+        ctx.strokeStyle = "rgba(200,200,210,0.6)"; ctx.lineWidth = 1.3; ctx.beginPath();
         for (let i = 60; i < n; i++) { const y = rTop + rH * (1 - rsi[i] / 100); i === 60 ? ctx.moveTo(X(i), y) : ctx.lineTo(X(i), y); }
         ctx.stroke(); ctx.lineWidth = 1;
         // MACD histogram

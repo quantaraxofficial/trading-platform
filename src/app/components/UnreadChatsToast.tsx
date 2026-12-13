@@ -75,7 +75,7 @@ export default function UnreadChatsToast() {
   return (
     <div role="status" data-testid="unread-chats-toast"
       style={{ position: "fixed", right: 18, top: 64, zIndex: 9001, width: 340, maxWidth: "calc(100vw - 36px)", borderRadius: 12, overflow: "hidden",
-        background: "#160c26", color: "#fff", border: "1px solid rgba(147,51,234,.5)", boxShadow: "0 14px 40px rgba(0,0,0,.5)",
+        background: "#160c26", color: "#fff", border: "1px solid rgba(180,180,190,.5)", boxShadow: "0 14px 40px rgba(0,0,0,.5)",
         transform: leaving ? "translateY(-20px)" : "none", opacity: leaving ? 0 : 1, transition: "all .25s", animation: "tpUnreadIn .35s ease-out" }}>
       <style>{`@keyframes tpUnreadIn { from { transform: translateY(-30px); opacity: 0 } to { transform: none; opacity: 1 } } @keyframes tpUnreadBar { from { width: 100% } to { width: 0 } }`}</style>
       <button type="button" onClick={open}

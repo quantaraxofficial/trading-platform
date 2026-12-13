@@ -7,6 +7,7 @@
 // or a tap on a link closes the phone menu.
 import React, { useCallback, useEffect, useState } from "react";
 import { Menu, TrendingUp, X } from "lucide-react";
+import { VcBrand } from "../VcLogo";
 import { useAuth } from "@/context/AuthContext";
 import SiteUserMenu from "./SiteUserMenu";
 import SiteMotion from "./SiteMotion";
@@ -58,7 +59,7 @@ export default function SiteNav({ active }: { active?: Active }) {
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 80, behavior: "smooth" });
   }, [home]);
 
-  const link = (href: string) => `transition-colors ${active === href ? "text-white font-semibold" : "text-purple-400 hover:text-white"}`;
+  const link = (href: string) => `transition-colors ${active === href ? "text-white font-semibold" : "text-white/90 hover:text-white"}`;
 
   return (
     <>
@@ -68,10 +69,7 @@ export default function SiteNav({ active }: { active?: Active }) {
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <a href="/" className="flex items-center space-x-2 no-underline" aria-label="VelorisCharts home">
-              <span className="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-lg flex items-center justify-center text-white">
-                <TrendingUp className="w-6 h-6" />
-              </span>
-              <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent font-bold text-xl">VelorisCharts</span>
+              <VcBrand />
             </a>
 
             {/* wide: the links in a row */}
@@ -105,7 +103,7 @@ export default function SiteNav({ active }: { active?: Active }) {
               <a href="/screener" className={`block ${link("/screener")}`}>Screener</a>
               <a href="/download" className={`block ${link("/download")}`}>Desktop app</a>
               <a href="/contact" className={`block ${link("/contact")}`}>Contact</a>
-              <SiteUserMenu mobile signedOut={<a href="/login" className="block text-purple-400 hover:text-white transition-colors">Log in</a>} />
+              <SiteUserMenu mobile signedOut={<a href="/login" className="block text-white/90 hover:text-white transition-colors">Log in</a>} />
               <a href="/chart" className="block text-center w-full bg-gradient-to-r from-purple-700 to-indigo-700 px-6 py-2 rounded-lg font-semibold text-white transition-all">
                 Open the chart
               </a>

@@ -128,7 +128,7 @@ export default function LandingPage() {
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
             {features.map((feature, index) => (
-              <div key={index} className={`group relative overflow-hidden bg-purple-950/60 backdrop-blur-sm border border-purple-800/50 rounded-xl p-6 transition-all duration-500 hover:-translate-y-1.5 hover:border-purple-500 hover:shadow-[0_14px_40px_-12px_rgba(168,85,247,0.65)] motion-reduce:transition-none ${activeFeature === index ? 'scale-105 border-purple-600 shadow-xl' : ''}`}>
+              <div key={index} className={`group relative overflow-hidden bg-purple-950/60 backdrop-blur-sm border border-purple-800/50 rounded-xl p-6 transition-all duration-500 hover:-translate-y-1.5 hover:border-purple-500 hover:shadow-[0_14px_40px_-12px_rgba(180,180,190,0.65)] motion-reduce:transition-none ${activeFeature === index ? 'scale-105 border-purple-600 shadow-xl' : ''}`}>
                 <span aria-hidden className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/[0.07] to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full motion-reduce:hidden" />
                 <div className="inline-block text-purple-500 mb-4 transition-transform duration-300 group-hover:scale-125 group-hover:-rotate-6 group-hover:text-purple-300 motion-reduce:transform-none">{feature.icon}</div>
                 <h3 className="text-xl font-bold text-white mb-2">{feature.title}</h3>
@@ -153,9 +153,9 @@ export default function LandingPage() {
 
       <style jsx global>{`
         .blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.15; will-change: opacity; transform: translateZ(0); animation: pulse-blob 6s ease-in-out infinite; }
-        .blob-1 { width: 320px; height: 320px; background: #581c87; top: -80px; right: -80px; }
-        .blob-2 { width: 320px; height: 320px; background: #581c87; bottom: -80px; left: -80px; }
-        .blob-3 { width: 384px; height: 384px; background: #4c1d95; top: 50%; left: 50%; transform: translate3d(-50%, -50%, 0); opacity: 0.08; }
+        .blob-1 { width: 320px; height: 320px; background: #2a2a2e; top: -80px; right: -80px; }
+        .blob-2 { width: 320px; height: 320px; background: #2a2a2e; bottom: -80px; left: -80px; }
+        .blob-3 { width: 384px; height: 384px; background: #2a2a2e; top: 50%; left: 50%; transform: translate3d(-50%, -50%, 0); opacity: 0.08; }
         @keyframes pulse-blob { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.25; } }
         @keyframes fade-in-up { from { opacity: 0; transform: translate3d(0, 30px, 0); } to { opacity: 1; transform: translate3d(0, 0, 0); } }
         .animate-fade-in-up { animation: fade-in-up 0.8s ease-out forwards; will-change: transform, opacity; }

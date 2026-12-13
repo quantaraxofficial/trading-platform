@@ -4,6 +4,7 @@
 // columns (the product, your account, the company), and the copyright with a "back to top".
 import React from 'react';
 import { ArrowUp, TrendingUp } from 'lucide-react';
+import { VcBrand } from "../VcLogo";
 import { useAuth } from '@/context/AuthContext';
 
 type FooterLink = { href: string; label: string };
@@ -53,8 +54,7 @@ export default function SiteFooter() {
       <div className="mx-auto max-w-6xl px-6 py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <a href="/" className="inline-flex items-center gap-2" aria-label="VelorisCharts home">
-            <span className="w-9 h-9 rounded-lg bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center"><TrendingUp className="w-5 h-5" /></span>
-            <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent font-bold text-xl">VelorisCharts</span>
+            <VcBrand badge={36} text={21} />
           </a>
           <p className="mt-4 text-sm leading-6 text-purple-300/80 max-w-xs">
             Professional charting, bar replay and backtesting, collab with your group, a voice assistant and analytics of every trade, in one place.

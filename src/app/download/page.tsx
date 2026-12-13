@@ -136,8 +136,8 @@ export default function DownloadPage() {
       <style>{CSS}</style>
       {/* drifting glows behind everything */}
       <div className="tp-glow" style={{ top: '-12%', left: '-8%', background: 'color-mix(in srgb, var(--tv-color-accent) 35%, transparent)' }} />
-      <div className="tp-glow" style={{ top: '28%', right: '-12%', background: 'rgba(99, 102, 241, 0.25)', animationDelay: '-6s' }} />
-      <div className="tp-glow" style={{ top: '70%', left: '20%', background: 'rgba(168, 85, 247, 0.18)', animationDelay: '-12s' }} />
+      <div className="tp-glow" style={{ top: '28%', right: '-12%', background: 'rgba(180,180,190, 0.25)', animationDelay: '-6s' }} />
+      <div className="tp-glow" style={{ top: '70%', left: '20%', background: 'rgba(180,180,190, 0.18)', animationDelay: '-12s' }} />
       <div className="tp-grid" aria-hidden />
       <SiteNav />
 
@@ -147,7 +147,7 @@ export default function DownloadPage() {
         <Reveal delay={180}><p className="mt-6 text-lg sm:text-xl text-slate-300 max-w-2xl mx-auto">Everything you use on the site, in its own fast app: chart tabs, several windows across your monitors, and your workspace just as you left it.</p></Reveal>
         <Reveal delay={280}>
           <div className="mt-10 flex flex-wrap gap-3 justify-center">
-            <a href={INSTALLER} download data-name="download-windows" className={btnPrimary} style={{ background: 'var(--tv-color-accent)', boxShadow: '0 10px 30px rgba(99,102,241,.4)' }}><WinIcon /> Download for Windows</a>
+            <a href={INSTALLER} download data-name="download-windows" className={btnPrimary} style={{ background: 'var(--tv-color-accent)', boxShadow: '0 10px 30px rgba(180,180,190,.4)' }}><WinIcon /> Download for Windows</a>
             <a href={APPIMAGE} download data-name="download-linux" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Download for Linux</a>
             {SHOW_ANDROID && <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><AndroidIcon /> Android</a>}
             <a href="/chart" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Launch in browser</a>
@@ -157,7 +157,7 @@ export default function DownloadPage() {
 
         {/* the app, rising into view: a window with tabs and a chart drawing itself */}
         <Reveal delay={380} from="zoom" className="mt-16">
-          <div className="tp-window mx-auto rounded-2xl overflow-hidden text-left" style={{ maxWidth: 880, background: '#131722', border: '1px solid #2a2e39', boxShadow: '0 40px 120px rgba(76,29,149,.45), 0 0 0 1px rgba(255,255,255,.03)' }}>
+          <div className="tp-window mx-auto rounded-2xl overflow-hidden text-left" style={{ maxWidth: 880, background: '#131722', border: '1px solid #2a2e39', boxShadow: '0 40px 120px rgba(40,40,45,.45), 0 0 0 1px rgba(255,255,255,.03)' }}>
             <div className="flex items-center gap-2 px-3 py-2" style={{ background: '#0f131c', borderBottom: '1px solid #2a2e39' }}>
               <span className="w-3 h-3 rounded-full" style={{ background: '#ef4444' }} /><span className="w-3 h-3 rounded-full" style={{ background: '#f59e0b' }} /><span className="w-3 h-3 rounded-full" style={{ background: '#22c55e' }} />
               {[['XAU/USD', '+0.42%', '#22c55e'], ['BTCUSDT', '+1.95%', '#22c55e'], ['EUR/USD', '−0.18%', '#ef4444']].map(([s, c, col], i) => (
@@ -246,7 +246,7 @@ const CSS = `
 .tp-glow { position: absolute; width: 42%; height: 42%; filter: blur(120px); border-radius: 50%; pointer-events: none; animation: tp-drift 18s ease-in-out infinite; }
 .tp-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px); background-size: 56px 56px; mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 20%, transparent 70%); }
 .tp-card { background: linear-gradient(180deg, rgba(30,41,59,.6), rgba(30,41,59,.35)); border: 1px solid rgba(255,255,255,.07); transition: border-color .3s, transform .3s, box-shadow .3s; }
-.tp-card:hover { border-color: rgba(167,139,250,.35); transform: translateY(-4px); box-shadow: 0 24px 60px rgba(76,29,149,.25); }
+.tp-card:hover { border-color: rgba(167,139,250,.35); transform: translateY(-4px); box-shadow: 0 24px 60px rgba(40,40,45,.25); }
 .tp-btn { transition: transform .2s, box-shadow .2s, filter .2s; }
 .tp-btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
 .tp-window { transition: transform .6s; }

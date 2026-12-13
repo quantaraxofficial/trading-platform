@@ -5,6 +5,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { ArrowLeft, BarChart3, Bell, Clapperboard, LogIn, Search, TrendingUp, User } from "lucide-react";
+import { VcBrand } from "../components/VcLogo";
 import { useAuth } from "@/context/AuthContext";
 import { avatarSrc, getNotifications, markNotificationsRead, mySettings, profileUrl, chartUrlForScript, initials, type Notice } from "./social";
 
@@ -32,8 +33,7 @@ export default function CommunityShell({ title, hint, active, children }: { titl
       <div className="relative z-10 flex h-full">
         <aside className="hidden md:flex w-60 shrink-0 flex-col gap-6 p-5 border-r border-purple-800/30 bg-black/40 backdrop-blur-xl h-full overflow-y-auto">
           <a href="/chart" className="flex items-center gap-2.5">
-            <div className="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-lg flex items-center justify-center shadow-lg shadow-purple-500/20"><TrendingUp className="w-6 h-6" /></div>
-            <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent font-bold text-xl">VelorisCharts</span>
+            <VcBrand badge={36} text={20} />
           </a>
           <nav className="space-y-1" aria-label="Community">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-purple-400/70 px-3 mb-2">Community</div>
@@ -66,8 +66,8 @@ export default function CommunityShell({ title, hint, active, children }: { titl
       </div>
       <style>{`
         .cm-blob { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.15; animation: cm-pulse 6s ease-in-out infinite; }
-        .cm-blob-1 { width: 360px; height: 360px; background: #581c87; top: -100px; right: -80px; }
-        .cm-blob-2 { width: 320px; height: 320px; background: #4c1d95; bottom: -80px; left: -80px; }
+        .cm-blob-1 { width: 360px; height: 360px; background: #2a2a2e; top: -100px; right: -80px; }
+        .cm-blob-2 { width: 320px; height: 320px; background: #2a2a2e; bottom: -80px; left: -80px; }
         @keyframes cm-pulse { 0%, 100% { opacity: 0.12; } 50% { opacity: 0.2; } }
         @media (prefers-reduced-motion: reduce) { .cm-blob { animation: none; } }
       `}</style>

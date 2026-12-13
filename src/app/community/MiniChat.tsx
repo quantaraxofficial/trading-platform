@@ -22,7 +22,7 @@ export default function MiniChat({ chat, title, onClose }: { chat: OpenChat | nu
       style={{
         position: "fixed", left: pos.x, top: pos.y, width: W, height: H, maxWidth: "calc(100vw - 16px)", maxHeight: "calc(100vh - 16px)",
         zIndex: 4000, display: "flex", flexDirection: "column", borderRadius: 12, overflow: "hidden",
-        boxShadow: "0 12px 40px rgba(0,0,0,.55)", border: "1px solid rgba(147,51,234,.45)", fontSize: 14,
+        boxShadow: "0 12px 40px rgba(0,0,0,.55)", border: "1px solid rgba(180,180,190,.45)", fontSize: 14,
         // (the chart's colours, which the chat panel uses, aren't set on these pages)
         background: "#131722", color: "#d1d4dc",
         ["--tv-color-pane-bg" as any]: "#131722", ["--tv-color-bg" as any]: "#131722", ["--tv-color-text" as any]: "#d1d4dc",

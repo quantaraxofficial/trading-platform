@@ -19,3 +19,22 @@ export function VcBadge({ size = 24, round = false }: { size?: number; round?: b
     </span>
   );
 }
+// The name as in the brand sheet: "Veloris" bold, "Charts" light, then a dot
+export function VcWordmark({ size = 20, color = "currentColor" }: { size?: number; color?: string }) {
+  return (
+    <span style={{ fontSize: size, lineHeight: 1, color, letterSpacing: "-0.035em", whiteSpace: "nowrap", fontFamily: "'Poppins','Inter','Segoe UI',system-ui,sans-serif" }}>
+      <span style={{ fontWeight: 700 }}>Veloris</span><span style={{ fontWeight: 400 }}>Charts</span><span style={{ fontWeight: 700 }}>.</span>
+    </span>
+  );
+}
+// Logo + name for the dark site pages (home, login, community, analytics): white badge, white name
+export function VcBrand({ badge = 40, text = 22 }: { badge?: number; text?: number }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: badge * 0.28 }}>
+      <span style={{ width: badge, height: badge, borderRadius: badge * 0.22, background: "#fff", color: "#000", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        <VcMark size={badge * 0.62} />
+      </span>
+      <VcWordmark size={text} color="#fff" />
+    </span>
+  );
+}
