@@ -1,18 +1,17 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
-import { getAnalytics, isSupported } from "firebase/analytics";
 
-// VelorisCharts' own Firebase project: its accounts are separate from TradePilot's (the backend is shared
-// and tells the two apart by the project a sign-in token comes from)
+// VelorisCharts' own Firebase project (velorischarts-sign-in, since 13 Dec 2026: the first one, velorischarts,
+// was suspended by Google): its accounts are separate from TradePilot's (the backend is shared and tells
+// the two apart by the project a sign-in token comes from: VELORIS_FIREBASE_PROJECT_ID)
 const firebaseConfig = {
-  apiKey: "AIzaSyBOuPGsNJoyB7OLlWTqT3Brma4nMsyjmgk",
-  authDomain: "velorischarts.firebaseapp.com",
-  projectId: "velorischarts",
-  storageBucket: "velorischarts.firebasestorage.app",
-  messagingSenderId: "441995506977",
-  appId: "1:441995506977:web:c4107a31c32ae777417a60",
-  measurementId: "G-PMF6VBEFPY"
+  apiKey: "AIzaSyB8KU5eZ0hf5gXNKm2Z-574-o4ClEWlMgo",
+  authDomain: "velorischarts-sign-in.firebaseapp.com",
+  projectId: "velorischarts-sign-in",
+  storageBucket: "velorischarts-sign-in.firebasestorage.app",
+  messagingSenderId: "888348954422",
+  appId: "1:888348954422:web:bc6a2b9c92b9e576c2ed97",
 };
 
 // Initialize Firebase
@@ -22,6 +21,7 @@ const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 
 // Initialize Analytics conditionally (only in browser and if supported)
-const analytics = typeof window !== 'undefined' ? isSupported().then(yes => yes ? getAnalytics(app) : null) : null;
+// (no Google Analytics in this project: sign-in only)
+const analytics = null;
 
 export { auth, db, googleProvider, analytics };
