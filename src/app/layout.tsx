@@ -1,3 +1,4 @@
+import ProfileSetup from "./components/ProfileSetup";
 import type { Metadata } from "next";
 import "./globals.css";
 import { SITE_URL } from "./lib/site";
@@ -64,6 +65,7 @@ export default function RootLayout({
           {/* the guided tours of the site's features, each shown once (lib/tours) */}
           <FeatureTour />
           <DeviceLimitDialog />
+          <ProfileSetup />
           {/* the weekly recap of their trades: a toast on any page, once a week (lib/weeklyRecap) */}
           <WeeklyRecapToast />
           <UnreadChatsToast />
