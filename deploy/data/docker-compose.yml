@@ -44,6 +44,10 @@ services:
       COLLAB_FILES_ROOT: /data/private/collab
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-quantarax}
       FIREBASE_WEB_API_KEY: ${FIREBASE_WEB_API_KEY}
+      # VelorisCharts: its own Firebase project (separate accounts, core/sites.py); the apiKey is public (its src/lib/firebase.ts)
+      VELORIS_FIREBASE_PROJECT_ID: ${VELORIS_FIREBASE_PROJECT_ID:-velorischarts}
+      VELORIS_FIREBASE_WEB_API_KEY: ${VELORIS_FIREBASE_WEB_API_KEY:-AIzaSyBOuPGsNJoyB7OLlWTqT3Brma4nMsyjmgk}
+      VELORIS_HOSTS: ${VELORIS_HOSTS:-}                 # VelorisCharts' host names, comma separated
       ADMIN_URL: ${ADMIN_URL:-admin/}
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: "8123"
