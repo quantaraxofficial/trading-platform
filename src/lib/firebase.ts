@@ -3,15 +3,16 @@ import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getAnalytics, isSupported } from "firebase/analytics";
 
-// Your web app's Firebase configuration from VelorisCharts project
+// VelorisCharts' own Firebase project: its accounts are separate from TradePilot's (the backend is shared
+// and tells the two apart by the project a sign-in token comes from)
 const firebaseConfig = {
-  apiKey: "AIzaSyBhd1nIc0VDSXjo_uC6JCLvRvcFl9GtKdU",
-  authDomain: "quantarax.firebaseapp.com",
-  projectId: "quantarax",
-  storageBucket: "quantarax.firebasestorage.app",
-  messagingSenderId: "422063542128",
-  appId: "1:422063542128:web:1085dafdd73f24ef8a89b5",
-  measurementId: "G-9L2S2P5TEB"
+  apiKey: "AIzaSyBOuPGsNJoyB7OLlWTqT3Brma4nMsyjmgk",
+  authDomain: "velorischarts.firebaseapp.com",
+  projectId: "velorischarts",
+  storageBucket: "velorischarts.firebasestorage.app",
+  messagingSenderId: "441995506977",
+  appId: "1:441995506977:web:c4107a31c32ae777417a60",
+  measurementId: "G-PMF6VBEFPY"
 };
 
 // Initialize Firebase
