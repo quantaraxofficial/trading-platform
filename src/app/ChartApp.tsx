@@ -1512,7 +1512,7 @@ function AppLayout() {
   const renderPanel = (id: string): React.ReactNode =>
     id === "alerts" ? <AlertsSidebar />
       : id === "object_tree" ? <ObjectTreePanel />
-      : id === "collab" ? <CollabPanel onShare={() => setShowCollabDialog(true)} />
+      : id === "collab" ? (extras ? <CollabPanel onShare={() => setShowCollabDialog(true)} /> : null)
       : id === "chats" ? (extras ? <ChatsPanel open={openChat} onOpen={setOpenChat} /> : null)
       : id === "notifications" ? (extras ? <NotificationsPanel /> : null)
       : id === "prop_guard" ? (extras ? <PropGuardPanel /> : null)
@@ -1868,7 +1868,7 @@ function AppLayout() {
       {/* (the round feedback button on the chart is gone: Send feedback is in quick search, Ctrl + K) */}
 
       {/* Collab charts: opening links and invites, keeping the shared chart in step, others' cursors and trades */}
-      <CollabController />
+      {extras && <CollabController />}
       <CollabDrawingSync />
       <CollabChartSync
         symbol={symbol}
@@ -1885,7 +1885,7 @@ function AppLayout() {
       <CollabPineSync />
       <CollabAlertsSync />
       <CollabOverlay symbol={symbol} />
-      {showCollabDialog && (
+      {showCollabDialog && extras && (
         <CollabDialog symbol={symbol} interval={selectedInterval} indicators={activeIndicators} onClose={() => setShowCollabDialog(false)} />
       )}
 

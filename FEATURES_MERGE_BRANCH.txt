@@ -1339,7 +1339,7 @@ Posting signals out
     hit says so. On / off in the Telegram dialog ("Buy and sell messages"); replays and backtests never send.
 - Telegram alerts arrive: a firing alert no longer misses the signed-in user (no message was ever sent).
 - Tool settings → Arrow cursor → Custom image (premium): upload any picture as the pointer, sized 24-64 px, clicking at its corner or its middle.
-- Left toolbar as TradingView: clicking a tool that is already selected opens its list; a quick double-click on a tool opens its Tool settings (premium).
+- Left toolbar as TradingView: clicking a tool that is already selected opens its list. (The double-click to open Tool settings was later removed.)
 - Account menu as TradingView's: the plan, your account (Explore our plans, Your profile, Settings and billing, Refer a friend:
     copies your invite link), Home, Help, Support requests, What's new (a red count of unseen changes on the avatar),
     Dark theme, Drawings panel, Language, Keyboard shortcuts, Get desktop app, Log out. Header menus show above the

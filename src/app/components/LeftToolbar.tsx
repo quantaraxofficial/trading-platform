@@ -462,13 +462,6 @@ export default function LeftToolbar({ indicatorCount = 0, onRemoveIndicators }: 
           tip: groupTooltip(group),
           active: isGroupActive(group),
           onClick: () => handleToolClick(group),
-          // a quick double-click: the tool's settings (Tool settings, premium)
-          onDoubleClick: toolSettingsOn && group.id !== 'icons' ? () => {
-            const t = activeGroupTools[group.id] ?? group.items?.find(i => !i.isHeader && i.type)?.type ?? group.defaultType;
-            if (!t) return;
-            setOpenDropdown(null);
-            setToolSettings(t);
-          } : undefined,
           flyout: hasDropdown || group.id === 'icons',
           label: currentItem?.label ?? group.tooltip,
           wideTip: !!currentItem?.hint,

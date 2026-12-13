@@ -13,7 +13,7 @@ export const WHATS_NEW: NewsItem[] = [
   { id: "2026-12-12-menu", date: "2026-12-12", title: "Account menu as TradingView's",
     text: "Home, Help, What's new, Language, Get desktop app and Refer a friend, all from the avatar." },
   { id: "2026-12-12-toolbar-clicks", date: "2026-12-12", title: "Left toolbar clicks",
-    text: "Click a selected tool again to open its list. Double-click a tool to open its settings.", premium: true },
+    text: "Click a selected tool again to open its list.", premium: true },
   { id: "2026-12-12-cursor-image", date: "2026-12-12", title: "Your own picture as the pointer",
     text: "Tool settings → Arrow cursor → Custom image: upload any picture, 24 to 64 px.", premium: true },
   { id: "2026-12-12-telegram-trades", date: "2026-12-12", title: "Buys and sells on Telegram",

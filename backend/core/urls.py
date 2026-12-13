@@ -185,7 +185,7 @@ urlpatterns = [
 # The merge branch's features: premium accounts with the extras only (core/access.py extras_only)
 def _guard_extras():
     from .access import extras_only
-    modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github, shared_settings, games, translate}
+    modules = {social, posts, chat_groups, chat_presence, collab_dms, optimizer_api, github, shared_settings, games, translate, collab, collab_files, turn}
     names = {m.__name__ for m in modules}
     for p in urlpatterns:
         if getattr(p.callback, "__module__", "") in names and "<str:uid>" in str(p.pattern):

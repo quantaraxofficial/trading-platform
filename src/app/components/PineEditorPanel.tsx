@@ -788,7 +788,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   );
   // Share just this script, to edit together live (a Pine-script collab: the chart isn't shared)
   const [showCollab, setShowCollab] = useState(false);
-  const collabButton = (
+  const collabButton = !extras ? null : (
     <Tip text="Collaborate on this script">
       <button type="button" aria-label="Collaborate on this script" data-name="pine-collab-button" className="pine-hover-btn" onClick={() => setShowCollab(true)}
         style={{ ...btnBase, padding: wide ? "0 8px 0 2px" : 0, color: p.text }}>
