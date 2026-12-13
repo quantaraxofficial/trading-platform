@@ -183,9 +183,10 @@ export default function FeatureTour() {
 
   const btn = (primary: boolean): React.CSSProperties => ({
     height: 32, padding: "0 14px", borderRadius: 8, fontSize: 13, cursor: "pointer", fontWeight: 600,
-    border: primary ? "none" : "1px solid #4b3a6b",
-    background: primary ? "var(--tv-color-accent)" : "transparent",
-    color: primary ? "var(--tv-color-on-accent)" : "var(--tv-color-text)",
+    // (the card is always dark, in either theme: white Next, outlined white Back)
+    border: primary ? "none" : "1px solid #5d606b",
+    background: primary ? "#ffffff" : "transparent",
+    color: primary ? "#131722" : "#ffffff",
   });
 
   return (
@@ -194,19 +195,19 @@ export default function FeatureTour() {
       <div style={{ position: "absolute", inset: 0 }} onMouseDown={e => e.preventDefault()} />
       <div data-name="feature-tour-spotlight" style={{
         position: "absolute", top: hole.top, left: hole.left, width: hole.width, height: hole.height, borderRadius: 8,
-        boxShadow: "0 0 0 9999px rgba(8, 4, 20, 0.62), 0 0 0 2px var(--tv-color-accent-soft), 0 0 18px 4px color-mix(in srgb, var(--tv-color-accent) 55%, transparent)",
+        boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.62), 0 0 0 2px #ffffff, 0 0 18px 4px rgba(255,255,255,0.35)",
         pointerEvents: "none", transition: "top .18s, left .18s, width .18s, height .18s",
       }} />
       <div data-name="feature-tour-card" style={{
         position: "absolute", top, left, width: CARD_W, boxSizing: "border-box", padding: "16px 18px 14px", borderRadius: 12,
-        background: "#17112a", color: "var(--tv-color-accent-soft)", border: "1px solid #3b2a63", boxShadow: "0 12px 40px rgba(0,0,0,0.45)",
+        background: "#1e222d", color: "#d1d4dc", border: "1px solid #434651", boxShadow: "0 12px 40px rgba(0,0,0,0.45)",
         fontSize: 14, lineHeight: "20px", fontFamily: "-apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif",
       }}>
-        <div style={{ fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase", color: "var(--tv-color-accent-soft)", fontWeight: 700, marginBottom: 6 }}>
+        <div style={{ fontSize: 11, letterSpacing: 0.4, textTransform: "uppercase", color: "#9598a1", fontWeight: 700, marginBottom: 6 }}>
           {tour.label || "New here"} · {step + 1} of {tour.steps.length}
         </div>
         <div data-name="feature-tour-title" style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>{s.title}</div>
-        <div data-name="feature-tour-body" style={{ color: "var(--tv-color-accent-soft)" }}>{s.body}</div>
+        <div data-name="feature-tour-body" style={{ color: "#d1d4dc" }}>{s.body}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 14 }}>
           <button type="button" onClick={finish} data-name="feature-tour-skip" style={{ ...btn(false), border: "none", padding: "0 6px", fontWeight: 500, opacity: 0.8 }}>{last ? "Close" : "Skip"}</button>
           <span style={{ flex: 1 }} />
