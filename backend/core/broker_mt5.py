@@ -408,7 +408,7 @@ PENDING = {("buy", "limit"): "ORDER_TYPE_BUY_LIMIT", ("sell", "limit"): "ORDER_T
            ("buy", "stop"): "ORDER_TYPE_BUY_STOP", ("sell", "stop"): "ORDER_TYPE_SELL_STOP"}
 
 
-def place_order(mt5, data, magic=MAGIC, comment="TradePilot"):
+def place_order(mt5, data, magic=MAGIC, comment="VelorisCharts"):
     """{symbol, side: buy|sell, type: market|limit|stop, volume, price (pending), sl?, tp?}; magic /
     comment tag the order (the site's own, or an auto-traded strategy's)"""
     side, kind = data.get('side'), data.get('type') or 'market'
@@ -433,7 +433,7 @@ def place_order(mt5, data, magic=MAGIC, comment="TradePilot"):
     return {**_send(mt5, req), "symbol": name}
 
 
-def close_position(mt5, ticket, volume=None, magic=MAGIC, comment="TradePilot close"):
+def close_position(mt5, ticket, volume=None, magic=MAGIC, comment="VelorisCharts close"):
     p = next(iter(mt5.positions_get(ticket=ticket) or []), None)
     if not p:
         raise BrokerError("That position isn't open any more", status.HTTP_404_NOT_FOUND)

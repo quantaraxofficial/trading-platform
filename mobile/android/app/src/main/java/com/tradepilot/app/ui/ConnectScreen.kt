@@ -48,8 +48,8 @@ import com.tradepilot.app.data.Connection
 import com.tradepilot.app.data.Net
 import kotlinx.coroutines.launch
 
-// Where the app connects: TradePilot online (the live site, the default), or — for testing the merge
-// edition — the merge site on the user's PC (TradePilot's merge app, with "Use TradePilot on your
+// Where the app connects: VelorisCharts online (the live site, the default), or — for testing the merge
+// edition — the merge site on the user's PC (VelorisCharts's merge app, with "Use VelorisCharts on your
 // phone" on), reached over the same Wi-Fi
 @Composable
 fun ConnectScreen(initial: Connection?, onDone: (Connection) -> Unit, onBack: (() -> Unit)?) {
@@ -87,16 +87,16 @@ fun ConnectScreen(initial: Connection?, onDone: (Connection) -> Unit, onBack: ((
             Spacer(Modifier.height(16.dp))
             Button(onClick = { onDone(Connection.LIVE) }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Tp.purple)) {
-                Text(if (initial?.live != false) "TradePilot online ✓" else "Use TradePilot online", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                Text(if (initial?.live != false) "VelorisCharts online ✓" else "Use VelorisCharts online", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
-            Text("The normal TradePilot: anywhere, on Wi-Fi or mobile data.", color = tp.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            Text("The normal VelorisCharts: anywhere, on Wi-Fi or mobile data.", color = tp.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(28.dp))
             Text("Advanced: your PC", color = tp.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
-            Text("For testing the merge edition, which runs from TradePilot on your PC.", color = tp.muted, fontSize = 14.sp)
+            Text("For testing the merge edition, which runs from VelorisCharts on your PC.", color = tp.muted, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
-            Step(1, "On your PC, open TradePilot (the merge edition).")
-            Step(2, "Menu → Settings → Phone app: turn on \"Use TradePilot on your phone\" and restart it. Allow it on Private networks when Windows asks.")
+            Step(1, "On your PC, open VelorisCharts (the merge edition).")
+            Step(2, "Menu → Settings → Phone app: turn on \"Use VelorisCharts on your phone\" and restart it. Allow it on Private networks when Windows asks.")
             Step(3, "Keep your phone on the same Wi-Fi, and enter the address Settings shows (like 192.168.0.104).")
             Spacer(Modifier.height(18.dp))
 
@@ -113,7 +113,7 @@ fun ConnectScreen(initial: Connection?, onDone: (Connection) -> Unit, onBack: ((
             if (site != null) {
                 Check("The site (port $sitePort)", site == true)
                 Check("The backend (port $backendPort)", backend == true)
-                if (site != true || backend != true) Text("Check the address, that phone access is on and TradePilot restarted, and that the phone is on the PC's Wi-Fi.", color = tp.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+                if (site != true || backend != true) Text("Check the address, that phone access is on and VelorisCharts restarted, and that the phone is on the PC's Wi-Fi.", color = tp.muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                 Spacer(Modifier.height(10.dp))
             }
             Button(onClick = { connect() }, enabled = host.isNotBlank() && !checking, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(12.dp),

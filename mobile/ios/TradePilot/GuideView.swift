@@ -7,7 +7,7 @@ struct GuideView: View {
     private let pages: [(String, String, String)] = [
         ("star", "Your watchlist", "The lists you keep on your PC, with live prices. Tap a symbol for its page, swipe to remove it, + to add one."),
         ("chart.xyaxis.line", "The chart, as on your PC", "Your layouts, indicators and drawings. The bar under it changes the symbol and timeframe, opens the drawing tools, indicators and everything else."),
-        ("safari", "Everything TradePilot does", "Explore has analytics, bar replay, paper trading, Pine, the leaderboard and more. Menu has your account, theme and your PC's address."),
+        ("safari", "Everything VelorisCharts does", "Explore has analytics, bar replay, paper trading, Pine, the leaderboard and more. Menu has your account, theme and your PC's address."),
     ]
 
     var body: some View {

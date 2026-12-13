@@ -1,6 +1,6 @@
 TRADEPILOT - FEATURES BUILT ON THE MERGE BRANCH
 Branch: merge-main-left-toolbar-tools  (everything here is on top of main)
-Up to: 12 Nov 2026 (admin in TradePilot's look, time on site, online dots; voice: SMC / ICT concepts)
+Up to: 12 Nov 2026 (admin in VelorisCharts's look, time on site, online dots; voice: SMC / ICT concepts)
 
 Contents
   1. Drawing tools (left toolbar)
@@ -393,7 +393,7 @@ Strategy optimizer (Pine Editor -> Optimize; strategies only, all three language
 ======================================================================
 11. ANALYTICS AND BACKTEST SESSIONS
 ======================================================================
-Analytics page (/analytics, Products -> Analytics; TradePilot's look)
+Analytics page (/analytics, Products -> Analytics; VelorisCharts's look)
   - Performance: P&L, win rate, profit factor, expectancy, equity and drawdown curve, long vs
     short, weekdays, sessions, top symbols, daily calendar, full stats
   - Trade analysis: each trade scored and compared with your average, with a journal
@@ -503,7 +503,7 @@ Posting signals out
     month, this year and all time, sortable, with their daily average and the last 30 days
   - Trader profiles: a glowing green dot at the end of each row while that trader is on the site,
     red otherwise
-  - The whole Django admin in TradePilot's own look (the sign-in / profile pages: black to deep
+  - The whole Django admin in VelorisCharts's own look (the sign-in / profile pages: black to deep
     purple, purple-bordered cards, purple-to-indigo buttons, the site's font and logo), its pages,
     menus and lists organised as before
   - Every date and time in the Django admin is in India time (IST)
@@ -672,7 +672,7 @@ Posting signals out
     language chosen, the AI answers in it (actions stay the same), a voice of that language reads
     it out, and yes / no are understood in it
   - "Guide me through your website" / "show me around" (also an instant command): a guided tour of
-    everything TradePilot adds, page by page: the voice assistant, collab, backtest sessions, the
+    everything VelorisCharts adds, page by page: the voice assistant, collab, backtest sessions, the
     background image, settings download / import, then Analytics (performance, trade analysis and
     journal, backtesting) and the profile (achievements)
 ======================================================================
@@ -719,26 +719,26 @@ Posting signals out
     Contact page in the home page's look (help links beside the form). Hover animations on the
     feature, Coming soon and roadmap cards. Analytics a size larger on big screens (1600px+), and its
     logo goes to the home page
-  - TradePilot for Windows (desktop/, Electron 45): an installable app built like TradingView Desktop:
+  - VelorisCharts for Windows (desktop/, Electron 45): an installable app built like TradingView Desktop:
     a title bar of chart tabs (symbol, price, change), "+", new windows, a main menu (settings, new
     tab / window, reopen closed tab, open link from clipboard, zoom, System / Dark / Light, exit), the
     same keys (Ctrl+T / W / Tab / 1-9, Ctrl+N, Ctrl+Shift+T, zoom, F11), tab menus and drag to
     reorder, tabs and windows restored, start with Windows, hardware acceleration, clear cache,
     updates from the site's /desktop/ folder; tradepilot:// links. Build: desktop/README.md. The
-    site's favicon is TradePilot's mark
-  - The merge app (desktop/, this branch's src/config.json): "TradePilot" running this branch on this
+    site's favicon is VelorisCharts's mark
+  - The merge app (desktop/, this branch's src/config.json): "VelorisCharts" running this branch on this
     PC. Opening it starts the branch's backend (migrations applied first; port 8000, asks if it's
     taken) and site (a production build on port 3007, rebuilt when the branch has newer commits), with
-    a splash showing progress; closing it stops both. Its own data folder (TradePilot Local), so it
-    never mixes with the live app. Run desktop\dist\win-unpacked\TradePilot.exe after `npm run dist`.
+    a splash showing progress; closing it stops both. Its own data folder (VelorisCharts Local), so it
+    never mixes with the live app. Run desktop\dist\win-unpacked\VelorisCharts.exe after `npm run dist`.
     Market data needs the site's .env.local (TWELVEDATA_API_KEY) in the branch folder
   - Trading reminders (both apps, main menu or Settings): name, symbol, timeframe, days and time.
-    At that time TradePilot opens on that chart (even when closed: a Windows Task Scheduler task
-    per reminder, "TradePilot Local\Reminder <id>" for this app) and rings: an always-on-top window
+    At that time VelorisCharts opens on that chart (even when closed: a Windows Task Scheduler task
+    per reminder, "VelorisCharts Local\Reminder <id>" for this app) and rings: an always-on-top window
     with a chime that repeats until Stop, Open the chart or Snooze 5 min, plus a notification. Only
     while the market's open: forex, metals, indices and stocks not from Friday 22:00 to Sunday 22:00
     UTC (weekend days shown dimmed), crypto always. On / off switch, Test, edit, delete
-  - TradePilot phone apps (mobile/, built as TradingView builds its own: native Android in Kotlin +
+  - VelorisCharts phone apps (mobile/, built as TradingView builds its own: native Android in Kotlin +
     Jetpack Compose, native iOS in Swift + SwiftUI, the chart in a WebView of the site). Tabs
     Watchlist, Chart, Explore, Community, Menu. Native: the watchlist (lists, sections that fold, live
     prices, add / remove, new list), symbol search (recent, popular, the site's search), a symbol's
@@ -748,10 +748,10 @@ Posting signals out
     PC's address, guide), a first-run guide, light / dark following the chart. The chart page runs in
     an app mode (just the chart) and talks to the app through a bridge (lib/appBridge.ts,
     components/AppBridge.tsx). They connect to the merge app on the PC over Wi-Fi: its Settings →
-    Phone app → "Use TradePilot on your phone" (servers on the network, the PC's address accepted,
+    Phone app → "Use VelorisCharts on your phone" (servers on the network, the PC's address accepted,
     the address shown). Sign-in by email in the app (Google's refuses apps' web views). Android:
     `gradlew assembleDebug` in mobile/android; iOS: `xcodegen` on a Mac (mobile/README.md)
-  - TradePilot purple (#7c3aed) instead of blue across the interface: accents, buttons, borders and
+  - VelorisCharts purple (#7c3aed) instead of blue across the interface: accents, buttons, borders and
     focus, selections and drawing handles, toggles and tabs, the buy side, Redesign's outlines and
     Done, the classic themes' accent, the Pine editor's selection (drawing colours, palettes, named
     colours, chart data series, the other site themes' own accents and Pine's color.blue stay)
@@ -867,7 +867,7 @@ Posting signals out
     what's shared (the XAUUSD 15m chart / a Pine script), how many are in it and a few of their
     names. "Copy link" still copies the link alone
   - A collab link pasted in WhatsApp, Telegram and the like shows "<owner> is inviting you to collab
-    on TradePilot", the collab's name, what's shared and how many are in it (public
+    on VelorisCharts", the collab's name, what's shared and how many are in it (public
     /api/users/collab/preview/<token>/: never the others' names; an ended collab shows the plain page)
   - Django admin: backtest sessions are listed as "Backtest sessions" (the old unused telemetry table
     is "Old telemetry sessions (unused)"), time spent as "3 h 50 min", the bars as India dates;
@@ -1083,7 +1083,7 @@ Posting signals out
     - cTrader: "Connect with cTrader" (cTrader's official Open API): the trader signs in with their
       cTrader ID and allows view-only access; every account allowed is connected; the tokens kept
       encrypted and renewed by themselves; the return page refuses a sign-in it didn't start
-  - Every closed trade on the account counts, wherever it was placed (TradePilot, the broker's
+  - Every closed trade on the account counts, wherever it was placed (VelorisCharts, the broker's
     platform, a phone, an EA): the whole history read on "Refresh history" and kept; Performance,
     Trade Analysis (with the journal), exports and "Show on my profile" work on it as on any account
   - Live account (if the trader shows it: Settings → Show the live account): balance, equity,
@@ -1108,7 +1108,7 @@ Posting signals out
     backtests recomputed on them). A broker's spelling is the same symbol (XAUUSD+, XAU/USD,
     OANDA:XAUUSD, XAUUSD.r, XAUUSDm, GOLD → XAUUSD). Live accounts show their main symbols
   - Live algos: every algo trading a connected account on the board, each ranked on its own trades:
-    TradePilot's algo strategies (by name), Expert Advisors (by magic number, named from their trades'
+    VelorisCharts's algo strategies (by name), Expert Advisors (by magic number, named from their trades'
     comment) and cBots (by label); trades placed by hand, from the site's order ticket or copied from
     a channel are left out; several algos on one account count apart; period, market, real / demo
   - Most followed: traders by followers, or by followers gained in the last 7 / 30 / 90 days / year,
@@ -1244,8 +1244,8 @@ Posting signals out
     price, for the next 15 min to 1 week; one call each; at the end the real bars decide (right direction, then the
     closest price). Allowed timeframes: the organiser ticks which (the game's and smaller) players may switch to.
     Hide the dates: the chart shows Day 1, Day 2... and the time of day, news marks go.
-    Leaving the game window: counted (how often, how long, other TradePilot tabs opened) and shown to the
-    organiser; their rule can disqualify after 1, 3 or 5 times. Other TradePilot tabs lock while a game is played.
+    Leaving the game window: counted (how often, how long, other VelorisCharts tabs opened) and shown to the
+    organiser; their rule can disqualify after 1, 3 or 5 times. Other VelorisCharts tabs lock while a game is played.
     Own candles (premium): a game on the organiser's own chart instead of a market: upload CSV / Excel (time, open,
     high, low, close), describe it to the AI (it plans trends and patterns, the candles are drawn from that), or draw
     the path on a blank canvas (top and bottom price, how many candles), or paste / drop a chart screenshot (every

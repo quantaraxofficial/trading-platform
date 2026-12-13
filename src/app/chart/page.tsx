@@ -15,9 +15,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     const res = await fetch(`${backend}/api/users/collab/preview/${encodeURIComponent(token)}/`, { cache: 'no-store', signal: AbortSignal.timeout(2500) });
     if (!res.ok) return BASE;
     const d: InviteRoom & { owner_name: string; people: number } = await res.json();
-    const title = `${d.owner_name} is inviting you to collab on TradePilot`;
+    const title = `${d.owner_name} is inviting you to collab on VelorisCharts`;
     const description = `"${d.name}": ${whatIsShared(d)}. ${peopleIn(d.people)}.`;
-    return { title: { absolute: title }, description, openGraph: { title, description, siteName: 'TradePilot', type: 'website' }, twitter: { card: 'summary', title, description } };
+    return { title: { absolute: title }, description, openGraph: { title, description, siteName: 'VelorisCharts', type: 'website' }, twitter: { card: 'summary', title, description } };
   } catch {
     return BASE;
   }

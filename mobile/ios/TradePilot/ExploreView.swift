@@ -6,7 +6,7 @@ private struct Feature: Identifiable {
     var id: String { title }
 }
 
-// TradePilot's own features (and the chart's tools), each one tap away
+// VelorisCharts's own features (and the chart's tools), each one tap away
 private let features: [Feature] = [
     .init(icon: "chart.bar.doc.horizontal", title: "Analytics", text: "Your trading journal and backtest sessions", tint: Tp.purple) { $0.page = SitePage(path: "/analytics", title: "Analytics") },
     .init(icon: "clock.arrow.circlepath", title: "Bar replay", text: "Trade the past, bar by bar", tint: .green) { $0.toChart("replay") },
@@ -16,7 +16,7 @@ private let features: [Feature] = [
     .init(icon: "trophy", title: "Leaderboard", text: "The traders on top", tint: .yellow) { $0.page = SitePage(path: "/leaderboard", title: "Leaderboard") },
     .init(icon: "play.rectangle", title: "Reels", text: "Short trading videos", tint: .pink) { $0.page = SitePage(path: "/reels", title: "Reels") },
     .init(icon: "crown", title: "Plans", text: "What each plan includes", tint: .indigo) { $0.page = SitePage(path: "/pricing", title: "Plans") },
-    .init(icon: "questionmark.circle", title: "Q&A", text: "Answers about TradePilot", tint: .gray) { $0.page = SitePage(path: "/faq", title: "Q&A") },
+    .init(icon: "questionmark.circle", title: "Q&A", text: "Answers about VelorisCharts", tint: .gray) { $0.page = SitePage(path: "/faq", title: "Q&A") },
 ]
 
 struct ExploreView: View {

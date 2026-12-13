@@ -193,7 +193,7 @@ class AlgoBoardTests(TestCase):
         StatsAccount.objects.create(owner=p, platform="mt5", login=1, on_leaderboard=True, mode="real", trades=trades, initial_balance=10000, broker="FTMO")
         rows = APIClient().get("/api/users/stats/leaderboard/algos/", {"period": "30d"}).json()["rows"]
         self.assertEqual([(r["algo"], r["kind"], r["trades"], r["net"]) for r in rows],
-                         [("GoldBot v2 (EA #777)", "Expert Advisor", 6, 1200.0), ("SMC sweeps", "TradePilot algo", 6, 300.0)])
+                         [("GoldBot v2 (EA #777)", "Expert Advisor", 6, 1200.0), ("SMC sweeps", "VelorisCharts algo", 6, 300.0)])
         self.assertEqual(APIClient().get("/api/users/stats/leaderboard/algos/", {"period": "30d", "market": "forex"}).json()["rows"], [])
 
     def test_cbots_by_label(self):

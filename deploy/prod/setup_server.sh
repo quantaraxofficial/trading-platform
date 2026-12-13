@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of a fresh Debian/Ubuntu VM for the TradePilot stack: Docker, 4 GB swap, a
+# One-time setup of a fresh Debian/Ubuntu VM for the VelorisCharts stack: Docker, 4 GB swap, a
 # firewall-friendly layout, and deploy/prod/.env with secrets generated right here (they never
 # leave the server). Run from the code's folder:  sudo bash deploy/prod/setup_server.sh <site-host>
 set -euo pipefail

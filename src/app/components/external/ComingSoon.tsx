@@ -56,7 +56,7 @@ export default function ComingSoon({ heading = true }: { heading?: boolean }) {
           <h2 className="text-4xl md:text-5xl font-bold mb-4">
             <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent">Coming soon</span>
           </h2>
-          <p className="text-xl text-purple-400 max-w-2xl mx-auto">Built and on its way: what the next version of TradePilot adds.</p>
+          <p className="text-xl text-purple-400 max-w-2xl mx-auto">Built and on its way: what the next version of VelorisCharts adds.</p>
         </div>
       )}
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6" data-name="coming-soon">

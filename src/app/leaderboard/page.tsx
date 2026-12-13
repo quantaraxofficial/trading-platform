@@ -10,7 +10,7 @@
 //   by period; never an account number or balance. At least 5 closed trades in the period.
 // Ranked by return (or profit factor, win rate, net profit), on every market or one: a group (forex,
 // metals, crypto, indices, energies, stocks & others) or a symbol (only its trades counted).
-// - Live algos: each algo trading a live account on the board — a TradePilot algo strategy, an Expert
+// - Live algos: each algo trading a live account on the board — a VelorisCharts algo strategy, an Expert
 //   Advisor (its magic number) or a cBot (its label) — on its own trades (hand-placed and copied ones apart).
 // - Most followed: traders by followers, or by followers gained over a period.
 // In the site pages' look (About / Contact).
@@ -38,7 +38,7 @@ const TABS: { id: Tab; label: string; icon: React.ReactNode; intro: string }[] =
   { id: "accounts", label: "Live accounts", icon: <BadgeCheck size={15} />,
     intro: "Real broker and prop-firm accounts, ranked on results read straight from MetaTrader 5 and cTrader." },
   { id: "algos", label: "Live algos", icon: <Cpu size={15} />,
-    intro: "Algos trading real broker and prop-firm accounts (TradePilot algos, Expert Advisors, cBots), each ranked on its own trades." },
+    intro: "Algos trading real broker and prop-firm accounts (VelorisCharts algos, Expert Advisors, cBots), each ranked on its own trades." },
   { id: "followed", label: "Most followed", icon: <Users size={15} />,
     intro: "The traders most people follow: all time, or who gained the most followers lately." },
 ];
@@ -287,7 +287,7 @@ export default function LeaderboardPage() {
         </div>
         <p className="text-xs text-slate-500 mt-4 text-center">
           {tab === "algos" ? "Each algo's own trades on the account (trades placed by hand or copied from a channel left out); return is on the account's balance at the start of the period."
-            : tab === "followed" ? "Followers are people who follow the trader on TradePilot's community. Gained: new followers in the period."
+            : tab === "followed" ? "Followers are people who follow the trader on VelorisCharts's community. Gained: new followers in the period."
             : market ? `Ranked on ${marketName} only: the other trades left out. ` + (tab === "accounts" ? "Return is on the account's balance at the start of the period." : "Return is on the backtest's starting balance.")
             : tab === "accounts"
             ? "Return is on the account's balance at the start of the period; drawdown is the largest drop from a high. Join from Analytics: connect your account, then Settings → Show on the leaderboard."

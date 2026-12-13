@@ -8,14 +8,14 @@ const DESCRIPTION = "Professional trading charts with drawing tools and indicato
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "TradePilot | Professional Trading Platform",
-    template: "%s | TradePilot",
+    default: "VelorisCharts | Professional Trading Platform",
+    template: "%s | VelorisCharts",
   },
   description: DESCRIPTION,
-  applicationName: "TradePilot",
+  applicationName: "VelorisCharts",
   keywords: ["trading charts", "technical analysis", "bar replay", "backtesting", "paper trading", "trading journal", "forex charts", "gold chart", "smart money concepts", "order blocks", "trading platform"],
-  openGraph: { type: "website", siteName: "TradePilot", title: "TradePilot | Professional Trading Platform", description: DESCRIPTION, url: "/" },
-  twitter: { card: "summary", title: "TradePilot | Professional Trading Platform", description: DESCRIPTION },
+  openGraph: { type: "website", siteName: "VelorisCharts", title: "VelorisCharts | Professional Trading Platform", description: DESCRIPTION, url: "/" },
+  twitter: { card: "summary", title: "VelorisCharts | Professional Trading Platform", description: DESCRIPTION },
   robots: { index: true, follow: true },
 };
 

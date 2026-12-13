@@ -27,16 +27,16 @@ export interface FaqItem {
 export const FAQ: FaqItem[] = [
   // ---- getting started
   {
-    id: "what-is-tradepilot", category: "start", q: "What is TradePilot?",
+    id: "what-is-tradepilot", category: "start", q: "What is VelorisCharts?",
     a: [
-      "TradePilot is a charting and practice platform for traders: professional charts with drawing tools and indicators, bar replay and backtest sessions to practise on past markets, paper trading, live collab with your group, a voice assistant you can talk to, and analytics of every trade with a journal.",
+      "VelorisCharts is a charting and practice platform for traders: professional charts with drawing tools and indicators, bar replay and backtest sessions to practise on past markets, paper trading, live collab with your group, a voice assistant you can talk to, and analytics of every trade with a journal.",
     ],
     links: [{ href: "/chart", label: "Open the chart" }],
   },
   {
     id: "need-account", category: "start", q: "Do I need an account?",
     a: [
-      "You can open the chart without one. Signed in, your layouts, drawings, settings and work are saved to your account and follow you to any device. Accounts are set up by the TradePilot team: write to us to get one.",
+      "You can open the chart without one. Signed in, your layouts, drawings, settings and work are saved to your account and follow you to any device. Accounts are set up by the VelorisCharts team: write to us to get one.",
       "Some features, such as collab, bar replay and the voice assistant, need an account that includes them; when one isn't included, the site tells you when you try it.",
     ],
     links: [{ href: "/login", label: "Log in" }, { href: "/contact", label: "Ask for an account" }],
@@ -45,7 +45,7 @@ export const FAQ: FaqItem[] = [
     id: "tour", category: "start", q: "Is there a tour of the features?",
     a: [
       "Yes. New features show you a short guided tour the first time you see them. To see one again, open Help (the ? at the bottom of the right toolbar) and pick a tour.",
-      "You can also ask the voice assistant \"guide me through your website\": it walks you through everything TradePilot adds, page by page.",
+      "You can also ask the voice assistant \"guide me through your website\": it walks you through everything VelorisCharts adds, page by page.",
     ],
   },
   {
@@ -184,7 +184,7 @@ export const FAQ: FaqItem[] = [
 
   // ---- privacy & safety
   {
-    id: "advice", category: "privacy", q: "Is TradePilot financial advice?",
+    id: "advice", category: "privacy", q: "Is VelorisCharts financial advice?",
     a: [
       "No. Charts, marked zones, setups, bias readings, backtests and anything the voice assistant says are for analysis and practice, not advice. Trading involves risk; your decisions are your own.",
     ],

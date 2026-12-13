@@ -579,11 +579,11 @@ function SettingsScreen({ onChart, acc }: { onChart: () => void; acc: ReturnType
       <Header ios title="Settings" left={<span style={{ width: 24 }} />} />
       <div style={{ flex: 1, overflowY: "auto", padding: "0 14px" }}>
         <div style={{ padding: "12px 0", borderBottom: `1px solid ${LINE}` }}>
-          <div style={{ fontSize: 16, fontWeight: 600 }}>TradePilot demo</div>
+          <div style={{ fontSize: 16, fontWeight: 600 }}>VelorisCharts demo</div>
           <div style={{ fontSize: 13, color: MUTED }}>{acc ? `${fmtMoney(acc.balance)} ${acc.currency}, 1:${acc.leverage}` : ""}</div>
         </div>
         <button type="button" onClick={onChart} style={{ ...btnBare("#fff", 16), width: "100%", textAlign: "left", padding: "14px 0", borderBottom: `1px solid ${LINE}` }}>Charts</button>
-        <a href="/chart" style={{ display: "block", padding: "14px 0", color: BLUE, fontSize: 16, textDecoration: "none" }}>Open TradePilot</a>
+        <a href="/chart" style={{ display: "block", padding: "14px 0", color: BLUE, fontSize: 16, textDecoration: "none" }}>Open VelorisCharts</a>
       </div>
     </>
   );

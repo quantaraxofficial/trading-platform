@@ -89,7 +89,7 @@ fun MenuScreen(nav: Nav, conn: Connection) {
         Group("App")
         Item(if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode, if (dark) "Light theme" else "Dark theme") { Bridge.send("theme", "theme" to if (dark) "light" else "dark") }
         Item(Icons.Outlined.Settings, "Chart settings") { nav.tab(Tab.Chart); Bridge.send("settings") }
-        Item(Icons.Outlined.Wifi, "Connection", if (conn.live) "TradePilot online" else "Your PC · ${conn.host}") { nav.open(Screen.Connect) }
+        Item(Icons.Outlined.Wifi, "Connection", if (conn.live) "VelorisCharts online" else "Your PC · ${conn.host}") { nav.open(Screen.Connect) }
         Item(Icons.AutoMirrored.Outlined.MenuBook, "Guide") { nav.open(Screen.Guide) }
         Item(Icons.Outlined.Info, "About") { about = true }
         if (user.signedIn) {
@@ -101,8 +101,8 @@ fun MenuScreen(nav: Nav, conn: Connection) {
 
     if (about) AlertDialog(
         onDismissRequest = { about = false }, containerColor = tp.raised,
-        title = { Text("TradePilot", color = tp.text) },
-        text = { Text("Version ${BuildConfig.VERSION_NAME}\n" + (if (conn.live) "Connected to TradePilot online." else "The merge edition, on your PC at ${conn.site}."), color = tp.muted) },
+        title = { Text("VelorisCharts", color = tp.text) },
+        text = { Text("Version ${BuildConfig.VERSION_NAME}\n" + (if (conn.live) "Connected to VelorisCharts online." else "The merge edition, on your PC at ${conn.site}."), color = tp.muted) },
         confirmButton = { TextButton(onClick = { about = false }) { Text("OK", color = Tp.purple) } },
     )
 }

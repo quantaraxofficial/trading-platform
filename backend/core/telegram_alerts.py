@@ -152,7 +152,7 @@ def telegram(request, uid):
         _save(me, {"alerts": data.get("alerts", [])})
         if chat:
             try:
-                _send(chat, "TradePilot: this chat is unlinked. Link it again from the site's Telegram button.")
+                _send(chat, "VelorisCharts: this chat is unlinked. Link it again from the site's Telegram button.")
             except Exception:
                 pass
         return Response({"linked": False})
@@ -192,7 +192,7 @@ def telegram(request, uid):
             if member.get("status") in ("left", "kicked"):
                 return Response({"error": f"Add @{_bot_username()} to {target} first", "code": "no_access"}, status=status.HTTP_400_BAD_REQUEST)
             title = info.get("title") or target
-            _send(info["id"], "✅ <b>TradePilot</b>\nBuy and sell messages will be posted here.")
+            _send(info["id"], "✅ <b>VelorisCharts</b>\nBuy and sell messages will be posted here.")
             _save(me, {**data, "trades_chat": info["id"], "trades_title": title})
             return Response({"trades_chat": title})
         if action in ("test", "send"):
@@ -208,7 +208,7 @@ def telegram(request, uid):
             _last_send[me.pk] = now
             site = _site(request)
             if action == "test":
-                _send(chat, "🔔 <b>TradePilot</b>\nA test alert. Your alerts arrive like this.", ("Open TradePilot", site + "/chart"))
+                _send(chat, "🔔 <b>VelorisCharts</b>\nA test alert. Your alerts arrive like this.", ("Open VelorisCharts", site + "/chart"))
             else:
                 sym = str(body.get("symbol") or "")[:30]
                 title = html.escape(str(body.get("title") or f"Alert on {sym}")[:120])
@@ -246,7 +246,7 @@ def _owner_of_chat(chat_id):
     return None, None
 
 
-HELP = ("<b>TradePilot alerts</b>\n"
+HELP = ("<b>VelorisCharts alerts</b>\n"
         "/alerts — your alerts\n/mute 1h — pause alerts (30m, 2h, 1d…)\n/unmute — alerts on again\n/stop — unlink this chat")
 
 
@@ -264,16 +264,16 @@ def _handle(msg):
         if not s or data.get("code") != code or time.time() - data.get("code_at", 0) > CODE_TTL_S:
             _send(chat_id, "That link has expired. Open the site's Telegram button and press Link Telegram again.")
             return
-        # (one TradePilot account per chat: a chat linked elsewhere moves here)
+        # (one VelorisCharts account per chat: a chat linked elsewhere moves here)
         old, old_data = _owner_of_chat(chat_id)
         if old and old.pk != s.owner.pk:
             _save(old, {"alerts": old_data.get("alerts", [])})
         _save(s.owner, {"chat_id": chat_id, "name": (msg.get("from") or {}).get("first_name", ""), "alerts": data.get("alerts", []), "linked_at": time.time()})
-        _send(chat_id, "✅ <b>Linked.</b> Your TradePilot alerts will arrive here.\n\n" + HELP)
+        _send(chat_id, "✅ <b>Linked.</b> Your VelorisCharts alerts will arrive here.\n\n" + HELP)
         return
     owner, data = _owner_of_chat(chat_id)
     if text.startswith("/start") or not owner:
-        _send(chat_id, "Hi! To get your TradePilot alerts here, open the site, click the Telegram button on the left toolbar and press <b>Link Telegram</b>." if not owner else HELP)
+        _send(chat_id, "Hi! To get your VelorisCharts alerts here, open the site, click the Telegram button on the left toolbar and press <b>Link Telegram</b>." if not owner else HELP)
         return
     cmd = text.split()[0].split("@")[0].lower() if text else ""
     if cmd == "/alerts":

@@ -1,4 +1,4 @@
-TradePilot - new feature ideas
+VelorisCharts - new feature ideas
 ==============================
 Effort: S = a day or two, M = under a week, L = more than that.
 

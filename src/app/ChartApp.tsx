@@ -153,7 +153,7 @@ function AppLayout() {
   // drawing toolbar is shown (TradingView's "Drawings panel" switch, remembered)
   const [showMobileMenu, setShowMobileMenu] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<MobilePanel | null>(null);
-  // Inside the TradePilot phone apps (lib/appBridge): the chart only — the app draws the header and
+  // Inside the VelorisCharts phone apps (lib/appBridge): the chart only — the app draws the header and
   // the chart bar; the drawing toolbar and the bottom panel open when it asks
   const [app, setApp] = useState<AppPlatform | null>(null);
   const [appDraw, setAppDraw] = useState(false);
@@ -447,7 +447,7 @@ function AppLayout() {
   }, []);
 
   useEffect(() => {
-    document.title = `${displaySymbol(symbol)} | TradePilot`;
+    document.title = `${displaySymbol(symbol)} | VelorisCharts`;
   }, [symbol]);
 
   // Paper trading follows the chart's symbol; the account manager can switch it
@@ -700,7 +700,7 @@ function AppLayout() {
   }, []);
 
   const { user } = useAuth();
-  // Alt / Option + Shift shortcuts for TradePilot's own features (lib/appShortcuts)
+  // Alt / Option + Shift shortcuts for VelorisCharts's own features (lib/appShortcuts)
   const shortcutCtx = useRef({ uid: null as string | null, extras: false });
   shortcutCtx.current = { uid: user?.uid || null, extras };
   // (the user's own keys first: lib/shortcuts sends a rebound shortcut's original keys on to its handler)

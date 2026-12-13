@@ -121,7 +121,7 @@ def _refresh() -> None:
         return
     _state["tried"] = now
     try:
-        r = requests.get(FEED_URL, timeout=12, headers={"User-Agent": "TradePilot economic calendar"})
+        r = requests.get(FEED_URL, timeout=12, headers={"User-Agent": "VelorisCharts economic calendar"})
         r.raise_for_status()
         fresh = parse_feed(r.content)
     except Exception as e:

@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-// Where the app's site is: TradePilot online (the live site, the default), or the merge site on the
+// Where the app's site is: VelorisCharts online (the live site, the default), or the merge site on the
 // user's PC over their Wi-Fi (Menu → Connection → Your PC, for testing the merge edition)
 data class Connection(val host: String, val sitePort: Int = 3007, val backendPort: Int = 8000, val live: Boolean = false) {
     val site get() = if (live) LIVE_SITE else "http://$host:$sitePort"

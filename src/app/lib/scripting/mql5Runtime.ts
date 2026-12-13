@@ -572,7 +572,7 @@ export function runMql5(code: string, bars: Bar[], opts: Mql5RunOpts): PineRunRe
       } else if (type === "CAccountInfo") {
         Object.assign(o, {
           m_Balance: () => accountDouble(0), m_Equity: () => accountDouble(1), m_Profit: () => accountDouble(2), m_Margin: () => 0, m_FreeMargin: () => accountDouble(4),
-          m_Leverage: () => 100, m_Currency: () => "USD", m_Login: () => 0, m_Name: () => "Strategy Tester", m_Server: () => "TradePilot",
+          m_Leverage: () => 100, m_Currency: () => "USD", m_Login: () => 0, m_Name: () => "Strategy Tester", m_Server: () => "VelorisCharts",
         });
       } else {
         Object.assign(o, { m_Select: () => false, m_SelectByIndex: () => false, m_Ticket: () => 0, m_Profit: () => 0 });
@@ -690,7 +690,7 @@ export function runMql5(code: string, bars: Bar[], opts: Mql5RunOpts): PineRunRe
       SymbolSelect: () => true,
       AccountInfoDouble: (prop: number) => accountDouble(prop),
       AccountInfoInteger: (prop: number) => (prop === 10 ? 100 : prop === 13 || prop === 14 ? 1 : 0),
-      AccountInfoString: (prop: number) => (prop === 20 ? "USD" : prop === 21 ? "Strategy Tester" : "TradePilot"),
+      AccountInfoString: (prop: number) => (prop === 20 ? "USD" : prop === 21 ? "Strategy Tester" : "VelorisCharts"),
       SetIndexBuffer: (i: number, arr: MqlArr, kind = 0) => { buffers[i] = { arr, kind }; return true; },
       PlotIndexSetInteger: (i: number, prop: number, a: number, b?: number) => {
         const p = plots[i]; if (!p) return false;

@@ -1,4 +1,4 @@
-# TradePilot's server (VM tradepilot-data, asia-south1-a): the site's front door and backend, and its
+# VelorisCharts's server (VM tradepilot-data, asia-south1-a): the site's front door and backend, and its
 # data. Caddy (HTTPS) sends /api/users, /ws and /admin to the Django backend here and every page to the
 # Next.js frontend on Cloud Run (serverless, scales with visitors), so the site keeps one address.
 # Postgres + ClickHouse listen only on the VM's internal address and loopback. Safety copies go to

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// TradingView's app colours with TradePilot's purple where TradingView has its blue
+// TradingView's app colours with VelorisCharts's purple where TradingView has its blue
 enum Tp {
     static let purple = Color(red: 0x7c / 255, green: 0x3a / 255, blue: 0xed / 255)
     static let purpleLight = Color(red: 0xa7 / 255, green: 0x8b / 255, blue: 0xfa / 255)

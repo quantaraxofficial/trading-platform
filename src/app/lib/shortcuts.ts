@@ -66,7 +66,7 @@ let cache: ShortcutAction[] | null = null;
 export function shortcutActions(): ShortcutAction[] {
   if (cache) return cache;
   const out: ShortcutAction[] = BUILTIN.map(([group, label, def, fixed]) => ({ id: `b:${slug(label)}`, label, group, def, kind: "builtin", fixed }));
-  for (const f of FEATURE_SHORTCUTS) out.push({ id: `f:${f.code}`, label: f.label, group: "TradePilot features", def: f.keys.join("+").replace(/^(.*)$/, s => s), kind: "builtin", premium: f.premium });
+  for (const f of FEATURE_SHORTCUTS) out.push({ id: `f:${f.code}`, label: f.label, group: "VelorisCharts features", def: f.keys.join("+").replace(/^(.*)$/, s => s), kind: "builtin", premium: f.premium });
   // every drawing tool; the ones without a default after the named ones get Ctrl+Alt+Shift+letter
   const used = new Set(out.map(a => a.def).concat(Object.values(TOOL_BUILTIN), Object.values(TOOL_DEFAULT)));
   const spare = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(l => `Ctrl+Alt+Shift+${l}`).filter(c => !used.has(c));

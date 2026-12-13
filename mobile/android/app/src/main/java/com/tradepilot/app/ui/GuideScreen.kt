@@ -44,7 +44,7 @@ private class Page(val icon: ImageVector, val title: String, val text: String)
 private val PAGES = listOf(
     Page(Icons.Outlined.StarOutline, "Your watchlist", "The lists you keep on your PC, with live prices. Tap a symbol for its page, hold it to remove it, + to add one."),
     Page(Icons.AutoMirrored.Outlined.ShowChart, "The chart, as on your PC", "Your layouts, indicators and drawings. The bar under it changes the symbol and timeframe, opens the drawing tools, indicators and everything else."),
-    Page(Icons.Outlined.Explore, "Everything TradePilot does", "Explore has analytics, bar replay, paper trading, Pine, the leaderboard and more. Menu has your account, theme and your PC's address."),
+    Page(Icons.Outlined.Explore, "Everything VelorisCharts does", "Explore has analytics, bar replay, paper trading, Pine, the leaderboard and more. Menu has your account, theme and your PC's address."),
 )
 
 // The app's first-run guide (the site's guided tours, for the phone): once, and again from Menu → Guide

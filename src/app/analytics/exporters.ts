@@ -143,14 +143,14 @@ export function performancePdf(opts: { title: string; subtitle: string; trades: 
   const L = 40, R = pdf.W - 40, CW = R - L;
   let page = 1;
   const footer = () => {
-    pdf.text(L, pdf.H - 22, `TradePilot · ${title}`, 8, { color: MUTED });
+    pdf.text(L, pdf.H - 22, `VelorisCharts · ${title}`, 8, { color: MUTED });
     pdf.text(R, pdf.H - 22, `Page ${page}`, 8, { color: MUTED, align: "right" });
   };
   const newPage = () => { footer(); pdf.addPage(); page++; return 50; };
 
   // Header
   pdf.rect(0, 0, pdf.W, 92, { fill: PURPLE });
-  pdf.text(L, 40, "TradePilot", 11, { bold: true, color: "#ddd6fe" });
+  pdf.text(L, 40, "VelorisCharts", 11, { bold: true, color: "#ddd6fe" });
   pdf.text(L, 64, pdf.fit(title, 20, CW, true), 20, { bold: true, color: "#ffffff" });
   pdf.text(L, 82, pdf.fit(subtitle, 9.5, CW), 9.5, { color: "#ede9fe" });
   pdf.text(R, 40, `Generated ${new Date().toLocaleString()}`, 8.5, { color: "#ddd6fe", align: "right" });

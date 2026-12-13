@@ -919,9 +919,9 @@ class TraderSourceAdmin(admin.ModelAdmin):
         return TemplateResponse(request, "admin/core/trader_source.html", ctx)
 
 
-# The admin is TradePilot's (its look: core/admin_theme)
-admin.site.site_title = "TradePilot admin"
-admin.site.site_header = "TradePilot admin"
+# The admin is VelorisCharts's (its look: core/admin_theme)
+admin.site.site_title = "VelorisCharts admin"
+admin.site.site_header = "VelorisCharts admin"
 
 
 from .models import SiteAnalytics

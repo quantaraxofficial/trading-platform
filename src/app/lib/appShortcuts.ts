@@ -1,6 +1,6 @@
 "use client";
 
-// Shortcuts for TradePilot's own features (AI range, news guard, prop guard, Telegram, layout lock,
+// Shortcuts for VelorisCharts's own features (AI range, news guard, prop guard, Telegram, layout lock,
 // chats, Message center…), on every system: written here as Alt + Shift + a letter, which is
 // Option + Shift on a Mac (matched by the physical key, e.code, since Option changes the character).
 // The Keyboard shortcuts dialog lists these from FEATURE_SHORTCUTS, so the list and the keys stay one.

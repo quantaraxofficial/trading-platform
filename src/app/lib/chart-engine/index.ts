@@ -1,4 +1,4 @@
-// TradePilot's own chart engine (in place of lightweight-charts): the same API, our own code.
+// VelorisCharts's own chart engine (in place of lightweight-charts): the same API, our own code.
 export * from "./types";
 export { createChart } from "./chart";
 export type { ChartApi, PaneApi, TimeScaleApi, PriceScaleApi } from "./chart";

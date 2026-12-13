@@ -1,4 +1,4 @@
-# TradePilot backend (aditya-students). Minimum versions are the first releases without known
+# VelorisCharts backend (aditya-students). Minimum versions are the first releases without known
 # security advisories (checked against OSV on 2026-11-01); install with
 #   python -m pip install -r requirements.txt
 Django>=6.0.8,<6.1

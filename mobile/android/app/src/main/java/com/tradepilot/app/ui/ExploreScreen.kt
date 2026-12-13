@@ -42,7 +42,7 @@ import com.tradepilot.app.bridge.Bridge
 
 private class Feature(val icon: ImageVector, val title: String, val text: String, val tint: Color, val go: (Nav) -> Unit)
 
-// TradePilot's own features (and the chart's tools), each one tap away
+// VelorisCharts's own features (and the chart's tools), each one tap away
 private val FEATURES = listOf(
     Feature(Icons.Outlined.Analytics, "Analytics", "Your trading journal and backtest sessions", Color(0xFF7C3AED)) { it.open(Screen.Page("/analytics", "Analytics")) },
     Feature(Icons.Outlined.History, "Bar replay", "Trade the past, bar by bar", Color(0xFF2E7D32)) { it.tab(Tab.Chart); Bridge.send("replay") },
@@ -52,7 +52,7 @@ private val FEATURES = listOf(
     Feature(Icons.Outlined.EmojiEvents, "Leaderboard", "The traders on top", Color(0xFFD4A017)) { it.open(Screen.Page("/leaderboard", "Leaderboard")) },
     Feature(Icons.Outlined.OndemandVideo, "Reels", "Short trading videos", Color(0xFFE91E63)) { it.open(Screen.Page("/reels", "Reels")) },
     Feature(Icons.Outlined.WorkspacePremium, "Plans", "What each plan includes", Color(0xFF6366F1)) { it.open(Screen.Page("/pricing", "Plans")) },
-    Feature(Icons.AutoMirrored.Outlined.HelpOutline, "Q&A", "Answers about TradePilot", Color(0xFF546E7A)) { it.open(Screen.Page("/faq", "Q&A")) },
+    Feature(Icons.AutoMirrored.Outlined.HelpOutline, "Q&A", "Answers about VelorisCharts", Color(0xFF546E7A)) { it.open(Screen.Page("/faq", "Q&A")) },
 )
 
 @Composable

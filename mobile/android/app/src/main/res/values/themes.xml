@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The launch screen: TradePilot's mark on the app's dark background -->
+    <!-- The launch screen: VelorisCharts's mark on the app's dark background -->
     <style name="Theme.TradePilot.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#0F0F10</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>

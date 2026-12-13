@@ -1,4 +1,4 @@
-// TradePilot's own chart engine — public types and enums. The shapes follow the API the app was
+// VelorisCharts's own chart engine — public types and enums. The shapes follow the API the app was
 // written against (lightweight-charts v5), so the app's code runs on this engine unchanged.
 
 export type UTCTimestamp = number & { readonly __utc?: true };

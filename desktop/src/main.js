@@ -1,4 +1,4 @@
-// TradePilot for Windows (Electron): the TradePilot site in its own app window, built like
+// VelorisCharts for Windows (Electron): the VelorisCharts site in its own app window, built like
 // TradingView Desktop. A window is a 34px title bar of our own (ui/titlebar.html: chart tabs with
 // their symbol and price, "+", new window, the main menu, and Windows' own minimise / maximise /
 // close with Snap layouts) over the site's tabs, each a WebContentsView of its own. The main menu
@@ -12,7 +12,7 @@ const path = require("path");
 const fs = require("fs");
 
 // config.json (optional): the local edition — another site address, its own data folder, and the
-// servers it starts on this PC (local-servers.js). Without it: the live TradePilot.
+// servers it starts on this PC (local-servers.js). Without it: the live VelorisCharts.
 const CONFIG = (() => { try { return require("./config.json"); } catch { return {}; } })();
 const LOCAL = CONFIG.local || null;
 const SITE = (process.env.TRADEPILOT_URL || CONFIG.site || "https://34-93-138-162.sslip.io").replace(/\/$/, "");
@@ -41,7 +41,7 @@ function saveSettings(now = false) {
 
 // (before the app is ready: GPU on or off, and the same browser identity as Chrome so sign-in
 // pages treat the app like a normal browser)
-app.setPath("userData", path.join(app.getPath("appData"), CONFIG.userDataName || "TradePilot"));
+app.setPath("userData", path.join(app.getPath("appData"), CONFIG.userDataName || "VelorisCharts"));
 loadSettings();
 if (settings.hardwareAcceleration === false) app.disableHardwareAcceleration();
 app.userAgentFallback = app.userAgentFallback.replace(/\s?Electron\/\S+/, "").replace(/\s?tradepilot-desktop\/\S+/i, "") + ` TradePilotDesktop/${app.getVersion()}`;
@@ -84,7 +84,7 @@ class AppWindow {
     const b = state.bounds && visibleOnSomeDisplay(state.bounds) ? state.bounds : { width: Math.min(1600, work.width), height: Math.min(960, work.height), x: undefined, y: undefined };
     const c = colors();
     this.win = new BrowserWindow({
-      ...b, minWidth: 760, minHeight: 480, show: false, backgroundColor: c.page, icon: ICON, title: "TradePilot",
+      ...b, minWidth: 760, minHeight: 480, show: false, backgroundColor: c.page, icon: ICON, title: "VelorisCharts",
       titleBarStyle: "hidden",
       titleBarOverlay: { color: c.bar, symbolColor: c.text, height: TITLE_H },
       webPreferences: { preload: path.join(__dirname, "preload-ui.js"), contextIsolation: true, sandbox: true, spellcheck: false },
@@ -130,7 +130,7 @@ class AppWindow {
       },
     });
     view.setBackgroundColor(colors().page);
-    const tab = { id: `t${++tabSeq}`, view, url, title: "TradePilot", favicon: null, loading: true };
+    const tab = { id: `t${++tabSeq}`, view, url, title: "VelorisCharts", favicon: null, loading: true };
     const wc = view.webContents;
     wc.setZoomFactor(settings.zoom || 1);
     wc.on("page-title-updated", (_e, title) => { tab.title = title; this.send(); if (tab.id === this.active) this.win.setTitle(title); });
@@ -204,7 +204,7 @@ class AppWindow {
     rememberSessionSoon();
   }
 
-  // the tab bar: title, price and change, read from the page's title ("XAUUSD 3,881.77 ▲ +0.10% | TradePilot")
+  // the tab bar: title, price and change, read from the page's title ("XAUUSD 3,881.77 ▲ +0.10% | VelorisCharts")
   send() {
     if (this.win.isDestroyed()) return;
     const c = colors();
@@ -326,7 +326,7 @@ function openSettings() {
   const c = colors();
   settingsWin = new BrowserWindow({
     width: 560, height: 720, resizable: false, minimizable: false, maximizable: false, parent, modal: false, show: false,
-    title: "TradePilot settings", icon: ICON, backgroundColor: c.page, titleBarStyle: "hidden",
+    title: "VelorisCharts settings", icon: ICON, backgroundColor: c.page, titleBarStyle: "hidden",
     titleBarOverlay: { color: c.page, symbolColor: c.text, height: TITLE_H },
     webPreferences: { preload: path.join(__dirname, "preload-ui.js"), contextIsolation: true, sandbox: true },
   });
@@ -410,7 +410,7 @@ function checkForUpdates(manual = false) {
       updater.autoDownload = true;
       updater.on("update-available", (i) => settingsWin?.webContents.send("update", `Downloading version ${i.version}…`));
       updater.on("update-not-available", () => manual && settingsWin?.webContents.send("update", "You have the latest version."));
-      updater.on("update-downloaded", (i) => settingsWin?.webContents.send("update", `Version ${i.version} is ready: it's installed when you close TradePilot.`));
+      updater.on("update-downloaded", (i) => settingsWin?.webContents.send("update", `Version ${i.version} is ready: it's installed when you close VelorisCharts.`));
       updater.on("error", () => manual && settingsWin?.webContents.send("update", "Couldn't check for updates right now."));
     }
     updater.checkForUpdates().catch(() => {});
@@ -436,7 +436,7 @@ app.whenReady().then(() => {
   const ses = session.fromPartition(PARTITION);
   ses.preconnect({ url: SITE, numSockets: 2 });
   // permissions: the microphone (voice assistant), notifications, clipboard and full screen, for
-  // TradePilot's own pages only
+  // VelorisCharts's own pages only
   const allowed = new Set(["media", "notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "pointerLock"]);
   ses.setPermissionRequestHandler((wc, permission, cb, details) => {
     const origin = (() => { try { return new URL(details.requestingUrl || wc.getURL()).origin; } catch { return ""; } })();
@@ -461,7 +461,7 @@ app.whenReady().then(() => {
 function startLocalEdition(open) {
   const { startLocal } = require("./local-servers");
   const splash = new BrowserWindow({
-    width: 460, height: 320, frame: false, resizable: false, show: false, backgroundColor: "#131722", icon: ICON, title: "TradePilot",
+    width: 460, height: 320, frame: false, resizable: false, show: false, backgroundColor: "#131722", icon: ICON, title: "VelorisCharts",
     webPreferences: { preload: path.join(__dirname, "preload-ui.js"), contextIsolation: true, sandbox: true },
   });
   splash.loadFile(UI("starting.html"));

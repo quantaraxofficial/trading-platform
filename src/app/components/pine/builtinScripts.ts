@@ -6,7 +6,7 @@ export interface BuiltinScript { name: string; type: "indicator" | "strategy"; c
 const src = (s: string) => s.replace(/^\n/, "");
 
 export const BUILTIN_SCRIPTS: BuiltinScript[] = [
-  // Order flow. buy_volume / sell_volume: what takers bought / sold in the bar (TradePilot's real order
+  // Order flow. buy_volume / sell_volume: what takers bought / sold in the bar (VelorisCharts's real order
   // flow, from Binance's trades for crypto); na where the market doesn't report it, and then each bar's
   // volume counts as buying when it closed up, selling when down (TradingView's estimate)
   { name: "Volume Delta", type: "indicator", code: src(`

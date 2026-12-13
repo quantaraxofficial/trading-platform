@@ -4,10 +4,10 @@
 const tabsEl = document.getElementById("tabs");
 let state = { tabs: [], active: null };
 
-// "XAUUSD 3,881.770 ▲ +0.10% | TradePilot" → symbol, price, direction, change
+// "XAUUSD 3,881.770 ▲ +0.10% | VelorisCharts" → symbol, price, direction, change
 // (before the price comes, a chart tab shows its symbol from its address: /chart?symbol=XAU/USD)
 function parse(title, url) {
-  const t = String(title || "").replace(/\s*\|\s*TradePilot\s*$/, "").trim();
+  const t = String(title || "").replace(/\s*\|\s*VelorisCharts\s*$/, "").trim();
   const m = /^(\S+)\s+([\d.,]+)\s*([▲▼])?\s*([+−-]?[\d.,]+%)?/.exec(t);
   if (m) return { sym: m[1], price: m[2], dir: m[3] === "▲" ? "up" : m[3] === "▼" ? "down" : "", pct: m[4] || "" };
   try {
@@ -15,7 +15,7 @@ function parse(title, url) {
     const s = u.pathname.startsWith("/chart") && u.searchParams.get("symbol");
     if (s && (!t || t === "Chart")) return { sym: s.replace("/", ""), price: "", dir: "", pct: "" };
   } catch { /* no address yet */ }
-  return { sym: "", text: t || "TradePilot" };
+  return { sym: "", text: t || "VelorisCharts" };
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const LOGO = '<svg width="14" height="14" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#7c3aed"/><path d="M18.5 8.5l-6 6-3.5-3.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';

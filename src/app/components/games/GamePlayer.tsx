@@ -49,7 +49,7 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
   const resumeAt = useRef<number | null>(null);   // switching charts in a replay game: the game's moment
   const ending = useRef(false);
   const beforeSymbol = useRef<string | null>(null);
-  // Leaving the game window while playing: how often, for how long, other TradePilot tabs opened
+  // Leaving the game window while playing: how often, for how long, other VelorisCharts tabs opened
   const awayRef = useRef({ count: 0, seconds: 0, tabs: 0 });
   const awaySince = useRef<number | null>(null);
   const strictRef = useRef<StrictCounts>({ fs_out: 0, offline: 0, offline_seconds: 0 });
@@ -234,13 +234,13 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     window.addEventListener("blur", goAway);
     window.addEventListener("focus", comeBack);
     document.addEventListener("visibilitychange", onVis);
-    // Other TradePilot tabs: told a game is on (they lock), and say when one is opened
+    // Other VelorisCharts tabs: told a game is on (they lock), and say when one is opened
     let bc: BroadcastChannel | null = null;
     try { bc = new BroadcastChannel("tp-game"); } catch { bc = null; }
     const beat = () => bc?.postMessage({ type: "playing", token: g.token, name: g.name });
     beat();
     const beatTimer = setInterval(beat, 2000);
-    if (bc) bc.onmessage = ev => { if (ev.data?.type === "other-tab") { awayRef.current = { ...awayRef.current, tabs: awayRef.current.tabs + 1 }; toast(strict ? "Another TradePilot tab was opened: a strict game disqualifies that" : "Another TradePilot tab was opened: it's locked, and counted"); void report(); } };
+    if (bc) bc.onmessage = ev => { if (ev.data?.type === "other-tab") { awayRef.current = { ...awayRef.current, tabs: awayRef.current.tabs + 1 }; toast(strict ? "Another VelorisCharts tab was opened: a strict game disqualifies that" : "Another VelorisCharts tab was opened: it's locked, and counted"); void report(); } };
     return () => {
       window.removeEventListener("blur", goAway); window.removeEventListener("focus", comeBack); document.removeEventListener("visibilitychange", onVis);
       document.removeEventListener("fullscreenchange", arm); if (pending) clearTimeout(pending);

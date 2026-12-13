@@ -1,4 +1,4 @@
-// Draws build/icon.png (512×512, transparent corners) from the TradePilot mark, with the site's
+// Draws build/icon.png (512×512, transparent corners) from the VelorisCharts mark, with the site's
 // Playwright (a headless Chromium): electron-builder makes the Windows .ico from it.
 const path = require("path");
 const fs = require("fs");

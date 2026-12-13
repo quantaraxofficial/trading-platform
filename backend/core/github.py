@@ -54,7 +54,7 @@ class GitHubError(Exception):
 
 def gh(token, method, path, **kwargs):
     """One GitHub REST call; GitHub's errors become a GitHubError with a readable message"""
-    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "TradePilot-Editor"}
+    headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "VelorisCharts-Editor"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     try:

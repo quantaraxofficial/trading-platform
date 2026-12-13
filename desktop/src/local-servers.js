@@ -1,4 +1,4 @@
-// The local edition (config.json "local"): TradePilot running the merge branch on this PC. Opening
+// The local edition (config.json "local"): VelorisCharts running the merge branch on this PC. Opening
 // the app starts the branch's backend (its database brought up to date first) and its site (a
 // production build, made the first time and again whenever the branch has newer commits: much
 // lighter than the dev server); closing the app stops what it started. A backend already on the
@@ -87,7 +87,7 @@ async function startLocal(cfg, logDir, status, ask) {
   // ---- the backend
   for (;;) {
     if (!(await portInUse(cfg.backendPort))) break;
-    const answer = await ask(`Port ${cfg.backendPort} is already used by another backend (perhaps your other TradePilot branch). Close it and press Retry, or continue with the backend that's running.`);
+    const answer = await ask(`Port ${cfg.backendPort} is already used by another backend (perhaps your other VelorisCharts branch). Close it and press Retry, or continue with the backend that's running.`);
     if (answer === "quit") return false;
     if (answer === "continue") { cfg.reuseBackend = true; break; }
   }

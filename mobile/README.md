@@ -1,4 +1,4 @@
-# TradePilot phone apps (merge edition)
+# VelorisCharts phone apps (merge edition)
 
 Built the way TradingView builds its own apps: **native apps** (Android in **Kotlin + Jetpack
 Compose**, iOS in **Swift + SwiftUI**) with the **chart in a WebView** (Android System WebView /
@@ -20,8 +20,8 @@ on the site, `bridge/Bridge.kt` (Android) and `Bridge.swift` (iOS) in the apps.
 
 The merge branch runs on your PC, so the phone reaches it over your Wi-Fi:
 
-1. Open the merge desktop app (TradePilot), Menu → Settings → **Phone app** → turn on
-   **Use TradePilot on your phone**, then restart it. Windows asks once whether to allow it on the
+1. Open the merge desktop app (VelorisCharts), Menu → Settings → **Phone app** → turn on
+   **Use VelorisCharts on your phone**, then restart it. Windows asks once whether to allow it on the
    network: choose **Private networks**.
 2. Settings shows the PC's address (e.g. `192.168.0.104`). Enter it in the phone app on first run.
 

@@ -1,4 +1,4 @@
-// The TradePilot phone apps (mobile/android: Kotlin + Jetpack Compose; mobile/ios: Swift + SwiftUI)
+// The VelorisCharts phone apps (mobile/android: Kotlin + Jetpack Compose; mobile/ios: Swift + SwiftUI)
 // are built like TradingView's: native screens (watchlist, symbol search, symbol page, menu) and the
 // chart in a WebView of this site. This is the site's side of that bridge.
 //

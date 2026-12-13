@@ -1,6 +1,6 @@
 "use client";
 
-// Analytics' building blocks, in TradePilot's look (the landing / login pages): glassy dark cards
+// Analytics' building blocks, in VelorisCharts's look (the landing / login pages): glassy dark cards
 // with purple borders, purple → indigo accents, green / red for profit and loss.
 
 import React, { useMemo, useRef, useState } from "react";

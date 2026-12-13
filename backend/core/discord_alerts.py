@@ -98,7 +98,7 @@ def _site(request):
 def _post(url, embed):
     # wait=true: Discord answers with the message (and errors come back now, not silently)
     _http("POST", url + ("&" if "?" in url else "?") + "wait=true",
-          {"username": "TradePilot", "embeds": [embed], "allowed_mentions": {"parse": []}})
+          {"username": "VelorisCharts", "embeds": [embed], "allowed_mentions": {"parse": []}})
 
 
 def _status(data):
@@ -131,7 +131,7 @@ def discord(request, uid):
             guild = (info.get("guild") or {}).get("name") if isinstance(info.get("guild"), dict) else None
             label = f"{info.get('name') or 'Webhook'}" + (f" ({guild})" if guild else "")
             what = "Alerts" if dest == "alerts" else "Buy and sell messages"
-            _post(url, {"title": "✅ TradePilot", "description": f"{what} will be posted here.", "color": COLOURS["ok"]})
+            _post(url, {"title": "✅ VelorisCharts", "description": f"{what} will be posted here.", "color": COLOURS["ok"]})
             _save(me, {**data, dest: {"url": _enc(url), "name": label}})
             return Response(_status({**data, dest: {"name": label}}))
         if action == "clear":
@@ -149,7 +149,7 @@ def discord(request, uid):
             _last_send[k] = now
             site = _site(request)
             if action == "test":
-                _post(url, {"title": "🔔 TradePilot", "description": "A test message. Your alerts and trades arrive like this.", "url": site + "/chart", "color": COLOURS["alert"]})
+                _post(url, {"title": "🔔 VelorisCharts", "description": "A test message. Your alerts and trades arrive like this.", "url": site + "/chart", "color": COLOURS["alert"]})
             else:
                 sym = str(body.get("symbol") or "")[:30]
                 side = body.get("side") if body.get("side") in ("buy", "sell") else None
@@ -158,7 +158,7 @@ def discord(request, uid):
                     "description": str(body.get("text") or "")[:MAX_TEXT],
                     "color": COLOURS[side] if side else COLOURS["alert"],
                     "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-                    "footer": {"text": "TradePilot"},
+                    "footer": {"text": "VelorisCharts"},
                 }
                 if sym:
                     embed["url"] = f"{site}/chart?symbol={urllib.parse.quote(sym)}"

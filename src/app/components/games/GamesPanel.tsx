@@ -368,7 +368,7 @@ function RulesForm({ r, set, lockChart, custom }: { r: Rules; set: (p: Partial<R
         <option value="3">Disqualified after 3 times</option>
         <option value="5">Disqualified after 5 times</option>
       </TvSelect>
-      <div style={S.muted}>Other TradePilot tabs are locked while a game is played. Other websites can't be seen by any site, so leaving the window is what's tracked.</div>
+      <div style={S.muted}>Other VelorisCharts tabs are locked while a game is played. Other websites can't be seen by any site, so leaving the window is what's tracked.</div>
       <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 8, cursor: "pointer" }} data-name="game-strict">
         <input type="checkbox" checked={!!r.restrict.strict} onChange={e => set({ restrict: { ...r.restrict, strict: e.target.checked } })} style={{ marginTop: 3 }} />
         <span><b>Strict mode</b><div style={S.muted}>Played in full screen with Esc and F11 locked. Leaving full screen (10 s to come back), the window or the tab disqualifies. Losing the internet doesn't: the game pauses and you see it here.</div></span>
@@ -984,7 +984,7 @@ function LiveView({ g, uid }: { g: Game; uid: string }) {
                 {review === p.uid && <CameraReview uid={uid} token={g.token} member={p.uid} />}
               </div>}
               {g.me?.perms.manage && (p.live as any)?.away && ((p.live as any).away.count > 0 || (p.live as any).away.tabs > 0) && (
-                <div data-name="game-live-away" style={{ color: "#f7a600" }}>Left the game window {(p.live as any).away.count}× ({(p.live as any).away.seconds}s){(p.live as any).away.tabs ? ` · opened ${(p.live as any).away.tabs} other TradePilot tab${(p.live as any).away.tabs > 1 ? "s" : ""}` : ""}</div>
+                <div data-name="game-live-away" style={{ color: "#f7a600" }}>Left the game window {(p.live as any).away.count}× ({(p.live as any).away.seconds}s){(p.live as any).away.tabs ? ` · opened ${(p.live as any).away.tabs} other VelorisCharts tab${(p.live as any).away.tabs > 1 ? "s" : ""}` : ""}</div>
               )}
             </div>
             {pct !== null && (

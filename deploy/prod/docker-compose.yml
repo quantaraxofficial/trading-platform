@@ -1,4 +1,4 @@
-# TradePilot production stack (one VM): Caddy (HTTPS) in front of the Next.js frontend and the
+# VelorisCharts production stack (one VM): Caddy (HTTPS) in front of the Next.js frontend and the
 # Django backend; PostgreSQL for the app's data; ClickHouse for market data (Vantage 30-second
 # bars). From outside: Caddy (80/443) and the voice relay coturn (3478, 49160-49200/udp). ClickHouse listens on the VM's loopback
 # only, for the market-data uploader that reaches it through an SSH tunnel.

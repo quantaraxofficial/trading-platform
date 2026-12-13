@@ -84,7 +84,7 @@ fun ChartTab(web: WebView, visible: Boolean, nav: Nav) {
                     Spacer(Modifier.height(14.dp))
                     Text(if (slow) "Still connecting to your PC…" else "Opening the chart…", color = tp.muted, fontSize = 14.sp)
                     if (slow) {
-                        Text("Check that TradePilot is open on your PC with \"Use TradePilot on your phone\" on, and that both are on the same Wi-Fi.",
+                        Text("Check that VelorisCharts is open on your PC with \"Use VelorisCharts on your phone\" on, and that both are on the same Wi-Fi.",
                             color = tp.faint, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp))
                         Text("Reload", color = Tp.purple, fontWeight = FontWeight.SemiBold, modifier = Modifier.clickable { web.reload() }.padding(10.dp))
                     }

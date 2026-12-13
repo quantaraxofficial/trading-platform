@@ -1,5 +1,5 @@
 //@version=5
-// TradePilot built-in strategy: Stochastic slow strategy
+// VelorisCharts built-in strategy: Stochastic slow strategy
 strategy("Stochastic slow strategy", overlay=false, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
 length = input.int(14, "Length", minval=1)
 OverBought = input.int(80, "Overbought")

@@ -1,6 +1,6 @@
 "use client";
 
-// While a trading game is played in one tab, every other TradePilot tab in the browser is locked
+// While a trading game is played in one tab, every other VelorisCharts tab in the browser is locked
 // (no second chart to look ahead on), and the game is told one was opened (counted for the
 // organiser). Other websites can't be seen by any site: leaving the game window is counted by the
 // game tab itself (components/games/GamePlayer).
@@ -35,7 +35,7 @@ export default function GameTabGuard() {
       <div style={{ textAlign: "center", maxWidth: 420, padding: 24 }}>
         
         <div style={{ fontSize: 20, fontWeight: 700, margin: "10px 0 6px" }}>{game} is being played in another tab</div>
-        <div style={{ color: "#8f96a8", fontSize: 14 }}>Other TradePilot tabs are locked until the game ends. Opening this one was noted for the organiser. Go back to the game's tab to carry on.</div>
+        <div style={{ color: "#8f96a8", fontSize: 14 }}>Other VelorisCharts tabs are locked until the game ends. Opening this one was noted for the organiser. Go back to the game's tab to carry on.</div>
       </div>
     </div>
   );

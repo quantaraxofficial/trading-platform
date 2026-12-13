@@ -48,7 +48,7 @@ struct MenuView: View {
                 }
             }
             .navigationTitle("Menu")
-            .alert("TradePilot", isPresented: $about) { Button("OK") {} } message: {
+            .alert("VelorisCharts", isPresented: $about) { Button("OK") {} } message: {
                 Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")\nThe merge edition, on your PC at \(conn.site).")
             }
         }

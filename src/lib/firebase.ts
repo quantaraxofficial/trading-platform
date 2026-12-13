@@ -3,7 +3,7 @@ import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getAnalytics, isSupported } from "firebase/analytics";
 
-// Your web app's Firebase configuration from TradePilot project
+// Your web app's Firebase configuration from VelorisCharts project
 const firebaseConfig = {
   apiKey: "AIzaSyBhd1nIc0VDSXjo_uC6JCLvRvcFl9GtKdU",
   authDomain: "quantarax.firebaseapp.com",

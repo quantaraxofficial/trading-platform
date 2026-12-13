@@ -1,5 +1,5 @@
 //@version=5
-// TradePilot built-in strategy: Supertrend strategy
+// VelorisCharts built-in strategy: Supertrend strategy
 strategy("Supertrend strategy", overlay=true, initial_capital=100000, default_qty_type=strategy.fixed, default_qty_value=1)
 atrPeriod = input.int(10, "ATR length")
 factor = input.float(3.0, "Factor")

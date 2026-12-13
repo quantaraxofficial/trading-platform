@@ -197,7 +197,7 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
 
     const isHandle = (n: any) => {
       const a = n.attrs;
-      // (a selection handle: white with the accent outline, TradePilot purple, or the earlier blue)
+      // (a selection handle: white with the accent outline, VelorisCharts purple, or the earlier blue)
       return a && a.fill === 'white' && (a.stroke === '#7c3aed' || a.stroke === '#2962ff') && (n.className === 'Circle' || n.className === 'Rect');
     };
 

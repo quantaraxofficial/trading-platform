@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import LandingPage from './components/external/LandingPage';
 
 export const metadata: Metadata = {
-  title: { absolute: 'TradePilot | Professional Trading Made Simple' },
+  title: { absolute: 'VelorisCharts | Professional Trading Made Simple' },
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

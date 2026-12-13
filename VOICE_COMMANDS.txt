@@ -263,7 +263,7 @@ Knowledge:
 12. OTHER
 ---------
 - "Guide me through your website", "show me around", "give me a tour": a guided tour of everything
-  TradePilot adds, page by page. It points at each feature and says what it does: the voice
+  VelorisCharts adds, page by page. It points at each feature and says what it does: the voice
   assistant, collab, backtest sessions, the background image, settings download / import, feedback,
   then Analytics (performance, trade analysis and journal, backtesting) and your profile
   (achievements). Next / Back to move, Escape to stop. Also in the Help menu (right toolbar).

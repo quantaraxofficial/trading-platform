@@ -62,7 +62,7 @@ export function deleteChat(id: string) {
 
 // ---- export
 export function chatAsMarkdown(c: VoiceChat): string {
-  const head = `# ${c.title}\n\n_TradePilot voice assistant · ${new Date(c.createdAt).toLocaleString()}_\n\n`;
+  const head = `# ${c.title}\n\n_VelorisCharts voice assistant · ${new Date(c.createdAt).toLocaleString()}_\n\n`;
   return head + c.messages.map(m => `**${m.from === "user" ? "You" : "Assistant"}:** ${m.text}`).join("\n\n") + "\n";
 }
 export function chatAsText(c: VoiceChat): string {

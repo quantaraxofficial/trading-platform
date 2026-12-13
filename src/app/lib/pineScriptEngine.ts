@@ -1618,7 +1618,7 @@ function resolveIdent(name: string, ctx: Ctx): any {
     case "high": return ctx.bar.high;
     case "low": return ctx.bar.low;
     case "volume": return ctx.bar.volume ?? 0;
-    // TradePilot's real order flow (a script's own variable of the same name comes first): what takers
+    // VelorisCharts's real order flow (a script's own variable of the same name comes first): what takers
     // bought / sold this bar where the market reports it (Binance crypto), else na
     case "buy_volume": return typeof (ctx.bar as any).buyVolume === "number" ? (ctx.bar as any).buyVolume : NaN;
     case "sell_volume": return typeof (ctx.bar as any).buyVolume === "number" ? Math.max(0, (ctx.bar.volume ?? 0) - (ctx.bar as any).buyVolume) : NaN;

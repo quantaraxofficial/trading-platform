@@ -44,7 +44,7 @@ class SiteTimeTests(TestCase):
         lst = self.client.get("/admin/core/traderprofile/")
         self.assertContains(lst, 'class="tp-dot on"', count=1)       # Ravi
         self.assertContains(lst, 'class="tp-dot off"', count=1)      # Asha
-        self.assertContains(lst, "TradePilot")                        # the admin in the site's look
+        self.assertContains(lst, "VelorisCharts")                        # the admin in the site's look
         self.assertContains(lst, "--tp-gradient")
 
 

@@ -30,7 +30,7 @@ export function Avatar({ size = 40, className = '' }: { size?: number; className
   const { user, userData } = useAuth();
   const [broken, setBroken] = useState(false);
   const name = accountName(user, userData);
-  // (the photo uploaded on their TradePilot profile first, else their Google one)
+  // (the photo uploaded on their VelorisCharts profile first, else their Google one)
   const uploaded = (userData as { avatar?: string } | null)?.avatar;
   const photo = !broken ? (uploaded ? `${BACKEND}${uploaded}` : user?.photoURL) : null;
   return photo ? (

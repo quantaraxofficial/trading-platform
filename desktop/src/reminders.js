@@ -1,10 +1,10 @@
-// Trading reminders: on the days and at the time a trader picks, TradePilot opens on the chart they
+// Trading reminders: on the days and at the time a trader picks, VelorisCharts opens on the chart they
 // chose (symbol, timeframe) and rings — a window and a sound that keep going until they stop it
 // (Stop, Open the chart, or Snooze). Only while that market is open: forex, metals, indices and
 // stocks rest at the weekend (Friday 22:00 to Sunday 22:00 UTC), crypto never does.
 //
 // They ring even when the app is closed: each reminder is a Windows Task Scheduler task that starts
-// TradePilot with --reminder=<id> (started that way while the market's closed, the app quits at once,
+// VelorisCharts with --reminder=<id> (started that way while the market's closed, the app quits at once,
 // unseen). While the app runs, its own timer rings them too (once per minute at most).
 "use strict";
 
@@ -36,7 +36,7 @@ function marketOpen(symbol, at = new Date()) {
 }
 
 // ---- Windows Task Scheduler: one weekly task per reminder
-function taskPrefix(local) { return local ? "TradePilot Local" : "TradePilot"; }
+function taskPrefix(local) { return local ? "VelorisCharts Local" : "VelorisCharts"; }
 function launchCommand(id) {
   // (packaged: the app's exe; from source: electron with the app's folder)
   const exe = `"${process.execPath}"`;
@@ -68,7 +68,7 @@ function ring(reminder, colors) {
   const W = 440, H = 250;
   const win = new BrowserWindow({
     width: W, height: H, x: area.x + area.width - W - 24, y: area.y + area.height - H - 24,
-    frame: false, resizable: false, alwaysOnTop: true, show: false, backgroundColor: colors.page, title: "TradePilot reminder",
+    frame: false, resizable: false, alwaysOnTop: true, show: false, backgroundColor: colors.page, title: "VelorisCharts reminder",
     icon: path.join(__dirname, "..", "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload-ui.js"), contextIsolation: true, sandbox: true, autoplayPolicy: "no-user-gesture-required", backgroundThrottling: false },
   });
@@ -83,7 +83,7 @@ function ring(reminder, colors) {
   win.on("closed", () => { if (alarmWin === win) alarmWin = null; });
   // (the system notification too: clicking it brings the ringing window to the front)
   if (Notification.isSupported()) {
-    const n = new Notification({ title: reminder.name || "Trading time", body: `${reminder.symbol} · ${reminder.intervalLabel || reminder.interval}: it's time. Stop the alarm in TradePilot.`, silent: true, icon: path.join(__dirname, "..", "build", "icon.png") });
+    const n = new Notification({ title: reminder.name || "Trading time", body: `${reminder.symbol} · ${reminder.intervalLabel || reminder.interval}: it's time. Stop the alarm in VelorisCharts.`, silent: true, icon: path.join(__dirname, "..", "build", "icon.png") });
     n.on("click", () => { if (!win.isDestroyed()) { win.show(); win.focus(); } });
     n.show();
   }

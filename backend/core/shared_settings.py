@@ -37,7 +37,7 @@ def clean(data):
     """The settings file as shared: its settings (strings, no private keys) and drawing templates; the
     owner's account details left out"""
     if not isinstance(data, dict) or data.get("app") != APP or not isinstance(data.get("settings"), dict):
-        raise ValueError("Not a TradePilot settings file")
+        raise ValueError("Not a VelorisCharts settings file")
     settings = {k: v for k, v in data["settings"].items() if isinstance(k, str) and isinstance(v, str) and k not in PRIVATE_KEYS}
     tpl = [t for t in (data.get("drawing_templates") or []) if isinstance(t, dict) and isinstance(t.get("tool_type"), str)
            and isinstance(t.get("name"), str) and isinstance(t.get("settings"), dict)]

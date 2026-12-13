@@ -1,6 +1,6 @@
 "use client";
 
-// The chart page inside the TradePilot phone apps (lib/appBridge): tells the app what the chart
+// The chart page inside the VelorisCharts phone apps (lib/appBridge): tells the app what the chart
 // shows, who's signed in, the watchlists and their prices; does what the app's native screens ask.
 
 import { useEffect, useMemo, useRef } from "react";

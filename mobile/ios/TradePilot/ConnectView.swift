@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Which PC to connect to: the merge site runs on the user's PC (TradePilot's merge app, with
-// "Use TradePilot on your phone" on), and the phone reaches it over the same Wi-Fi
+// Which PC to connect to: the merge site runs on the user's PC (VelorisCharts's merge app, with
+// "Use VelorisCharts on your phone" on), and the phone reaches it over the same Wi-Fi
 struct ConnectView: View {
     let initial: Connection?
     let onDone: (Connection) -> Void
@@ -18,9 +18,9 @@ struct ConnectView: View {
                 RoundedRectangle(cornerRadius: 14).fill(Tp.gradient).frame(width: 56, height: 56)
                     .overlay(Text("TP").font(.title3.bold()).foregroundColor(.white))
                 Text("Connect to your PC").font(.largeTitle.bold())
-                Text("TradePilot on your phone runs from TradePilot on your PC.").foregroundStyle(.secondary)
-                step(1, "On your PC, open TradePilot (the merge edition).")
-                step(2, "Menu → Settings → Phone app: turn on \"Use TradePilot on your phone\" and restart it. Allow it on Private networks when Windows asks.")
+                Text("VelorisCharts on your phone runs from VelorisCharts on your PC.").foregroundStyle(.secondary)
+                step(1, "On your PC, open VelorisCharts (the merge edition).")
+                step(2, "Menu → Settings → Phone app: turn on \"Use VelorisCharts on your phone\" and restart it. Allow it on Private networks when Windows asks.")
                 step(3, "Keep your phone on the same Wi-Fi, and enter the address Settings shows (like 192.168.0.104).")
                 TextField("PC address", text: $host).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     .padding(12).background(Color(.secondarySystemBackground)).clipShape(RoundedRectangle(cornerRadius: 10))

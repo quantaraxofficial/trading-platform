@@ -1,7 +1,7 @@
 "use client";
 
 // Analytics: your trading performance, each trade analysed and journaled, and your saved strategy
-// backtests — for any paper trading account or the linked MetaTrader 5 account. In TradePilot's
+// backtests — for any paper trading account or the linked MetaTrader 5 account. In VelorisCharts's
 // own look (the landing / login pages).
 
 import { trackFeature } from "@/app/lib/featureUse";
@@ -173,9 +173,9 @@ export default function AnalyticsApp() {
       </div>
       <div className="relative z-10 flex h-full">
         <aside className="hidden md:flex w-64 shrink-0 flex-col gap-6 p-5 border-r border-purple-800/30 bg-black/40 backdrop-blur-xl h-full overflow-y-auto">
-          <a href="/" className="flex items-center gap-2.5" aria-label="TradePilot home">
+          <a href="/" className="flex items-center gap-2.5" aria-label="VelorisCharts home">
             <div className="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-lg flex items-center justify-center shadow-lg shadow-purple-500/20"><TrendingUp className="w-6 h-6" /></div>
-            <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent font-bold text-xl">TradePilot</span>
+            <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent font-bold text-xl">VelorisCharts</span>
           </a>
           <nav className="space-y-1" aria-label="Analytics">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-purple-400/70 px-3 mb-2">Analytics</div>
@@ -235,7 +235,7 @@ export default function AnalyticsApp() {
             <div className="max-w-md mx-auto mt-16 bg-black/60 backdrop-blur-xl border border-purple-800/50 rounded-2xl p-8 text-center shadow-2xl">
               <div className="w-16 h-16 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-2xl shadow-purple-500/20"><BarChart3 className="w-9 h-9" /></div>
               <h2 className="text-2xl font-bold mb-2">Sign in to see your analytics</h2>
-              <p className="text-purple-300 mb-6">Your trades, journal and backtests are saved to your TradePilot account.</p>
+              <p className="text-purple-300 mb-6">Your trades, journal and backtests are saved to your VelorisCharts account.</p>
               <a href="/login" className="inline-flex items-center justify-center gap-2 w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 py-3 rounded-lg font-semibold"><LogIn size={18} />Sign in</a>
             </div>
           ) : view === "backtests" ? (

@@ -344,7 +344,7 @@ export function ConnectAccount({ uid, ctraderReady, onClose, onConnected }: {
   };
   return (
     <Modal title="Connect a trading account" onClose={onClose}>
-      <p className="text-sm text-purple-300/80 mb-4">Any broker or prop firm account (FTMO, FundedNext, The5ers, FundingPips…). TradePilot only reads it: its whole history for your stats, and its live state if you choose to show it. Every trade counts, wherever you placed it.</p>
+      <p className="text-sm text-purple-300/80 mb-4">Any broker or prop firm account (FTMO, FundedNext, The5ers, FundingPips…). VelorisCharts only reads it: its whole history for your stats, and its live state if you choose to show it. Every trade counts, wherever you placed it.</p>
       <div className="flex gap-1 p-1 rounded-xl bg-purple-950/60 mb-4" role="tablist">
         {(["mt5", "ctrader"] as const).map(t => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); setErr(null); }}
@@ -364,7 +364,7 @@ export function ConnectAccount({ uid, ctraderReady, onClose, onConnected }: {
         </form>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm text-purple-300/80">Sign in with your cTrader ID and choose which accounts TradePilot may <b>view</b>. TradePilot gets view-only permission: it can't trade, and you can withdraw it any time in your cTrader ID settings.</p>
+          <p className="text-sm text-purple-300/80">Sign in with your cTrader ID and choose which accounts VelorisCharts may <b>view</b>. VelorisCharts gets view-only permission: it can't trade, and you can withdraw it any time in your cTrader ID settings.</p>
           {!ctraderReady && <div className="text-sm text-amber-300">cTrader isn't set up on this site yet.</div>}
           {err && <div role="alert" className="text-sm text-red-400">{err}</div>}
           <button className={`${primary} w-full flex items-center justify-center gap-2`} onClick={goCtrader} disabled={busy || !ctraderReady}><Link2 size={16} />Connect with cTrader</button>

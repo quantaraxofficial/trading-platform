@@ -4,7 +4,7 @@ their stats (Analytics), their live state, prop-firm rules (core/prop_rules.py) 
 - MT5: the account number, its server and its *investor* (read-only) password, read through the
   MetaTrader 5 terminal as the trading link does (core/broker_mt5.py: one terminal, one lock).
 - cTrader: signed in with cTrader, view-only permission (core/ctrader_api.py).
-Every trade on the account counts, wherever it was placed (TradePilot, the broker's platform, a
+Every trade on the account counts, wherever it was placed (VelorisCharts, the broker's platform, a
 phone, an EA). The whole history is read on "Refresh" and kept; the live state (balance, equity,
 open positions and their floating P&L) is read when shown, and only if the trader shows it.
 
@@ -251,7 +251,7 @@ def live(request, uid, aid):
 
 @api_view(['GET', 'POST'])
 def ctrader(request, uid):
-    """GET: the address of cTrader's page to allow TradePilot to view your accounts. POST {code}: the
+    """GET: the address of cTrader's page to allow VelorisCharts to view your accounts. POST {code}: the
     code cTrader sent back: every account allowed is connected and its history read."""
     me, denied = require_session(request, uid)
     if denied:
@@ -513,7 +513,7 @@ def followers_leaderboard(request):
 # ---------------------------------------------------------------- algos trading live accounts
 
 SITE_MANUAL_MAGIC = 26092026          # an order placed by hand from the site (broker_mt5.MAGIC)
-ALGO_MAGIC_FROM, ALGO_MAGIC_TO = 26100000, 26300000   # TradePilot algo strategies (broker_algo.ALGO_MAGIC + id)
+ALGO_MAGIC_FROM, ALGO_MAGIC_TO = 26100000, 26300000   # VelorisCharts algo strategies (broker_algo.ALGO_MAGIC + id)
 COPY_MAGIC_FROM, COPY_MAGIC_TO = 26300000, 26400000   # copied trades (copier.COPY_MAGIC + channel)
 
 
@@ -538,7 +538,7 @@ def _algo_name(key, trades, strategies):
     kind, ident = key
     if kind == "tp":
         s = strategies.get(ident)
-        return s.name if s else f"TradePilot algo #{ident}"
+        return s.name if s else f"VelorisCharts algo #{ident}"
     if kind == "cbot":
         return ident
     # an EA: the comment its trades carry most (EAs usually write their name there), else its magic number
@@ -554,7 +554,7 @@ def _algo_name(key, trades, strategies):
 @api_view(['GET'])
 def algo_leaderboard(request):
     """?period= &sort= &market= &platform= &mode=: every algo trading a connected account that's on the
-    leaderboard — TradePilot's algo strategies, Expert Advisors (by magic number) and cBots (by label) —
+    leaderboard — VelorisCharts's algo strategies, Expert Advisors (by magic number) and cBots (by label) —
     ranked on its own trades (several algos on one account each count apart); at least 5 in the period"""
     from .models import AlgoStrategy
     from .social import username_of
@@ -584,7 +584,7 @@ def algo_leaderboard(request):
                 continue
             rows.append({
                 **m, "id": f"{acc.id}:{key[0]}:{key[1]}", "algo": _algo_name(key, trades, strategies),
-                "kind": {"tp": "TradePilot algo", "ea": "Expert Advisor", "cbot": "cBot"}[key[0]],
+                "kind": {"tp": "VelorisCharts algo", "ea": "Expert Advisor", "cbot": "cBot"}[key[0]],
                 "name": acc.owner.name, "username": username_of(acc.owner), "platform": acc.platform, "broker": acc.broker,
                 "mode": acc.mode, "currency": acc.currency or "USD",
             })

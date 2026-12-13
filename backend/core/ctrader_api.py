@@ -1,5 +1,5 @@
 """cTrader accounts through Spotware's official cTrader Open API (help.ctrader.com/open-api), read only:
-the trader signs in with their cTrader ID and allows TradePilot to *view* their accounts (scope
+the trader signs in with their cTrader ID and allows VelorisCharts to *view* their accounts (scope
 "accounts": no trading), and the site reads each account's balance, open positions with their
 floating P&L, and its whole deal history.
 
@@ -56,7 +56,7 @@ def configured():
 
 
 def auth_url(state=""):
-    """cTrader's page where the trader allows TradePilot to view their accounts"""
+    """cTrader's page where the trader allows VelorisCharts to view their accounts"""
     q = {"client_id": settings.CTRADER_CLIENT_ID, "redirect_uri": settings.CTRADER_REDIRECT_URI, "scope": "accounts", "product": "web"}
     if state:
         q["state"] = state
@@ -210,7 +210,7 @@ class Client:
 _ERRORS = {
     "CH_ACCESS_TOKEN_INVALID": "cTrader's permission ran out: connect cTrader again",
     "OA_AUTH_TOKEN_EXPIRED": "cTrader's permission ran out: connect cTrader again",
-    "CH_CLIENT_AUTH_FAILURE": "TradePilot's cTrader application was refused (its ID / secret)",
+    "CH_CLIENT_AUTH_FAILURE": "VelorisCharts's cTrader application was refused (its ID / secret)",
     "CH_CTID_TRADER_ACCOUNT_NOT_FOUND": "cTrader no longer has this account",
     "REQUEST_FREQUENCY_EXCEEDED": "cTrader is asked too often: try again in a minute",
     "BLOCKED_PAYLOAD_TYPE": "cTrader is asked too often: try again in a minute",

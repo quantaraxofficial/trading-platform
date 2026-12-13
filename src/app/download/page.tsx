@@ -3,14 +3,14 @@ import SiteNav from '../components/external/SiteNav';
 import SiteFooter from '../components/external/SiteFooter';
 import Reveal from './Reveal';
 
-// TradePilot Desktop: where people get the app (laid out like TradingView's /desktop/ page: a hero
+// VelorisCharts Desktop: where people get the app (laid out like TradingView's /desktop/ page: a hero
 // with the downloads and the app rising into view, then what the app adds, each section sliding in as
 // it's scrolled to, then "on any device"). The installers and their auto-update files are served from
 // /desktop/ (deploy/data/caddy/Caddyfile, files in /srv/desktop).
 
 export const metadata: Metadata = {
-  title: 'TradePilot Desktop',
-  description: 'TradePilot for Windows and Linux: chart tabs in the title bar, several windows across your monitors, your workspace restored as you left it, and automatic updates.',
+  title: 'VelorisCharts Desktop',
+  description: 'VelorisCharts for Windows and Linux: chart tabs in the title bar, several windows across your monitors, your workspace restored as you left it, and automatic updates.',
   alternates: { canonical: '/download' },
 };
 
@@ -143,7 +143,7 @@ export default function DownloadPage() {
 
       <header className="relative mx-auto max-w-5xl px-6 pt-28 pb-10 text-center" style={{ zIndex: 10 }}>
         <Reveal><span className="inline-block text-xs font-semibold tracking-widest uppercase px-3 py-1 rounded-full mb-6" style={{ color: '#c4b5fd', background: 'rgba(139,92,246,.12)', border: '1px solid rgba(139,92,246,.35)' }}>Windows · Linux</span></Reveal>
-        <Reveal delay={80}><h1 className="text-5xl sm:text-7xl font-extrabold tracking-tight">TradePilot <span style={grad}>Desktop</span></h1></Reveal>
+        <Reveal delay={80}><h1 className="text-5xl sm:text-7xl font-extrabold tracking-tight">VelorisCharts <span style={grad}>Desktop</span></h1></Reveal>
         <Reveal delay={180}><p className="mt-6 text-lg sm:text-xl text-slate-300 max-w-2xl mx-auto">Everything you use on the site, in its own fast app: chart tabs, several windows across your monitors, and your workspace just as you left it.</p></Reveal>
         <Reveal delay={280}>
           <div className="mt-10 flex flex-wrap gap-3 justify-center">
@@ -208,16 +208,16 @@ export default function DownloadPage() {
         <Reveal>
           <section className="tp-card mx-auto max-w-3xl mt-16 p-8 rounded-3xl text-sm text-slate-400 space-y-2">
             <h3 className="text-base font-semibold text-slate-200">Installing on Windows</h3>
-            <p>Run <b>TradePilot-Setup.exe</b>: it installs for your Windows user in a few seconds (no admin rights) and opens the app, with a desktop and Start menu shortcut.</p>
+            <p>Run <b>VelorisCharts-Setup.exe</b>: it installs for your Windows user in a few seconds (no admin rights) and opens the app, with a desktop and Start menu shortcut.</p>
             <p>Windows SmartScreen may say it doesn&apos;t recognise the app while our installer isn&apos;t code-signed yet: choose <b>More info → Run anyway</b>.</p>
             <p>Uninstall it any time from Settings → Apps.</p>
             {SHOW_ANDROID && <>
               <h3 className="text-base font-semibold text-slate-200 pt-4">Android</h3>
-              <p>Open <b>TradePilot.apk</b> on your phone and allow installing from your browser when Android asks (it isn&apos;t on Google Play yet). It connects to TradePilot online: sign in with your email and password.</p>
+              <p>Open <b>VelorisCharts.apk</b> on your phone and allow installing from your browser when Android asks (it isn&apos;t on Google Play yet). It connects to VelorisCharts online: sign in with your email and password.</p>
             </>}
             <h3 className="text-base font-semibold text-slate-200 pt-4">Linux</h3>
-            <p><b>AppImage</b> (any distribution): make it runnable — right-click → Properties → Allow executing as program, or <code>chmod +x TradePilot.AppImage</code> — then open it. It updates itself. Some distributions need <code>libfuse2</code> first (<code>sudo apt install libfuse2</code>).</p>
-            <p><b>.deb</b> (Ubuntu, Debian, Mint): <code>sudo apt install ./tradepilot.deb</code>, then open TradePilot from your apps.</p>
+            <p><b>AppImage</b> (any distribution): make it runnable — right-click → Properties → Allow executing as program, or <code>chmod +x VelorisCharts.AppImage</code> — then open it. It updates itself. Some distributions need <code>libfuse2</code> first (<code>sudo apt install libfuse2</code>).</p>
+            <p><b>.deb</b> (Ubuntu, Debian, Mint): <code>sudo apt install ./tradepilot.deb</code>, then open VelorisCharts from your apps.</p>
           </section>
         </Reveal>
       </main>

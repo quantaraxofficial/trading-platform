@@ -9,7 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 // TradingView's app colours (black / white pages, grey separators, its green and red) with
-// TradePilot's purple where TradingView has its blue
+// VelorisCharts's purple where TradingView has its blue
 object Tp {
     val purple = Color(0xFF7C3AED)
     val purpleLight = Color(0xFFA78BFA)

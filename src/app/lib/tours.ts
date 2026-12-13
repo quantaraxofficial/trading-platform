@@ -166,11 +166,11 @@ export const TOURS: Tour[] = [
     ],
     after: () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
   },
-  // Everything TradePilot adds to a TradingView-style chart, across its pages (on request only)
+  // Everything VelorisCharts adds to a TradingView-style chart, across its pages (on request only)
   {
     id: "site-guide",
-    title: "Everything TradePilot adds",
-    label: "TradePilot tour",
+    title: "Everything VelorisCharts adds",
+    label: "VelorisCharts tour",
     page: "chart",
     auto: false,
     steps: [

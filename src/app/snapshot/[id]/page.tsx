@@ -41,7 +41,7 @@ export default async function SnapshotPage({ params }: Params) {
           <div style={{ width: 36, height: 36, borderRadius: 8, background: 'linear-gradient(90deg,#a855f7,#6366f1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <TrendingUp size={22} color="#fff" />
           </div>
-          <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.5px' }}>TradePilot</span>
+          <span style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.5px' }}>VelorisCharts</span>
         </div>
         <SnapshotActions symbol={meta.symbol} />
       </header>
@@ -49,7 +49,7 @@ export default async function SnapshotPage({ params }: Params) {
       <main style={{ flex: 1, padding: '0 55px 24px' }}>
         <div style={{ background: '#fff', color: '#131722', maxWidth: 1800, margin: '0 auto' }}>
           <div style={{ padding: '8px 10px 4px', fontSize: 12 }}>
-            {meta.author ? `${meta.author} created with TradePilot` : 'Created with TradePilot'}, {formatCreated(meta.createdAt, meta.tzOffsetMin)}
+            {meta.author ? `${meta.author} created with VelorisCharts` : 'Created with VelorisCharts'}, {formatCreated(meta.createdAt, meta.tzOffsetMin)}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/api/snapshots/${id}`} alt={`${meta.symbol} chart`} style={{ display: 'block', width: '100%', height: 'auto' }} />

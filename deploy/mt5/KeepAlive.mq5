@@ -5,7 +5,7 @@
 //| symbol and closes it InpHoldSeconds later. Demo accounts only:   |
 //| on a real-money account it does nothing.                         |
 //+------------------------------------------------------------------+
-#property copyright "TradePilot"
+#property copyright "VelorisCharts"
 #property version   "1.00"
 #property strict
 

@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TradePilot"
+rootProject.name = "VelorisCharts"
 include(":app")

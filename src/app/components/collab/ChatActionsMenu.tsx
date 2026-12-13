@@ -31,7 +31,7 @@ export default function ChatActionsMenu({ uid, title, messages, clearKey, onClea
   }, [open]);
   const list = messages.filter(m => m.kind !== "system" && !m.pending && !m.upload);
   const file = title.replace(/[^\w\- ]+/g, "").trim().slice(0, 40) || "chat";
-  const md = () => `# ${title}\n\n_Exported from TradePilot · ${new Date().toLocaleString()}_\n\n` +
+  const md = () => `# ${title}\n\n_Exported from VelorisCharts · ${new Date().toLocaleString()}_\n\n` +
     list.map(m => `**${nameOf(m, uid)}** (${new Date(m.time).toLocaleString()}): ${lineOf(m)}`).join("\n\n") + "\n";
   const json = () => JSON.stringify({ title, exported: new Date().toISOString(),
     messages: list.map(m => ({ role: m.author === uid ? "user" : "assistant", name: nameOf(m, uid), time: new Date(m.time).toISOString(), content: lineOf(m) })) }, null, 2);

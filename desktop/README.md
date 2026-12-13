@@ -1,6 +1,6 @@
-# TradePilot for Windows
+# VelorisCharts for Windows
 
-The TradePilot site in its own app window, built like TradingView Desktop (Electron 45):
+The VelorisCharts site in its own app window, built like TradingView Desktop (Electron 45):
 
 - A 34px title bar of our own: chart tabs showing each chart's symbol, price and change, "+" for a new
   tab, a new-window button, the main menu (⋯), and Windows' own minimise / maximise / close (with Snap
@@ -17,13 +17,13 @@ The TradePilot site in its own app window, built like TradingView Desktop (Elect
   again (or a `tradepilot://chart?symbol=XAU/USD` link) goes to the open window.
 - Each tab is its own sandboxed view; tabs in the background are throttled, so many charts stay light.
   The site's own links open as tabs, sign-in pop-ups (Google) as windows, other sites in the browser.
-  Microphone (voice assistant), notifications and the clipboard are allowed for TradePilot only.
+  Microphone (voice assistant), notifications and the clipboard are allowed for VelorisCharts only.
 
 ## Build
 
     cd desktop
     npm install
-    npm run icon            # build/icon.png from the TradePilot mark (uses the site's Playwright)
+    npm run icon            # build/icon.png from the VelorisCharts mark (uses the site's Playwright)
     npm start               # run it (TRADEPILOT_URL=http://localhost:3006 for a local site)
     npm run dist            # dist/TradePilot-Setup-<version>.exe (one-click, per-user install)
 

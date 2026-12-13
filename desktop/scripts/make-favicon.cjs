@@ -1,4 +1,4 @@
-// The site's favicon (src/app/favicon.ico): the TradePilot mark at 32 and 256 px, as PNGs inside one
+// The site's favicon (src/app/favicon.ico): the VelorisCharts mark at 32 and 256 px, as PNGs inside one
 // .ico (every current browser reads that), from build/icon.png's drawing
 const path = require("path");
 const fs = require("fs");

@@ -1,11 +1,11 @@
-// Built-in strategies (the Indicators dialog's Technicals → Strategies): TradePilot's own Pine, written from each
+// Built-in strategies (the Indicators dialog's Technicals → Strategies): VelorisCharts's own Pine, written from each
 // strategy's standard rules, served from /pine-community/builtin/ (made by scratch make_builtin.py)
 import type { CommunityScript } from "./communityScripts";
 
 export const BUILTIN_STRATEGIES: CommunityScript[] = [
  {
   "name": "Bar up/down strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/bar-up-down-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -13,7 +13,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Bollinger Bands strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/bollinger-bands-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -21,7 +21,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Bollinger Bands strategy directed",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/bollinger-bands-strategy-directed.pine",
   "url": "",
   "kind": "strategy",
@@ -29,7 +29,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Channel breakout strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/channel-breakout-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -37,7 +37,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Consecutive up/down strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/consecutive-up-down-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -45,7 +45,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Greedy strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/greedy-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -53,7 +53,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Inside bar strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/inside-bar-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -61,7 +61,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Keltner channels strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/keltner-channels-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -69,7 +69,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "MACD strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/macd-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -77,7 +77,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Momentum strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/momentum-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -85,7 +85,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Moving average crossover",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/moving-average-crossover.pine",
   "url": "",
   "kind": "strategy",
@@ -93,7 +93,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Outside bar strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/outside-bar-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -101,7 +101,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Parabolic SAR strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/parabolic-sar-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -109,7 +109,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Pivot extension strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/pivot-extension-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -117,7 +117,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Pivot reversal strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/pivot-reversal-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -125,7 +125,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Price channel strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/price-channel-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -133,7 +133,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Rob Booker \u2014 ADX breakout",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/rob-booker-adx-breakout.pine",
   "url": "",
   "kind": "strategy",
@@ -141,7 +141,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "RSI strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/rsi-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -149,7 +149,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Stochastic slow strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/stochastic-slow-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -157,7 +157,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Supertrend strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/supertrend-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -165,7 +165,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Technical ratings strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/technical-ratings-strategy.pine",
   "url": "",
   "kind": "strategy",
@@ -173,7 +173,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Two moving averages crossover",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/two-moving-averages-crossover.pine",
   "url": "",
   "kind": "strategy",
@@ -181,7 +181,7 @@ export const BUILTIN_STRATEGIES: CommunityScript[] = [
  },
  {
   "name": "Volatility expansion-close strategy",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "file": "builtin/volatility-expansion-close-strategy.pine",
   "url": "",
   "kind": "strategy",

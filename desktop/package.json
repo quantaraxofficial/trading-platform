@@ -1,10 +1,10 @@
 {
   "name": "tradepilot-desktop",
-  "productName": "TradePilot",
+  "productName": "VelorisCharts",
   "version": "1.0.0",
-  "description": "TradePilot Desktop: the TradePilot site in its own app window, with chart tabs, multiple windows and desktop settings",
+  "description": "VelorisCharts Desktop: the VelorisCharts site in its own app window, with chart tabs, multiple windows and desktop settings",
   "main": "src/main.js",
-  "author": "TradePilot",
+  "author": "VelorisCharts",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
@@ -23,8 +23,8 @@
   },
   "build": {
     "appId": "io.tradepilot.desktop",
-    "productName": "TradePilot",
-    "copyright": "© 2026 TradePilot",
+    "productName": "VelorisCharts",
+    "copyright": "© 2026 VelorisCharts",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -36,7 +36,7 @@
     "asar": true,
     "protocols": [
       {
-        "name": "TradePilot",
+        "name": "VelorisCharts",
         "schemes": [
           "tradepilot"
         ]
@@ -52,14 +52,14 @@
         }
       ],
       "icon": "build/icon.png",
-      "artifactName": "TradePilot-Setup-${version}.${ext}"
+      "artifactName": "VelorisCharts-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "TradePilot",
+      "shortcutName": "VelorisCharts",
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true
     },
@@ -77,12 +77,12 @@
       "icon": "build/icon.png",
       "category": "Finance",
       "synopsis": "Trading charts, replay and paper trading",
-      "maintainer": "TradePilot",
-      "artifactName": "TradePilot-${version}.${ext}",
+      "maintainer": "VelorisCharts",
+      "artifactName": "VelorisCharts-${version}.${ext}",
       "executableName": "tradepilot",
       "desktop": {
         "entry": {
-          "StartupWMClass": "TradePilot"
+          "StartupWMClass": "VelorisCharts"
         }
       }
     },
