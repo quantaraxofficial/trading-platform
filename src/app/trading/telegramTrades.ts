@@ -8,7 +8,7 @@ import { useEffect, useRef } from "react";
 import { engine } from "./store";
 import { positionViews, type TradeNotice } from "./engine";
 import { formatPrice, formatQty } from "./instruments";
-import { telegramSend, telegramStatus } from "../lib/telegramAlerts";
+import { sentToast, telegramSend, telegramStatus } from "../lib/telegramAlerts";
 import { useAuth } from "@/context/AuthContext";
 import { usePremiumExtras } from "@/lib/access";
 import { registerVoiceCommands } from "../lib/voice/registry";
@@ -61,7 +61,10 @@ export function useTelegramTrades() {
     ready.current = false;
     const uid = premium ? user?.uid : undefined;
     if (!uid) return;
-    telegramStatus(uid).then(st => { ready.current = st.configured && (st.linked || !!st.trades_chat); }).catch(() => {});
+    telegramStatus(uid).then(st => {
+      ready.current = st.configured && (st.linked || !!st.trades_chat);
+      if (st.blocked) sentToast("Telegram disconnected: the bot was blocked or the chat deleted. Link it again from the Telegram button.");
+    }).catch(() => {});
   }, [premium, user?.uid]);
   useEffect(() => {
     let queue: TradeNotice[] = [];

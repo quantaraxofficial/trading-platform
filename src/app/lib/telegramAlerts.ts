@@ -31,9 +31,16 @@ export const telegramUnlink = (uid: string) => call<{ linked: boolean }>(uid, "D
 // Where buy / sell messages go: a channel / group (the site's bot an admin there), "" for your own chat
 export const telegramTradesTarget = (uid: string, target: string) => call<{ trades_chat: string | null }>(uid, "POST", { action: "trades_target", target });
 
+// (each one shown on the page too: "Sent to Telegram: Buy BTCUSDT", or why it wasn't)
+export const sentToast = (text: string) => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("tv:toast", { detail: { text } })); };
+
 export function telegramSend(uid: string, alert: { symbol: string; title: string; text: string; price?: number; dest?: "trades" }) {
-  return call<{ sent: boolean }>(uid, "POST", { action: "send", ...alert }).catch(e => {
+  return call<{ sent: boolean; muted?: boolean }>(uid, "POST", { action: "send", ...alert }).then(r => {
+    sentToast(r.sent ? `Sent to Telegram: ${alert.title}` : `Telegram is muted: ${alert.title} not sent`);
+    return r;
+  }).catch(e => {
     if (e instanceof TelegramError && e.code === "blocked") window.dispatchEvent(new CustomEvent("tv:telegram-blocked"));
+    sentToast(`Couldn't send to Telegram: ${e.message}`);
     return undefined;
   });
 }

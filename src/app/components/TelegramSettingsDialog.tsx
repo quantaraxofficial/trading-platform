@@ -7,7 +7,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import { useAlerts, DEFAULT_NOTIFY } from "@/context/AlertsContext";
-import { telegramLink, telegramStatus, telegramTest, telegramUnlink, telegramTradesTarget, type TelegramStatus } from "../lib/telegramAlerts";
+import { sentToast, telegramLink, telegramStatus, telegramTest, telegramUnlink, telegramTradesTarget, type TelegramStatus } from "../lib/telegramAlerts";
 import QRCode from "qrcode";
 import { useEscapeClose } from "../lib/useEscapeClose";
 import { tradesToTelegram, setTradesToTelegram } from "../trading/telegramTrades";
@@ -47,7 +47,7 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
     let n = 0;
     const id = setInterval(() => {
       if (++n > 200) { clearInterval(id); setWaiting(false); return; }
-      telegramStatus(user.uid).then(x => { if (x.linked) { setSt(x); setWaiting(false); setLinkUrl(""); setMsg("Linked: your alerts will arrive in Telegram."); } }).catch(() => {});
+      telegramStatus(user.uid).then(x => { if (x.linked) { setSt(x); setWaiting(false); setLinkUrl(""); setMsg("Linked: your alerts will arrive in Telegram."); sentToast("Telegram connected: your alerts will arrive there."); } }).catch(() => {});
     }, 3000);
     return () => clearInterval(id);
   }, [waiting, user?.uid]);
@@ -62,7 +62,7 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
     });
   };
   const mutedUntil = st?.muted_until ? new Date(st.muted_until * 1000) : null;
-  const run = (f: () => Promise<unknown>) => { setMsg(""); f().catch(e => setMsg(e.message)); };
+  const run = (f: () => Promise<unknown>) => { setMsg(""); f().catch(e => { setMsg(e.message); sentToast(`Telegram: ${e.message}`); }); };
   const withTg = alerts.filter(a => a.notify?.telegram).length;
   const setAll = (on: boolean) => {
     alerts.forEach(a => updateAlert(a.id, { notify: { ...(a.notify ?? DEFAULT_NOTIFY), telegram: on } }));
@@ -138,6 +138,7 @@ export default function TelegramSettingsDialog({ onClose }: { onClose: () => voi
                   const r = await telegramTradesTarget(user.uid, target.trim());
                   setSt(x => (x ? { ...x, trades_chat: r.trades_chat } : x)); setTarget("");
                   setMsg(`Buy and sell messages go to ${r.trades_chat}: a first message was posted there.`);
+                  sentToast(`Telegram channel connected: ${r.trades_chat}`);
                 })}>Save</button>
                 {st?.trades_chat && <button type="button" style={btn} onClick={() => user && run(async () => {
                   await telegramTradesTarget(user.uid, "");
