@@ -15,7 +15,7 @@ const fs = require("fs");
 // servers it starts on this PC (local-servers.js). Without it: the live VelorisCharts.
 const CONFIG = (() => { try { return require("./config.json"); } catch { return {}; } })();
 const LOCAL = CONFIG.local || null;
-const SITE = (process.env.TRADEPILOT_URL || CONFIG.site || "https://34-93-138-162.sslip.io").replace(/\/$/, "");
+const SITE = (process.env.TRADEPILOT_URL || CONFIG.site || "https://velorischart.com").replace(/\/$/, "");
 const SITE_ORIGIN = new URL(SITE).origin;
 const HOME_URL = `${SITE}/chart`;
 const TITLE_H = 34;

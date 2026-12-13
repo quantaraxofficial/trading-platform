@@ -1,5 +1,5 @@
 {
-  "name": "tradepilot-desktop",
+  "name": "velorischarts-desktop",
   "productName": "VelorisCharts",
   "version": "1.0.0",
   "description": "VelorisCharts Desktop: the VelorisCharts site in its own app window, with chart tabs, multiple windows and desktop settings",
@@ -22,7 +22,7 @@
     "electron-builder": "26.18.0"
   },
   "build": {
-    "appId": "io.tradepilot.desktop",
+    "appId": "io.velorischarts.desktop",
     "productName": "VelorisCharts",
     "copyright": "© 2026 VelorisCharts",
     "directories": {
@@ -66,7 +66,7 @@
     "publish": [
       {
         "provider": "generic",
-        "url": "https://34-93-138-162.sslip.io/desktop/"
+        "url": "https://velorischart.com/desktop/"
       }
     ],
     "linux": {

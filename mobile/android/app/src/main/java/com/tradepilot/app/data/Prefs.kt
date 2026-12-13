@@ -9,10 +9,12 @@ import kotlinx.coroutines.flow.StateFlow
 // user's PC over their Wi-Fi (Menu → Connection → Your PC, for testing the merge edition)
 data class Connection(val host: String, val sitePort: Int = 3007, val backendPort: Int = 8000, val live: Boolean = false) {
     val site get() = if (live) LIVE_SITE else "http://$host:$sitePort"
-    val backend get() = if (live) LIVE_SITE else "http://$host:$backendPort"
+    val backend get() = if (live) LIVE_BACKEND else "http://$host:$backendPort"
     companion object {
-        const val LIVE_SITE = "https://34-93-138-162.sslip.io"
-        val LIVE = Connection("34-93-138-162.sslip.io", 443, 443, live = true)
+        // VelorisCharts' site, and the backend it shares with TradePilot (its accounts stay separate)
+        const val LIVE_SITE = "https://velorischart.com"
+        const val LIVE_BACKEND = "https://34-93-138-162.sslip.io"
+        val LIVE = Connection("velorischart.com", 443, 443, live = true)
     }
 }
 

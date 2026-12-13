@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.tradepilot.app"
+        applicationId = "com.velorischarts.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 2
