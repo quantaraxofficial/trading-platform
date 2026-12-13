@@ -11,12 +11,14 @@ import { tradingSettings } from "./settings";
 import { formatPrice, formatQty } from "./instruments";
 import { C, SymbolAvatar } from "./ui";
 import { useTelegramTrades } from "./telegramTrades";
+import { useDiscordTrades } from "./discordTrades";
 
 const AUTO_HIDE_MS = 30000;
 const MAX_KEPT = 20;
 
 export default function TradingNotifications() {
   useTelegramTrades();   // (executed orders to Telegram too)
+  useDiscordTrades();    // (and to Discord, premium)
   const [notices, setNotices] = useState<TradeNotice[]>([]);
   const [expanded, setExpanded] = useState(false);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());

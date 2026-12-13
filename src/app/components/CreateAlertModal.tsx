@@ -8,6 +8,9 @@
 import { useAuth } from '@/context/AuthContext';
 import { telegramStatus, seenLinked, type TelegramStatus } from '../lib/telegramAlerts';
 import TelegramSettingsDialog from './TelegramSettingsDialog';
+import DiscordSettingsDialog from './DiscordSettingsDialog';
+import { usePremiumExtras } from '@/lib/access';
+import { discordStatus, type DiscordStatus } from '../lib/discordAlerts';
 import { trackFeature } from "@/app/lib/featureUse";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -51,7 +54,7 @@ const localInput = (t: number) => { const d = new Date(t); return `${d.getFullYe
 const inAMonth = () => { const d = new Date(); d.setMonth(d.getMonth() + 1); d.setSeconds(0, 0); return d.getTime(); };
 
 export function notifySummary(n: AlertNotify) {
-  const parts = [n.app && 'App', n.toast && 'Toasts', n.webhook && 'Webhook', n.telegram && 'Telegram', n.sound && 'Sound'].filter(Boolean);
+  const parts = [n.app && 'App', n.toast && 'Toasts', n.webhook && 'Webhook', n.telegram && 'Telegram', n.discord && 'Discord', n.sound && 'Sound'].filter(Boolean);
   return parts.length ? parts.join(', ') : 'None';
 }
 
@@ -222,7 +225,8 @@ type Palette = { bg: string; text: string; muted: string; border: string; input:
 
 function NotificationsPage({ notify, setNotify, c, field, dark }: { notify: AlertNotify; setNotify: (n: AlertNotify) => void; c: Palette; field: React.CSSProperties; dark: boolean }) {
   const set = (patch: Partial<AlertNotify>) => setNotify({ ...notify, ...patch });
-  const option = (key: 'app' | 'toast' | 'webhook' | 'telegram' | 'sound', title: string, desc: React.ReactNode, extra?: React.ReactNode) => (
+  const premium = usePremiumExtras();
+  const option = (key: 'app' | 'toast' | 'webhook' | 'telegram' | 'discord' | 'sound', title: string, desc: React.ReactNode, extra?: React.ReactNode) => (
     <div style={{ marginBottom: 18 }}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
         <input type="checkbox" checked={!!notify[key]} onChange={e => set({ [key]: e.target.checked } as Partial<AlertNotify>)} style={{ width: 18, height: 18, accentColor: dark ? '#d1d4dc' : '#131722', margin: 0 }} />
@@ -240,6 +244,7 @@ function NotificationsPage({ notify, setNotify, c, field, dark }: { notify: Aler
         <input aria-label="Webhook URL" placeholder="https://" value={notify.webhookUrl} onChange={e => set({ webhookUrl: e.target.value })}
           style={{ ...field, width: '100%', marginTop: 8, padding: '0 8px' }} />)}
       {option('telegram', 'Send to Telegram', "Sends the alert's message to your Telegram.", <TelegramLink c={c} />)}
+      {premium && option('discord', 'Send to Discord', "Posts the alert's message in your Discord channel.", <DiscordLink c={c} />)}
       {option('sound', 'Play sound', 'Plays an audio cue when your alert triggers.',
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <SoundSelect value={notify.soundId} onChange={id => set({ soundId: id })} c={c} field={field} dark={dark} />
@@ -280,6 +285,23 @@ function TelegramLink({ c }: { c: Palette }) {
       <span style={{ flex: 1, color: ok ? '#089981' : c.muted }}>{!st ? 'Checking Telegram…' : !st.configured ? "Telegram isn't set up on this server yet." : ok ? '✓ Linked' : st.blocked ? "Telegram can't reach your chat" : 'Not linked yet'}</span>
       {st?.configured && <button type="button" style={small} onClick={() => setOpen(true)}>{ok ? 'Telegram settings' : 'Link Telegram'}</button>}
       {open && <TelegramSettingsDialog onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+// Discord: the channel alerts post to, and the Discord window (DiscordSettingsDialog) to set it
+function DiscordLink({ c }: { c: Palette }) {
+  const { user } = useAuth();
+  const [st, setSt] = useState<DiscordStatus | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { if (user?.uid && !open) discordStatus(user.uid).then(setSt).catch(() => setSt(null)); }, [user?.uid, open]);
+  const small: React.CSSProperties = { height: 28, padding: '0 10px', borderRadius: 4, fontSize: 13, cursor: 'pointer', border: `1px solid ${c.muted}`, background: 'transparent', color: 'inherit' };
+  if (!user) return <div style={{ fontSize: 13, marginTop: 8, color: c.muted }}>Sign in to send alerts to Discord.</div>;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13 }}>
+      <span style={{ flex: 1, color: st?.alerts ? '#089981' : c.muted }}>{!st ? 'Checking Discord…' : st.alerts ? `✓ ${st.alerts}` : 'No channel yet'}</span>
+      <button type="button" style={small} onClick={() => setOpen(true)}>{st?.alerts ? 'Discord settings' : 'Add a channel'}</button>
+      {open && <DiscordSettingsDialog onClose={() => setOpen(false)} />}
     </div>
   );
 }

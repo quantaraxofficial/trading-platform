@@ -8,6 +8,8 @@ import { useSyncExternalStore } from "react";
 export type NewsItem = { id: string; date: string; title: string; text: string; premium?: boolean };
 
 export const WHATS_NEW: NewsItem[] = [
+  { id: "2026-12-13-discord", date: "2026-12-13", title: "Alerts and trades on Discord",
+    text: "The Discord button on the left toolbar: paste a channel's webhook link and your alerts and buys / sells post there as cards.", premium: true },
   { id: "2026-12-13-languages", date: "2026-12-13", title: "The site in your language",
     text: "Account menu → Language: Hindi, Spanish, German, Japanese, Chinese, Arabic and more.", premium: true },
   { id: "2026-12-12-menu", date: "2026-12-12", title: "Account menu as TradingView's",
