@@ -36,7 +36,7 @@ services:
       DEBUG: "False"
       SECRET_KEY: ${DJANGO_SECRET_KEY}
       ALLOWED_HOSTS: ${SITE_HOST},backend,localhost
-      FRONTEND_ORIGINS: https://${SITE_HOST}
+      FRONTEND_ORIGINS: https://${SITE_HOST},https://velorischart.com,https://www.velorischart.com
       TRUSTED_PROXY_COUNT: "1"
       DATABASE_URL: postgres://tradepilot:${POSTGRES_PASSWORD}@postgres:5432/tradepilot
       STATIC_ROOT: /data/static
@@ -47,7 +47,7 @@ services:
       # VelorisCharts: its own Firebase project (separate accounts, core/sites.py); the apiKey is public (its src/lib/firebase.ts)
       VELORIS_FIREBASE_PROJECT_ID: ${VELORIS_FIREBASE_PROJECT_ID:-velorischarts}
       VELORIS_FIREBASE_WEB_API_KEY: ${VELORIS_FIREBASE_WEB_API_KEY:-AIzaSyBOuPGsNJoyB7OLlWTqT3Brma4nMsyjmgk}
-      VELORIS_HOSTS: ${VELORIS_HOSTS:-}                 # VelorisCharts' host names, comma separated
+      VELORIS_HOSTS: ${VELORIS_HOSTS:-velorischart.com,www.velorischart.com}                 # VelorisCharts' host names, comma separated
       ADMIN_URL: ${ADMIN_URL:-admin/}
       CLICKHOUSE_HOST: clickhouse
       CLICKHOUSE_PORT: "8123"
