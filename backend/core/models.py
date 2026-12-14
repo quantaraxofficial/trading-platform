@@ -1623,3 +1623,43 @@ class ReferralClaim(models.Model):
 
     def __str__(self):
         return f"{self.profile} via {self.link.code}"
+
+
+class BrokerAlert(models.Model):
+    """The MT5 collector's broker account was refused at sign-in (a Vantage demo account expires
+    after a while): a reminder in the admin until the collector signs in again (resolved_at). While
+    one is open, the site shows the maintenance notice (Maintenance, mode automatic)."""
+    login = models.BigIntegerField()
+    message = models.CharField(max_length=200, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "MT5 account refused"
+        verbose_name_plural = "MT5 accounts refused"
+
+    def __str__(self):
+        return f"MT5 {self.login} refused {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class Maintenance(models.Model):
+    """The notice the site shows its users while the main price feed is being fixed (one row)"""
+    MODES = [('auto', 'Automatic: while the MT5 account is refused'), ('on', 'On'), ('off', 'Off')]
+    mode = models.CharField(max_length=8, choices=MODES, default='auto')
+    message = models.TextField(default="Quick maintenance on our main price feed. Charts keep working on backup "
+                                       "prices, which can differ slightly from your broker's. Thanks for your patience.")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = "Maintenance notice"
+
+    def __str__(self):
+        return f"Maintenance notice ({self.get_mode_display()})"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.first() or cls()
+
+    def is_on(self):
+        return self.mode == 'on' or (self.mode == 'auto' and BrokerAlert.objects.filter(resolved_at__isnull=True).exists())

@@ -221,6 +221,16 @@ def read_new(mt5, s: Stream, off_ms: int) -> None:
         s.sent += 1
 
 
+def report_broker(url: str, token: str, login: int, ok: bool, message: str) -> None:
+    """Tell the site whether the broker account signs in (core/market.broker_status: the admin's
+    reminder to renew an expired demo, the users' maintenance notice). Never stops the collector."""
+    try:
+        requests.post(url.rstrip("/") + "/api/users/live/broker-status/", json={"login": login, "ok": ok, "message": message[:200]},
+                      headers={"X-Ingest-Token": token}, timeout=15)
+    except Exception as e:
+        log.warning("broker status not sent: %s", e)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--symbol", default="XAUUSD", help="one symbol (--symbols for several)")
@@ -240,7 +250,10 @@ def main() -> None:
 
     import MetaTrader5 as mt5
     if not mt5.initialize(path=args.terminal, timeout=60000):
-        sys.exit(f"MT5 initialize failed: {mt5.last_error()}")
+        err = mt5.last_error()
+        if "uthoriz" in str(err):   # the account refused (a demo expired): the admin's reminder
+            report_broker(args.url, token, args.login, False, str(err))
+        sys.exit(f"MT5 initialize failed: {err}")
     try:
         acc = mt5.account_info()
         if not acc or acc.login != args.login:
@@ -265,6 +278,7 @@ def main() -> None:
 
         # 2) Live: every symbol's new ticks four times a second; fast ones posted each time, the
         # others at most every --slow-every seconds (their ticks wait in the feed meanwhile)
+        report_broker(args.url, token, args.login, True, "")
         log.info("Streaming %s from %s (%s) to %s", ", ".join(s.feed.symbol for s in streams), acc.login, acc.server, args.url)
         report_at = time.time() + 60
         term = mt5.terminal_info()

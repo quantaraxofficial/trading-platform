@@ -17,7 +17,7 @@ MAX_SEEN_IDS = 500
 
 
 def _kinds():
-    from .models import ContactMessage, FailedRequest, FeedbackMessage, FeedOutage
+    from .models import BrokerAlert, ContactMessage, FailedRequest, FeedbackMessage, FeedOutage
 
     def error_title(o):
         return f"{o.method} {o.path} → {o.status_code or 'no connection'}"
@@ -32,6 +32,10 @@ def _kinds():
         return f"last bar {last}{back}"
 
     return {
+        "broker": {"model": BrokerAlert, "label": "MT5 accounts refused", "one": "MT5 account refused",
+                   "title": lambda o: f"MT5 account {o.login} refused: the demo has probably expired, renew it",
+                   "sub": lambda o: (o.message[:80] or "authorization failed") + (f" · fixed {timezone.localtime(o.resolved_at):%d %b %H:%M}" if o.resolved_at else " · still refused"),
+                   "related": (), "toast": "{n} — renew the demo account"},
         "feeds": {"model": FeedOutage, "label": "live feeds stopped", "one": "live feed stopped",
                   "title": lambda o: f"{o.symbol}: live feed stopped in market hours", "sub": feed_sub,
                   "related": (), "toast": "{n} — check the data feeds"},
@@ -87,7 +91,16 @@ def state(user):
         out.append({"kind": kind, "label": k["label"], "count": n, "newest": items[0]["id"] if items else 0, "items": items,
                     "toast": k["toast"].format(n=f"{n} {label}") if n else "",
                     "url": reverse("admin_notice_open_kind", args=[kind])})
-    return {"total": total, "kinds": out}
+    # (a refused MT5 account stays on every admin page until it's fixed, seen or not)
+    from .models import BrokerAlert, Maintenance
+    alert = ""
+    open_ = BrokerAlert.objects.filter(resolved_at__isnull=True).order_by("created_at").first()
+    if open_:
+        since = timezone.localtime(open_.created_at).strftime("%d %b %H:%M")
+        alert = (f"MT5 demo account {open_.login} is refused since {since} (expired?). Renew it at Vantage, then sign in "
+                 f"on the MT5 server (VNC) with Save password ticked."
+                 + (" Users see the maintenance notice meanwhile." if Maintenance.current().is_on() else ""))
+    return {"total": total, "kinds": out, "alert": alert}
 
 
 def notices_json(request):

@@ -50,7 +50,7 @@
 (function () {
   var URL_STATE = "{% url 'admin_notices' %}", URL_SEEN = "{% url 'admin_notices_seen' %}", CSRF = "{{ csrf_token }}";
   var COLORS = { errors: "#f23645", contact: "#22c55e", feedback: "#a855f7" };
-  var TITLES = { errors: "New errors", contact: "New contact messages", feedback: "New feedback" };
+  var TITLES = { broker: "MT5 account refused", feeds: "Live feeds stopped", errors: "New errors", contact: "New contact messages", feedback: "New feedback" };
   var root = document.getElementById("tp-bell"); if (!root) return;
   var btn = root.querySelector(".tp-bell-btn"), panel = root.querySelector(".tp-bell-panel"), body = root.querySelector(".tp-bell-body");
   var badge = root.querySelector(".tp-bell-n"), toasts = document.getElementById("tp-toasts");
@@ -61,6 +61,13 @@
   var store = function (s, k, v) { try { if (v === undefined) return JSON.parse(s.getItem(k) || "null"); s.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
 
   function render(st) {
+    var bar = document.getElementById("tp-broker-alert");
+    if (st.alert) {
+      if (!bar) { bar = document.createElement("div"); bar.id = "tp-broker-alert"; bar.setAttribute("role", "alert");
+        bar.style.cssText = "background:#f23645;color:#fff;padding:10px 16px;font-weight:600;font-size:14px;text-align:center";
+        document.body.insertBefore(bar, document.body.firstChild); }
+      bar.textContent = st.alert;
+    } else if (bar) bar.remove();
     badge.hidden = !st.total;
     badge.textContent = st.total > 99 ? "99+" : st.total;
     btn.setAttribute("aria-label", st.total ? st.total + " notifications not seen" : "Notifications");

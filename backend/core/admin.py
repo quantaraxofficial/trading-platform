@@ -1243,3 +1243,25 @@ class ReferralClaimAdmin(admin.ModelAdmin):
     list_filter = ['link']
     search_fields = ['profile__name', 'profile__email', 'link__name', 'link__code']
     readonly_fields = ['link', 'profile', 'subscription', 'claimed_at']
+
+
+from .models import BrokerAlert, Maintenance  # noqa: E402
+
+
+@admin.register(BrokerAlert)
+class BrokerAlertAdmin(admin.ModelAdmin):
+    """The MT5 collector's account refused (demo expired): renew it at Vantage, sign in on the MT5
+    server (VNC), and the reminder closes itself when the collector signs in again"""
+    list_display = ("login", "message", "created_at", "resolved_at")
+    list_filter = (("resolved_at", admin.EmptyFieldListFilter),)
+    readonly_fields = ("login", "message", "created_at", "resolved_at")
+
+
+@admin.register(Maintenance)
+class MaintenanceAdmin(admin.ModelAdmin):
+    """The notice users see while the main price feed is fixed: automatic (while the MT5 account is
+    refused), on or off"""
+    list_display = ("__str__", "mode", "updated_at")
+
+    def has_add_permission(self, request):
+        return not Maintenance.objects.exists()

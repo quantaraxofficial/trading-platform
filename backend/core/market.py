@@ -571,3 +571,38 @@ def option_chain(request):
         except (OSError, ValueError):
             return Response({"error": "No option chain yet"}, status=status.HTTP_404_NOT_FOUND)
     return Response(d)
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([])
+def broker_status(request):
+    """The MT5 collector (X-Ingest-Token) says whether its broker account signs in:
+    POST {"login", "ok", "message"}. Refused: one open BrokerAlert (the admin's reminder, the site's
+    maintenance notice); signed in: the open ones are closed."""
+    if not _authorized(request):
+        return Response({"error": "forbidden"}, status=status.HTTP_403_FORBIDDEN)
+    from django.utils import timezone as djtz
+    from .models import BrokerAlert
+    d = request.data if isinstance(request.data, dict) else {}
+    try:
+        login = int(d.get("login") or 0)
+    except (TypeError, ValueError):
+        return Response({"error": "bad login"}, status=status.HTTP_400_BAD_REQUEST)
+    open_ = BrokerAlert.objects.filter(resolved_at__isnull=True)
+    if d.get("ok") is True:
+        open_.update(resolved_at=djtz.now())
+    elif not open_.filter(login=login).exists():
+        BrokerAlert.objects.create(login=login, message=str(d.get("message") or "")[:200])
+    return Response({"ok": True})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def maintenance(request):
+    """For the site's pages: {"on": bool, "message"} (the maintenance notice, core/models.Maintenance)"""
+    from .models import Maintenance
+    m = Maintenance.current()
+    on = m.is_on()
+    return Response({"on": on, "message": m.message if on else ""})

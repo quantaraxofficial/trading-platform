@@ -51,6 +51,8 @@ urlpatterns = [
     path('shared-settings/<str:uid>/<int:sid>/', shared_settings.shared_item, name='shared_settings_item'),
     path('live/candles/', market.candles, name='live_candles'),
     path('live/ingest/', market.ingest, name='live_ingest'),
+    path('live/broker-status/', market.broker_status, name='live_broker_status'),
+    path('maintenance/', market.maintenance, name='maintenance'),
     path('option-chain/', market.option_chain, name='option_chain'),
     path('live/ticks/', market.ticks, name='live_ticks'),
     # The mobile terminal (/m, core/mobile.py): its account, orders, positions, history
