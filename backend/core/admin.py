@@ -1082,6 +1082,34 @@ class ContactMessageAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    # Reply: the answer goes to their Chats (a chat with the site's Support account) with a
+    # notification (core/support_reply.py); the conversation shows on the message's page
+    change_form_template = "admin/core/contactmessage/change_form.html"
+
+    def get_urls(self):
+        from django.urls import path
+        return [path("<int:pk>/reply/", self.admin_site.admin_view(self.reply_view), name="core_contactmessage_reply")] + super().get_urls()
+
+    def reply_view(self, request, pk):
+        from django.contrib import messages as dj_messages
+        from django.shortcuts import get_object_or_404, redirect
+        from .support_reply import reply
+        if request.method != "POST" or not self.has_change_permission(request):
+            return redirect("admin:core_contactmessage_change", pk)
+        msg = get_object_or_404(ContactMessage, pk=pk)
+        ok, note = reply(msg, request.POST.get("reply", ""))
+        (dj_messages.success if ok else dj_messages.error)(request, note)
+        return redirect("admin:core_contactmessage_change", pk)
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        from .support_reply import recipient_of, thread
+        msg = ContactMessage.objects.filter(pk=object_id).first()
+        extra = dict(extra_context or {})
+        if msg:
+            person = recipient_of(msg)
+            extra.update(support_thread=thread(msg), support_person=person)
+        return super().change_view(request, object_id, form_url, extra_context=extra)
+
 
 # ---- the Q&A page's "Was this helpful?" (core/faq.py)
 from .models import FaqVote  # noqa: E402

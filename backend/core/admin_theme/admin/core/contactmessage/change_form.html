@@ -1,0 +1,26 @@
+{% extends "admin/change_form.html" %}
+{% comment %}A Contact message: its fields, then the conversation with Support and a reply box (core/support_reply.py){% endcomment %}
+{% block after_field_sets %}{{ block.super }}
+<fieldset class="module aligned" id="tp-support-reply">
+  <h2>Reply in their Chats</h2>
+  <div class="form-row" style="padding:12px 10px">
+    {% if support_person %}
+      {% if support_thread %}
+        <div style="margin-bottom:12px;max-height:360px;overflow:auto">
+          {% for who, text, at in support_thread %}
+            <div style="margin:0 0 10px"><b>{{ who }}</b> <span style="opacity:.6;font-size:12px">{{ at|date:"d M Y H:i" }}</span><div style="white-space:pre-wrap">{{ text }}</div></div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      <p style="margin:0 0 8px;opacity:.8">Goes to {{ support_person.name }}'s Chats (from Support) with a notification; they can answer there.</p>
+      <textarea name="reply" form="tp-reply-form" rows="4" style="width:100%;max-width:720px" placeholder="Your reply…"></textarea>
+      <div style="margin-top:8px"><button type="submit" form="tp-reply-form" class="button default" style="float:none">Send reply</button></div>
+    {% else %}
+      <p style="margin:0">This email has no account on the site, so there are no Chats to reply in: answer by email instead.</p>
+    {% endif %}
+  </div>
+</fieldset>
+{% endblock %}
+{% block admin_change_form_document_ready %}{{ block.super }}
+<form id="tp-reply-form" method="post" action="{% url 'admin:core_contactmessage_reply' original.pk %}" style="display:none">{% csrf_token %}</form>
+{% endblock %}
