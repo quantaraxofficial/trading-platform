@@ -75,7 +75,6 @@ export default function SiteNav({ active, plain = false }: { active?: Active; pl
             {/* wide: the links in a row */}
             <div className="hidden lg:flex items-center space-x-7 whitespace-nowrap">
               <a href="/#features" onClick={toSection("features")} className={link("")}>Features</a>
-              <a href="/#coming-soon" onClick={toSection("coming-soon")} className={link("")}>Coming soon</a>
               <a href="/#about" onClick={toSection("about")} className={link("")}>About Us</a>
               {extras && <a href="/leaderboard" className={link("/leaderboard")} data-nav="leaderboard">Leaderboard</a>}
               <a href="/screener" className={link("/screener")}>Screener</a>
@@ -97,7 +96,6 @@ export default function SiteNav({ active, plain = false }: { active?: Active; pl
           {open && (
             <div className="lg:hidden mt-4 pb-4 space-y-4">
               <a href="/#features" onClick={toSection("features")} className={`block ${link("")}`}>Features</a>
-              <a href="/#coming-soon" onClick={toSection("coming-soon")} className={`block ${link("")}`}>Coming soon</a>
               <a href="/#about" onClick={toSection("about")} className={`block ${link("")}`}>About Us</a>
               {extras && <a href="/leaderboard" className={`block ${link("/leaderboard")}`}>Leaderboard</a>}
               <a href="/screener" className={`block ${link("/screener")}`}>Screener</a>

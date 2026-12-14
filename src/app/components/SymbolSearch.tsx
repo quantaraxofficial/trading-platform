@@ -132,80 +132,74 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
     onSelect(best.symbol);
   };
 
+  // As TradingView's (measured on TV Desktop): no title or footer, a translucent blurred 840 px panel
+  // with 20 px corners over an undimmed page, a borderless 16 px field with Clear, 28 px pill tabs,
+  // two-line 58 px rows (symbol; name + type badge) with the typed letters in blue, exchange right
+  const dark = typeof document === "undefined" || document.documentElement.getAttribute("data-theme") !== "light";
+  const C = dark
+    ? { panel: "rgba(19,19,19,.85)", text: "#dbdbdb", sub: "#b8b8b8", muted: "#707070", tab: "#222", tabOn: "#f2f2f2", tabOnText: "#000", hover: "rgba(255,255,255,.06)", icon: "#222", iconText: "#636363", badge: "rgba(184,184,184,.2)" }
+    : { panel: "rgba(255,255,255,.88)", text: "#0f0f0f", sub: "#4a4a4a", muted: "#8c8c8c", tab: "#f0f0f0", tabOn: "#0f0f0f", tabOnText: "#fff", hover: "rgba(0,0,0,.05)", icon: "#f0f0f0", iconText: "#8c8c8c", badge: "rgba(74,74,74,.12)" };
+  const hl = (text: string) => {
+    const t = String(text || ""), k = search.trim();
+    const at = k ? t.toLowerCase().indexOf(k.toLowerCase()) : -1;
+    if (at < 0) return t;
+    return <>{t.slice(0, at)}<em style={{ fontStyle: "normal", color: "#2962ff" }}>{t.slice(at, at + k.length)}</em>{t.slice(at + k.length)}</>;
+  };
+
   return (
-    <div style={{
-      position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      display: "flex", alignItems: "center", justifyContent: "center",
-      zIndex: 10000,
-    }} onClick={onClose}>
-      <div
+    <div style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000 }} onClick={onClose}>
+      <div data-name="symbol-search-dialog" role="dialog" aria-label="Symbol search"
         style={{
-          width: "700px", maxHeight: "85vh",
-          backgroundColor: "var(--tv-color-pane-bg)", borderRadius: "8px",
-          display: "flex", flexDirection: "column",
-          overflow: "hidden", boxShadow: "0 8px 32px rgba(0,0,0,0.24)"
+          width: "min(840px, calc(100vw - 16px))", height: "min(680px, calc(100vh - 32px))",
+          background: C.panel, backdropFilter: "blur(15px) saturate(.75)", WebkitBackdropFilter: "blur(15px) saturate(.75)",
+          borderRadius: 20, display: "flex", flexDirection: "column", overflow: "hidden", color: C.sub, fontSize: 14,
+          boxShadow: "inset 0 0 0 1px rgba(140,140,140,.1), 0 0 2px #000, 0 8px 32px rgba(0,0,0,.45)",
         }}
         onClick={e => e.stopPropagation()}
       >
-        {/* Header */}
-        <div style={{ padding: "16px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--tv-color-border)" }}>
-          <h2 style={{ margin: 0, fontSize: "20px", fontWeight: 700, color: "var(--tv-color-text)" }}>Symbol search</h2>
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--tv-color-text)" }}>
-            <X size={24} />
+        {/* Search field */}
+        <div style={{ padding: "16px 20px 4px", display: "flex", alignItems: "center", gap: 10, height: 60, boxSizing: "border-box" }}>
+          <Search size={20} color={C.sub} />
+          <input
+            ref={inputRef}
+            type="text"
+            placeholder="Symbol, ISIN, or CUSIP"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            onKeyDown={onKeyDown}
+            aria-label="Symbol search"
+            style={{ flex: 1, minWidth: 0, height: 24, border: "none", outline: "none", background: "transparent", padding: 0, fontSize: 16, color: C.text }}
+          />
+          {search && (
+            <button type="button" onClick={() => { setSearch(""); inputRef.current?.focus(); }}
+              style={{ background: "none", border: "none", cursor: "pointer", color: C.muted, fontSize: 14, padding: "0 4px" }}>Clear</button>
+          )}
+          <button type="button" onClick={onClose} aria-label="Close"
+            style={{ background: "none", border: "none", cursor: "pointer", color: C.muted, display: "flex", padding: 4 }}>
+            <X size={18} />
           </button>
         </div>
 
-        {/* Search Bar */}
-        <div style={{ padding: "12px 20px" }}>
-          <div style={{
-            position: "relative", display: "flex", alignItems: "center",
-            border: "2px solid var(--tv-color-accent)", borderRadius: "6px",
-            backgroundColor: "var(--tv-color-pane-bg)", padding: "0 12px"
-          }}>
-            <Search size={20} color="var(--tv-color-text-muted)" />
-            <input
-              ref={inputRef}
-              type="text"
-              placeholder="Symbol, ISIN, or CUSIP"
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              onKeyDown={onKeyDown}
-              aria-label="Symbol search"
-              style={{
-                flex: 1, border: "none", outline: "none", background: "transparent",
-                padding: "12px", fontSize: "16px", color: "var(--tv-color-text)"
-              }}
-            />
-          </div>
-        </div>
-
         {/* Categories */}
-        <div style={{
-          padding: "0 20px 12px", display: "flex", gap: "8px",
-          overflowX: "auto", whiteSpace: "nowrap", scrollbarWidth: "none"
-        }}>
-          {CATEGORIES.map(cat => (
-            <button
-              key={cat}
-              onClick={() => setActiveCategory(cat)}
-              style={{
-                padding: "6px 16px", borderRadius: "20px", border: "none",
-                fontSize: "14px", fontWeight: 600, cursor: "pointer",
-                backgroundColor: activeCategory === cat ? "var(--tv-color-text)" : "var(--tv-color-item-hover)",
-                color: activeCategory === cat ? "var(--tv-color-pane-bg)" : "var(--tv-color-text)",
-                transition: "background-color 0.2s"
-              }}
-            >
-              {cat}
-            </button>
-          ))}
+        <div style={{ padding: "12px 20px", display: "flex", gap: 8, overflowX: "auto", whiteSpace: "nowrap", scrollbarWidth: "none", flexShrink: 0 }}>
+          {CATEGORIES.map(cat => {
+            const on = activeCategory === cat;
+            return (
+              <button key={cat} type="button" onClick={() => setActiveCategory(cat)}
+                style={{
+                  height: 28, padding: "0 11px", borderRadius: 14, fontSize: 14, fontWeight: 400, cursor: "pointer",
+                  border: `1px solid ${on ? C.tabOn : C.tab}`, background: on ? C.tabOn : C.tab, color: on ? C.tabOnText : C.sub,
+                }}>
+                {cat}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Results List */}
-        <div ref={listRef} role="listbox" aria-label="Symbols" style={{ flex: 1, overflowY: "auto", padding: "0 0 20px" }}>
+        {/* Results */}
+        <div ref={listRef} role="listbox" aria-label="Symbols" style={{ flex: 1, overflowY: "auto", paddingBottom: 8 }}>
           {filteredSymbols.length === 0 && q && (
-            <div style={{ padding: "24px 20px", textAlign: "center", color: "var(--tv-color-text-muted)", fontSize: 14 }}>
+            <div style={{ padding: "24px 20px", textAlign: "center", color: C.muted, fontSize: 14 }}>
               {remote.q === q ? "No symbols match your criteria" : "Searching…"}
             </div>
           )}
@@ -216,40 +210,25 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
               aria-selected={i === active}
               data-index={i}
               onClick={() => onSelect(s.symbol)}
-              style={{
-                display: "flex", alignItems: "center", padding: "10px 20px",
-                cursor: "pointer", transition: "background-color 0.1s",
-                borderBottom: "1px solid var(--tv-color-border)",
-                backgroundColor: i === active ? "var(--tv-color-item-hover)" : "transparent",
-              }}
+              style={{ display: "flex", alignItems: "center", gap: 16, minHeight: 58, padding: "8px 20px", boxSizing: "border-box", cursor: "pointer", background: i === active ? C.hover : "transparent" }}
               onMouseEnter={() => setActive(i)}
             >
               <div style={{
-                width: "32px", height: "32px", borderRadius: "50%",
-                backgroundColor: s.color || "var(--tv-color-text)", color: "white",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                fontWeight: 700, fontSize: "12px", marginRight: "12px",
-                flexShrink: 0
+                width: 36, height: 36, borderRadius: "50%", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
+                background: s.color || C.icon, color: s.color ? "#fff" : C.iconText, fontWeight: 700, fontSize: 13,
               }}>
                 {s.symbol.substring(0, 2)}
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <span style={{ fontWeight: 700, fontSize: "15px", color: "var(--tv-color-text)" }}>{displaySymbol(s.symbol)}</span>
-                  <span style={{ fontSize: "14px", color: "var(--tv-color-text)", opacity: 0.8 }}>{s.name}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 16, color: C.text, lineHeight: "19px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{hl(displaySymbol(s.symbol))}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, lineHeight: "15px", marginTop: 2, color: C.sub, minWidth: 0 }}>
+                  <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{hl(s.name)}</span>
+                  {s.type && <span style={{ flexShrink: 0, fontSize: 8, fontWeight: 700, lineHeight: "10px", padding: "1px 4px", borderRadius: 3, letterSpacing: ".5px", textTransform: "uppercase", background: C.badge, color: C.sub }}>{s.type}</span>}
                 </div>
               </div>
-              <div style={{ textAlign: "right", display: "flex", flexDirection: "column", gap: "2px" }}>
-                <span style={{ fontSize: "12px", color: "var(--tv-color-text-muted)", textTransform: "lowercase" }}>{s.type}</span>
-                {s.exchange && <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--tv-color-text)" }}>{s.exchange}</span>}
-              </div>
+              {s.exchange && <span style={{ flexShrink: 0, fontSize: 13, color: C.sub }}>{s.exchange}</span>}
             </div>
           ))}
-        </div>
-
-        {/* Footer */}
-        <div style={{ padding: "12px", textAlign: "center", borderTop: "1px solid var(--tv-color-border)", fontSize: "12px", color: "var(--tv-color-text-muted)" }}>
-          Search using ISIN and CUSIP codes
         </div>
       </div>
     </div>

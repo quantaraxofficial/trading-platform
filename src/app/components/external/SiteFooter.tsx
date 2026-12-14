@@ -21,7 +21,6 @@ export default function SiteFooter() {
         { href: '/analytics?view=trades', label: 'Trade analysis & journal' },
         { href: '/analytics?view=backtests', label: 'Backtesting analytics' },
         { href: '/#features', label: 'Features' },
-        { href: '/#coming-soon', label: 'Coming soon' },
       ],
     },
     {

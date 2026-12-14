@@ -4,7 +4,6 @@ import SiteFooter from './SiteFooter';
 import SiteNav from './SiteNav';
 import { TrendingUp, BarChart3, LineChart, Activity, Zap, Shield, Globe, ArrowRight, Menu, X, Target, LayoutTemplate } from 'lucide-react';
 import RollingBitcoin from './RollingBitcoin';
-import ComingSoon from './ComingSoon';
 import AboutSection from './AboutSection';
 import SiteUserMenu from './SiteUserMenu';
 import { useAuth } from '@/context/AuthContext';
@@ -142,12 +141,6 @@ export default function LandingPage() {
       {/* About us ("About Us" in the top bar scrolls here) */}
       <AboutSection />
 
-      {/* Coming soon: what the next version adds */}
-      <section id="coming-soon" className="py-20 px-6" style={{ zIndex: 1, position: 'relative' }}>
-        <div className="container mx-auto">
-          <ComingSoon />
-        </div>
-      </section>
 
       <SiteFooter />
 
