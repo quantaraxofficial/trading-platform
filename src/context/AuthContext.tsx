@@ -22,7 +22,7 @@ interface AuthContextType {
   userData: any | null;
   loading: boolean;
   signInWithGoogle: () => Promise<boolean>; // false when the Google window was closed
-  signUp: (email: string, pass: string, name: string, phone: string) => Promise<void>;
+  signUp: (email: string, pass: string, name: string, phone: string, emailUpdates?: boolean) => Promise<void>;
   signIn: (email: string, pass: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -191,7 +191,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
-  const signUp = async (email: string, pass: string, name: string, phone: string) => {
+  const signUp = async (email: string, pass: string, name: string, phone: string, emailUpdates = false) => {
     try {
       const res = await createUserWithEmailAndPassword(auth, email, pass);
       await updateProfile(res.user, { displayName: name });
@@ -205,6 +205,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           name,
           email,
           phone,
+          email_updates: emailUpdates === true,   // (the sign-up form's opt-in for our emails)
           session_key: storedKey(),
               visitor_id: visitorId(),   // (the signed-out visitor this browser was: Site analytics)
           arrival: arrivalInfo(),

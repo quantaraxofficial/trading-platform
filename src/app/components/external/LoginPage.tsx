@@ -28,6 +28,7 @@ export default function LoginPage({ initialMode = 'signin' }: { initialMode?: 's
   const [info, setInfo] = useState('');
   const [name, setName] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [emailUpdates, setEmailUpdates] = useState(false);   // (opt-in: unticked until they choose)
   const switchMode = (m: 'signin' | 'signup') => {
     setMode(m); setError(''); setInfo('');
     try { window.history.replaceState(null, '', (m === 'signup' ? '/signup' : '/login') + window.location.search); } catch { /* ignore */ }
@@ -58,7 +59,7 @@ export default function LoginPage({ initialMode = 'signin' }: { initialMode?: 's
     }
     setBusy(true);
     try {
-      if (mode === 'signup') await signUp(formData.email.trim(), formData.password, name.trim(), '');
+      if (mode === 'signup') await signUp(formData.email.trim(), formData.password, name.trim(), '', emailUpdates);
       else await signIn(formData.email, formData.password);
       // "Remember me" keeps this browser's Firebase session persistent;
       // unchecking it uses the browser's default (session-only) auth
@@ -169,6 +170,14 @@ export default function LoginPage({ initialMode = 'signin' }: { initialMode?: 's
                       onChange={e => setConfirm(e.target.value)} required placeholder="The same password again" className={`${field} pl-12 pr-4`} />
                   </div>
                 </div>
+              )}
+
+              {mode === 'signup' && (
+                <label className="flex items-start gap-2 cursor-pointer select-none" data-name="signup-email-updates">
+                  <input type="checkbox" checked={emailUpdates} onChange={e => setEmailUpdates(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 rounded accent-purple-600 cursor-pointer flex-shrink-0" />
+                  <span className="text-purple-300 text-sm">Email me updates, help, promotions and offers from VelorisCharts and our sponsors. You can stop them any time.</span>
+                </label>
               )}
 
               {/* Remember me + Forgot password */}
