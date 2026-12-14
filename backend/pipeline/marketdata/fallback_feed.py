@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 
 import websocket
 
-from ..live_collector import Feed
+from ..live_collector import STATUS_FILE, Feed
 
 log = logging.getLogger("pipeline.fallback")
 SYMBOLS = ["XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "USDCHF", "USDCAD", "AUDUSD", "NZDUSD",
@@ -43,9 +43,30 @@ def collector_healthy() -> bool:
         if kv.get("ActiveState") != "active" or kv.get("SubState") != "running":
             return False
         entered = int(kv.get("ActiveEnterTimestampMonotonic", "0")) / 1e6
-        return time.monotonic() - entered >= STEADY_S
+        if time.monotonic() - entered < STEADY_S:
+            return False
     except Exception:
         return False
+    return collector_connected()
+
+
+STATUS_STALE_S = 180   # the collector writes its status every minute; older than this: it's stuck
+
+
+def collector_connected(now: float | None = None, path: str = STATUS_FILE) -> bool:
+    """The process runs: is its terminal also connected to the broker (its status file, written each
+    minute)? Down when it says not connected, or it hasn't been written for STATUS_STALE_S. No file
+    at all (a collector from before the file): judged by the process alone, as before."""
+    import json
+    try:
+        with open(path) as f:
+            st = json.load(f)
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+    now = time.time() if now is None else now
+    return bool(st.get("connected")) and now - float(st.get("t", 0)) <= STATUS_STALE_S
 
 
 class Source:

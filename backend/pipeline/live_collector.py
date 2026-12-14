@@ -30,6 +30,23 @@ import requests
 
 from .backfill import BAR_MS, bars_from_ticks, server_offset_hours
 
+# Written every minute while streaming: whether the terminal is connected to the broker. The live-price
+# fallback (marketdata/fallback_feed) reads it, so a collector that runs but has lost the broker (or
+# whose login is refused) counts as down, not only one whose process stopped. Relative to the working
+# directory, which the collector (under Wine) and the fallback share.
+STATUS_FILE = "collector_status.json"
+
+
+def write_status(connected: bool):
+    try:
+        import json
+        tmp = STATUS_FILE + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump({"t": time.time(), "connected": bool(connected)}, f)
+        os.replace(tmp, STATUS_FILE)
+    except OSError as e:
+        logging.getLogger(__name__).warning("couldn't write %s: %s", STATUS_FILE, e)
+
 log = logging.getLogger("pipeline.live")
 POLL_S = 0.25
 HEARTBEAT_S = 5.0
@@ -250,6 +267,8 @@ def main() -> None:
         # others at most every --slow-every seconds (their ticks wait in the feed meanwhile)
         log.info("Streaming %s from %s (%s) to %s", ", ".join(s.feed.symbol for s in streams), acc.login, acc.server, args.url)
         report_at = time.time() + 60
+        term = mt5.terminal_info()
+        write_status(bool(term and term.connected))
         while True:
             t0 = time.time()
             off_ms = offset_now() * 3_600_000
@@ -262,6 +281,7 @@ def main() -> None:
                 term = mt5.terminal_info()
                 log.info("Ticks in the last minute: %s%s", ", ".join(f"{s.feed.symbol} {s.sent}" for s in streams),
                          "" if term and term.connected else " (terminal NOT connected to the broker)")
+                write_status(bool(term and term.connected))
                 for s in streams:
                     s.sent = 0
                 report_at = time.time() + 60
