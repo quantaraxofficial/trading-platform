@@ -60,6 +60,7 @@ function changed(key: string) {
   writeMeta(key, Date.now());
   if (!uid) return;
   dirty.add(key);
+  if (refused()) return;      // (goes up once the session is back)
   if (timer) clearTimeout(timer);
   timer = setTimeout(push, 1500);
 }
@@ -91,6 +92,18 @@ async function fetchRetrying(input: string, init?: RequestInit): Promise<Respons
   }
 }
 
+// The server refused this browser's session (401 / 403: it expired, or the account signed in on
+// another device): no more calls until the session changes (signing in again gives a new key); the
+// changes wait and go up then. Without this a tab left open retried every few seconds for hours,
+// thousands of failed requests in the admin.
+let refusedFor: string | null = null;
+const refused = () => refusedFor !== null && refusedFor === sessionKey();
+function markRefused(status: number, method: string) {
+  const first = !refused();
+  refusedFor = sessionKey();
+  if (first) reportFailure({ path: `${API}${encodeURIComponent(uid || "")}/`, method, status_code: status, reason_code: "cloud_sync_failed", reason_message: `settings sync paused: the session was refused (${status}); resumes after signing in again` });
+}
+
 // A failed upload (server busy, offline) is tried again shortly
 function retryLater(keys: string[]) {
   keys.forEach((k) => dirty.add(k));
@@ -99,7 +112,7 @@ function retryLater(keys: string[]) {
 
 async function push() {
   timer = null;
-  if (!uid || !dirty.size) return;
+  if (!uid || !dirty.size || refused()) return;
   const keys = Array.from(dirty);
   dirty.clear();
   const meta = readMeta();
@@ -111,6 +124,10 @@ async function push() {
   if (!Object.keys(settings).length) return;
   try {
     const res = await fetchRetrying(url(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings }) });
+    if (res.status === 401 || res.status === 403) {
+      keys.forEach((k) => dirty.add(k));   // (kept for when the session is back)
+      markRefused(res.status, "POST"); return;
+    }
     if (!res.ok) {
       reportFailure({ path: `${API}${encodeURIComponent(uid || "")}/`, method: "POST", status_code: res.status, reason_code: "cloud_sync_failed", reason_message: `settings upload failed (${res.status})` });
       retryLater(keys); return;
@@ -144,12 +161,13 @@ export function pullAndMerge(): Promise<string[]> {
 }
 
 async function pull(): Promise<string[]> {
-  if (!uid) return [];
+  if (!uid || refused()) return [];
   const forUid = uid;
   let remote: Record<string, { value: string; updated_at: number }> = {};
   try {
     const res = await fetchRetrying(url());
     if (uid !== forUid) return [];   // (signed out or switched while it waited)
+    if (res.status === 401 || res.status === 403) { markRefused(res.status, "GET"); return []; }
     if (!res.ok) {
       reportFailure({ path: `${API}${encodeURIComponent(uid || "")}/`, method: "GET", status_code: res.status, reason_code: "cloud_sync_failed", reason_message: `settings pull failed (${res.status})` });
       return [];
