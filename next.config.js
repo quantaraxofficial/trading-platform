@@ -9,7 +9,15 @@ const securityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(self), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), microphone=(self), display-capture=(self)' },
   // (allow-popups: the Google sign-in window must be able to report back)
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
-  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
+  // Scripts only from the site and the services it really uses (Firebase / Google sign-in, Pyodide):
+  // an injected <script src="https://evil…"> or an inline onerror="…" handler is refused by the browser.
+  // ('unsafe-inline': Next.js's own inline boot scripts; 'unsafe-eval': the Pine engine compiles
+  // expressions to functions; 'wasm-unsafe-eval' + blob:: Pyodide and the chart workers)
+  { key: 'Content-Security-Policy', value: [
+    "frame-ancestors 'none'", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+    "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://apis.google.com https://www.gstatic.com https://*.firebaseapp.com https://cdn.jsdelivr.net",
+    "script-src-attr 'none'",
+  ].join('; ') },
   ...(process.env.NODE_ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }] : []),
 ];
 
