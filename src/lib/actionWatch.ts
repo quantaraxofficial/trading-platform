@@ -70,15 +70,24 @@ const IGNORED_HOSTS = /(^|\.)(identitytoolkit\.googleapis\.com|securetoken\.goog
 const ignored = (u: string) => { try { return IGNORED_HOSTS.test(new URL(u, location.href).hostname); } catch { return false; } };
 const recordedElsewhere = (u: string) => { try { const x = new URL(u, location.href); return /\/api\/users\//.test(x.pathname) || (x.origin === location.origin && x.pathname.startsWith("/api/")); } catch { return false; } };
 
+const refusedKeys = new Set<string>();
+const sessionKeyOf = (u: string) => { try { return new URL(u, location.href).searchParams.get("session_key") || ""; } catch { return ""; } };
+
 function installRequestWatch() {
   const orig = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (/track-failure/.test(url) || ignored(url)) return orig(input, init);   // (the reports themselves; analytics beacons)
+    // A session the server refused (401: expired, or signed in on another device) isn't sent again:
+    // polls (chats, presence, notifications…) left running in an open tab asked every few seconds for
+    // hours, hundreds of "session expired" records in the admin. Signing in again gives a new key.
+    const key = sessionKeyOf(url);
+    if (key && refusedKeys.has(key)) return new Response(JSON.stringify({ error: "session expired" }), { status: 401, headers: { "Content-Type": "application/json" } });
     const method = (init?.method || (typeof input === "object" && "method" in input ? (input as Request).method : "GET") || "GET").toUpperCase();
     const t0 = performance.now();
     try {
       const r = await orig(input, init);
+      if (r.status === 401 && key && /\/api\/users\//.test(url)) refusedKeys.add(key);
       // (an opaque answer — a no-cors request — has status 0 and can't be read: not a failure)
       if (!r.ok && r.status !== 304 && r.type !== "opaque" && r.status !== 0 && !recordedElsewhere(url)) {
         send("request_failed", `${method} ${where(url)}`, `HTTP ${r.status} after ${Math.round(performance.now() - t0)} ms`);
