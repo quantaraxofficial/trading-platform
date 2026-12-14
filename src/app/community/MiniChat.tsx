@@ -43,7 +43,7 @@ export default function MiniChat({ chat, title, onClose }: { chat: OpenChat | nu
           background: "var(--tv-color-accent)", color: "var(--tv-color-on-accent)", userSelect: "none" }}>
         <span style={{ flex: 1, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
         <button type="button" aria-label="Close the chat" onClick={onClose}
-          style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, borderRadius: 6, background: "transparent", color: "var(--tv-color-on-accent)", cursor: "pointer" }}>
+          style={{ width: 28, height: 28, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, borderRadius: 6, background: "transparent", color: "#d1d4dc", cursor: "pointer" }}>
           <X size={16} />
         </button>
       </div>

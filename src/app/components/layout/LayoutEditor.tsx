@@ -171,7 +171,7 @@ function EditorButton({ children, onClick, primary, name }: { children: React.Re
   return (
     <button type="button" onClick={onClick} data-name={name}
       style={{ height: 30, padding: "0 12px", borderRadius: 6, fontSize: 13, fontFamily: "inherit", cursor: "pointer",
-        border: primary ? "none" : "1px solid #434651", background: primary ? "var(--tv-color-accent)" : "transparent", color: "var(--tv-color-on-accent)" }}>
+        border: primary ? "none" : "1px solid #434651", background: primary ? "var(--tv-color-accent)" : "transparent", color: primary ? "var(--tv-color-on-accent)" : "#d1d4dc" }}>
       {children}
     </button>
   );

@@ -36,7 +36,7 @@ export default async function SnapshotPage({ params }: Params) {
   if (!meta) notFound();
 
   return (
-    <div style={{ minHeight: '100vh', background: '#000', color: 'var(--tv-color-on-accent)', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ minHeight: '100vh', background: '#000', color: '#fff', display: 'flex', flexDirection: 'column' }}>
       <header style={{ height: 68, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 32px', flexShrink: 0 }}>
         <VcBrand badge={36} text={24} />
         <SnapshotActions symbol={meta.symbol} />

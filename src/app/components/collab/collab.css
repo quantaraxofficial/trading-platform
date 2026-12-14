@@ -303,7 +303,7 @@ a.tv-co-signal-note { color: var(--tv-co-accent); text-decoration: none; }
 .tv-co-share-initials { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; color: var(--tv-color-on-accent); background: var(--tv-color-accent); }
 .tv-co-share-media { position: relative; display: block; border-radius: 8px; overflow: hidden; background: #000; aspect-ratio: 1 / 1; }
 .tv-co-share-media img, .tv-co-share-media video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tv-co-share-count { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: rgba(0,0,0,.6); color: var(--tv-color-on-accent); }
+.tv-co-share-count { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: rgba(0,0,0,.6); color: #fff; }
 .tv-co-share-locked { border: 1px dashed var(--tv-co-field); border-radius: 8px; padding: 18px 10px; text-align: center; color: var(--tv-co-muted); }
 .tv-co-share-caption { color: var(--tv-co-muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
 .tv-co-share-profile { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
