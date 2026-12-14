@@ -17,6 +17,9 @@
 </div>
 {% endblock %}
 
+{% comment %}the tab's icon: VelorisCharts' mark (the site's VcBadge: white V, dot and C on black){% endcomment %}
+{% block extrahead %}{{ block.super }}<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23000'/%3E%3Csvg x='10' y='21.8' width='44' height='20.4' viewBox='235 402 618 287' fill='%23fff'%3E%3Cpath d='M235 402H358L477 689H354Z'/%3E%3Ccircle cx='470.5' cy='463.5' r='61.5'/%3E%3Cpath d='M729 402H853L801 491H729A55 55 0 0 0 729 601H801L853 689H729A143.5 143.5 0 0 1 729 402Z'/%3E%3C/svg%3E%3C/svg%3E">{% endblock %}
+
 {% block extrastyle %}{{ block.super }}{% include "admin/tradepilot_theme.html" %}{% endblock %}
 
 {% block nav-global %}{% endblock %}
