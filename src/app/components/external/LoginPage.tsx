@@ -179,10 +179,6 @@ export default function LoginPage() {
               No account yet? Accounts are created by the VelorisCharts team:{' '}
               <a href="/contact" className="text-purple-200 font-semibold hover:text-white">contact us</a>.
             </p>
-            <div className="mt-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs leading-relaxed text-purple-200">
-              <span className="font-semibold text-amber-400">Note:</span> each account can be signed in on one device at a time.
-              Signing in on a new device signs you out of the previous one.
-            </div>
           </div>
 
           {/* Back to home */}
