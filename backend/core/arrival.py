@@ -35,6 +35,8 @@ SEARCH_SITES = {'google.': 'google', 'bing.': 'bing', 'duckduckgo': 'duckduckgo'
                 'baidu': 'baidu', 'ecosia': 'ecosia', 'brave.com': 'brave', 'chatgpt.com': 'chatgpt', 'perplexity': 'perplexity'}
 
 
+from .sites import scoped
+
 def clean(raw):
     """Only the known fields, as short strings (and the two ad-click flags)"""
     if not isinstance(raw, dict):
@@ -111,7 +113,7 @@ def report():
     month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     year = month.replace(month=1)
     periods = [('30d', 'Last 30 days', now - timedelta(days=30)), ('month', 'This month', month), ('year', 'This year', year), ('all', 'All time', None)]
-    qs = TraderProfile.objects.all()
+    qs = scoped(TraderProfile)
 
     def counts(by):
         out = {}

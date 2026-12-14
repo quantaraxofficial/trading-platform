@@ -14,6 +14,8 @@ NUM = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(k|lakh|lac|l)?\b", re.I)
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 
+from .sites import scoped
+
 def parse_amount(text):
     """(Decimal, "INR" | "USD") from what was noted, or None (empty, or no number in it)"""
     t = (text or "").strip()
@@ -44,7 +46,7 @@ def report(year=None, now=None):
     now = (now or datetime.now(IST)).astimezone(IST)
     year = year or now.year
     rows, unreadable = [], []
-    for s in Subscription.objects.select_related("profile").order_by("-created_at"):
+    for s in scoped(Subscription).select_related("profile").order_by("-created_at"):
         if not (s.amount or "").strip():
             continue
         p = parse_amount(s.amount)

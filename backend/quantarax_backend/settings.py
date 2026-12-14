@@ -67,6 +67,7 @@ MIDDLEWARE = [
     'axes.middleware.AxesMiddleware', # Must be after AuthenticationMiddleware
     'csp.middleware.CSPMiddleware', # Content Security Policy
     'core.middleware.FailedRequestMiddleware', # Records failed /api/users/* requests for the admin
+    'core.sites.AdminSiteMiddleware',          # VelorisCharts' admin: its own site's data only
     'core.traffic.TrafficMiddleware',  # Requests per minute and their time (Django Admin → Site analytics)
     'core.middleware.ResellerOnlyMiddleware',  # a reseller's admin login sees only Create account
 ]

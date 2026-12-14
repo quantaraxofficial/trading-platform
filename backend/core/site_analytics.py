@@ -24,6 +24,8 @@ SLOT = traffic.SLOT_SECONDS
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
+from .sites import scoped
+
 def _ms(dt):
     return int(dt.timestamp() * 1000)
 
@@ -41,7 +43,7 @@ def _ist(dt):
 def live(now=None):
     now = now or timezone.now()
     from .presence import ACTIVE_WINDOW
-    active = list(TraderProfile.objects.filter(last_seen__gte=now - ACTIVE_WINDOW).order_by("-last_seen")
+    active = list(scoped(TraderProfile).filter(last_seen__gte=now - ACTIVE_WINDOW).order_by("-last_seen")
                   .values("name", "email", "last_where", "last_seen")[:200])
     where = Counter((a["last_where"] or "/").split("?")[0] or "/" for a in active)
     cur = traffic.current()
@@ -61,14 +63,14 @@ def live(now=None):
                                r["load_pct"] if r else None, r["mem_pct"] if r else None])
     # on the site, per 5 minutes, the last 2 hours
     since = _floor_slot(now - timedelta(hours=2))
-    counts = dict(TrafficSlot.objects.filter(slot__gte=since).values_list("slot").annotate(n=Count("id")))
+    counts = dict(scoped(TrafficSlot).filter(slot__gte=since).values_list("slot").annotate(n=Count("id")))
     on_site = []
     t = since
     while t <= now:
         on_site.append([_ms(t), counts.get(t, 0)])
         t += timedelta(seconds=SLOT)
     from .presence import ACTIVE_WINDOW as _W
-    visitors_now = Visitor.objects.filter(last_seen__gte=now - _W, profile__isnull=True).count()
+    visitors_now = scoped(Visitor).filter(last_seen__gte=now - _W, profile__isnull=True).count()
     v_counts = dict(VisitorSlot.objects.filter(slot__gte=since).values_list("slot").annotate(n=Count("id")))
     return {
         "at": _ms(now),
@@ -108,7 +110,7 @@ def report(days=30, now=None):
     first_day = today - timedelta(days=days - 1)
 
     # ---- traffic: people on the site at once (5-minute slots)
-    slot_counts = dict(TrafficSlot.objects.filter(slot__gte=since).values_list("slot").annotate(n=Count("id")))
+    slot_counts = dict(scoped(TrafficSlot).filter(slot__gte=since).values_list("slot").annotate(n=Count("id")))
     first_slot = min(slot_counts) if slot_counts else None
 
     # the last 48 hours, every 5 minutes
@@ -179,8 +181,8 @@ def report(days=30, now=None):
     capacity_points = [[hour_peak[hk], hourly[hk]["load"]] for hk in hour_peak if hk in hourly and hourly[hk]["load"] is not None]
 
     # ---- people: active per day (time on site), new, returning
-    st = list(SiteTime.objects.filter(day__gte=first_day).values("day", "profile_id", "seconds"))
-    created = dict(TraderProfile.objects.values_list("id", "created_at"))
+    st = list(scoped(SiteTime).filter(day__gte=first_day).values("day", "profile_id", "seconds"))
+    created = dict(scoped(TraderProfile).values_list("id", "created_at"))
     active_by_day = defaultdict(set)
     for r in st:
         active_by_day[r["day"]].add(r["profile_id"])
@@ -198,7 +200,7 @@ def report(days=30, now=None):
                       "avg_ms": round(srv["ms_w"] / srv["req"], 1) if srv and srv["req"] else None})
 
     def active_since(n_days):
-        return SiteTime.objects.filter(day__gte=today - timedelta(days=n_days - 1)).values("profile_id").distinct().count()
+        return scoped(SiteTime).filter(day__gte=today - timedelta(days=n_days - 1)).values("profile_id").distinct().count()
 
     dau, wau, mau = active_since(1), active_since(7), active_since(30)
 
@@ -209,14 +211,14 @@ def report(days=30, now=None):
     top_ids = Counter()
     for r in st:
         top_ids[r["profile_id"]] += r["seconds"]
-    names = {p["id"]: p["name"] or p["email"].split("@")[0] for p in TraderProfile.objects.filter(id__in=[i for i, _ in top_ids.most_common(10)]).values("id", "name", "email")}
+    names = {p["id"]: p["name"] or p["email"].split("@")[0] for p in scoped(TraderProfile).filter(id__in=[i for i, _ in top_ids.most_common(10)]).values("id", "name", "email")}
     top_users = [[names.get(i, "?"), round(s / 3600, 1), len({r["day"] for r in st if r["profile_id"] == i})] for i, s in top_ids.most_common(10)]
 
     # weekly cohorts: of those who signed up in a week, how many were on the site N weeks later
     week0 = today - timedelta(days=today.weekday())
     cohorts = []
     all_days = defaultdict(set)
-    for r in SiteTime.objects.filter(day__gte=week0 - timedelta(weeks=8)).values("profile_id", "day"):
+    for r in scoped(SiteTime).filter(day__gte=week0 - timedelta(weeks=8)).values("profile_id", "day"):
         all_days[r["profile_id"]].add(r["day"])
     for w in range(7, -1, -1):
         start = week0 - timedelta(weeks=w)
@@ -231,61 +233,61 @@ def report(days=30, now=None):
     # the path from sign-up to paying (people who signed up in the period)
     cohort = [p for p, c in created.items() if c and c >= since]
     seen_days = defaultdict(set)
-    for r in SiteTime.objects.filter(profile_id__in=cohort).values("profile_id", "day"):
+    for r in scoped(SiteTime).filter(profile_id__in=cohort).values("profile_id", "day"):
         seen_days[r["profile_id"]].add(r["day"])
-    made = set(ReplaySession.objects.filter(owner_id__in=cohort).values_list("owner_id", flat=True)) \
-        | set(CollabRoom.objects.filter(owner_id__in=cohort).values_list("owner_id", flat=True)) \
-        | set(PineScript.objects.filter(owner_id__in=cohort).values_list("owner_id", flat=True)) \
-        | set(BacktestRun.objects.filter(owner_id__in=cohort).values_list("owner_id", flat=True))
-    paid = set(Subscription.objects.filter(profile_id__in=cohort).values_list("profile_id", flat=True))
+    made = set(scoped(ReplaySession).filter(owner_id__in=cohort).values_list("owner_id", flat=True)) \
+        | set(scoped(CollabRoom).filter(owner_id__in=cohort).values_list("owner_id", flat=True)) \
+        | set(scoped(PineScript).filter(owner_id__in=cohort).values_list("owner_id", flat=True)) \
+        | set(scoped(BacktestRun).filter(owner_id__in=cohort).values_list("owner_id", flat=True))
+    paid = set(scoped(Subscription).filter(profile_id__in=cohort).values_list("profile_id", flat=True))
     funnel = [["Signed up", len(cohort)], ["Used the site", sum(1 for p in cohort if seen_days.get(p))],
               ["Came back another day", sum(1 for p in cohort if len(seen_days.get(p, ())) >= 2)],
               ["Built something", sum(1 for p in cohort if p in made)], ["Paid", sum(1 for p in cohort if p in paid)]]
 
     # ---- what they use
     where = Counter()
-    for w_, n in TrafficSlot.objects.filter(slot__gte=since).values_list("where").annotate(n=Count("id")):
+    for w_, n in scoped(TrafficSlot).filter(slot__gte=since).values_list("where").annotate(n=Count("id")):
         where[(w_ or "/").split("?")[0] or "/"] += n
     pages = [[k, round(v * SLOT / 3600, 1)] for k, v in where.most_common(8)]          # hours spent there
-    symbols = [[s or "?", n] for s, n in ChartState.objects.values_list("symbol").annotate(n=Count("id")).order_by("-n")[:8]]
-    intervals = [[s or "?", n] for s, n in ChartState.objects.values_list("interval").annotate(n=Count("id")).order_by("-n")[:8]]
+    symbols = [[s or "?", n] for s, n in scoped(ChartState).values_list("symbol").annotate(n=Count("id")).order_by("-n")[:8]]
+    intervals = [[s or "?", n] for s, n in scoped(ChartState).values_list("interval").annotate(n=Count("id")).order_by("-n")[:8]]
     saved_since = int(since.timestamp() * 1000)
     features = [
-        ["Backtest sessions", ReplaySession.objects.filter(created_at__gte=since).count()],
-        ["Strategy backtests saved", BacktestRun.objects.filter(created_at__gte=since).count()],
-        ["Replays saved", SavedReplay.objects.filter(saved_at__gte=saved_since).count()],
-        ["Collabs started", CollabRoom.objects.filter(created_at__gte=since).count()],
-        ["Collab chat messages", CollabMessage.objects.filter(created_at__gte=since, kind="text").count()],
-        ["Pine scripts saved", PineScript.objects.filter(created_at__gte=since).count()],
-        ["Journal entries", TradeJournal.objects.filter(updated_at__gte=since).count()],
-        ["Feedback sent", FeedbackMessage.objects.filter(created_at__gte=since).count()],
-        ["Posts", Post.objects.filter(created_at__gte=since).count()],
-        ["Post comments", PostComment.objects.filter(created_at__gte=since).count()],
-        ["Group chat messages", ChatGroupMessage.objects.filter(created_at__gte=since).count()],
-        ["Optimizer runs", OptimizerRun.objects.filter(created_at__gte=since).count()],
+        ["Backtest sessions", scoped(ReplaySession).filter(created_at__gte=since).count()],
+        ["Strategy backtests saved", scoped(BacktestRun).filter(created_at__gte=since).count()],
+        ["Replays saved", scoped(SavedReplay).filter(saved_at__gte=saved_since).count()],
+        ["Collabs started", scoped(CollabRoom).filter(created_at__gte=since).count()],
+        ["Collab chat messages", scoped(CollabMessage).filter(created_at__gte=since, kind="text").count()],
+        ["Pine scripts saved", scoped(PineScript).filter(created_at__gte=since).count()],
+        ["Journal entries", scoped(TradeJournal).filter(updated_at__gte=since).count()],
+        ["Feedback sent", scoped(FeedbackMessage).filter(created_at__gte=since).count()],
+        ["Posts", scoped(Post).filter(created_at__gte=since).count()],
+        ["Post comments", scoped(PostComment).filter(created_at__gte=since).count()],
+        ["Group chat messages", scoped(ChatGroupMessage).filter(created_at__gte=since).count()],
+        ["Optimizer runs", scoped(OptimizerRun).filter(created_at__gte=since).count()],
     ]
     # how often each feature was used (counted by the site: core/feature_use.py), and by how many people
     from .feature_use import totals as _feature_totals
     from .models import FeatureUse
-    fu = FeatureUse.objects.filter(day__gte=first_day)
+    fu = scoped(FeatureUse).filter(day__gte=first_day)
     feature_use = [[label, n] for label, n, _ in _feature_totals(fu)]
     feature_people = fu.values("profile_id").distinct().count()
     devices, browsers, systems = Counter(), Counter(), Counter()
-    for ua in UserSession.objects.values_list("device_info", flat=True):
+    for ua in scoped(UserSession).values_list("device_info", flat=True):
         k, b, o = _device(ua)
         devices[k] += 1
         browsers[b] += 1
         systems[o] += 1
-    tiers = [[t or "free", n] for t, n in TraderProfile.objects.values_list("tier").annotate(n=Count("id")).order_by("-n")]
-    paying_now = Subscription.objects.filter(starts_at__lte=now, ends_at__gte=now).values("profile_id").distinct().count() \
+    tiers = [[t or "free", n] for t, n in scoped(TraderProfile).values_list("tier").annotate(n=Count("id")).order_by("-n")]
+    paying_now = scoped(Subscription).filter(starts_at__lte=now, ends_at__gte=now).values("profile_id").distinct().count() \
         if hasattr(Subscription, "ends_at") else None
-    failing = [[p, n] for p, n in FailedRequest.objects.filter(created_at__gte=since).values_list("path").annotate(n=Count("id")).order_by("-n")[:6]]
+    failing = [[p, n] for p, n in scoped(FailedRequest).filter(created_at__gte=since).values_list("path").annotate(n=Count("id")).order_by("-n")[:6]]
 
     # ---- the period before, for growth
     prev_since = since - timedelta(days=days)
     signups_now = sum(1 for c in created.values() if c and c >= since)
     signups_prev = sum(1 for c in created.values() if c and prev_since <= c < since)
-    active_prev = SiteTime.objects.filter(day__gte=first_day - timedelta(days=days), day__lt=first_day).values("profile_id").distinct().count()
+    active_prev = scoped(SiteTime).filter(day__gte=first_day - timedelta(days=days), day__lt=first_day).values("profile_id").distinct().count()
     active_period = len({r["profile_id"] for r in st})
 
     peak_now = max(slot_counts.values()) if slot_counts else 0
@@ -405,12 +407,12 @@ def _insights(r):
 
 def _premium_ids(now):
     """The accounts with a subscription running now"""
-    return set(Subscription.objects.filter(starts_at__lte=now, ends_at__gte=now).values_list("profile_id", flat=True))
+    return set(scoped(Subscription).filter(starts_at__lte=now, ends_at__gte=now).values_list("profile_id", flat=True))
 
 
 def _visitors(since, first_day, days, now):
     """Signed-out visitors: how many, new ones, where they landed and came from, how many signed up"""
-    new = Visitor.objects.filter(first_seen__gte=since)
+    new = scoped(Visitor).filter(first_seen__gte=since)
     n_new = new.count()
     converted = new.filter(signed_up_at__isnull=False)
     n_conv = converted.count()
@@ -453,16 +455,16 @@ def _not_premium(now):
     """Signed up but not premium: how many, how many still use the site, and the most active of them
     (the ones worth offering premium to)"""
     premium = _premium_ids(now)
-    ids = set(TraderProfile.objects.values_list("pk", flat=True))
+    ids = set(scoped(TraderProfile).values_list("pk", flat=True))
     today = _ist(now).date()
     secs, days_on = defaultdict(int), defaultdict(set)
-    for pid, day, sec in SiteTime.objects.filter(day__gte=today - timedelta(days=29)).values_list("profile_id", "day", "seconds"):
+    for pid, day, sec in scoped(SiteTime).filter(day__gte=today - timedelta(days=29)).values_list("profile_id", "day", "seconds"):
         if pid not in premium:
             secs[pid] += sec
             days_on[pid].add(day)
     active14 = sum(1 for ds in days_on.values() if max(ds) >= today - timedelta(days=13))
     top = sorted(secs.items(), key=lambda kv: -kv[1])[:25]
-    people = {p.pk: p for p in TraderProfile.objects.filter(pk__in=[k for k, _ in top])}
+    people = {p.pk: p for p in scoped(TraderProfile).filter(pk__in=[k for k, _ in top])}
     return {"total": len(ids), "premium": len(premium & ids), "not_premium": len(ids - premium), "active_14d": active14,
             "people": [_person(people[k], {"hours": round(v / 3600, 1), "days": len(days_on[k]), "last": max(days_on[k]).isoformat()})
                        for k, v in top if k in people]}
@@ -473,7 +475,7 @@ def _at_risk(today, away_days=14, lookback=30, min_days=4):
     their last visit) and haven't been back for away_days: the ones to reach out to"""
     cutoff = today - timedelta(days=away_days)
     by_person = defaultdict(list)
-    for pid, day, sec in SiteTime.objects.filter(day__gte=cutoff - timedelta(days=lookback + 90)).values_list("profile_id", "day", "seconds"):
+    for pid, day, sec in scoped(SiteTime).filter(day__gte=cutoff - timedelta(days=lookback + 90)).values_list("profile_id", "day", "seconds"):
         by_person[pid].append((day, sec))
     rows = []
     for pid, visits in by_person.items():
@@ -485,7 +487,7 @@ def _at_risk(today, away_days=14, lookback=30, min_days=4):
             continue
         rows.append((pid, last, len(before), sum(sec for _, sec in before)))
     rows.sort(key=lambda r: (-r[2], r[1]))
-    people = {p.pk: p for p in TraderProfile.objects.filter(pk__in=[r[0] for r in rows[:50]])}
+    people = {p.pk: p for p in scoped(TraderProfile).filter(pk__in=[r[0] for r in rows[:50]])}
     premium = _premium_ids(timezone.now())
     return {"count": len(rows), "away_days": away_days, "min_days": min_days, "lookback": lookback,
             "people": [_person(people[pid], {"last": last.isoformat(), "away": (today - last).days, "days_before": n,
@@ -630,7 +632,7 @@ def _health(since, now):
     counts = Counter(st for _, st, _ in minutes)
 
     # the browsers' own freezes
-    lags = ClientLag.objects.filter(at__gte=since)
+    lags = scoped(ClientLag).filter(at__gte=since)
     pages, devices = Counter(), Counter()
     for where, ua in lags.values_list("where", "device"):
         pages[(where or "/").split("?")[0]] += 1

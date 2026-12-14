@@ -150,3 +150,23 @@ class VelorisAdminTests(TestCase):
     def test_root_opens_the_admin(self):
         self.assertEqual(self.client.get("/", HTTP_HOST="admin.velorischart.com", secure=True)["Location"], "/admin/")
         self.assertEqual(self.client.get("/", secure=True).status_code, 404)
+
+    def test_other_pages_show_veloris_data_only(self):
+        from datetime import date
+        from core.models import ContactMessage, SiteTime
+        tara, vera = TraderProfile.objects.get(uid="t1"), TraderProfile.objects.get(uid="v1")
+        SiteTime.objects.create(profile=tara, day=date.today(), seconds=100, active_seconds=50)
+        SiteTime.objects.create(profile=vera, day=date.today(), seconds=200, active_seconds=80)
+        ContactMessage.objects.create(profile=tara, name="Tara", email="t@x.com", message="from tradepilot")
+        ContactMessage.objects.create(profile=vera, name="Vera", email="v@x.com", message="from veloris")
+        v = dict(HTTP_HOST="admin.velorischart.com", secure=True)
+        r = self.client.get("/admin/core/contactmessage/", **v)
+        self.assertContains(r, "Vera")
+        self.assertNotContains(r, "Tara")
+        r = self.client.get("/admin/core/contactmessage/")   # TradePilot's admin: everything, as before
+        self.assertContains(r, "Tara")
+        for url in ("/admin/core/siteanalytics/report/", "/admin/core/siteanalytics/live/", "/admin/core/timeonsite/", "/admin/core/tradersource/", "/admin/core/earning/"):
+            r = self.client.get(url, **v)
+            self.assertIn(r.status_code, (200, 302), url)
+            if r.status_code == 200:
+                self.assertNotIn(b"Tara", r.content, url)

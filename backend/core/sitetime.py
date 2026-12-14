@@ -12,6 +12,8 @@ from .presence import IST
 PERIODS = [("today", "Today"), ("yesterday", "Yesterday"), ("week", "This week"), ("month", "This month"), ("year", "This year"), ("total", "All time")]
 
 
+from .sites import scoped
+
 def duration(seconds):
     """3 h 25 min · 12 min · 40 s"""
     s = int(seconds or 0)
@@ -59,17 +61,17 @@ def report(sort="today", now=None, picked=None):
         sums[k] = Sum("seconds", filter=q) if k != "total" else Sum("seconds")
         sums[f"a_{k}"] = Sum("active_seconds", filter=q) if k != "total" else Sum("active_seconds")
     people = {f"n_{k}": Count("profile", distinct=True, filter=q & Q(seconds__gt=0)) for k, q in when.items()}
-    totals = SiteTime.objects.aggregate(**sums, **people)
+    totals = scoped(SiteTime).aggregate(**sums, **people)
     cards = [{"key": k, "label": label, **_cell(totals.get(k), totals.get(f"a_{k}")), "people": totals.get(f"n_{k}") or 0} for k, label in periods]
 
     sort = sort if sort in dict(periods) else "today"
-    rows = list(SiteTime.objects.values("profile_id", "profile__name", "profile__email")
+    rows = list(scoped(SiteTime).values("profile_id", "profile__name", "profile__email")
                 .annotate(**sums).order_by(f"-{sort}", "-total")[:500])
     for r in rows:
         r["cells"] = [{"key": k, **_cell(r.get(k), r.get(f"a_{k}"))} for k, _ in periods]
         r["avg"] = duration((r.get("month") or 0) / max(1, today.day))
 
-    daily = {r["day"]: r for r in SiteTime.objects.filter(day__gt=today - timedelta(days=30))
+    daily = {r["day"]: r for r in scoped(SiteTime).filter(day__gt=today - timedelta(days=30))
              .values("day").annotate(s=Sum("seconds"), a=Sum("active_seconds"), n=Count("profile", distinct=True))}
     top = max([r["s"] or 0 for r in daily.values()] + [1])
     days = []
@@ -80,6 +82,6 @@ def report(sort="today", now=None, picked=None):
         days.append({"day": d, **c, "people": r["n"], "bar": int((r["s"] or 0) / top * 100),
                      "bar_active": int(min(r["a"] or 0, r["s"] or 0) / top * 100)})
     # (active time is counted from when it was added: before, a day has none)
-    since = SiteTime.objects.filter(active_seconds__gt=0).order_by("day").values_list("day", flat=True).first()
+    since = scoped(SiteTime).filter(active_seconds__gt=0).order_by("day").values_list("day", flat=True).first()
     return {"cards": cards, "rows": rows, "periods": periods, "sort": sort, "days": days, "today": today,
             "yesterday": yesterday, "picked": picked, "picked_iso": picked.isoformat() if picked else "", "active_since": since}

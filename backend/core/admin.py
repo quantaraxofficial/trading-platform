@@ -1294,3 +1294,18 @@ class MaintenanceAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return not Maintenance.objects.exists()
+
+
+# VelorisCharts' admin lists VelorisCharts' records only (core/sites.py scope); the Traders list keeps
+# its own site filter (all sites can still be picked there)
+def _scope_lists():
+    from .sites import scope
+    for model, ma in admin.site._registry.items():
+        if model is TraderProfile:
+            continue
+        def get_queryset(request, _orig=ma.get_queryset):
+            return scope(_orig(request))
+        ma.get_queryset = get_queryset
+
+
+_scope_lists()
