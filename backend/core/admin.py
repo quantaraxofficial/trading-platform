@@ -265,7 +265,7 @@ class ResellerAdmin(admin.ModelAdmin):
 @admin.register(TraderProfile)
 class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
     list_display = ('name', 'site', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'paid_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
-    list_filter = ('site', 'email_updates', ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', 'categories', 'created_at')
+    list_filter = ('site', 'email_updates', ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', ('referral_claim__link', admin.RelatedOnlyFieldListFilter), 'categories', 'created_at')
     filter_horizontal = ('categories',)
     readonly_fields = ('site', 'payment', 'extend_access', 'arrival_details',)
 
