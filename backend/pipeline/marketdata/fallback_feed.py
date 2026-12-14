@@ -77,13 +77,24 @@ class Source:
         self.feeds, self.lock = feeds, lock
         self.stop = threading.Event()
         self.last_tick = 0.0
+        self.last_by_sym: dict[str, float] = {}   # each symbol's last tick (time.time())
+        self.rejected: set[str] = set()            # symbols this source doesn't carry
+        self.started = time.time()
         self.ws = None
 
     def tick(self, sym, price, t_ms=None):
         if sym in self.feeds and price and price > 0:
             with self.lock:
                 self.feeds[sym].add_tick(int(t_ms or time.time() * 1000), float(price), float(price))
-            self.last_tick = time.time()
+            self.last_tick = self.last_by_sym[sym] = time.time()
+
+    def missing(self, quiet_s: float = 300) -> set[str]:
+        """The symbols to get elsewhere: refused by this source, or silent for quiet_s while others tick
+        (a market that's simply closed is silent for all of them, so nothing is moved then)"""
+        now = time.time()
+        if now - self.last_tick > 60 or now - self.started < quiet_s:
+            return set(self.rejected)
+        return set(self.rejected) | {s for s in self.feeds if now - self.last_by_sym.get(s, self.started) > quiet_s}
 
     def close(self):
         self.stop.set()
@@ -109,7 +120,10 @@ class Deriv(Source):
             except ValueError:
                 continue          # (a keep-alive or an empty frame)
             if m.get("error"):
-                log.info("deriv: %s %s", m.get("echo_req", {}).get("ticks"), m["error"].get("message"))
+                req = str(m.get("echo_req", {}).get("ticks") or "")
+                log.info("deriv: %s %s", req, m["error"].get("message"))
+                if req.startswith("frx") and "invalid symbol" in str(m["error"].get("message", "")).lower():
+                    self.rejected.add(req[3:])
                 continue
             t = m.get("tick")
             if t and t.get("symbol", "").startswith("frx"):
@@ -118,7 +132,8 @@ class Deriv(Source):
 
 class TradingView(Source):
     name = "tradingview"
-    TV = {s: f"OANDA:{s}" for s in SYMBOLS}
+    # (OANDA's prices; USDINR isn't at OANDA: FX_IDC's is the nearest to the broker's)
+    TV = {**{s: f"OANDA:{s}" for s in SYMBOLS}, "USDINR": "FX_IDC:USDINR"}
 
     @staticmethod
     def frame(obj):
@@ -169,6 +184,9 @@ def main():
     current: Source | None = None
     thread = None
     order = [Deriv, TradingView]
+    helper: Source | None = None
+    helper_syms: set[str] = set()
+    hthread = None
     idx = 0
     last_check = 0.0
     while True:
@@ -179,6 +197,9 @@ def main():
             if healthy and current:
                 log.info("collector healthy again: %s stops", current.name)
                 current.close(); current = None; idx = 0
+                if helper:
+                    helper.close(); helper = None
+                helper_syms = set()
             elif not healthy and (current is None or (thread and not thread.is_alive())):
                 if current and thread and not thread.is_alive():
                     idx = min(idx + 1, len(order) - 1)          # that source failed: the next one
@@ -192,6 +213,25 @@ def main():
                         log.warning("%s failed: %s", s.name, e)
                 current, thread = src, threading.Thread(target=runner, daemon=True)
                 thread.start()
+            # Beside Deriv: TradingView for the symbols Deriv doesn't carry (USDINR) or has gone quiet on
+            want = current.missing() if isinstance(current, Deriv) and thread and thread.is_alive() else set()
+            if want != helper_syms:
+                if helper:
+                    helper.close(); helper = None
+                helper_syms = want
+                if want:
+                    helper = TradingView({s: feeds[s] for s in want}, lock)
+                    log.info("tradingview beside deriv for: %s", ", ".join(sorted(want)))
+
+                    def hrunner(s=helper):
+                        try:
+                            s.run()
+                        except Exception as e:
+                            log.warning("tradingview (beside deriv) failed: %s", e)
+                    hthread = threading.Thread(target=hrunner, daemon=True)
+                    hthread.start()
+            elif helper and not hthread.is_alive():
+                helper_syms = set()      # (it failed: started again on the next check)
         if current:
             with lock:
                 for f in feeds.values():
