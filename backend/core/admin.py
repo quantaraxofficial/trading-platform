@@ -138,6 +138,22 @@ class AccessFilter(admin.SimpleListFilter):
         return qs
 
 
+class JoinedOrderFilter(admin.SimpleListFilter):
+    """The latest people to join first, or the oldest accounts first"""
+    title = 'joined'
+    parameter_name = 'joined'
+
+    def lookups(self, request, model_admin):
+        return [('latest', 'Latest joined first'), ('oldest', 'Oldest first')]
+
+    def queryset(self, request, queryset):
+        if self.value() == 'latest':
+            return queryset.order_by('-created_at')
+        if self.value() == 'oldest':
+            return queryset.order_by('created_at')
+        return queryset
+
+
 class ActiveNowFilter(admin.SimpleListFilter):
     """Who has the site open right now (core/presence.py)"""
     title = 'activity'
@@ -265,9 +281,16 @@ class ResellerAdmin(admin.ModelAdmin):
 @admin.register(TraderProfile)
 class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
     list_display = ('name', 'site', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'paid_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
-    list_filter = ('site', 'email_updates', ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', ('referral_claim__link', admin.RelatedOnlyFieldListFilter), 'categories', 'created_at')
+    list_filter = ('site', JoinedOrderFilter, 'email_updates', ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', ('referral_claim__link', admin.RelatedOnlyFieldListFilter), 'categories', 'created_at')
     filter_horizontal = ('categories',)
     readonly_fields = ('site', 'payment', 'extend_access', 'arrival_details',)
+
+    def get_ordering(self, request):
+        # (the "joined" filter: the list's own sort would undo the filter's)
+        j = request.GET.get('joined')
+        if j in ('latest', 'oldest') and not request.GET.get('o'):
+            return ['-created_at' if j == 'latest' else 'created_at']
+        return super().get_ordering(request)
 
     # What they paid: the amounts entered on their subscriptions (on creating the account, or added later)
     def get_fields(self, request, obj=None):

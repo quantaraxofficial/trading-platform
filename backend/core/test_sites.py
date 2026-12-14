@@ -170,3 +170,14 @@ class VelorisAdminTests(TestCase):
             self.assertIn(r.status_code, (200, 302), url)
             if r.status_code == 200:
                 self.assertNotIn(b"Tara", r.content, url)
+
+    def test_joined_filter_orders_traders(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        TraderProfile.objects.create(uid="v2", name="Vanya", email="v2@x.com", site="veloris")
+        TraderProfile.objects.filter(uid="v1").update(created_at=timezone.now() - timedelta(days=30))
+        v = dict(HTTP_HOST="admin.velorischart.com", secure=True)
+        r = self.client.get("/admin/core/traderprofile/?site__exact=veloris&joined=latest", **v).content.decode()
+        self.assertLess(r.index("Vanya"), r.index("Vera"))
+        r = self.client.get("/admin/core/traderprofile/?site__exact=veloris&joined=oldest", **v).content.decode()
+        self.assertLess(r.index("Vera"), r.index("Vanya"))
