@@ -699,7 +699,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
 
   const content: Record<string, React.ReactNode> = { symbol: symbolTab, legend: legendTab, scales: scalesTab, canvas: canvasTab, layout: layoutTab, trading: tradingTab, alerts: alertsTab, events: eventsTab };
 
-  return (
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
       <div ref={boxRef} role="dialog" aria-label="Settings" data-name="series-properties-dialog"
         style={{ ...(pos ? { position: 'fixed', left: pos.x, top: pos.y } : {}), width: 750, maxWidth: 'calc(100vw - 32px)', maxHeight: 'calc(100vh - 40px)', display: 'flex', flexDirection: 'column',
@@ -736,7 +736,7 @@ export default function ChartSettingsModal({ theme, onClose, initialTab, timezon
         </div>
       </div>
     </div>
-  );
+  , document.body);
 }
 
 // Settings → Layout: default grid or the redesigned layout, its templates, each widget's colour

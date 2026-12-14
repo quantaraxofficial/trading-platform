@@ -764,9 +764,9 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   }, [runResult]);
 
   // --- Pieces ---
-  const wide = mode !== "bottom" && width >= 860;
+  const wide = mode !== "bottom" && width >= (scriptType === "strategy" ? 1100 : 940);
   const narrow = mode !== "bottom" && width < 600;
-  const btnBase: React.CSSProperties = { height: 34, minWidth: 34, display: "flex", alignItems: "center", justifyContent: "center", gap: 4, borderRadius: 8, background: "transparent", color: p.text, cursor: "pointer", fontSize: 16, fontFamily: "inherit", padding: 0 };
+  const btnBase: React.CSSProperties = { height: 34, minWidth: 34, display: "flex", alignItems: "center", justifyContent: "center", gap: 4, borderRadius: 8, background: "transparent", color: p.text, cursor: "pointer", fontSize: 16, fontFamily: "inherit", padding: 0, flexShrink: 0, whiteSpace: "nowrap" };
   const bordered: React.CSSProperties = { ...btnBase, border: `1px solid ${p.border}` };
   const runLabel = isOnChart ? "Update on chart" : "Add to chart";
   const runButton = (

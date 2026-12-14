@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { usePremiumExtras } from "@/lib/access";
-import { usePanelWidths } from "./PanelResizer";
+import { usePanelWidths, setPanelWidth } from "./PanelResizer";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import GoToModal from "./GoToModal";
@@ -213,7 +213,27 @@ export default function BottomPanel({ interval }: { theme?: string; interval?: s
   // (premium with the extras: at least the height its top edge was dragged to, PanelResizer)
   const extras = usePremiumExtras();
   const dragged = usePanelWidths().bottom || 0;
-  const shownHeight = extras && dragged > bottomHeight ? dragged : bottomHeight;
+  // With a section open (optimizer report, Strategy Tester, trading panel), the bottom edge dragged sizes
+  // that section (up or down) instead of adding empty space under it; with only the date-range row, the
+  // dragged height stays as it was. A section closed: its space goes back to the chart.
+  const openSection = optOn && opt.expanded && !optMax ? "opt" : strategyOn && st.expanded && !stMax ? "st" : panelOpen && !maximized ? "panel" : null;
+  useEffect(() => {
+    if (!extras || !dragged || !openSection || dragged === bottomHeight) return;
+    const max = Math.max(MIN_PANEL_HEIGHT, window.innerHeight - MIN_CHART_SPACE);
+    const fit = (h: number) => Math.round(Math.max(MIN_PANEL_HEIGHT, Math.min(max, h + dragged - bottomHeight)));
+    if (openSection === "opt") optimizerDock.set({ height: fit(opt.height) });
+    else if (openSection === "st") strategyDock.set({ height: fit(st.height) });
+    else setPanel(p => ({ ...p, height: fit(p.height) }));
+    setPanelWidth("bottom", undefined, false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragged]);
+  const lastBottom = useRef(bottomHeight);
+  useEffect(() => {
+    if (bottomHeight < lastBottom.current && dragged > bottomHeight) setPanelWidth("bottom", undefined);
+    lastBottom.current = bottomHeight;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bottomHeight]);
+  const shownHeight = extras && !openSection && dragged > bottomHeight ? dragged : bottomHeight;
   useEffect(() => {
     const root = document.documentElement.style;
     root.setProperty("--tv-bottom-toolbar-height", `${shownHeight}px`);

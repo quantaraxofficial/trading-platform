@@ -6,6 +6,9 @@
   grid-template-rows: var(--tv-header-height) minmax(0, 1fr) var(--tv-bottom-toolbar-height);
   width: 100vw;
   height: 100vh;
+  /* (phones and tablets: the visible height, not the one behind the browser bars — 100vh was taller
+     and the page scrolled, the top bar out of sight) */
+  height: 100dvh;
   /* The 4px between panels (inside the grid tracks) shows this colour, as TradingView's does */
   background-color: var(--tv-color-gap);
   color: var(--tv-color-text);
