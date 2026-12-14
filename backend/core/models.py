@@ -1605,6 +1605,7 @@ class ReferralLink(models.Model):
     site = models.CharField(max_length=20, default='veloris')
     trial_days = models.IntegerField(default=60)
     active = models.BooleanField(default=True)
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="After this the link can't be claimed any more (empty: never expires)")
     note = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

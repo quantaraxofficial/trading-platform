@@ -1206,7 +1206,7 @@ SITE_URLS = {'veloris': 'https://velorischart.com', 'tradepilot': 'https://34-93
 class ReferralLinkForm(forms.ModelForm):
     class Meta:
         model = ReferralLink
-        fields = ['name', 'code', 'trial_days', 'active', 'site', 'note']
+        fields = ['name', 'code', 'trial_days', 'active', 'expires_at', 'site', 'note']
         widgets = {'site': forms.Select(choices=[('veloris', 'VelorisCharts'), ('tradepilot', 'TradePilot')])}
 
     def __init__(self, *args, **kwargs):
@@ -1239,7 +1239,8 @@ class ReferralClaimInline(admin.TabularInline):
 @admin.register(ReferralLink)
 class ReferralLinkAdmin(admin.ModelAdmin):
     form = ReferralLinkForm
-    list_display = ['name', 'link', 'trial_days', 'claims_count', 'active', 'site', 'created_at']
+    list_display = ['name', 'link', 'trial_days', 'claims_count', 'active', 'expires_at', 'site', 'created_at']
+    list_editable = ['expires_at']
     list_filter = ['active', 'site']
     search_fields = ['name', 'code', 'note']
     readonly_fields = ['link', 'claims_count', 'created_at']

@@ -12,7 +12,10 @@ from .models import ReferralClaim, ReferralLink
 
 
 def _link(code):
-    return ReferralLink.objects.filter(code=(code or '').strip().lower(), active=True).first()
+    from django.db.models import Q
+    from django.utils import timezone
+    return (ReferralLink.objects.filter(code=(code or '').strip().lower(), active=True)
+            .filter(Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())).first())
 
 
 @api_view(['GET'])

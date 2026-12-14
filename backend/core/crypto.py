@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 
 from rest_framework import status
@@ -60,6 +61,7 @@ def bucket_sql(unit: str, n: int, span: int) -> str:
 
 
 _LONG_CACHE: dict = {}
+_LOCKS: dict = {}
 
 
 def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int | None, limit: int) -> list:
@@ -95,10 +97,38 @@ def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int
     # Daily and longer bars add up years of minutes (several seconds): the latest answer is kept two
     # minutes, so the chart's requests at the same moment (and other visitors') share one query
     key = sql if end is None and span >= 86400 else None
-    if key is not None:
+    if key is None:
+        return _run(sql, symbol)
+    hit = _LONG_CACHE.get(key)
+    if hit and time.time() - hit[0] < 120:
+        return hit[1]
+    # One query per chart at a time (several identical 30 s scans at once on the 2 cores made them all
+    # time out): while one runs, others get the last answer, or wait for it
+    lock = _LOCKS.setdefault(key, threading.Lock())
+    if hit and not lock.acquire(blocking=False):
+        return hit[1]
+    if not hit:
+        lock.acquire(timeout=60)
         hit = _LONG_CACHE.get(key)
         if hit and time.time() - hit[0] < 120:
+            lock.release()
             return hit[1]
+    try:
+        out = _run(sql, symbol)
+    except Exception:
+        if hit:
+            return hit[1]
+        raise
+    finally:
+        if lock.locked():
+            lock.release()
+    if len(_LONG_CACHE) > 200:
+        _LONG_CACHE.clear()
+    _LONG_CACHE[key] = (time.time(), out)
+    return out
+
+
+def _run(sql: str, symbol: str) -> list:
     ch = _ch()
     for attempt in (1, 2):   # (one retry: a busy moment, such as a backup or the minute rollup, passes)
         r = ch._session.post(f"{ch._base}/", data=sql.encode(), timeout=30)
@@ -113,12 +143,7 @@ def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int
     rows.reverse()
     # (a bar none of whose seconds recorded a buy is unknown — stored before buy_volume was kept — not
     # "nobody bought": None, and the chart estimates it)
-    out = [[int(k), float(o), float(h), float(l), float(c), float(v), float(bv) if int(nb) else None] for k, o, h, l, c, v, bv, nb in rows]
-    if key is not None:
-        if len(_LONG_CACHE) > 200:
-            _LONG_CACHE.clear()
-        _LONG_CACHE[key] = (time.time(), out)
-    return out
+    return [[int(k), float(o), float(h), float(l), float(c), float(v), float(bv) if int(nb) else None] for k, o, h, l, c, v, bv, nb in rows]
 
 
 @api_view(["GET"])
