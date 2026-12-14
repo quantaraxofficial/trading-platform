@@ -253,6 +253,289 @@
   "checked": "2026-11-23"
  },
  {
+  "id": "fundingpips-2-step-standard",
+  "firm": "FundingPips",
+  "program": "2-Step Standard",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000
+  ],
+  "fees": null,
+  "split": 100,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 8,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 5,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 3,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 5,
+    "dailyBasis": "day_start_balance",
+    "max": 10,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Daily loss 5% (a 3% option is sold too)",
+   "Profit split up to 100%",
+   "Daily loss basis not stated on the pricing page: taken from the day-start balance"
+  ],
+  "source": "https://fundingpips.com/",
+  "checked": "2026-12-14"
+ },
+ {
+  "id": "fundingpips-2-step-flex",
+  "firm": "FundingPips",
+  "program": "2-Step Flex",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000
+  ],
+  "fees": null,
+  "split": 100,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 10,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 12,
+    "maxType": "static",
+    "minDays": 1,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 8,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 12,
+    "maxType": "static",
+    "minDays": 1,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 4,
+    "dailyBasis": "day_start_balance",
+    "max": 12,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Profit split up to 100%",
+   "Daily loss basis not stated on the pricing page: taken from the day-start balance"
+  ],
+  "source": "https://fundingpips.com/",
+  "checked": "2026-12-14"
+ },
+ {
+  "id": "fundingpips-2-step-pro",
+  "firm": "FundingPips",
+  "program": "2-Step Pro",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000
+  ],
+  "fees": null,
+  "split": null,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 6,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Phase 2",
+    "target": 6,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 6,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Daily loss basis not stated on the pricing page: taken from the day-start balance"
+  ],
+  "source": "https://fundingpips.com/",
+  "checked": "2026-12-14"
+ },
+ {
+  "id": "fundingpips-1-step-flex",
+  "firm": "FundingPips",
+  "program": "1-Step Flex",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000
+  ],
+  "fees": null,
+  "split": 100,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 12,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 12,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 12,
+    "maxType": "static",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Daily loss 3% (a 2% option is sold too)",
+   "Profit split up to 100%",
+   "Daily loss basis not stated on the pricing page: taken from the day-start balance"
+  ],
+  "source": "https://fundingpips.com/",
+  "checked": "2026-12-14"
+ },
+ {
+  "id": "fundingpips-1-step-labs001",
+  "firm": "FundingPips",
+  "program": "1-Step LABS001",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000
+  ],
+  "fees": null,
+  "split": 85,
+  "phases": [
+   {
+    "name": "Phase 1",
+    "target": 5,
+    "daily": 1,
+    "dailyBasis": "day_start_balance",
+    "max": 3,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   },
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 1,
+    "dailyBasis": "day_start_balance",
+    "max": 3,
+    "maxType": "eod_trailing",
+    "minDays": 0,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "Max loss trails the end-of-day balance",
+   "Daily rewards, 85% split",
+   "Daily loss basis not stated on the pricing page: taken from the day-start balance"
+  ],
+  "source": "https://fundingpips.com/",
+  "checked": "2026-12-14"
+ },
+ {
+  "id": "fundingpips-zero",
+  "firm": "FundingPips",
+  "program": "Zero (instant funding)",
+  "market": "cfd",
+  "sizes": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "fees": null,
+  "split": 100,
+  "phases": [
+   {
+    "name": "Funded",
+    "target": null,
+    "daily": 3,
+    "dailyBasis": "day_start_balance",
+    "max": 5,
+    "maxType": "trailing",
+    "minDays": 7,
+    "maxDays": null
+   }
+  ],
+  "notes": [
+   "No challenge: funded at once",
+   "7 profitable days before a payout",
+   "Max loss trails the equity high",
+   "Daily loss basis not stated on the pricing page: taken from the day-start balance"
+  ],
+  "source": "https://fundingpips.com/",
+  "checked": "2026-12-14"
+ },
+ {
   "id": "fundednext-stellar-1-step",
   "firm": "FundedNext",
   "program": "Stellar 1-Step",

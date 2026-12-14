@@ -16,6 +16,7 @@ import { useAlerts } from "@/context/AlertsContext";
 import { Avatar } from "./CollabDialog";
 import { VoicePlayer, VoiceRecorder } from "./VoiceMessage";
 import CollabList, { RoleBadge } from "./CollabList";
+import { CollabSettingsDialog } from "./CollabDialog";
 import { chatAreaStyle, roomTheme, themeVars } from "../../lib/collab/chatTheme";
 import { collabRoleOf } from "../../lib/collab/roles";
 import { leaveCollab } from "./CollabController";
@@ -43,6 +44,7 @@ export default function CollabPanel({ onShare }: { onShare: () => void }) {
   const messages = state.messages.filter(m => !m.to);
   const [alertsOpen, setAlertsOpen] = useState(true);
   const [showList, setShowList] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);   // (the gear in the header: this collab's settings)
   // The collab's chat theme (its admin or a controller sets it in its settings)
   const theme = roomTheme(state.room, state.uid);
   // (private messages: premium with the extras)
@@ -166,6 +168,15 @@ export default function CollabPanel({ onShare }: { onShare: () => void }) {
         </button>
         {uid && state.token && <ChatActionsMenu uid={uid} title={(room as any)?.name || "Collab chat"} messages={messages}
           clearKey={`room:${state.token}`} onCleared={() => collab.clearChatLocally()} />}
+        {state.token && <button className="tv-co-iconbtn small" data-name="collab-open-settings"
+          title={room?.role === "owner" ? "Settings and permissions" : "Details"} aria-label={room?.role === "owner" ? "Collab settings and permissions" : "Collab details"}
+          onClick={() => setSettingsOpen(true)}>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden>
+            <circle cx="9" cy="9" r="2.3" />
+            <path d="M9 1.8v2M9 14.2v2M1.8 9h2M14.2 9h2M3.9 3.9l1.4 1.4M12.7 12.7l1.4 1.4M3.9 14.1l1.4-1.4M12.7 5.3l1.4-1.4" />
+          </svg>
+        </button>}
+        {settingsOpen && state.token && createPortal(<CollabSettingsDialog token={state.token} onClose={() => setSettingsOpen(false)} />, document.body)}
         <button className="tv-co-iconbtn small" title="Share and add people" aria-label="Share and add people" onClick={onShare}><AddPersonIcon /></button>
         <button className="tv-co-iconbtn small" title="Leave collab" aria-label="Leave collab" onClick={leaveCollab}><LeaveIcon /></button>
       </div>
