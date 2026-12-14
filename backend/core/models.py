@@ -18,6 +18,10 @@ class TraderProfile(models.Model):
     # while it's in use; any number for the lifetime accounts); 'multiple' up to max_devices (0: no
     # limit); 'single' one at a time (signing in elsewhere signs the other device out); 'strict' one
     # device only (another is refused until it signs out)
+    # Emails from us (sponsors, promotions, help and updates): only when they ticked it at sign-up
+    # (or later), with when they agreed
+    email_updates = models.BooleanField(default=False, verbose_name='Emails from us')
+    email_updates_at = models.DateTimeField(null=True, blank=True, verbose_name='Agreed to emails at')
     device_policy = models.CharField(max_length=10, blank=True, default='', verbose_name='Device login', choices=[
         ('', "Site default"), ('multiple', "Multiple devices (up to the number below)"),
         ('single', "One at a time (a new sign-in signs the other device out)"), ('strict', "One device only (tied to the first device it signs in on)")])

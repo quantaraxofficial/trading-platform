@@ -68,6 +68,9 @@ def sync_user(request):
     if created:
         from .arrival import record
         record(profile, data.get('arrival'))
+        # (the sign-up form's opt-in for our emails: only an explicit yes)
+        if data.get('email_updates') is True:
+            TraderProfile.objects.filter(id=profile.id).update(email_updates=True, email_updates_at=timezone.now())
 
     # Session management: a key of theirs is refreshed, anything else gets a fresh server-made key
     key = session_key_of(request)
