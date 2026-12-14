@@ -45,6 +45,18 @@ def sync_user(request):
     existing = TraderProfile.objects.filter(uid=uid).only('site').first()
     if existing and existing.site != site:
         return Response({"error": "Sign-in could not be verified"}, status=status.HTTP_401_UNAUTHORIZED)
+    # The site moved to a new Firebase project (VelorisCharts, Dec 2026): the same person now signs in
+    # with a new uid. Their account (found by the email, on this site) moves to it, so they keep
+    # everything; only for an email the token says is verified (Google sign-in), so nobody can take
+    # an account by registering its email in the new project
+    if not existing and claims and claims.get('email_verified') is True and email:
+        prior = TraderProfile.objects.filter(site=site, email__iexact=str(email)).exclude(uid=uid).first()
+        if prior:
+            TraderProfile.objects.filter(id=prior.id).update(uid=uid)   # (its sessions stay: same person)
+    # (an unverified email that another account of this site already has: refused plainly, not a crash)
+    if not existing and email and TraderProfile.objects.filter(site=site, email__iexact=str(email)).exclude(uid=uid).exists():
+        return Response({"error": "This email already has an account here: sign in with Google, or ask us to move it"},
+                        status=status.HTTP_409_CONFLICT)
     defaults['site'] = site
     name = str(data.get('name') or '').strip()[:255]
     if name:

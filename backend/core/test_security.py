@@ -30,6 +30,34 @@ class SignInTests(TestCase):
         with mock.patch("core.views.verified_claims", return_value=claims):
             return self.c.post("/api/users/sync/", {"id_token": "x", **body}, format="json")
 
+    def test_new_firebase_project_keeps_the_account(self):
+        # VelorisCharts moved to a new Firebase project: the same Google account signs in with a new
+        # uid; its profile (same site, same verified email) moves to it, with its data and sessions
+        old = TraderProfile.objects.create(uid="old-uid", site="veloris", name="Q", email="q@example.com", tier="pro")
+        UserSession.objects.create(user=old, session_key="k-old")
+        r = self.sync({"uid": "new-uid", "session_key": "k-old"},
+                      {"user_id": "new-uid", "email": "Q@example.com", "email_verified": True, "_site": "veloris"})
+        self.assertEqual(r.status_code, 200)
+        p = TraderProfile.objects.get(id=old.id)
+        self.assertEqual((p.uid, p.tier), ("new-uid", "pro"))
+        self.assertEqual(TraderProfile.objects.filter(site="veloris").count(), 1)
+        self.assertEqual(r.json()["session_key"], "k-old")      # (the same browser keeps its session)
+        self.assertEqual(self.c.get("/api/users/user/new-uid/?session_key=k-old").status_code, 200)
+
+    def test_unverified_email_does_not_take_an_account(self):
+        TraderProfile.objects.create(uid="owner", site="veloris", name="Q", email="q@example.com")
+        r = self.sync({"uid": "intruder"}, {"user_id": "intruder", "email": "q@example.com", "email_verified": False, "_site": "veloris"})
+        self.assertNotEqual(r.status_code, 200)
+        self.assertTrue(TraderProfile.objects.filter(uid="owner").exists())
+        self.assertFalse(TraderProfile.objects.filter(uid="intruder").exists())
+
+    def test_other_site_account_is_not_moved(self):
+        TraderProfile.objects.create(uid="tp-uid", site="tradepilot", name="Q", email="q@example.com")
+        r = self.sync({"uid": "vc-uid"}, {"user_id": "vc-uid", "email": "q@example.com", "email_verified": True, "_site": "veloris"})
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(TraderProfile.objects.filter(uid="tp-uid", site="tradepilot").exists())
+        self.assertTrue(TraderProfile.objects.filter(uid="vc-uid", site="veloris").exists())
+
     def test_email_comes_from_the_token_and_keys_from_the_server(self):
         r = self.sync({"uid": "u1", "email": "boss@bank.example", "name": "Asha", "session_key": "chosen-by-browser"},
                       {"user_id": "u1", "email": "asha@example.com"})
