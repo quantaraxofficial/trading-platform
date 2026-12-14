@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { usePremiumExtras } from "@/lib/access";
 import { Search, X, User, Users, Activity, TrendingUp, Sparkles, Heart, Star, Bookmark } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -118,7 +119,8 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
     following: "Nothing from people you follow yet",
   };
 
-  return (
+  // (in document.body: drawn inside the top bar, the Pine Editor and the bottom panel covered it)
+  return createPortal(
     <div style={{
       position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
       backgroundColor: "rgba(0,0,0,0.5)",
@@ -245,7 +247,7 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
         </div>
       </div>
     </div>
-  );
+  , document.body);
 }
 
 const SectionTitle = ({ children }: { children: React.ReactNode }) => (

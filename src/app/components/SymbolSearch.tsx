@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Search, X } from "lucide-react";
 import { useEscapeClose } from "../lib/useEscapeClose";
@@ -146,7 +147,8 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
     return <>{t.slice(0, at)}<em style={{ fontStyle: "normal", color: "#2962ff" }}>{t.slice(at, at + k.length)}</em>{t.slice(at + k.length)}</>;
   };
 
-  return (
+  // (in document.body, so panels with their own layers, like the Pine Editor, can't cover it)
+  return createPortal(
     <div style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 10000 }} onClick={onClose}>
       <div data-name="symbol-search-dialog" role="dialog" aria-label="Symbol search"
         style={{
@@ -232,5 +234,5 @@ export default function SymbolSearch({ onClose, onSelect, initialSearch = "" }: 
         </div>
       </div>
     </div>
-  );
+  , document.body);
 }
