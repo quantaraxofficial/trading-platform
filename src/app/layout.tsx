@@ -1,4 +1,5 @@
 import ProfileSetup from "./components/ProfileSetup";
+import MaintenanceBanner from "./components/MaintenanceBanner";
 import type { Metadata } from "next";
 import "./globals.css";
 import { SITE_URL } from "./lib/site";
@@ -67,6 +68,7 @@ export default function RootLayout({
           <DeviceLimitDialog />
           <ProfileSetup />
           {/* the weekly recap of their trades: a toast on any page, once a week (lib/weeklyRecap) */}
+          <MaintenanceBanner />
           <WeeklyRecapToast />
           <UnreadChatsToast />
           <PaperTradingProvider>

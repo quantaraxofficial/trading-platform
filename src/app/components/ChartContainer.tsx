@@ -1,6 +1,6 @@
 "use client";
 
-import { VcSpinner, VcBadge, VcWordmark } from "./VcLogo";
+import { VcSpinner, VcBadge, VcMark, VcWordmark } from "./VcLogo";
 import { observeStrategy } from '../lib/messageFilters';
 import { gameRules } from "@/app/lib/games";
 import { corporateEvents, eventMarkers, hasCorporateEvents, type CorporateEvents } from "@/app/lib/corporateEvents";
@@ -5627,8 +5627,8 @@ export default function ChartContainer({
       )}
 
       {/* The site's logo and name in the chart's bottom-left corner, above the time axis (as TradingView's) */}
-      <div data-name="vc-chart-brand" aria-hidden style={{ position: 'absolute', left: 12, bottom: 36, zIndex: 3, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 8, color: 'var(--tv-color-text)' }}>
-        <VcBadge size={30} round />
+      <div data-name="vc-chart-brand" aria-hidden style={{ position: 'absolute', left: 12, bottom: 36, zIndex: 3, pointerEvents: 'none', display: 'flex', alignItems: 'center', gap: 7, color: 'var(--tv-color-text)' }}>
+        <VcMark size={40} />
         <span className="vc-chart-wordmark"><VcWordmark size={22} /></span>
       </div>
 
