@@ -1,7 +1,7 @@
 # TradePilot backend (aditya-students). Minimum versions are the first releases without known
 # security advisories (checked against OSV on 2026-11-01); install with
 #   python -m pip install -r requirements.txt
-Django>=6.0.8,<6.1
+Django>=6.0.11,<6.1
 djangorestframework>=3.18.2
 channels>=4.3.1
 daphne>=4.2.2
