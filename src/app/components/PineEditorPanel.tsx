@@ -963,6 +963,7 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   const styles = (
     <style>{`
       .pine-hover-btn:hover:not(:disabled) { background: ${p.hover} !important; }
+      .pine-hover-btn > svg { flex-shrink: 0; }   /* (a crowded bar squeezed Optimize's and Collaborate's icons to nothing) */
       .pine-icon-btn { display: flex; align-items: center; justify-content: center; border: none; background: transparent; border-radius: 8px; cursor: pointer; padding: 0; }
       .pine-icon-btn:hover { background: ${p.hover}; }
       .pine-dots { display: inline-flex; gap: 3px; align-items: center; justify-content: center; width: 28px; }
