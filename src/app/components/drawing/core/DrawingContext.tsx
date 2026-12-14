@@ -749,7 +749,8 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
     setHistoryIndex(sess.index);
   };
 
-  const undo = () => {
+  // (returns whether a step that differs from the chart was there to undo)
+  const undo = (): boolean => {
     flushHistory();   // an edit not yet recorded is the step being undone
     let i = historyIndexRef.current;
     // (steps identical to what's on the chart, e.g. an edit that changed nothing, are passed over: one
@@ -769,22 +770,28 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
           }),
         });
       }
+      const differs = JSON.stringify(historyRef.current[i - 1]) !== now;
       commitDrawings(JSON.parse(JSON.stringify(historyRef.current[i - 1])));
       historyIndexRef.current = i - 1;
       setHistoryIndex(i - 1);
+      return differs;
     }
+    return false;
   };
 
-  const redo = () => {
+  const redo = (): boolean => {
     flushHistory();
     let i = historyIndexRef.current;
     const now = JSON.stringify(drawingsRef.current);
     while (i < historyRef.current.length - 2 && JSON.stringify(historyRef.current[i + 1]) === now) i++;
     if (i < historyRef.current.length - 1) {
+      const differs = JSON.stringify(historyRef.current[i + 1]) !== now;
       commitDrawings(JSON.parse(JSON.stringify(historyRef.current[i + 1])));
       historyIndexRef.current = i + 1;
       setHistoryIndex(i + 1);
+      return differs;
     }
+    return false;
   };
   
   // The voice assistant can do these (lib/voice/registry; re-registered every render, so they
@@ -860,16 +867,18 @@ export function DrawingProvider({ children }: { children: React.ReactNode }) {
         if (e.key === 'z' && !e.shiftKey && !e.altKey) {
           e.preventDefault();
           // (with something to undo, the drawings must change: else it's recorded, lib/actionWatch)
-          const could = historyIndexRef.current > 0 || historyPendingRef.current, before = JSON.stringify(drawingsRef.current);
-          undo();
+          // (only when a step differing from the chart was there: an edit that changed nothing,
+          // e.g. a click on a drawing, leaves no visible step, so nothing to undo isn't a failure)
+          const before = JSON.stringify(drawingsRef.current);
+          const could = undo();
           if (could) expectEffect("Undo (Ctrl+Z)", () => JSON.stringify(drawingsRef.current) !== before, "the drawings didn't change");
           return;
         }
         // Ctrl+Y or Ctrl+Shift+Z = Redo
         if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) {
           e.preventDefault();
-          const could = historyIndexRef.current < historyRef.current.length - 1, before = JSON.stringify(drawingsRef.current);
-          redo();
+          const before = JSON.stringify(drawingsRef.current);
+          const could = redo();
           if (could) expectEffect("Redo (Ctrl+Y)", () => JSON.stringify(drawingsRef.current) !== before, "the drawings didn't change");
           return;
         }
