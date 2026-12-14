@@ -50,7 +50,11 @@ export default function IndicatorsModal({ onClose, onSelect }: IndicatorsModalPr
 
   useEffect(() => {
     inputRef.current?.focus();
+    // (again a moment later: with the Pine Editor open, its editor took the focus back and the
+    // typed search went into the script)
+    const t = setTimeout(() => inputRef.current?.focus(), 60);
     setFavorites(loadFavoriteIndicators());
+    return () => clearTimeout(t);
   }, []);
 
   // Published scripts / people, as the source, kind and search change
