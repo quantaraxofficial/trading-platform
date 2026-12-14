@@ -44,6 +44,14 @@ class SignInTests(TestCase):
         self.assertEqual(r.json()["session_key"], "k-old")      # (the same browser keeps its session)
         self.assertEqual(self.c.get("/api/users/user/new-uid/?session_key=k-old").status_code, 200)
 
+    def test_veloris_new_device_signs_the_old_one_out(self):
+        p = TraderProfile.objects.create(uid="v1", site="veloris", name="V", email="v@example.com")
+        UserSession.objects.create(user=p, session_key="k-first", visitor_id="dev-a")
+        r = self.sync({"uid": "v1", "visitor_id": "dev-b"}, {"user_id": "v1", "email": "v@example.com", "_site": "veloris"})
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("limit_reached", r.json())
+        self.assertEqual(list(UserSession.objects.filter(user=p).values_list("session_key", flat=True)), [r.json()["session_key"]])
+
     def test_unverified_email_does_not_take_an_account(self):
         TraderProfile.objects.create(uid="owner", site="veloris", name="Q", email="q@example.com")
         r = self.sync({"uid": "intruder"}, {"user_id": "intruder", "email": "q@example.com", "email_verified": False, "_site": "veloris"})

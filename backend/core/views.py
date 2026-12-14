@@ -80,7 +80,9 @@ def sync_user(request):
         UserSession.objects.filter(user=profile, last_active__lt=timezone.now() - timedelta(days=SESSION_IDLE_DAYS)).delete()
         # The account's device rule (TraderProfile.device_policy, set in Django admin); by default one
         # device, refused while it's in use, and any number for the lifetime accounts (unlimited access)
-        policy = profile.device_policy or ("multiple" if access_of(profile).get("unlimited") else "strict")
+        # (VelorisCharts' default: one at a time, a new sign-in signs the previous device out, no refusal)
+        policy = profile.device_policy or ("multiple" if access_of(profile).get("unlimited") else
+                                           "single" if profile.site == "veloris" else "strict")
         # (the same browser (its visitor id) signing in again within a couple of minutes — the page asks
         # twice while it starts, before it has kept the first key — is the same device: it neither signs that session
         # out nor counts against the limit; it was logging 'One at a time' accounts out after a minute)
