@@ -8,7 +8,8 @@ import {
   signOut, 
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  updateProfile
+  updateProfile,
+  sendPasswordResetEmail
 } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
 import { backendFetch, BACKEND_URL } from "@/lib/backend";
@@ -23,6 +24,7 @@ interface AuthContextType {
   signInWithGoogle: () => Promise<boolean>; // false when the Google window was closed
   signUp: (email: string, pass: string, name: string, phone: string) => Promise<void>;
   signIn: (email: string, pass: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -33,6 +35,7 @@ const AuthContext = createContext<AuthContextType>({
   signInWithGoogle: async () => false,
   signUp: async () => {},
   signIn: async () => {},
+  resetPassword: async () => {},
   logout: async () => {},
 });
 
@@ -214,6 +217,16 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   };
 
+  // Forgot password: Firebase emails a link to set a new one (an unknown email is not revealed)
+  const resetPassword = async (email: string) => {
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+    } catch (error: any) {
+      if (error?.code === 'auth/user-not-found') return;
+      throw new Error(authErrorMessage(error));
+    }
+  };
+
   // `login` is an email or a user ID
   const signIn = async (login: string, pass: string) => {
     try {
@@ -243,7 +256,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userData, loading, signInWithGoogle, signUp, signIn, logout }}>
+    <AuthContext.Provider value={{ user, userData, loading, signInWithGoogle, signUp, signIn, resetPassword, logout }}>
       {children}
     </AuthContext.Provider>
   );

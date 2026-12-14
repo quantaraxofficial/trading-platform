@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { inApp } from '@/app/lib/appBridge';
-import { Eye, EyeOff, TrendingUp, Mail, Lock, LogIn, ArrowRight } from 'lucide-react';
+import { Eye, EyeOff, TrendingUp, Mail, Lock, LogIn, ArrowRight, User, UserPlus } from 'lucide-react';
 import { VcBrand } from "../VcLogo";
 
 import { useAuth } from '@/context/AuthContext';
@@ -18,12 +18,20 @@ function afterLogin(): string {
 import TradingBackground from './TradingBackground';
 
 /**
- * Sign in, in the home page's look (its purple gradient and glowing blobs, a glass card): email (or user ID) and password, "Remember me", "Forgot password?" (handled by the
- * platform owner, not self-service) and Google. This build has no public sign-up: accounts are
- * created by the operator in the Django admin, so the card points to Contact instead.
+ * Sign in and sign up, in the home page's look: email (or user ID) and password, "Remember me",
+ * "Forgot password?" (Firebase emails a reset link) and Google. Sign-up (mode "signup", /signup):
+ * name, email, password twice; the account is made at once and signed in (backend sync_user).
  */
-export default function LoginPage() {
-  const { signIn, signInWithGoogle } = useAuth();
+export default function LoginPage({ initialMode = 'signin' }: { initialMode?: 'signin' | 'signup' } = {}) {
+  const { signIn, signInWithGoogle, signUp, resetPassword } = useAuth();
+  const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
+  const [info, setInfo] = useState('');
+  const [name, setName] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const switchMode = (m: 'signin' | 'signup') => {
+    setMode(m); setError(''); setInfo('');
+    try { window.history.replaceState(null, '', (m === 'signup' ? '/signup' : '/login') + window.location.search); } catch { /* ignore */ }
+  };
   // (inside the VelorisCharts phone apps Google's sign-in can't open: Google refuses apps' web views)
   const [app, setApp] = useState(false);
   useEffect(() => setApp(inApp()), []);
@@ -41,9 +49,17 @@ export default function LoginPage() {
   const handleManualSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setInfo('');
+    if (mode === 'signup') {
+      if (!name.trim()) { setError('Enter your name.'); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) { setError('Enter a valid email address.'); return; }
+      if (formData.password.length < 8) { setError('Choose a password of at least 8 characters.'); return; }
+      if (formData.password !== confirm) { setError("The two passwords don't match."); return; }
+    }
     setBusy(true);
     try {
-      await signIn(formData.email, formData.password);
+      if (mode === 'signup') await signUp(formData.email.trim(), formData.password, name.trim(), '');
+      else await signIn(formData.email, formData.password);
       // "Remember me" keeps this browser's Firebase session persistent;
       // unchecking it uses the browser's default (session-only) auth
       if (!remember) {
@@ -53,7 +69,7 @@ export default function LoginPage() {
       }
       router.push(afterLogin());
     } catch (err: any) {
-      setError(err.message || 'Sign-in failed');
+      setError(err.message || (mode === 'signup' ? 'Sign-up failed' : 'Sign-in failed'));
     } finally {
       setBusy(false);
     }
@@ -93,9 +109,9 @@ export default function LoginPage() {
               <VcBrand badge={52} text={30} />
             </a>
             <h1 className="text-3xl font-bold mb-2">
-              <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-indigo-400 bg-clip-text text-transparent">Welcome back</span>
+              <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-indigo-400 bg-clip-text text-transparent">{mode === 'signup' ? 'Create your account' : 'Welcome back'}</span>
             </h1>
-            <p className="text-purple-300">Sign in to VelorisCharts: your charts follow you across devices</p>
+            <p className="text-purple-300">{mode === 'signup' ? 'Free: charts, drawings and indicators, saved across your devices' : 'Sign in to VelorisCharts: your charts follow you across devices'}</p>
           </div>
 
           <div className="bg-black/60 backdrop-blur-xl border border-purple-800/50 rounded-2xl p-8 shadow-2xl">
@@ -105,12 +121,27 @@ export default function LoginPage() {
                   {error}
                 </div>
               )}
+              {info && (
+                <div role="status" className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm text-center">
+                  {info}
+                </div>
+              )}
+              {mode === 'signup' && (
+                <div>
+                  <label htmlFor="signup-name" className="block text-purple-300 text-sm font-medium mb-2">Name</label>
+                  <div className="relative">
+                    <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-purple-400" />
+                    <input id="signup-name" type="text" autoComplete="name" value={name} onChange={e => setName(e.target.value)} required maxLength={80}
+                      placeholder="Your name" className={`${field} pl-12 pr-4`} />
+                  </div>
+                </div>
+              )}
               <div>
-                <label htmlFor="login-email" className="block text-purple-300 text-sm font-medium mb-2">Email or user ID</label>
+                <label htmlFor="login-email" className="block text-purple-300 text-sm font-medium mb-2">{mode === 'signup' ? 'Email' : 'Email or user ID'}</label>
                 <div className="relative">
                   <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-purple-400" />
                   <input id="login-email" type="text" name="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
-                    value={formData.email} onChange={handleChange} required placeholder="you@example.com or your user ID"
+                    value={formData.email} onChange={handleChange} required placeholder={mode === 'signup' ? 'you@example.com' : 'you@example.com or your user ID'}
                     className={`${field} pl-12 pr-4`} />
                 </div>
               </div>
@@ -119,8 +150,8 @@ export default function LoginPage() {
                 <label htmlFor="login-password" className="block text-purple-300 text-sm font-medium mb-2">Password</label>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-purple-400" />
-                  <input id="login-password" type={showPassword ? 'text' : 'password'} name="password" autoComplete="current-password"
-                    value={formData.password} onChange={handleChange} required placeholder="Your password"
+                  <input id="login-password" type={showPassword ? 'text' : 'password'} name="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    value={formData.password} onChange={handleChange} required placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'}
                     className={`${field} pl-12 pr-12`} />
                   <button type="button" onClick={() => setShowPassword(s => !s)} aria-label={showPassword ? 'Hide password' : 'Show password'}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-purple-400 hover:text-purple-300">
@@ -129,27 +160,45 @@ export default function LoginPage() {
                 </div>
               </div>
 
+              {mode === 'signup' && (
+                <div>
+                  <label htmlFor="signup-confirm" className="block text-purple-300 text-sm font-medium mb-2">Confirm password</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-purple-400" />
+                    <input id="signup-confirm" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirm}
+                      onChange={e => setConfirm(e.target.value)} required placeholder="The same password again" className={`${field} pl-12 pr-4`} />
+                  </div>
+                </div>
+              )}
+
               {/* Remember me + Forgot password */}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              {mode === 'signin' && <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <label className="flex items-center cursor-pointer select-none whitespace-nowrap">
                   <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)}
                     className="w-4 h-4 rounded accent-purple-600 cursor-pointer" />
                   <span className="ml-2 text-purple-300 text-sm">Remember me</span>
                 </label>
                 <a href="#" className="text-purple-400 hover:text-purple-300 text-sm whitespace-nowrap"
-                  onClick={e => {
+                  onClick={async e => {
                     e.preventDefault();
-                    // No self-service password reset in this build (accounts are operator-managed)
-                    setError('Password reset is handled by the platform owner. Contact support if you are locked out.');
+                    setError(''); setInfo('');
+                    const em = formData.email.trim();
+                    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { setError('Type your email above, then click Forgot password? again.'); return; }
+                    try {
+                      setBusy(true);
+                      await resetPassword(em);
+                      setInfo(`If ${em} has an account, a link to set a new password is on its way. Check your inbox (and spam).`);
+                    } catch (err: any) { setError(err.message || "Couldn't send the reset email"); }
+                    finally { setBusy(false); }
                   }}>
                   Forgot password?
                 </a>
-              </div>
+              </div>}
 
               <button type="submit" disabled={busy}
                 className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 disabled:opacity-60 disabled:cursor-wait text-white py-3 rounded-lg font-semibold transition-all transform hover:scale-[1.02] hover:shadow-xl hover:shadow-purple-500/25 flex items-center justify-center">
-                <LogIn className="w-5 h-5 mr-2" />
-                {busy ? 'Signing in…' : 'Sign in'}
+                {mode === 'signup' ? <UserPlus className="w-5 h-5 mr-2" /> : <LogIn className="w-5 h-5 mr-2" />}
+                {mode === 'signup' ? (busy ? 'Creating account…' : 'Create account') : (busy ? 'Signing in…' : 'Sign in')}
               </button>
             </form>
 
@@ -174,10 +223,12 @@ export default function LoginPage() {
             </button>
             </>)}
 
-            {/* Accounts are made by the team; one device at a time */}
-            <p className="text-center text-purple-300 text-sm mt-6">
-              No account yet? Accounts are created by the VelorisCharts team:{' '}
-              <a href="/contact" className="text-purple-200 font-semibold hover:text-white">contact us</a>.
+            {/* Sign in <-> sign up */}
+            <p className="text-center text-purple-300 text-sm mt-6" data-name="auth-switch">
+              {mode === 'signup' ? <>Already have an account?{' '}
+                <a href="/login" onClick={e => { e.preventDefault(); switchMode('signin'); }} className="text-purple-200 font-semibold hover:text-white">Sign in</a></>
+              : <>No account yet?{' '}
+                <a href="/signup" onClick={e => { e.preventDefault(); switchMode('signup'); }} className="text-purple-200 font-semibold hover:text-white">Create one free</a></>}
             </p>
           </div>
 
