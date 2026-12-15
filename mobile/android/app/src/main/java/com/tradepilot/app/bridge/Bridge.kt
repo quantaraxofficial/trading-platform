@@ -92,6 +92,7 @@ object Bridge {
         val m = try { JSONObject(json) } catch (_: Exception) { return }
         when (m.optString("type")) {
             "ready" -> { _ready.value = true; send("refresh") }
+            "googleSignIn" -> main.post { startGoogleSignIn() }
             "state" -> _chart.value = ChartState(
                 m.optString("symbol"), m.optString("interval"), m.optString("theme", "dark"),
                 m.optBoolean("replay"), m.optBoolean("draw"), m.optBoolean("bottom"),
@@ -140,6 +141,29 @@ object Bridge {
             })
         }
         return Lists(m.optString("activeId"), lists)
+    }
+
+    // ---- Google sign-in: Google refuses it inside a WebView, so it runs in the phone's browser on the
+    // site's /app-google page, which comes back to velorischarts://auth?state=…&token=… (MainActivity)
+    private var googleState: String? = null
+
+    private fun startGoogleSignIn() {
+        val wv = webView ?: return
+        val state = UUID.randomUUID().toString()
+        googleState = state
+        val origin = android.net.Uri.parse(wv.url ?: com.tradepilot.app.data.Connection.LIVE_SITE).let { "${it.scheme}://${it.authority}" }
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("$origin/app-google?state=$state"))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { wv.context.startActivity(i) } catch (_: Exception) { send("googleToken", "token" to null) }
+    }
+
+    /** The browser's answer: the token goes to the page when it's the sign-in this app started */
+    fun googleResult(uri: android.net.Uri) {
+        val state = uri.getQueryParameter("state")
+        val token = uri.getQueryParameter("token")
+        val ok = state != null && state == googleState && !token.isNullOrBlank()
+        googleState = null
+        send("googleToken", "token" to if (ok) token else null)
     }
 
     // The object the page sees as window.TradePilotAndroid

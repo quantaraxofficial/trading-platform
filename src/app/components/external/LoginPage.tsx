@@ -212,11 +212,8 @@ export default function LoginPage({ initialMode = 'signin' }: { initialMode?: 's
             </form>
 
             {/* Or with a Google account */}
-            {app ? (
-              <p className="text-center text-purple-300 text-sm mt-6" data-name="app-google-note">
-                Google sign-in isn't available in the app (Google doesn't allow it inside apps). Sign in with your email and password.
-              </p>
-            ) : (<>
+            {/* (in the phone app, Google's sign-in opens in the phone's browser and comes back: AuthContext) */}
+            {(<>
             <div className="flex items-center gap-4 my-6 text-sm text-purple-300">
               <div className="flex-1 border-t border-purple-700/50" />or<div className="flex-1 border-t border-purple-700/50" />
             </div>

@@ -5,6 +5,8 @@ import {
   onAuthStateChanged, 
   User, 
   signInWithPopup, 
+  signInWithCredential,
+  GoogleAuthProvider,
   signOut, 
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -16,6 +18,7 @@ import { backendFetch, BACKEND_URL } from "@/lib/backend";
 import { visitorId } from "@/lib/visitor";
 import { setAccess, setSignedOut, setNotPremium, refreshAccess, accessAge } from "@/lib/access";
 import { noteArrival, arrivalInfo } from "@/app/lib/arrival";
+import { inApp, postToApp, onAppCommand } from "@/app/lib/appBridge";
 
 interface AuthContextType {
   user: User | null;
@@ -180,6 +183,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [user?.uid]);
 
   const signInWithGoogle = async () => {
+    // In the phone app Google refuses its sign-in inside the app's WebView: the app opens it in the
+    // phone's browser (/app-google) and hands back Google's token, which signs in here
+    if (inApp()) {
+      const token = await new Promise<string | null>(resolve => {
+        const off = onAppCommand(c => { if (c.type === 'googleToken') { off(); resolve(c.token || null); } });
+        postToApp('googleSignIn');
+        setTimeout(() => { off(); resolve(null); }, 5 * 60_000);
+      });
+      if (!token) return false;
+      try {
+        await signInWithCredential(auth, GoogleAuthProvider.credential(token));
+        return true;
+      } catch (error: any) {
+        throw new Error(authErrorMessage(error));
+      }
+    }
     try {
       await signInWithPopup(auth, googleProvider);
       return true;
