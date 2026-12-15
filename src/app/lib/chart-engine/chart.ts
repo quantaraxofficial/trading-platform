@@ -774,6 +774,27 @@ export class ChartModel {
       this.captureDocument();
     });
     td.addEventListener("dblclick", () => { if (this.options.handleScale.axisDoubleClickReset.time) this.timeScale.resetTimeScale(); });
+    // (phones and tablets: a finger slid along the time axis zooms the bars the same way)
+    this.axisTouch(td, t => {
+      if (!this.options.handleScale.axisPressedMouseMove.time) return false;
+      this.stopKinetic();
+      this.dragging = { kind: "time", x: t.clientX, y: t.clientY, startOffset: this.timeScale.rightOffset, startSpacing: this.timeScale.barSpacing, moved: false, samples: [] };
+      return true;
+    });
+  }
+  // A finger on an axis: the drag the mouse gives (zoom), followed until it lifts
+  private axisTouch(el: HTMLElement, begin: (t: Touch) => boolean) {
+    el.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1 || !begin(e.touches[0])) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const move = (ev: TouchEvent) => { const t = ev.touches[0]; if (!t) return; ev.preventDefault(); this.onDrag(t.clientX, t.clientY); };
+      const end = () => { el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); this.endDrag(); };
+      el.addEventListener("touchmove", move, { passive: false });
+      el.addEventListener("touchend", end);
+      el.addEventListener("touchcancel", end);
+    }, { passive: false });
+    el.style.touchAction = "none";
   }
   private attachSeparator(td: HTMLTableCellElement, below: Pane) {
     td.addEventListener("mousedown", e => {
@@ -831,6 +852,14 @@ export class ChartModel {
         sc.startScale(e.clientY);
         this.dragging = { kind: "price", pane: p, side, x: e.clientX, y: e.clientY, startOffset: 0, moved: false, scale: sc, samples: [] };
         this.captureDocument();
+      });
+      this.axisTouch(cell.td, t => {
+        if (!this.options.handleScale.axisPressedMouseMove.price) return false;
+        const sc = p.scales.get(side);
+        if (!sc || sc.isEmpty()) return false;
+        sc.startScale(t.clientY);
+        this.dragging = { kind: "price", pane: p, side, x: t.clientX, y: t.clientY, startOffset: 0, moved: false, scale: sc, samples: [] };
+        return true;
       });
       cell.td.addEventListener("dblclick", () => {
         if (!this.options.handleScale.axisDoubleClickReset.price) return;
