@@ -159,6 +159,15 @@ const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navig
 const modKey = (e: { ctrlKey?: boolean; metaKey?: boolean } | null | undefined) => !!e && (!!e.ctrlKey || (IS_MAC && !!e.metaKey));
 const MOD_KEY_NAME = IS_MAC ? 'Meta' : 'Control';
 
+// Keys held down right now (for the failure records: a key held or pressed around a click can change
+// what the click does — Shift adds to a selection, Ctrl is a Mac's right-click…)
+const heldKeys = new Set<string>();
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', e => { heldKeys.add(e.key === ' ' ? 'Space' : e.key); }, true);
+  window.addEventListener('keyup', e => { heldKeys.delete(e.key === ' ' ? 'Space' : e.key); }, true);
+  window.addEventListener('blur', () => heldKeys.clear());
+}
+
 export default function DrawingLayer({ chart, series, width, height, theme = 'light', readOnly = false, drawingsOverride, barsOf }: DrawingLayerProps) {
   const ctx = useDrawing();
   pointerStyle.useValue();   // (the cursors follow Tool settings → Cursors)
@@ -981,6 +990,12 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
           // (the chart's click deselects; should it not come — seen on a Mac — the click still does)
           window.setTimeout(() => { if (selectedIdRef.current && ev.button === 0) { setSelectedShapeId(null); clearSelection(); } }, 120);
           const sel = selectedIdRef.current, at = performance.now();
+          const mods = [ev.shiftKey && 'Shift', ev.altKey && 'Alt', ev.metaKey && 'Meta'].filter(Boolean).join('+');
+          const heldAtClick = Array.from(heldKeys).join('+');
+          const pressedAfter: string[] = [];
+          const onKey = (k: KeyboardEvent) => { pressedAfter.push(k.key === ' ' ? 'Space' : k.key); };
+          window.addEventListener('keydown', onKey, true);
+          window.setTimeout(() => window.removeEventListener('keydown', onKey, true), 450);
           const d = drawingsRef.current.find((x: any) => x.id === sel) as any;
           expectEffect("Left click on empty chart", () => !selectedIdRef.current, () => {
             const changes = selLogRef.current.filter(c => c.t >= at);
@@ -988,7 +1003,7 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
               : changes.some(c => c.id === null) ? `deselected after ${Math.round(changes.find(c => c.id === null)!.t - at)} ms, then picked again (${changes.map(c => c.id === sel ? 'same' : c.id ? 'other' : 'none').join(' > ')})`
               : 'another drawing got selected';
             const now = selectedIdRef.current, nd = drawingsRef.current.find((x: any) => x.id === now) as any;
-            return `the selected drawing stayed selected: ${how}; drawing ${d?.type || '?'}${now !== sel ? `, now ${nd?.type || '?'}` : ''}; press went to ${forwardTargetRef.current || 'the drawing layer'}; at ${Math.round(ev.clientX)},${Math.round(ev.clientY)}; ${drawingsRef.current.length} drawings`;
+            return `the selected drawing stayed selected: ${how}; drawing ${d?.type || '?'}${now !== sel ? `, now ${nd?.type || '?'}` : ''}; press went to ${forwardTargetRef.current || 'the drawing layer'}; at ${Math.round(ev.clientX)},${Math.round(ev.clientY)}; ${drawingsRef.current.length} drawings; keys: ${mods || heldAtClick || pressedAfter.length ? `${mods ? `modifiers ${mods}` : ''}${heldAtClick ? ` held ${heldAtClick}` : ''}${pressedAfter.length ? ` pressed after ${pressedAfter.slice(0, 6).join(',')}` : ''}`.trim() : 'none'}`;
           });
         }
       } else if (Math.abs(dx) > 20 && range0 && !atScrollLimit(range0, dx)) {
