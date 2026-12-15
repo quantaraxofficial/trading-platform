@@ -35,7 +35,7 @@ export default function GameTabGuard() {
       <div style={{ textAlign: "center", maxWidth: 420, padding: 24 }}>
         
         <div style={{ fontSize: 20, fontWeight: 700, margin: "10px 0 6px" }}>{game} is being played in another tab</div>
-        <div style={{ color: "#8f96a8", fontSize: 14 }}>Other TradePilot tabs are locked until the game ends. Opening this one was noted for the organiser. Go back to the game's tab to carry on.</div>
+        <div style={{ color: "#8f96a8", fontSize: 14 }}>Other tabs of this site are locked until the game ends. Opening this one was noted for the organiser. Go back to the game's tab to carry on.</div>
       </div>
     </div>
   );

@@ -31,7 +31,7 @@ export default function VoiceDock() {
     const stop = listenForSiteClose();
     registerVoiceCommands("site", [
       { id: "site-close-all-tabs", run: () => { void closeAllSiteTabs(); },
-        confirm: () => "Close all TradePilot tabs? Your work is saved first. Say yes or no." },
+        confirm: () => "Close all of this site's tabs? Your work is saved first. Say yes or no." },
     ]);
     return () => { stop(); registerVoiceCommands("site", null); };
   }, []);

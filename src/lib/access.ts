@@ -3,7 +3,7 @@
 // refused: 30-second charts, custom intervals, bar replay, and more indicators / active alerts /
 // charts in a layout than the free limit (3). requireFeature() / requireRoom() open the "not a
 // premium user" popup. The server refuses what it serves itself; the rest is locked here.
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { BACKEND_URL, backendFetch } from "./backend";
 import { isStandardInterval, parseInterval } from "@/app/lib/intervals";
 
@@ -22,6 +22,8 @@ export interface Access extends Plan {
   // The premium extras their plan includes (the plan "without voice & live replay" in admin has
   // them off); missing (an older server): included with premium
   extras?: { voice?: boolean; live_replay?: boolean };
+  // Features switched off for this account in admin (key → label): hidden / refused whatever the plan
+  disabled?: Record<string, string>;
 }
 
 let access: Access | null = null;
@@ -81,18 +83,41 @@ function currentPlan(): Plan | null {
 export const planKnown = () => currentPlan() !== null;
 export const isSignedIn = () => signedIn === true;
 
+// Switched off for this account in admin (backend core/features.py)
+export function featureOff(key: string): boolean {
+  return signedIn === true && !!access?.disabled && key in access.disabled;
+}
+export function useFeatureOn(key: string): boolean {
+  return !useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f); }; }, () => featureOff(key), () => false);
+}
+// Opening something switched off: the popup says it isn't on their account; false
+export function requireOn(key: string): boolean {
+  if (!featureOff(key)) return true;
+  popup(key);
+  return false;
+}
+
+// Something opened (a panel, a dialog) that's switched off for this account: closed again, with the popup
+export function useFeatureGate(open: boolean, close: () => void, key: string) {
+  const on = useFeatureOn(key);
+  useEffect(() => { if (open && !on) { close(); popup(key); } }, [open, on]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export function featureLocked(key: string): boolean {
+  if (featureOff(key)) return true;
   const p = currentPlan();
   return !!p && key in (p.features || {});
 }
 
 // How many of `key` they may have: Infinity when it isn't limited for them
 export function featureLimit(key: string): number {
+  if (featureOff(key)) return key === "charts" ? 1 : 0;
   if (!featureLocked(key)) return Infinity;
   return currentPlan()?.limits?.[key] ?? 0;
 }
 
 export function featureLabel(key: string): string {
+  if (access?.disabled?.[key]) return access.disabled[key];
   return currentPlan()?.features?.[key] || access?.features?.[key] || plan?.features?.[key] || key;
 }
 

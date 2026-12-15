@@ -33,7 +33,7 @@ export default function CommunityShell({ title, hint, active, children }: { titl
         <aside className="hidden md:flex w-60 shrink-0 flex-col gap-6 p-5 border-r border-purple-800/30 bg-black/40 backdrop-blur-xl h-full overflow-y-auto">
           <a href="/chart" className="flex items-center gap-2.5">
             <div className="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-lg flex items-center justify-center shadow-lg shadow-purple-500/20"><TrendingUp className="w-6 h-6" /></div>
-            <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent font-bold text-xl">TradePilot</span>
+            
           </a>
           <nav className="space-y-1" aria-label="Community">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-purple-400/70 px-3 mb-2">Community</div>
@@ -120,7 +120,7 @@ export function NotificationsBell({ uid }: { uid: string }) {
             const href = noticeHref(n);
             const body = (
               <div className={`flex gap-3 px-4 py-3 border-b border-purple-900/40 ${n.read ? "" : "bg-purple-800/15"}`}>
-                <Avatar name={n.actor?.name || "TradePilot"} src={n.actor?.avatar} size={32} />
+                <Avatar name={n.actor?.name || "Notice"} src={n.actor?.avatar} size={32} />
                 <div className="min-w-0">
                   <div className="text-sm text-purple-50">{n.text}</div>
                   <div className="text-[11px] text-purple-300/60 mt-0.5">{new Date(n.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</div>

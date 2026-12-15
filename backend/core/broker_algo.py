@@ -39,7 +39,7 @@ def magic_of(strat):
 def _strategy_json(s):
     return {"id": s.id, "key": s.key, "name": s.name, "symbol": s.symbol, "timeframe": s.timeframe, "lots": s.lots,
             "enabled": s.enabled, "real_confirmed": s.real_confirmed, "last_key": s.last_key, "magic": magic_of(s),
-            "comment": f"TradePilot algo #{s.id}"}
+            "comment": f"Algo #{s.id}"}
 
 
 def _log_json(e):
@@ -82,7 +82,7 @@ def sync(mt5, strat, pos, bar_seconds, now=None):
     want = None if direction == 0 else (0 if direction > 0 else 1)   # MT5 position type: 0 buy, 1 sell
     for p in mine:
         if p.type != want:
-            r = close_position(mt5, p.ticket, magic=magic, comment=f"TradePilot algo #{strat.id}")
+            r = close_position(mt5, p.ticket, magic=magic, comment=f"Algo #{strat.id}")
             side = "buy" if p.type == 0 else "sell"
             done.append(_log(strat, "close", f"Closed the {side} {p.volume} {name} at {r['price']} (strategy {'went flat' if want is None else 'reversed'})"))
     if want is not None and not any(p.type == want for p in mine):
@@ -93,7 +93,7 @@ def sync(mt5, strat, pos, bar_seconds, now=None):
         else:
             side = "buy" if direction > 0 else "sell"
             r = place_order(mt5, {"symbol": name, "side": side, "type": "market", "volume": _volume(info, strat.lots)},
-                            magic=magic, comment=f"TradePilot algo #{strat.id}")
+                            magic=magic, comment=f"Algo #{strat.id}")
             done.append(_log(strat, "open", f"{'Bought' if side == 'buy' else 'Sold'} {r['volume'] or strat.lots} {name} at {r['price']} "
                                             f"(strategy went {'long' if direction > 0 else 'short'})"))
     strat.last_key, strat.failed_key, strat.failed_at = key, '', None

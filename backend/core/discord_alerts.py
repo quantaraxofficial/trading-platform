@@ -100,7 +100,7 @@ def _site(request):
     return os.environ.get("SITE_URL", "").rstrip("/") or request.build_absolute_uri("/").rstrip("/")
 
 
-def _post(url, embed, name="TradePilot"):
+def _post(url, embed, name="Charts"):
     # wait=true: Discord answers with the message (and errors come back now, not silently)
     _http("POST", url + ("&" if "?" in url else "?") + "wait=true",
           {"username": name, "embeds": [embed], "allowed_mentions": {"parse": []}})

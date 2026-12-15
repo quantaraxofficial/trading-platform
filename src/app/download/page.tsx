@@ -9,8 +9,8 @@ import Reveal from './Reveal';
 // /desktop/ (deploy/data/caddy/Caddyfile, files in /srv/desktop).
 
 export const metadata: Metadata = {
-  title: 'TradePilot Desktop',
-  description: 'TradePilot for Windows and Linux: chart tabs in the title bar, several windows across your monitors, your workspace restored as you left it, and automatic updates.',
+  title: 'Desktop app',
+  description: 'The desktop app for Windows and Linux: chart tabs in the title bar, several windows across your monitors, your workspace restored as you left it, and automatic updates.',
   alternates: { canonical: '/download' },
 };
 
@@ -143,16 +143,16 @@ export default function DownloadPage() {
 
       <header className="relative mx-auto max-w-5xl px-6 pt-28 pb-10 text-center" style={{ zIndex: 10 }}>
         <Reveal><span className="inline-block text-xs font-semibold tracking-widest uppercase px-3 py-1 rounded-full mb-6" style={{ color: '#c4b5fd', background: 'rgba(139,92,246,.12)', border: '1px solid rgba(139,92,246,.35)' }}>Windows · Linux</span></Reveal>
-        <Reveal delay={80}><h1 className="text-5xl sm:text-7xl font-extrabold tracking-tight">TradePilot <span style={grad}>Desktop</span></h1></Reveal>
+        <Reveal delay={80}><h1 className="text-5xl sm:text-7xl font-extrabold tracking-tight">The <span style={grad}>Desktop</span> app</h1></Reveal>
         <Reveal delay={180}><p className="mt-6 text-lg sm:text-xl text-slate-300 max-w-2xl mx-auto">Everything you use on the site, in its own fast app: chart tabs, several windows across your monitors, and your workspace just as you left it.</p></Reveal>
         <Reveal delay={280}>
           <div className="mt-10 flex flex-wrap gap-3 justify-center">
-            <a href={INSTALLER} download data-name="download-windows" className={btnPrimary} style={{ background: 'linear-gradient(to right, #7c3aed, #6366f1)', boxShadow: '0 10px 30px rgba(99,102,241,.4)' }}><WinIcon /> Download for Windows</a>
-            <a href={APPIMAGE} download data-name="download-linux" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Download for Linux</a>
-            {SHOW_ANDROID && <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><AndroidIcon /> Android</a>}
+            <a href={INSTALLER} download="Charts-Setup.exe" data-name="download-windows" className={btnPrimary} style={{ background: 'linear-gradient(to right, #7c3aed, #6366f1)', boxShadow: '0 10px 30px rgba(99,102,241,.4)' }}><WinIcon /> Download for Windows</a>
+            <a href={APPIMAGE} download="Charts.AppImage" data-name="download-linux" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Download for Linux</a>
+            {SHOW_ANDROID && <a href={APK} download="Charts.apk" data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><AndroidIcon /> Android</a>}
             <a href="/chart" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Launch in browser</a>
           </div>
-          <p className="mt-4 text-sm text-slate-400">Windows 10 or 11, 64-bit · Linux 64-bit (AppImage, or <a href={DEB} download className="underline hover:text-white">.deb for Ubuntu / Debian</a>) · macOS coming later</p>
+          <p className="mt-4 text-sm text-slate-400">Windows 10 or 11, 64-bit · Linux 64-bit (AppImage, or <a href={DEB} download="charts.deb" className="underline hover:text-white">.deb for Ubuntu / Debian</a>) · macOS coming later</p>
         </Reveal>
 
         {/* the app, rising into view: a window with tabs and a chart drawing itself */}
@@ -195,10 +195,10 @@ export default function DownloadPage() {
           <Reveal delay={120}><p className="mt-4 text-slate-300 max-w-xl mx-auto">Your layouts, watchlists, drawings and settings follow your account: the desktop app, the site and your phone show the same charts.</p></Reveal>
           <Reveal delay={240}>
             <div className="mt-9 flex flex-wrap gap-3 justify-center">
-              <a href={INSTALLER} download className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><WinIcon /> Windows</a>
-              <a href={APPIMAGE} download className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Linux</a>
+              <a href={INSTALLER} download="Charts-Setup.exe" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><WinIcon /> Windows</a>
+              <a href={APPIMAGE} download="Charts.AppImage" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><LinuxIcon /> Linux</a>
               {SHOW_ANDROID
-                ? <a href={APK} download data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><AndroidIcon /> Android</a>
+                ? <a href={APK} download="Charts.apk" data-name="download-android" className={btnLight} style={{ background: '#fff', color: '#0f172a' }}><AndroidIcon /> Android</a>
                 : <a href="/m" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Phone</a>}
               <a href="/chart" className={btnGhost} style={{ border: '1px solid rgba(255,255,255,.18)' }}>Browser</a>
             </div>
@@ -208,16 +208,16 @@ export default function DownloadPage() {
         <Reveal>
           <section className="tp-card mx-auto max-w-3xl mt-16 p-8 rounded-3xl text-sm text-slate-400 space-y-2">
             <h3 className="text-base font-semibold text-slate-200">Installing on Windows</h3>
-            <p>Run <b>TradePilot-Setup.exe</b>: it installs for your Windows user in a few seconds (no admin rights) and opens the app, with a desktop and Start menu shortcut.</p>
+            <p>Run <b>Charts-Setup.exe</b>: it installs for your Windows user in a few seconds (no admin rights) and opens the app, with a desktop and Start menu shortcut.</p>
             <p>Windows SmartScreen may say it doesn&apos;t recognise the app while our installer isn&apos;t code-signed yet: choose <b>More info → Run anyway</b>.</p>
             <p>Uninstall it any time from Settings → Apps.</p>
             {SHOW_ANDROID && <>
               <h3 className="text-base font-semibold text-slate-200 pt-4">Android</h3>
-              <p>Open <b>TradePilot.apk</b> on your phone and allow installing from your browser when Android asks (it isn&apos;t on Google Play yet). It connects to TradePilot online: sign in with your email and password.</p>
+              <p>Open <b>Charts.apk</b> on your phone and allow installing from your browser when Android asks (it isn&apos;t on Google Play yet). It connects to the site online: sign in with your email and password.</p>
             </>}
             <h3 className="text-base font-semibold text-slate-200 pt-4">Linux</h3>
-            <p><b>AppImage</b> (any distribution): make it runnable — right-click → Properties → Allow executing as program, or <code>chmod +x TradePilot.AppImage</code> — then open it. It updates itself. Some distributions need <code>libfuse2</code> first (<code>sudo apt install libfuse2</code>).</p>
-            <p><b>.deb</b> (Ubuntu, Debian, Mint): <code>sudo apt install ./tradepilot.deb</code>, then open TradePilot from your apps.</p>
+            <p><b>AppImage</b> (any distribution): make it runnable — right-click → Properties → Allow executing as program, or <code>chmod +x Charts.AppImage</code> — then open it. It updates itself. Some distributions need <code>libfuse2</code> first (<code>sudo apt install libfuse2</code>).</p>
+            <p><b>.deb</b> (Ubuntu, Debian, Mint): <code>sudo apt install ./charts.deb</code>, then open the app from your apps.</p>
           </section>
         </Reveal>
       </main>

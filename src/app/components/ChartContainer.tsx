@@ -3233,7 +3233,7 @@ export default function ChartContainer({
       const changePercent = (change / prevPrice) * 100;
       const sign = change >= 0 ? '▲' : '▼';
       const pct = `${change >= 0 ? '+' : '−'}${Math.abs(changePercent).toFixed(2)}%`;
-      document.title = `${displaySymbol(symbol)} ${formattedPrice} ${sign} ${pct} | TradePilot`;
+      document.title = `${displaySymbol(symbol)} ${formattedPrice} ${sign} ${pct}`;
       
       // The last loaded bar is a quote for paper trading (a newer live quote wins)
       if (mode === 'idle') {
@@ -3249,7 +3249,7 @@ export default function ChartContainer({
         window.dispatchEvent(new CustomEvent('tv:chart-price', { detail: { symbol, price } }));
       }
     } else {
-      document.title = `${displaySymbol(symbol)} | TradePilot`;
+      document.title = `${displaySymbol(symbol)}`;
     }
   }, [symbol, lastPriceData, checkAlerts, mode, pricePrecision]);
 
@@ -5015,7 +5015,7 @@ export default function ChartContainer({
         <svg width="18" height="18" viewBox="0 0 36 36" fill="currentColor">
           <path d="M18 4L4 32h28L18 4zm0 8l8 16H10l8-16z"/>
         </svg>
-        TradePilot
+        {null}
       </div>
 
       {/* Legend (the status line), as on TradingView: logo, title, market status and the bar's

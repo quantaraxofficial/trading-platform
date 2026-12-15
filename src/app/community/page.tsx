@@ -3,7 +3,7 @@ import ExtrasGate from '../components/ExtrasGate';
 import CommunityApp from './CommunityApp';
 
 export const metadata: Metadata = {
-  title: 'Community | TradePilot',
+  title: 'Community',
 };
 
 export default function Page() {

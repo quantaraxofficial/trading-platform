@@ -51,19 +51,27 @@ def access_of(profile):
     # The premium extras an account's plan includes: everyone premium has them, except the plan
     # without them (tier 'basic', set in admin)
     full = active and getattr(profile, "tier", "") != "basic"
+    # Features switched off for this account in admin (core/features.py)
+    from .features import disabled_of, LABELS
+    off = disabled_of(profile)
+    disabled = {k: LABELS[k] for k in off}
+    ex = {"voice": full and "voice" not in off, "live_replay": full and "live_replay" not in off}
     if getattr(profile, "site", "") == "veloris":
         # VelorisCharts: the chart's features for everyone; the premium extras (voice, live replay and
         # the rest) only with an active plan or a referral free trial (core/referrals.py)
         return {"active": active, "until": int(until.timestamp() * 1000) if until else None, "days_left": days_left,
                 "unlimited": active and days_left > 50 * 365, "locked": [],
-                "extras": {"voice": full, "live_replay": full}, **plan}
+                "extras": ex, "disabled": disabled, **plan}
     return {"active": active, "until": int(until.timestamp() * 1000) if until else None, "days_left": days_left,
             "unlimited": active and days_left > 50 * 365,
             "locked": [] if active else list(plan["features"]),
-            "extras": {"voice": full, "live_replay": full}, **plan}
+            "extras": ex, "disabled": disabled, **plan}
 
 
 def is_locked(profile, key):
+    from .features import disabled_of
+    if key in disabled_of(profile):
+        return True
     if getattr(profile, "site", "") == "veloris":
         return False   # VelorisCharts: nothing is locked behind a subscription
     return key in access_of(profile)["locked"]

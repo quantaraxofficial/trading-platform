@@ -30,7 +30,7 @@ export default function AboutSection() {
               <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent">by traders</span>
             </h2>
             <p className="mt-6 text-lg leading-8 text-purple-200/90">
-              We built TradePilot to close the gap between institutional-grade tools and everyday traders: one place to chart the
+              We built this platform to close the gap between institutional-grade tools and everyday traders: one place to chart the
               markets, practise on their history, learn together and understand your own trading.
             </p>
             <p className="mt-4 text-lg leading-8 text-purple-300/80">

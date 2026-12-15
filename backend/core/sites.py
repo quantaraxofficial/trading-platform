@@ -30,12 +30,12 @@ def same_site(a, b):
     return bool(a and b and getattr(a, 'site', 'tradepilot') == getattr(b, 'site', 'tradepilot'))
 
 
-NAMES = {'tradepilot': 'TradePilot', 'veloris': 'VelorisCharts'}
+NAMES = {'tradepilot': 'Charts', 'veloris': 'VelorisCharts'}   # (TradePilot's site is brandless)
 
 
 def site_name(profile=None, site=None):
     """The name to show someone: their site's (messages, Discord / Telegram posts, labels)"""
-    return NAMES.get(site or getattr(profile, 'site', None) or 'tradepilot', 'TradePilot')
+    return NAMES.get(site or getattr(profile, 'site', None) or 'tradepilot', 'Charts')
 
 
 def admin_site_of(request):

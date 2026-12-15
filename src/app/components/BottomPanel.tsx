@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
-import { usePremiumExtras } from "@/lib/access";
+import { usePremiumExtras, useFeatureGate, useFeatureOn } from "@/lib/access";
 import { usePanelWidths } from "./PanelResizer";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
@@ -116,6 +116,7 @@ export default function BottomPanel({ interval }: { theme?: string; interval?: s
     wasConnected.current = connected;
   }, [connected]);
   const panelOpen = connected && panel.open;
+  useFeatureGate(panelOpen, () => setPanel(p => ({ ...p, open: false })), "trading");
   const toggleOpen = () => {
     if (maximized) { setMaximized(false); setPanel(p => ({ ...p, open: false })); return; }
     setPanel(p => ({ ...p, open: !p.open }));
@@ -163,7 +164,8 @@ export default function BottomPanel({ interval }: { theme?: string; interval?: s
 
   // A strategy on the chart: its report sits in its own section (the report renders itself into
   // it), expanded or collapsed to its tab, resizable, or maximized over the chart column
-  const strategyOn = useStrategyPresence().on;
+  const testerOn = useFeatureOn("strategy_tester");
+  const strategyOn = useStrategyPresence().on && testerOn;
   const st = strategyDock.useValue();
   const stHeight = st.expanded ? st.height : PANEL_ROW_HEIGHT;
   const stMax = strategyOn && st.maximized;
@@ -187,7 +189,8 @@ export default function BottomPanel({ interval }: { theme?: string; interval?: s
 
   // The strategy optimizer's report: its own tab, like the Strategy Tester's
   const opt = optimizerDock.useValue();
-  const optOn = opt.open && opt.runId != null;
+  const optimizerOn = useFeatureOn("optimizer");
+  const optOn = opt.open && opt.runId != null && optimizerOn;
   const optHeight = opt.expanded ? opt.height : PANEL_ROW_HEIGHT;
   const optMax = optOn && opt.maximized;
   const startOptResize = (e: React.MouseEvent) => {

@@ -8,14 +8,14 @@ const DESCRIPTION = "Professional trading charts with drawing tools and indicato
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "TradePilot | Professional Trading Platform",
-    template: "%s | TradePilot",
+    default: "Professional Trading Platform",
+    template: "%s",
   },
   description: DESCRIPTION,
-  applicationName: "TradePilot",
+  applicationName: "Charts",
   keywords: ["trading charts", "technical analysis", "bar replay", "backtesting", "paper trading", "trading journal", "forex charts", "gold chart", "smart money concepts", "order blocks", "trading platform"],
-  openGraph: { type: "website", siteName: "TradePilot", title: "TradePilot | Professional Trading Platform", description: DESCRIPTION, url: "/" },
-  twitter: { card: "summary", title: "TradePilot | Professional Trading Platform", description: DESCRIPTION },
+  openGraph: { type: "website", siteName: "Charts", title: "Professional Trading Platform", description: DESCRIPTION, url: "/" },
+  twitter: { card: "summary", title: "Professional Trading Platform", description: DESCRIPTION },
   robots: { index: true, follow: true },
 };
 
@@ -32,6 +32,7 @@ import PresencePing from "./components/PresencePing";
 import SiteThemeVars from "./components/SiteThemeVars";
 import FeatureTour from "./components/FeatureTour";
 import WeeklyRecapToast from "./components/WeeklyRecapToast";
+import FeaturePageGuard from "./components/FeaturePageGuard";
 import UnreadChatsToast from "./components/UnreadChatsToast";
 import SiteTranslator from "./components/SiteTranslator";
 
@@ -65,6 +66,7 @@ export default function RootLayout({
           <FeatureTour />
           <DeviceLimitDialog />
           {/* the weekly recap of their trades: a toast on any page, once a week (lib/weeklyRecap) */}
+          <FeaturePageGuard />
           <WeeklyRecapToast />
           <UnreadChatsToast />
           <PaperTradingProvider>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Contact us",
-  description: "Questions about TradePilot, an account or a feature? Send us a message and we'll answer by email.",
+  description: "Questions about the platform, an account or a feature? Send us a message and we'll answer by email.",
   alternates: { canonical: "/contact" },
 };
 

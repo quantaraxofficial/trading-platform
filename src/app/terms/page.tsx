@@ -1,19 +1,19 @@
 import { Metadata } from 'next';
 import LegalPage, { type LegalSection } from '../components/external/LegalPage';
 
-export const metadata: Metadata = { title: 'Terms of Service', description: "The terms for using TradePilot: not financial advice, accounts, subscriptions, simulated trading and acceptable use.", alternates: { canonical: '/terms' } };
+export const metadata: Metadata = { title: 'Terms of Service', description: "The terms for using the service: not financial advice, accounts, subscriptions, simulated trading and acceptable use.", alternates: { canonical: '/terms' } };
 
 const UPDATED = '15 November 2026';
 
 const sections: LegalSection[] = [
   {
     id: 'agree', title: 'Agreeing to these terms',
-    body: <p>These terms apply to your use of the TradePilot website and its tools (&quot;the service&quot;). By creating an account or using the service you agree to them and to our <a href="/privacy">Privacy Policy</a>. If you don&apos;t agree, please don&apos;t use the service.</p>,
+    body: <p>These terms apply to your use of this website and its tools (&quot;the service&quot;). By creating an account or using the service you agree to them and to our <a href="/privacy">Privacy Policy</a>. If you don&apos;t agree, please don&apos;t use the service.</p>,
   },
   {
     id: 'advice', title: 'Not financial advice',
     body: <>
-      <p>TradePilot is a charting, analysis and practice tool. <b>Nothing on it is financial, investment or trading advice</b>, or a recommendation to buy or sell anything. That includes charts, indicators, marked zones and setups, bias readings, backtest and replay results, analytics, and anything the voice assistant says.</p>
+      <p>It's a charting, analysis and practice tool. <b>Nothing on it is financial, investment or trading advice</b>, or a recommendation to buy or sell anything. That includes charts, indicators, marked zones and setups, bias readings, backtest and replay results, analytics, and anything the voice assistant says.</p>
       <p>Trading involves a substantial risk of loss. Past results, whether real or simulated, do not guarantee future results. You alone are responsible for your trading decisions.</p>
     </>,
   },
@@ -60,7 +60,7 @@ const sections: LegalSection[] = [
   },
   {
     id: 'ours', title: 'Our service',
-    body: <p>The service, its software, design and brand belong to TradePilot or its licensors. We may change, add or remove features. We work to keep the service available but can&apos;t promise it will always be uninterrupted or error-free.</p>,
+    body: <p>The service, its software, design and brand belong to us or our licensors. We may change, add or remove features. We work to keep the service available but can&apos;t promise it will always be uninterrupted or error-free.</p>,
   },
   {
     id: 'ending', title: 'Suspension and closing an account',
@@ -70,7 +70,7 @@ const sections: LegalSection[] = [
     id: 'liability', title: 'Disclaimers and liability',
     body: <>
       <p>The service is provided &quot;as is&quot; and &quot;as available&quot;, without warranties of any kind, to the extent the law allows.</p>
-      <p>To the extent the law allows, TradePilot is not liable for trading losses, lost profits, or indirect or consequential losses arising from your use of the service, including from data errors, outages, or decisions based on anything shown on it. Nothing in these terms limits liability that cannot be limited by law.</p>
+      <p>To the extent the law allows, we are not liable for trading losses, lost profits, or indirect or consequential losses arising from your use of the service, including from data errors, outages, or decisions based on anything shown on it. Nothing in these terms limits liability that cannot be limited by law.</p>
     </>,
   },
   {
@@ -86,6 +86,6 @@ const sections: LegalSection[] = [
 export default function TermsPage() {
   return (
     <LegalPage active="/terms" title="Terms of Service" updated={UPDATED} sections={sections}
-      intro={<p>Please read these terms before using TradePilot. They explain what you can expect from us and what we expect from you.</p>} />
+      intro={<p>Please read these terms before using the service. They explain what you can expect from us and what we expect from you.</p>} />
   );
 }

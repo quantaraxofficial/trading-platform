@@ -172,6 +172,28 @@ class ActiveNowFilter(admin.SimpleListFilter):
         return qs
 
 
+from .features import FEATURES, KEYS as FEATURE_KEYS
+
+
+class TraderProfileForm(forms.ModelForm):
+    """An account's page: the features they can use as ticks (stored as the ones switched off)"""
+    features = forms.MultipleChoiceField(choices=FEATURES, required=False, widget=forms.CheckboxSelectMultiple,
+                                         label="Features they can use", help_text="Unticked: hidden / refused for this account")
+
+    class Meta:
+        model = TraderProfile
+        exclude = ['disabled_features']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        off = set(getattr(self.instance, 'disabled_features', None) or [])
+        self.fields['features'].initial = [k for k in FEATURE_KEYS if k not in off]
+
+    def save(self, commit=True):
+        self.instance.disabled_features = [k for k in FEATURE_KEYS if k not in (self.cleaned_data.get('features') or [])]
+        return super().save(commit)
+
+
 class CreateAccountForm(forms.Form):
     site = forms.ChoiceField(choices=TraderProfile._meta.get_field('site').choices, initial='tradepilot', required=False,
                              help_text="Which site the account is for: TradePilot and VelorisCharts accounts are separate")
@@ -191,6 +213,8 @@ class CreateAccountForm(forms.Form):
     max_devices = forms.IntegerField(min_value=0, max_value=50, initial=0, required=False, label="Up to how many devices",
                                      help_text="With 'Multiple devices': how many at once (0: no limit)")
 
+    features = forms.MultipleChoiceField(choices=FEATURES, initial=FEATURE_KEYS, required=False, widget=forms.CheckboxSelectMultiple,
+                                         label="Features they can use", help_text="Untick what this account shouldn't have (it's hidden for them); change it later on their page")
     referred_by = forms.ModelChoiceField(queryset=Reseller.objects.filter(active=True), required=False, label="Brought by",
                                          help_text="A reseller who brought them (their commission counts this account)")
 
@@ -280,6 +304,7 @@ class ResellerAdmin(admin.ModelAdmin):
 
 @admin.register(TraderProfile)
 class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
+    form = TraderProfileForm
     list_display = ('name', 'site', 'online', 'sign_in', 'phone', 'access_status', 'access_until_col', 'paid_col', 'tier', 'came_from', 'referred_by', 'categories_col', 'created_at', 'last_login', 'presence_dot')
     list_filter = ('site', JoinedOrderFilter, 'email_updates', ActiveNowFilter, AccessFilter, 'tier', 'source_kind', 'referred_by', ('referral_claim__link', admin.RelatedOnlyFieldListFilter), 'categories', 'created_at')
     filter_horizontal = ('categories',)
@@ -520,7 +545,8 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
             with transaction.atomic():
                 p = TraderProfile.objects.create(uid=uid, site=site, name=d['name'], email=email, phone=d.get('phone') or '', tier=d.get('plan') or 'pro',
                                                referred_by=(reseller if reseller and not request.user.is_superuser else d.get('referred_by')),
-                                               device_policy=d.get('device_policy') or '', max_devices=d.get('max_devices') or 0)
+                                               device_policy=d.get('device_policy') or '', max_devices=d.get('max_devices') or 0,
+                                               disabled_features=[k for k in FEATURE_KEYS if k not in (d.get('features') or [])])
                 if d['months'] == -1:
                     sub = access.extend(p, days=access.UNLIMITED_DAYS, amount=d.get('amount') or '', note=d.get('note') or 'Unlimited, created from admin')
                 else:

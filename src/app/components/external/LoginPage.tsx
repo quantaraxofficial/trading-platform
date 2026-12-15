@@ -79,13 +79,13 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           {/* Logo and title */}
           <div className="text-center mb-8">
-            <a href="/" aria-label="TradePilot home" className="w-16 h-16 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-2xl shadow-purple-500/20">
+            <a href="/" aria-label="Home" className="w-16 h-16 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-2xl shadow-purple-500/20">
               <TrendingUp className="w-10 h-10 text-white" />
             </a>
             <h1 className="text-3xl font-bold mb-2">
               <span className="bg-gradient-to-r from-purple-400 via-pink-400 to-indigo-400 bg-clip-text text-transparent">Welcome back</span>
             </h1>
-            <p className="text-purple-300">Sign in to TradePilot: your charts follow you across devices</p>
+            <p className="text-purple-300">Sign in: your charts follow you across devices</p>
           </div>
 
           <div className="bg-black/60 backdrop-blur-xl border border-purple-800/50 rounded-2xl p-8 shadow-2xl">
@@ -166,7 +166,7 @@ export default function LoginPage() {
 
             {/* Accounts are made by the team; one device at a time */}
             <p className="text-center text-purple-300 text-sm mt-6">
-              No account yet? Accounts are created by the TradePilot team:{' '}
+              No account yet? Accounts are created by our team:{' '}
               <a href="/contact" className="text-purple-200 font-semibold hover:text-white">contact us</a>.
             </p>
             <div className="mt-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs leading-relaxed text-purple-200">

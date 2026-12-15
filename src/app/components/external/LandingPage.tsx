@@ -18,7 +18,7 @@ export default function LandingPage() {
   const { user, loading } = useAuth();
 
   useEffect(() => {
-    document.title = 'TradePilot | Professional Trading Made Simple';
+    document.title = 'Professional Trading Made Simple';
   }, []);
 
   useEffect(() => {

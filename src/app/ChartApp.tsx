@@ -60,7 +60,7 @@ import GameWatcher, { GameStreamer } from "./components/games/GameWatcher";
 import { gamePlay, gameRules, useGamePlay } from "./lib/games";
 import EconomicCalendarPanel from "./components/EconomicCalendarPanel";
 import { chartSettings } from "./lib/chartSettings";
-import { usePremiumExtras, hasExtras } from "@/lib/access";
+import { usePremiumExtras, hasExtras, useFeatureGate } from "@/lib/access";
 import { setIntervalSymbol } from "./lib/intervals";
 import { ourCrypto } from "./lib/cryptoSymbols";
 import { useFloating, floatPanel, dockPanel, isFloating, bringToFront, FLOAT_EVENT } from "./lib/floatingPanels";
@@ -270,6 +270,7 @@ function AppLayout() {
   const pine = pineDock.useValue();
   const showPineEditor = pine.open;
   const pineVisible = pine.open && !pine.collapsed;
+  useFeatureGate(pine.open, () => pineDock.set({ open: false }), "pine_editor");
   const setShowPineEditor = (v: boolean | ((open: boolean) => boolean)) => {
     const cur = pineDock.get();
     const next = typeof v === "function" ? v(cur.open && !cur.collapsed) : v;
@@ -447,7 +448,7 @@ function AppLayout() {
   }, []);
 
   useEffect(() => {
-    document.title = `${displaySymbol(symbol)} | TradePilot`;
+    document.title = `${displaySymbol(symbol)}`;
   }, [symbol]);
 
   // Paper trading follows the chart's symbol; the account manager can switch it

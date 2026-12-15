@@ -3,7 +3,7 @@ import ExtrasGate from '../../components/ExtrasGate';
 import ProfileView from '../../community/ProfileView';
 
 export const metadata: Metadata = {
-  title: 'Profile | TradePilot',
+  title: 'Profile',
 };
 
 export default function Page() {

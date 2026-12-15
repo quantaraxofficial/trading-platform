@@ -22,6 +22,8 @@ class TraderProfile(models.Model):
     # (or later), with when they agreed
     email_updates = models.BooleanField(default=False, verbose_name='Emails from us')
     email_updates_at = models.DateTimeField(null=True, blank=True, verbose_name='Agreed to emails at')
+    # Features switched off for this account in admin (core/features.py keys): hidden / refused on the site
+    disabled_features = models.JSONField(default=list, blank=True, verbose_name='Features switched off')
     device_policy = models.CharField(max_length=10, blank=True, default='', verbose_name='Device login', choices=[
         ('', "Site default"), ('multiple', "Multiple devices (up to the number below)"),
         ('single', "One at a time (a new sign-in signs the other device out)"), ('strict', "One device only (tied to the first device it signs in on)")])

@@ -3,7 +3,7 @@ import ExtrasGate from '../components/ExtrasGate';
 import Reels from '../community/Reels';
 
 export const metadata: Metadata = {
-  title: 'Reels | TradePilot',
+  title: 'Reels',
 };
 
 export default function Page() {

@@ -117,7 +117,7 @@ class SiteAdminTests(TestCase):
     def test_site_names(self):
         from .sites import site_name
         self.assertEqual(site_name(TraderProfile(site="veloris")), "VelorisCharts")
-        self.assertEqual(site_name(TraderProfile()), "TradePilot")
+        self.assertEqual(site_name(TraderProfile()), "Charts")
 
 
 @override_settings(ALLOWED_HOSTS=["testserver", "admin.velorischart.com"], VELORIS_ADMIN_HOSTS=["admin.velorischart.com"])

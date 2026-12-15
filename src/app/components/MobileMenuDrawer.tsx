@@ -93,7 +93,7 @@ export default function MobileMenuDrawer(props: MobileMenuDrawerProps) {
         paddingBottom: "12px",
       }}>
         <div style={{ height: "56px", display: "flex", alignItems: "center", padding: "0 20px", fontSize: "18px", fontWeight: 700, borderBottom: "1px solid var(--tv-color-border)" }}>
-          TradePilot
+          Menu
         </div>
         <div style={{ paddingTop: "6px" }}>
           {row(<FileText {...i20} />, "Watchlist", run(() => props.onOpenPanel("watchlist")))}

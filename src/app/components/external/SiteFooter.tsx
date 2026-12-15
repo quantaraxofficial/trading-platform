@@ -52,9 +52,9 @@ export default function SiteFooter() {
     <footer data-name="site-footer" className="relative border-t border-purple-900/60 bg-black/40 backdrop-blur-sm text-white" style={{ zIndex: 1 }}>
       <div className="mx-auto max-w-6xl px-6 py-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
-          <a href="/" className="inline-flex items-center gap-2" aria-label="TradePilot home">
+          <a href="/" className="inline-flex items-center gap-2" aria-label="Home">
             <span className="w-9 h-9 rounded-lg bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center"><TrendingUp className="w-5 h-5" /></span>
-            <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent font-bold text-xl">TradePilot</span>
+            
           </a>
           <p className="mt-4 text-sm leading-6 text-purple-300/80 max-w-xs">
             Professional charting, bar replay and backtesting, collab with your group, a voice assistant and analytics of every trade, in one place.
@@ -76,7 +76,7 @@ export default function SiteFooter() {
       </div>
       <div className="border-t border-purple-900/50">
         <div className="mx-auto max-w-6xl px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-purple-300/70">
-          <span>© {new Date().getFullYear()} TradePilot. All rights reserved. · <a href="/download" className="hover:text-white">Desktop app</a> · <a href="/faq" className="hover:text-white">Q&amp;A</a> · <a href="/terms" className="hover:text-white">Terms</a> · <a href="/privacy" className="hover:text-white">Privacy</a></span>
+          <span>© {new Date().getFullYear()} All rights reserved. · <a href="/download" className="hover:text-white">Desktop app</a> · <a href="/faq" className="hover:text-white">Q&amp;A</a> · <a href="/terms" className="hover:text-white">Terms</a> · <a href="/privacy" className="hover:text-white">Privacy</a></span>
           <span className="text-center">Charts and analysis are for information, not financial advice. Trading involves risk.</span>
           <button type="button" onClick={toTop} className="inline-flex items-center gap-1 hover:text-white transition-colors" data-name="footer-top">
             <ArrowUp className="w-3.5 h-3.5" />Back to top

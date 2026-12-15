@@ -6,7 +6,7 @@ import { FAQ } from '../lib/faq';
 
 export const metadata: Metadata = {
   title: 'Questions & answers',
-  description: 'Answers about TradePilot: charts and drawings, bar replay and backtesting, paper trading, collab, the voice assistant, analytics and your account.',
+  description: 'Answers about the platform: charts and drawings, bar replay and backtesting, paper trading, collab, the voice assistant, analytics and your account.',
   alternates: { canonical: '/faq' },
 };
 

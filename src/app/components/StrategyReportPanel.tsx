@@ -1191,7 +1191,7 @@ function DataRangeDialog({ p, limit }: { p: StrategyReportPanelProps; limit: Non
       <div className="st-root" role="dialog" aria-label="Not enough data" style={{ width: 420, maxWidth: "calc(100vw - 32px)", borderRadius: 10, boxShadow: "var(--st-menu-shadow)", background: "var(--st-menu-bg)", padding: "18px 20px 20px" }}>
         <div style={{ fontSize: 20, fontWeight: 600, lineHeight: "28px", marginBottom: 12 }}>{none ? "No data for this period" : "Not enough data for this period"}</div>
         <div style={{ fontSize: 14, lineHeight: 1.55 }}>
-          {limit.reason === "source" ? <>TradePilot has <b>{sym}</b> data from <b>{fmtDate(limit.from, p.tz)}</b> to <b>{fmtDate(limit.to, p.tz)}</b> ({span}, {limit.bars.toLocaleString("en-US")} bars on this timeframe).</>
+          {limit.reason === "source" ? <>We have <b>{sym}</b> data from <b>{fmtDate(limit.from, p.tz)}</b> to <b>{fmtDate(limit.to, p.tz)}</b> ({span}, {limit.bars.toLocaleString("en-US")} bars on this timeframe).</>
             : <>A backtest loads up to about 40,000 bars, so on this timeframe it reaches back to <b>{fmtDate(limit.from, p.tz)}</b> ({span}, {limit.bars.toLocaleString("en-US")} bars). For an older period, use a higher timeframe.</>}
         </div>
         {reqFrom !== undefined && reqTo !== undefined && (

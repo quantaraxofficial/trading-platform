@@ -578,7 +578,7 @@ async function run(intent: Intent, reply?: string, quiet = false, confirmed = fa
       say(leaveSketch());
       return;
     case "site_tour":
-      say("Here's a tour of everything TradePilot adds. Press Next to go on, or Escape to stop.");
+      say("Here's a tour of everything the platform adds. Press Next to go on, or Escape to stop.");
       startTour("site-guide");
       return;
     case "ai_range": {

@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from .models import ChatGroup, ChatGroupMember, ChatGroupMessage, ContactMessage, TraderProfile
 
-NAMES = {"veloris": "VelorisCharts Support", "tradepilot": "TradePilot Support"}
+NAMES = {"veloris": "VelorisCharts Support", "tradepilot": "Support"}
 
 
 def recipient_of(msg: ContactMessage):

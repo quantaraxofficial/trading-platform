@@ -1,14 +1,14 @@
 import { Metadata } from 'next';
 import LegalPage, { type LegalSection } from '../components/external/LegalPage';
 
-export const metadata: Metadata = { title: 'Privacy Policy', description: "What TradePilot collects, why, who it's shared with and the choices you have.", alternates: { canonical: '/privacy' } };
+export const metadata: Metadata = { title: 'Privacy Policy', description: "What we collect, why, who it's shared with and the choices you have.", alternates: { canonical: '/privacy' } };
 
 const UPDATED = '15 November 2026';
 
 const sections: LegalSection[] = [
   {
     id: 'who', title: 'Who we are',
-    body: <p>TradePilot (&quot;we&quot;, &quot;us&quot;) runs this website and its charting, backtesting, collaboration and analytics tools. This policy explains what personal data we collect when you use it, why, who we share it with and the choices you have. For any question about it, write to us through the <a href="/contact">Contact page</a>.</p>,
+    body: <p>We (&quot;we&quot;, &quot;us&quot;) run this website and its charting, backtesting, collaboration and analytics tools. This policy explains what personal data we collect when you use it, why, who we share it with and the choices you have. For any question about it, write to us through the <a href="/contact">Contact page</a>.</p>,
   },
   {
     id: 'collect', title: 'What we collect',
@@ -71,7 +71,7 @@ const sections: LegalSection[] = [
   },
   {
     id: 'children', title: 'Children',
-    body: <p>TradePilot is for adults. It isn&apos;t meant for anyone under 18, and we don&apos;t knowingly collect their data.</p>,
+    body: <p>The service is for adults. It isn&apos;t meant for anyone under 18, and we don&apos;t knowingly collect their data.</p>,
   },
   {
     id: 'changes', title: 'Changes to this policy',
@@ -86,6 +86,6 @@ const sections: LegalSection[] = [
 export default function PrivacyPage() {
   return (
     <LegalPage active="/privacy" title="Privacy Policy" updated={UPDATED} sections={sections}
-      intro={<p>Your privacy matters to us. This page says plainly what TradePilot collects, why, and what you can do about it.</p>} />
+      intro={<p>Your privacy matters to us. This page says plainly what we collect, why, and what you can do about it.</p>} />
   );
 }

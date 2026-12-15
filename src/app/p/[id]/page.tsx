@@ -3,7 +3,7 @@ import ExtrasGate from '../../components/ExtrasGate';
 import PostPage from '../../community/PostPage';
 
 export const metadata: Metadata = {
-  title: 'Post | TradePilot',
+  title: 'Post',
 };
 
 export default function Page() {

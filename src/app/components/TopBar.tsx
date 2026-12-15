@@ -30,7 +30,7 @@ import TradeButton from "../trading/TradeButton";
 import { IntervalMenu, DownChevron } from "./IntervalMenu";
 import { intervalName, intervalShort, sortIntervals, removeCustomInterval } from "../lib/intervals";
 import { displaySymbol } from "@/app/lib/symbolDisplay";
-import { usePremiumExtras } from "@/lib/access";
+import { usePremiumExtras, useFeatureGate } from "@/lib/access";
 import { useLayoutLocked, setLayoutLocked } from "./PanelResizer";
 import { registerVoiceCommands } from "../lib/voice/registry";
 import { newsGuard, useNewsGuard } from "../lib/newsGuard";
@@ -182,6 +182,8 @@ export default function TopBar({ theme, toggleTheme, interval, onIntervalChange,
   const { undo, redo, canUndo, canRedo } = useDrawing();
   const { user } = useAuth();
 
+
+  useFeatureGate(showIndicatorsModal, () => setShowIndicatorsModal(false), "indicators");
 
   // Listen for global keyboard shortcut to open indicators
   useEffect(() => {

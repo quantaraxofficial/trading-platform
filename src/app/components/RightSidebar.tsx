@@ -27,7 +27,7 @@ import { BacktestSessionsIcon } from "./BacktestSessionsPanel";
 import { calendarDock, toggleCalendar } from "../lib/economicCalendar";
 import { VoiceAssistantIcon } from "./VoicePanel";
 import { useVoice, setVoiceUser } from "../lib/voice/assistant";
-import { useExtra, usePremiumExtras } from "@/lib/access";
+import { useExtra, usePremiumExtras, useAccess, featureOff } from "@/lib/access";
 import { useAuth } from "@/context/AuthContext";
 
 // Trading Agent — a small chat-bubble glyph (1px lines like the TradingView icons)
@@ -85,7 +85,10 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
   // The merge branch's chats, notifications and community: premium with the extras
   const extras = usePremiumExtras();
   const dock = useScreenerDock();
-  const panels = [
+  // Features switched off for this account in admin: their buttons aren't shown
+  useAccess();
+  const PANEL_FEATURE: Record<string, string> = { alerts: "alerts", collab: "collab", chats: "chats", prop_guard: "prop", prop_challenge: "prop", games: "games", backtest_sessions: "backtest_sessions", voice: "voice" };
+  const panels = ([
     { id: "watchlist", icon: <TVWatchlistIcon size={28} />, tooltip: "Watchlist, details and news" },
     { id: "alerts", icon: <TVAlertsIcon size={28} />, tooltip: "Alerts" },
     { id: "object_tree", icon: <TVObjectTreeIcon size={28} />, tooltip: "Object tree" },
@@ -108,14 +111,14 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
     { id: "backtest_sessions", icon: <BacktestSessionsIcon size={28} />, tooltip: "Backtest sessions" },
     // Talk to the site (premium accounts): spoken commands, answered aloud with subtitles (lib/voice/assistant)
     ...(voiceAllowed ? [{ id: "voice", icon: <VoiceAssistantIcon size={28} />, tooltip: voiceState.listening ? "Voice assistant (listening)" : "Voice assistant" }] : []),
-  ];
+  ] as any[]).filter(p => !(PANEL_FEATURE[p.id] && featureOff(PANEL_FEATURE[p.id])));
 
   const i18 = { size: 18, strokeWidth: 1.5 };
   const productItems: MenuItem[] = [
-    { icon: <TVIndicatorsIcon size={28} />, label: "Indicators, metrics, and strategies", hint: "/", onClick: () => window.dispatchEvent(new CustomEvent("tv:open-indicators")) },
-    { icon: <TVPineIcon size={28} />, label: "Pine Editor", onClick: () => { if (!pineOpen) onOpenPineEditor?.(); } },
-    { icon: <TVReplayIcon size={28} />, label: "Bar replay", onClick: () => onOpenReplay?.() },
-    { icon: <Wallet {...i18} />, label: "Paper trading", onClick: () => window.dispatchEvent(new CustomEvent("tv:open-trading-panel")) },
+    ...(featureOff("indicators") ? [] : [{ icon: <TVIndicatorsIcon size={28} />, label: "Indicators, metrics, and strategies", hint: "/", onClick: () => window.dispatchEvent(new CustomEvent("tv:open-indicators")) }]),
+    ...(featureOff("pine_editor") ? [] : [{ icon: <TVPineIcon size={28} />, label: "Pine Editor", onClick: () => { if (!pineOpen) onOpenPineEditor?.(); } }]),
+    ...(featureOff("replay") ? [] : [{ icon: <TVReplayIcon size={28} />, label: "Bar replay", onClick: () => onOpenReplay?.() }]),
+    ...(featureOff("trading") ? [] : [{ icon: <Wallet {...i18} />, label: "Paper trading", onClick: () => window.dispatchEvent(new CustomEvent("tv:open-trading-panel")) }]),
     { icon: <BarChart3 {...i18} />, label: "Analytics", onClick: () => window.open("/analytics", "_blank") },
     { icon: <Filter {...i18} />, label: "Screener", onClick: () => window.open("/screener", "_blank") },
     { icon: <Filter {...i18} />, label: "Pine Screener", onClick: () => window.open("/screener?mode=pine", "_blank") },
@@ -183,6 +186,7 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
 
       <div style={{ display: "flex", flexDirection: "column", gap: "0px", flex: "none" }}>
         {/* Screeners and Pine Screener, right above Pine (TradingView's order and icons): a panel over the chart's right half (ScreenerDock) */}
+        {!featureOff("screener") && <>
         <div className="tv-tooltip-container">
           <button className={`tv-rt-btn ${dock === "screener" ? "active" : ""}`} onClick={() => toggleScreenerDock("screener")} aria-label="Screeners" aria-pressed={dock === "screener"} data-name="right-toolbar-screeners">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="8 8 28 28" width={28} height={28} fill="currentColor" aria-hidden><path fillRule="evenodd" clipRule="evenodd" d="M22 8a14 14 0 1 0 0 28 14 14 0 0 0 0-28ZM9 22a13 13 0 0 1 22.03-9.35L27.5 16.2a8 8 0 1 0 .68.73l3.55-3.55A13 13 0 1 1 9 22Zm17.79-5.1a7 7 0 1 0 .68.74l-3.62 3.6A2 2 0 0 1 22 24a2 2 0 1 1 1.25-3.56l3.54-3.54Z" /></svg>
@@ -195,6 +199,7 @@ export default function RightSidebar({ activePanel, onPanelChange, onOpenPineEdi
           </button>
           {tooltip("Pine Screener")}
         </div>
+        </>}
         <div className="tv-tooltip-container">
           <button className={`tv-rt-btn ${pineOpen ? "active" : ""}`} onClick={() => { setScreenerDock(null); onOpenPineEditor?.(); }} aria-label="Pine" aria-pressed={pineOpen}><TVPineIcon size={28} /></button>
           {tooltip("Pine")}

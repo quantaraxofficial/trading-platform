@@ -15,7 +15,7 @@
 
 import { raisePanel, usePanelZ } from "../lib/panelStack";
 import { trackFeature } from "@/app/lib/featureUse";
-import { usePremiumExtras } from "@/lib/access";
+import { usePremiumExtras, requireOn, useFeatureOn } from "@/lib/access";
 import { useFloating, dockPanel, FLOAT_EVENT } from "../lib/floatingPanels";
 import FloatHandles, { floatBox } from "./FloatHandles";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -801,10 +801,11 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   const [showOptimizer, setShowOptimizer] = useState(false);
   const optimizer = useOptimizer();
   const optimizing = optimizer.phase !== "idle";
-  const optimizeButton = scriptType === "strategy" ? (
+  const optimizerOn = useFeatureOn("optimizer");
+  const optimizeButton = scriptType === "strategy" && optimizerOn ? (
     <Tip text={optimizing ? `Optimizing: ${optimizer.cursor.toLocaleString()} of ${optimizer.total.toLocaleString()} tested` : "Optimize this strategy's settings"}>
       <button type="button" aria-label="Optimize strategy" data-name="pine-optimize" className="pine-hover-btn"
-        onClick={() => { if (!uid) { setToast("Sign in to optimize strategies"); return; } setShowOptimizer(true); }}
+        onClick={() => { if (!uid) { setToast("Sign in to optimize strategies"); return; } if (!requireOn("optimizer")) return; setShowOptimizer(true); }}
         style={{ ...btnBase, position: "relative", padding: wide ? "0 8px 0 4px" : 0, color: p.text }}>
         <OptimizeIcon />
         {wide && <span>{optimizing && optimizer.total ? `Optimizing ${Math.floor(optimizer.cursor / optimizer.total * 100)}%` : "Optimize"}</span>}

@@ -539,7 +539,7 @@ def _algo_name(key, trades, strategies):
     kind, ident = key
     if kind == "tp":
         s = strategies.get(ident)
-        return s.name if s else f"TradePilot algo #{ident}"
+        return s.name if s else f"Algo #{ident}"
     if kind == "cbot":
         return ident
     # an EA: the comment its trades carry most (EAs usually write their name there), else its magic number

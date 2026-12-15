@@ -129,7 +129,7 @@ export async function captureChartSnapshot(meta: SnapshotMeta): Promise<Blob> {
   x += ctx.measureText(meta.symbol).width;
   ctx.font = `400 12px ${font}`;
   ctx.fillStyle = muted;
-  const sub = ` · ${meta.intervalLabel} · TradePilot`;
+  const sub = ` · ${meta.intervalLabel}`;
   ctx.fillText(sub, x, y);
   x += ctx.measureText(sub).width + 10;
   if (bar) {

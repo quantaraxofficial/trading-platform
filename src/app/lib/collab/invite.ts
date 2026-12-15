@@ -22,7 +22,7 @@ export function inviteText(o: { inviter: string; room: InviteRoom; link: string;
   const n = o.names.length;
   const shown = o.names.slice(0, 3);
   const names = n ? ` (${shown.join(", ")}${n > shown.length ? ` and ${n - shown.length} more` : ""})` : "";
-  return `${o.inviter} is inviting you to collab on TradePilot: "${o.room.name}"\n`
+  return `${o.inviter} is inviting you to a collab: "${o.room.name}"\n`
     + `It's ${whatIsShared(o.room)}. ${peopleIn(n)}${names}.\n`
     + `Join here: ${o.link}`;
 }

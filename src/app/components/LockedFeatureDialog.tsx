@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { featureWhat, featureLocked, refreshAccess, useAccess } from "@/lib/access";
+import { featureWhat, featureLocked, featureOff, featureLabel, refreshAccess, useAccess } from "@/lib/access";
 import { useEscapeClose } from "../lib/useEscapeClose";
 
 // "You're not a premium user": opened by requireFeature() / requireRoom() / a 402 from the server
@@ -38,6 +38,20 @@ function Dialog({ featureKey, onClose }: { featureKey: string; onClose: () => vo
     if (!featureKey || !featureLocked(featureKey)) onClose();
     else setStillLocked(true);
   };
+
+  // Switched off for this account in admin: not about premium
+  if (featureKey && featureOff(featureKey)) return (
+    <div onMouseDown={onClose} style={{ position: "fixed", inset: 0, zIndex: 10060, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.15)", padding: 16 }}>
+      <div role="dialog" aria-label="Not on your account" data-name="feature-off-dialog" onMouseDown={e => e.stopPropagation()}
+        style={{ position: "relative", width: 420, maxWidth: "100%", boxSizing: "border-box", padding: "28px 28px 24px", borderRadius: 8, background: "var(--tv-color-pane-bg, #ffffff)", color: "var(--tv-hdr-text, #131722)", boxShadow: "0 2px 12px rgba(0,0,0,0.3)" }}>
+        <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 12 }}>Not on your account</div>
+        <div style={{ fontSize: 15, lineHeight: "22px" }}><b>{featureLabel(featureKey)}</b> isn&apos;t included on your account. Contact support to have it added.</div>
+        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 22 }}>
+          <button type="button" onClick={onClose} style={{ height: 36, padding: "0 18px", borderRadius: 6, border: "none", background: "#2962ff", color: "#fff", fontSize: 14, cursor: "pointer" }}>Ok</button>
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <div onMouseDown={onClose} style={{ position: "fixed", inset: 0, zIndex: 10060, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.15)", padding: 16 }}>

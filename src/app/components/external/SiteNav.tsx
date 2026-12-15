@@ -67,11 +67,11 @@ export default function SiteNav({ active }: { active?: Active }) {
       <nav data-name="site-nav" className={`fixed top-0 w-full z-50 transition-all duration-300 ${scrolled || open ? "bg-purple-900/90 backdrop-blur-md shadow-lg" : "bg-transparent"}`}>
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
-            <a href="/" className="flex items-center space-x-2 no-underline" aria-label="TradePilot home">
+            <a href="/" className="flex items-center space-x-2 no-underline" aria-label="Home">
               <span className="w-10 h-10 bg-gradient-to-r from-purple-500 to-indigo-500 rounded-lg flex items-center justify-center text-white">
                 <TrendingUp className="w-6 h-6" />
               </span>
-              <span className="bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent font-bold text-xl">TradePilot</span>
+              
             </a>
 
             {/* wide: the links in a row */}

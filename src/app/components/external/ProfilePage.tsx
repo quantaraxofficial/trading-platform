@@ -121,7 +121,7 @@ export default function ProfilePage() {
             <div className="max-w-md mx-auto mt-10 bg-black/60 backdrop-blur-xl border border-purple-800/50 rounded-2xl p-8 text-center shadow-2xl" data-name="profile-signed-out">
               <div className="w-16 h-16 bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-2xl shadow-purple-500/20"><Wallet className="w-9 h-9" /></div>
               <h1 className="text-2xl font-bold mb-2">Sign in to see your profile</h1>
-              <p className="text-purple-300 mb-6">Your results, portfolio, backtest sessions and achievements are saved to your TradePilot account.</p>
+              <p className="text-purple-300 mb-6">Your results, portfolio, backtest sessions and achievements are saved to your account.</p>
               <a href="/login" className="inline-flex items-center justify-center gap-2 w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 py-3 rounded-lg font-semibold"><LogIn size={18} />Sign in</a>
             </div>
           ) : (
@@ -437,7 +437,7 @@ function SettingsTab({ user, userData, uid, plan, onSignOut }: { user: any; user
   );
   return (
     <div className="grid lg:grid-cols-2 gap-6" data-name="profile-settings">
-      <Card title="Account" subtitle="Accounts are managed by the TradePilot team">
+      <Card title="Account" subtitle="Accounts are managed by our team">
         <div className="text-sm">
           {row('Name', accountName(user, userData))}
           {row('Email or user ID', accountLogin(user) || '—')}

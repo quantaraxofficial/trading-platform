@@ -234,13 +234,13 @@ export default function GamePlayer({ symbol, interval, onSymbol, onInterval }: {
     window.addEventListener("blur", goAway);
     window.addEventListener("focus", comeBack);
     document.addEventListener("visibilitychange", onVis);
-    // Other TradePilot tabs: told a game is on (they lock), and say when one is opened
+    // Other tabs of this site: told a game is on (they lock), and say when one is opened
     let bc: BroadcastChannel | null = null;
     try { bc = new BroadcastChannel("tp-game"); } catch { bc = null; }
     const beat = () => bc?.postMessage({ type: "playing", token: g.token, name: g.name });
     beat();
     const beatTimer = setInterval(beat, 2000);
-    if (bc) bc.onmessage = ev => { if (ev.data?.type === "other-tab") { awayRef.current = { ...awayRef.current, tabs: awayRef.current.tabs + 1 }; toast(strict ? "Another TradePilot tab was opened: a strict game disqualifies that" : "Another TradePilot tab was opened: it's locked, and counted"); void report(); } };
+    if (bc) bc.onmessage = ev => { if (ev.data?.type === "other-tab") { awayRef.current = { ...awayRef.current, tabs: awayRef.current.tabs + 1 }; toast(strict ? "Another tab of this site was opened: a strict game disqualifies that" : "Another tab of this site was opened: it's locked, and counted"); void report(); } };
     return () => {
       window.removeEventListener("blur", goAway); window.removeEventListener("focus", comeBack); document.removeEventListener("visibilitychange", onVis);
       document.removeEventListener("fullscreenchange", arm); if (pending) clearTimeout(pending);

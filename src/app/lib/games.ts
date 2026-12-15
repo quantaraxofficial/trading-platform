@@ -360,7 +360,7 @@ export function playRules(g: Game): string[] {
     out.push("Losing the internet doesn't: the game pauses until you're back online (the organiser sees it).");
   } else if (r.away_limit) out.push(`Leaving the game window (another tab, window or app) disqualifies you ${r.away_limit === 1 ? "the first time" : `after ${r.away_limit} times`}.`);
   else out.push("Leaving the game window is counted, and the organiser sees how often and how long.");
-  out.push("Other TradePilot tabs are locked while you play.");
+  out.push("Other tabs of this site are locked while you play.");
   if (g.kind === "algo") {
     out.push("Algo game: write a strategy script (Pine Script, Python, MQL5 or JavaScript). It runs on the game's bars from the start bar to the last bar and trades by itself.");
     if ((r.algo_scripts || 1) > 1) out.push(`You can run up to ${r.algo_scripts} strategies together; their trades add up in one account.`);
