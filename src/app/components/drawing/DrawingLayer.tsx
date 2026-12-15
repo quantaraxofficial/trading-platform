@@ -346,6 +346,13 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
   const [hoverCursor, setHoverCursor] = useState<string | null>(null);
   const [dragCursor, setDragCursor] = useState<string | null>(null);
   const selectedIdRef = useRef(selectedShapeId);
+  // Every change of the selection, with its time: a failed "click on empty chart deselects" record says
+  // whether the drawing was never deselected or was deselected and then picked again
+  const selLogRef = useRef<{ t: number; id: string | null }[]>([]);
+  if (selectedIdRef.current !== selectedShapeId) {
+    selLogRef.current.push({ t: performance.now(), id: selectedShapeId });
+    if (selLogRef.current.length > 20) selLogRef.current.shift();
+  }
   selectedIdRef.current = selectedShapeId;
   // Set true for the duration of any native Konva drag (a shape's whole-body
   // drag, not a handle drag). While true, hover tracking below is frozen:
@@ -973,7 +980,16 @@ export default function DrawingLayer({ chart, series, width, height, theme = 'li
         if (hadSelection && !ev.ctrlKey) {   // (Ctrl+click on a Mac is the right-click menu: the drawing stays selected)
           // (the chart's click deselects; should it not come — seen on a Mac — the click still does)
           window.setTimeout(() => { if (selectedIdRef.current && ev.button === 0) { setSelectedShapeId(null); clearSelection(); } }, 120);
-          expectEffect("Left click on empty chart", () => !selectedIdRef.current, "the selected drawing stayed selected");
+          const sel = selectedIdRef.current, at = performance.now();
+          const d = drawingsRef.current.find((x: any) => x.id === sel) as any;
+          expectEffect("Left click on empty chart", () => !selectedIdRef.current, () => {
+            const changes = selLogRef.current.filter(c => c.t >= at);
+            const how = !changes.length ? 'never deselected'
+              : changes.some(c => c.id === null) ? `deselected after ${Math.round(changes.find(c => c.id === null)!.t - at)} ms, then picked again (${changes.map(c => c.id === sel ? 'same' : c.id ? 'other' : 'none').join(' > ')})`
+              : 'another drawing got selected';
+            const now = selectedIdRef.current, nd = drawingsRef.current.find((x: any) => x.id === now) as any;
+            return `the selected drawing stayed selected: ${how}; drawing ${d?.type || '?'}${now !== sel ? `, now ${nd?.type || '?'}` : ''}; press went to ${forwardTargetRef.current || 'the drawing layer'}; at ${Math.round(ev.clientX)},${Math.round(ev.clientY)}; ${drawingsRef.current.length} drawings`;
+          });
         }
       } else if (Math.abs(dx) > 20 && range0 && !atScrollLimit(range0, dx)) {
         // (with what the press went to and where the view was: at the oldest bar or past the newest one a
