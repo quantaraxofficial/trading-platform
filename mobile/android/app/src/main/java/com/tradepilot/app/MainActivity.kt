@@ -15,6 +15,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent { TradePilotRoot() }
         handleAuth(intent)
+        UpdateCheck.run(this)
     }
 
     override fun onNewIntent(intent: Intent) {
