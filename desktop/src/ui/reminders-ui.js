@@ -58,7 +58,7 @@ async function save(next) {
   const res = await window.tp.invoke("reminders:save", next);
   list = res.reminders;
   render();
-  $("msg").textContent = list.some((r) => r.taskError) ? "" : "Saved: Windows will open TradePilot at those times.";
+  $("msg").textContent = list.some((r) => r.taskError) ? "" : "Saved: Windows will open the app at those times.";
 }
 
 window.tp.invoke("reminders:get").then((res) => { theme(res); list = res.reminders; render(); });

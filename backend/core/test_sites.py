@@ -141,7 +141,8 @@ class VelorisAdminTests(TestCase):
     def test_tradepilot_admin_unchanged(self):
         r = self.client.get("/admin/core/traderprofile/", secure=True)
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "TradePilot admin")
+        self.assertContains(r, "Admin")
+        self.assertNotContains(r, "TradePilot admin")
 
     def test_create_account_defaults_to_veloris(self):
         r = self.client.get("/admin/core/traderprofile/create-account/", HTTP_HOST="admin.velorischart.com", secure=True)

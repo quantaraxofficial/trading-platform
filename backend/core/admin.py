@@ -979,8 +979,8 @@ class TraderSourceAdmin(admin.ModelAdmin):
 
 
 # The admin is TradePilot's (its look: core/admin_theme)
-admin.site.site_title = "TradePilot admin"
-admin.site.site_header = "TradePilot admin"
+admin.site.site_title = "Admin"
+admin.site.site_header = "Admin"
 
 
 # On VelorisCharts' admin address the same admin is called VelorisCharts admin

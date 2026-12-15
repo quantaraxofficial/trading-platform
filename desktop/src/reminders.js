@@ -36,7 +36,7 @@ function marketOpen(symbol, at = new Date()) {
 }
 
 // ---- Windows Task Scheduler: one weekly task per reminder
-function taskPrefix(local) { return local ? "TradePilot Local" : "TradePilot"; }
+function taskPrefix(local) { return local ? "Charts Local" : "Charts"; }
 function launchCommand(id) {
   // (packaged: the app's exe; from source: electron with the app's folder)
   const exe = `"${process.execPath}"`;
@@ -68,7 +68,7 @@ function ring(reminder, colors) {
   const W = 440, H = 250;
   const win = new BrowserWindow({
     width: W, height: H, x: area.x + area.width - W - 24, y: area.y + area.height - H - 24,
-    frame: false, resizable: false, alwaysOnTop: true, show: false, backgroundColor: colors.page, title: "TradePilot reminder",
+    frame: false, resizable: false, alwaysOnTop: true, show: false, backgroundColor: colors.page, title: "Reminder",
     icon: path.join(__dirname, "..", "build", "icon.png"),
     webPreferences: { preload: path.join(__dirname, "preload-ui.js"), contextIsolation: true, sandbox: true, autoplayPolicy: "no-user-gesture-required", backgroundThrottling: false },
   });
@@ -83,7 +83,7 @@ function ring(reminder, colors) {
   win.on("closed", () => { if (alarmWin === win) alarmWin = null; });
   // (the system notification too: clicking it brings the ringing window to the front)
   if (Notification.isSupported()) {
-    const n = new Notification({ title: reminder.name || "Trading time", body: `${reminder.symbol} · ${reminder.intervalLabel || reminder.interval}: it's time. Stop the alarm in TradePilot.`, silent: true, icon: path.join(__dirname, "..", "build", "icon.png") });
+    const n = new Notification({ title: reminder.name || "Trading time", body: `${reminder.symbol} · ${reminder.intervalLabel || reminder.interval}: it's time. Stop the alarm in the app.`, silent: true, icon: path.join(__dirname, "..", "build", "icon.png") });
     n.on("click", () => { if (!win.isDestroyed()) { win.show(); win.focus(); } });
     n.show();
   }

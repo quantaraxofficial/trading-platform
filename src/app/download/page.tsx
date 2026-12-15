@@ -14,10 +14,10 @@ export const metadata: Metadata = {
   alternates: { canonical: '/download' },
 };
 
-const INSTALLER = '/desktop/TradePilot-Setup.exe';
-const APPIMAGE = '/desktop/TradePilot.AppImage';
-const DEB = '/desktop/tradepilot.deb';
-const APK = '/desktop/TradePilot.apk';
+const INSTALLER = '/desktop/Charts-Setup.exe';
+const APPIMAGE = '/desktop/Charts.AppImage';
+const DEB = '/desktop/charts.deb';
+const APK = '/desktop/Charts.apk';
 // The Android app is built (public/desktop/TradePilot.apk) but not offered yet: true shows its
 // download and install notes
 const SHOW_ANDROID = false;

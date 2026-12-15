@@ -87,7 +87,7 @@ async function startLocal(cfg, logDir, status, ask) {
   // ---- the backend
   for (;;) {
     if (!(await portInUse(cfg.backendPort))) break;
-    const answer = await ask(`Port ${cfg.backendPort} is already used by another backend (perhaps your other TradePilot branch). Close it and press Retry, or continue with the backend that's running.`);
+    const answer = await ask(`Port ${cfg.backendPort} is already used by another backend (perhaps another copy of this app). Close it and press Retry, or continue with the backend that's running.`);
     if (answer === "quit") return false;
     if (answer === "continue") { cfg.reuseBackend = true; break; }
   }

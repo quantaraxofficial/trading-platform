@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
-<title>TradePilot settings</title>
+<title>Settings</title>
 <link rel="stylesheet" href="ui.css">
 <style>
   html, body { margin: 0; height: 100%; background: var(--page); color: var(--text); font-size: 14px; user-select: none; }
@@ -37,7 +37,7 @@
   <div class="top">Settings</div>
   <main>
     <h2>General</h2>
-    <div class="row"><div class="t">Start with Windows<small>Open TradePilot when you sign in to your computer</small></div>
+    <div class="row"><div class="t">Start with Windows<small>Open the app when you sign in to your computer</small></div>
       <label class="switch"><input type="checkbox" id="openAtLogin"><span></span></label></div>
     <div class="row"><div class="t">Restore tabs and windows<small>Open your charts as you left them</small></div>
       <label class="switch"><input type="checkbox" id="restoreTabs"><span></span></label></div>
@@ -56,14 +56,14 @@
     <h2>Performance</h2>
     <div class="row"><div class="t">Hardware acceleration<small>Use the graphics card for smoother charts. Turn off only if the window flickers or goes blank.</small></div>
       <label class="switch"><input type="checkbox" id="hardwareAcceleration"><span></span></label></div>
-    <div class="restart" id="restart"><span>Restart TradePilot to apply this.</span><button class="btn primary" id="relaunch">Restart now</button></div>
+    <div class="restart" id="restart"><span>Restart the app to apply this.</span><button class="btn primary" id="relaunch">Restart now</button></div>
     <div class="row"><div class="t">Clear cache<small>Frees disk space; your sign-in and settings stay</small></div>
       <button class="btn" id="clear">Clear</button></div>
 
     <h2>About</h2>
     <div class="about">
       <svg width="44" height="44" viewBox="0 0 24 24"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#g)"/><path d="M18.5 8.5l-6 6-3.5-3.5-4.5 4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.5 8.5h4v4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <div style="flex:1"><div style="font-weight:600">TradePilot for Windows</div><div class="note" id="ver" style="margin:2px 0 0"></div></div>
+      <div style="flex:1"><div style="font-weight:600">Charts for Windows</div><div class="note" id="ver" style="margin:2px 0 0"></div></div>
       <button class="btn" id="updates">Check for updates</button>
     </div>
     <div class="note" id="msg"></div>

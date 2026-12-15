@@ -1,10 +1,10 @@
 {
   "name": "tradepilot-desktop",
-  "productName": "TradePilot",
-  "version": "1.0.0",
-  "description": "TradePilot Desktop: the TradePilot site in its own app window, with chart tabs, multiple windows and desktop settings",
+  "productName": "Charts",
+  "version": "1.0.1",
+  "description": "Desktop app: the site in its own app window, with chart tabs, multiple windows and desktop settings",
   "main": "src/main.js",
-  "author": "TradePilot",
+  "author": "Charts",
   "license": "UNLICENSED",
   "private": true,
   "scripts": {
@@ -23,8 +23,8 @@
   },
   "build": {
     "appId": "io.tradepilot.desktop",
-    "productName": "TradePilot",
-    "copyright": "© 2026 TradePilot",
+    "productName": "Charts",
+    "copyright": "© 2026",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -36,7 +36,7 @@
     "asar": true,
     "protocols": [
       {
-        "name": "TradePilot",
+        "name": "Charts",
         "schemes": [
           "tradepilot"
         ]
@@ -52,14 +52,14 @@
         }
       ],
       "icon": "build/icon.png",
-      "artifactName": "TradePilot-Setup-${version}.${ext}"
+      "artifactName": "Charts-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
-      "shortcutName": "TradePilot",
+      "shortcutName": "Charts",
       "deleteAppDataOnUninstall": false,
       "runAfterFinish": true
     },
@@ -77,12 +77,12 @@
       "icon": "build/icon.png",
       "category": "Finance",
       "synopsis": "Trading charts, replay and paper trading",
-      "maintainer": "TradePilot",
-      "artifactName": "TradePilot-${version}.${ext}",
-      "executableName": "tradepilot",
+      "maintainer": "Charts",
+      "artifactName": "Charts-${version}.${ext}",
+      "executableName": "charts",
       "desktop": {
         "entry": {
-          "StartupWMClass": "TradePilot"
+          "StartupWMClass": "Charts"
         }
       }
     },

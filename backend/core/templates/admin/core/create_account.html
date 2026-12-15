@@ -18,7 +18,7 @@
       <tr><th style="text-align:left;padding:6px 16px 6px 0">Password</th><td><code id="pw" style="font-size:17px">{{ created.password }}</code></td></tr>
       <tr><th style="text-align:left;padding:6px 16px 6px 0">Access until</th><td>{% if created.unlimited %}Unlimited{% else %}{{ created.until|date:"j M Y, H:i" }}{% endif %}</td></tr>
     </table>
-    <p><textarea readonly rows="5" cols="60" style="font-family:monospace">Your TradePilot account
+    <p><textarea readonly rows="5" cols="60" style="font-family:monospace">Your account
 {% if created.user_id %}User ID: {{ created.user_id }}{% else %}Email: {{ created.email }}{% endif %}
 Password: {{ created.password }}
 Valid until: {% if created.unlimited %}unlimited{% else %}{{ created.until|date:"j M Y" }}{% endif %}</textarea></p>

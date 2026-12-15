@@ -1,4 +1,4 @@
-// TradePilot for Windows (Electron): the TradePilot site in its own app window, built like
+// Charts for Windows (Electron): the TradePilot site in its own app window, built like
 // TradingView Desktop. A window is a 34px title bar of our own (ui/titlebar.html: chart tabs with
 // their symbol and price, "+", new window, the main menu, and Windows' own minimise / maximise /
 // close with Snap layouts) over the site's tabs, each a WebContentsView of its own. The main menu
@@ -84,7 +84,7 @@ class AppWindow {
     const b = state.bounds && visibleOnSomeDisplay(state.bounds) ? state.bounds : { width: Math.min(1600, work.width), height: Math.min(960, work.height), x: undefined, y: undefined };
     const c = colors();
     this.win = new BrowserWindow({
-      ...b, minWidth: 760, minHeight: 480, show: false, backgroundColor: c.page, icon: ICON, title: "TradePilot",
+      ...b, minWidth: 760, minHeight: 480, show: false, backgroundColor: c.page, icon: ICON, title: "Charts",
       titleBarStyle: "hidden",
       titleBarOverlay: { color: c.bar, symbolColor: c.text, height: TITLE_H },
       webPreferences: { preload: path.join(__dirname, "preload-ui.js"), contextIsolation: true, sandbox: true, spellcheck: false },
@@ -130,7 +130,7 @@ class AppWindow {
       },
     });
     view.setBackgroundColor(colors().page);
-    const tab = { id: `t${++tabSeq}`, view, url, title: "TradePilot", favicon: null, loading: true };
+    const tab = { id: `t${++tabSeq}`, view, url, title: "Charts", favicon: null, loading: true };
     const wc = view.webContents;
     wc.setZoomFactor(settings.zoom || 1);
     wc.on("page-title-updated", (_e, title) => { tab.title = title; this.send(); if (tab.id === this.active) this.win.setTitle(title); });
@@ -326,7 +326,7 @@ function openSettings() {
   const c = colors();
   settingsWin = new BrowserWindow({
     width: 560, height: 720, resizable: false, minimizable: false, maximizable: false, parent, modal: false, show: false,
-    title: "TradePilot settings", icon: ICON, backgroundColor: c.page, titleBarStyle: "hidden",
+    title: "Settings", icon: ICON, backgroundColor: c.page, titleBarStyle: "hidden",
     titleBarOverlay: { color: c.page, symbolColor: c.text, height: TITLE_H },
     webPreferences: { preload: path.join(__dirname, "preload-ui.js"), contextIsolation: true, sandbox: true },
   });
@@ -410,7 +410,7 @@ function checkForUpdates(manual = false) {
       updater.autoDownload = true;
       updater.on("update-available", (i) => settingsWin?.webContents.send("update", `Downloading version ${i.version}…`));
       updater.on("update-not-available", () => manual && settingsWin?.webContents.send("update", "You have the latest version."));
-      updater.on("update-downloaded", (i) => settingsWin?.webContents.send("update", `Version ${i.version} is ready: it's installed when you close TradePilot.`));
+      updater.on("update-downloaded", (i) => settingsWin?.webContents.send("update", `Version ${i.version} is ready: it's installed when you close the app.`));
       updater.on("error", () => manual && settingsWin?.webContents.send("update", "Couldn't check for updates right now."));
     }
     updater.checkForUpdates().catch(() => {});
@@ -461,7 +461,7 @@ app.whenReady().then(() => {
 function startLocalEdition(open) {
   const { startLocal } = require("./local-servers");
   const splash = new BrowserWindow({
-    width: 460, height: 320, frame: false, resizable: false, show: false, backgroundColor: "#131722", icon: ICON, title: "TradePilot",
+    width: 460, height: 320, frame: false, resizable: false, show: false, backgroundColor: "#131722", icon: ICON, title: "Charts",
     webPreferences: { preload: path.join(__dirname, "preload-ui.js"), contextIsolation: true, sandbox: true },
   });
   splash.loadFile(UI("starting.html"));

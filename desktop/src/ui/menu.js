@@ -32,7 +32,7 @@ window.tp.on("overlay", (d) => {
   current = d;
   theme(d.colors, d.dark);
   if (d.kind === "main") {
-    menu.innerHTML = `<div class="head">${LOGO}<span class="name">TradePilot</span><span class="ver">Version ${d.version}</span></div><div class="sep"></div>
+    menu.innerHTML = `<div class="head">${LOGO}<span class="name">Charts</span><span class="ver">Version ${d.version}</span></div><div class="sep"></div>
       ${item("settings", "settings", "Settings", "Ctrl + ,")}
       ${item("reminders", "bell", "Trading reminders")}
       ${item("new-tab", "tab", "New tab", "Ctrl + T")}
@@ -51,7 +51,7 @@ window.tp.on("overlay", (d) => {
         <button class="theme ${d.theme === "light" ? "on" : ""}" data-action="theme" data-arg="light"><span class="pv"><span class="l"></span></span>Light</button>
       </div>
       <div class="sep"></div>
-      ${item("quit", "exit", "Exit TradePilot", "Ctrl + Shift + Q", false, "danger")}`;
+      ${item("quit", "exit", "Exit", "Ctrl + Shift + Q", false, "danger")}`;
     menu.style.left = "auto";
     menu.style.right = `${Math.max(8, window.innerWidth - (d.x || window.innerWidth) + 8)}px`;
     menu.style.transformOrigin = "top right";
