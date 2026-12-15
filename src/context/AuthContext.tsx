@@ -19,6 +19,9 @@ import { visitorId } from "@/lib/visitor";
 import { setAccess, setSignedOut, setNotPremium, refreshAccess, accessAge } from "@/lib/access";
 import { noteArrival, arrivalInfo } from "@/app/lib/arrival";
 import { inApp, postToApp, onAppCommand } from "@/app/lib/appBridge";
+import { reportFailure } from "@/lib/requestTracker";
+// A failed Google sign-in in the phone app, for the admin's Failed requests
+const appSignInFailed = (code: string, message: string) => reportFailure({ path: "/app/google-sign-in", method: "UI", status_code: 0, reason_code: code, reason_message: message });
 
 // (a Google sign-in this page asked the phone app for is under way)
 let googlePending = false;
@@ -190,7 +193,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (!inApp()) return;
     return onAppCommand(c => {
       if (c.type === 'googleToken' && c.token && !googlePending && !auth.currentUser)
-        signInWithCredential(auth, GoogleAuthProvider.credential(c.token)).catch(() => {});
+        signInWithCredential(auth, GoogleAuthProvider.credential(c.token)).catch((e: any) => appSignInFailed("app_google_token_refused", `Google's token from the app's other page was refused: ${e?.code || e?.message || "error"}`));
     });
   }, []);
 
@@ -198,19 +201,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // In the phone app Google refuses its sign-in inside the app's WebView: the app opens it in the
     // phone's browser (/app-google) and hands back Google's token, which signs in here
     if (inApp()) {
-      if (!(window as any).TradePilotAndroid && !(window as any).webkit?.messageHandlers?.tradepilot)
+      if (!(window as any).TradePilotAndroid && !(window as any).webkit?.messageHandlers?.tradepilot) {
+        appSignInFailed("app_google_no_bridge", "Google sign-in in an app without the bridge (an old app version)");
         throw new Error("Update the app to sign in with Google, or sign in with your email and password.");
+      }
       googlePending = true;
       const token = await new Promise<string | null>(resolve => {
-        const off = onAppCommand(c => { if (c.type === 'googleToken') { off(); resolve(c.token || null); } });
+        let got = false;
+        const off = onAppCommand(c => { if (c.type === 'googleToken') { got = true; off(); resolve(c.token || null); } });
         postToApp('googleSignIn');
-        setTimeout(() => { off(); resolve(null); }, 5 * 60_000);
+        setTimeout(() => { if (!got) { off(); appSignInFailed("app_google_timeout", "No answer from the phone's browser within 5 minutes (sign-in left, or the app wasn't brought back)"); resolve(null); } }, 5 * 60_000);
       }).finally(() => { googlePending = false; });
       if (!token) return false;
       try {
         await signInWithCredential(auth, GoogleAuthProvider.credential(token));
         return true;
       } catch (error: any) {
+        appSignInFailed("app_google_token_refused", `Firebase refused Google's token: ${error?.code || error?.message || "error"}`);
         throw new Error(authErrorMessage(error));
       }
     }

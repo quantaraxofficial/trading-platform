@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { usePremiumExtras } from "@/lib/access";
 import { usePanelWidths, setPanelWidth } from "./PanelResizer";
+import { expectEffect } from "@/lib/actionWatch";
 import { createPortal } from "react-dom";
 import { ChevronDown } from "lucide-react";
 import GoToModal from "./GoToModal";
@@ -221,12 +222,19 @@ export default function BottomPanel({ interval }: { theme?: string; interval?: s
     if (!extras || !dragged || !openSection || dragged === bottomHeight) return;
     const max = Math.max(MIN_PANEL_HEIGHT, window.innerHeight - MIN_CHART_SPACE);
     const fit = (h: number) => Math.round(Math.max(MIN_PANEL_HEIGHT, Math.min(max, h + dragged - bottomHeight)));
+    const was = openSection === "opt" ? opt.height : openSection === "st" ? st.height : panel.height;
     if (openSection === "opt") optimizerDock.set({ height: fit(opt.height) });
     else if (openSection === "st") strategyDock.set({ height: fit(st.height) });
     else setPanel(p => ({ ...p, height: fit(p.height) }));
     setPanelWidth("bottom", undefined, false);
+    // (the section's height should follow the drag, unless it was already at its smallest / largest)
+    const before = bottomHeight, want = fit(was), name = { opt: "optimizer report", st: "Strategy Tester", panel: "trading panel" }[openSection];
+    if (want !== was) expectEffect(`Dragging the bottom edge (${name})`, () => bottomRef.current !== before,
+      () => `its height stayed ${was}px (dragged to ${dragged}px, wanted ${want}px; window ${innerWidth}x${innerHeight})`);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dragged]);
+  const bottomRef = useRef(bottomHeight);
+  bottomRef.current = bottomHeight;
   const lastBottom = useRef(bottomHeight);
   useEffect(() => {
     if (bottomHeight < lastBottom.current && dragged > bottomHeight) setPanelWidth("bottom", undefined);

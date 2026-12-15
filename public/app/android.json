@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4",
+  "versionCode": 6,
+  "versionName": "1.5",
   "url": "https://velorischart.com/app/VelorisCharts.apk",
-  "notes": "Google sign-in in the app, and the app now tells you about updates."
+  "notes": "Problems with sign-in and updates are now reported to us, so we can fix them."
 }

@@ -7,6 +7,7 @@ import type { ISeriesPrimitive, IPrimitivePaneView, MouseEventParams, SeriesType
 import { CrosshairMode, LineStyle, TickMarkType } from "./types";
 import { TimeScaleModel, TIME_SCALE_DEFAULTS, defaultTickLabel, defaultTimeLabel, tickTypeOf } from "./timeScale";
 import { PriceScaleModel, PRICE_SCALE_DEFAULTS } from "./priceScale";
+import { reportFailure } from "@/lib/requestTracker";
 import { SeriesApi, SeriesModel } from "./series";
 import { Target, drawSeries, hLine, vLine } from "./renderers";
 import { DEFAULT_FONT, Delegate, clone, contrastText, isTransparent, makeFont, merge, textWidth, toSeconds } from "./util";
@@ -780,16 +781,23 @@ export class ChartModel {
       this.stopKinetic();
       this.dragging = { kind: "time", x: t.clientX, y: t.clientY, startOffset: this.timeScale.rightOffset, startSpacing: this.timeScale.barSpacing, moved: false, samples: [] };
       return true;
-    });
+    }, "time", () => `bar spacing ${this.timeScale.barSpacing.toFixed(3)}`);
   }
   // A finger on an axis: the drag the mouse gives (zoom), followed until it lifts
-  private axisTouch(el: HTMLElement, begin: (t: Touch) => boolean) {
+  // (a slide of more than 20 px that left the zoom where it was is recorded for the admin's Failed requests)
+  private axisTouch(el: HTMLElement, begin: (t: Touch) => boolean, what: string, zoom: () => string) {
     el.addEventListener("touchstart", e => {
       if (e.touches.length !== 1 || !begin(e.touches[0])) return;
       e.preventDefault();
       e.stopPropagation();
-      const move = (ev: TouchEvent) => { const t = ev.touches[0]; if (!t) return; ev.preventDefault(); this.onDrag(t.clientX, t.clientY); };
-      const end = () => { el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); this.endDrag(); };
+      const t0 = e.touches[0], x0 = t0.clientX, y0 = t0.clientY, z0 = zoom();
+      let far = 0;
+      const move = (ev: TouchEvent) => { const t = ev.touches[0]; if (!t) return; ev.preventDefault(); far = Math.max(far, Math.abs(t.clientX - x0), Math.abs(t.clientY - y0)); this.onDrag(t.clientX, t.clientY); };
+      const end = () => {
+        el.removeEventListener("touchmove", move); el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end); this.endDrag();
+        if (far > 20) { const z1 = zoom(); if (z1 === z0) reportFailure({ path: location.pathname, method: "UI", status_code: 0, reason_code: "ui_action_failed",
+          reason_message: `Finger slid along the ${what} axis (${Math.round(far)} px): the chart didn't zoom (${z0}; screen ${innerWidth}x${innerHeight})` }); }
+      };
       el.addEventListener("touchmove", move, { passive: false });
       el.addEventListener("touchend", end);
       el.addEventListener("touchcancel", end);
@@ -860,7 +868,7 @@ export class ChartModel {
         sc.startScale(t.clientY);
         this.dragging = { kind: "price", pane: p, side, x: t.clientX, y: t.clientY, startOffset: 0, moved: false, scale: sc, samples: [] };
         return true;
-      });
+      }, "price", () => { const r = p.scales.get(side)?.priceRange(); return r ? `prices ${r.from.toPrecision(8)}..${r.to.toPrecision(8)}` : "no prices"; });
       cell.td.addEventListener("dblclick", () => {
         if (!this.options.handleScale.axisDoubleClickReset.price) return;
         const sc = p.scales.get(side);

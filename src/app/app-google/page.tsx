@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { signInWithPopup, signOut, GoogleAuthProvider } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
+import { reportFailure } from "@/lib/requestTracker";
 
 export default function AppGoogle() {
   const [state, setState] = useState("");
@@ -26,6 +27,9 @@ export default function AppGoogle() {
       setMsg("Signed in. Going back to the app…");
       location.href = `velorischarts://auth?state=${encodeURIComponent(state)}&token=${encodeURIComponent(token)}`;
     } catch (e: any) {
+      reportFailure({ path: "/app-google", method: "UI", status_code: 0,
+        reason_code: e?.code === "auth/popup-closed-by-user" ? "app_google_popup_closed" : e?.code === "auth/popup-blocked" ? "app_google_popup_blocked" : "app_google_failed",
+        reason_message: `Google sign-in for the app (phone's browser): ${e?.code || e?.message || "error"}` });
       setMsg(e?.code === "auth/popup-closed-by-user" ? "The Google window was closed. Try again." : (e?.message || "Couldn't sign in"));
     } finally { setBusy(false); }
   };
