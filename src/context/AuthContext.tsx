@@ -20,6 +20,9 @@ import { setAccess, setSignedOut, setNotPremium, refreshAccess, accessAge } from
 import { noteArrival, arrivalInfo } from "@/app/lib/arrival";
 import { inApp, postToApp, onAppCommand } from "@/app/lib/appBridge";
 
+// (a Google sign-in this page asked the phone app for is under way)
+let googlePending = false;
+
 interface AuthContextType {
   user: User | null;
   userData: any | null;
@@ -182,15 +185,27 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return () => { window.removeEventListener('focus', onBack); document.removeEventListener('visibilitychange', onBack); };
   }, [user?.uid]);
 
+  // The phone app: Google sign-in done from another of its pages (its sign-in page) signs this one in too
+  useEffect(() => {
+    if (!inApp()) return;
+    return onAppCommand(c => {
+      if (c.type === 'googleToken' && c.token && !googlePending && !auth.currentUser)
+        signInWithCredential(auth, GoogleAuthProvider.credential(c.token)).catch(() => {});
+    });
+  }, []);
+
   const signInWithGoogle = async () => {
     // In the phone app Google refuses its sign-in inside the app's WebView: the app opens it in the
     // phone's browser (/app-google) and hands back Google's token, which signs in here
     if (inApp()) {
+      if (!(window as any).TradePilotAndroid && !(window as any).webkit?.messageHandlers?.tradepilot)
+        throw new Error("Update the app to sign in with Google, or sign in with your email and password.");
+      googlePending = true;
       const token = await new Promise<string | null>(resolve => {
         const off = onAppCommand(c => { if (c.type === 'googleToken') { off(); resolve(c.token || null); } });
         postToApp('googleSignIn');
         setTimeout(() => { off(); resolve(null); }, 5 * 60_000);
-      });
+      }).finally(() => { googlePending = false; });
       if (!token) return false;
       try {
         await signInWithCredential(auth, GoogleAuthProvider.credential(token));

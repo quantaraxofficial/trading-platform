@@ -64,11 +64,14 @@ object Bridge {
     private val waiting = ConcurrentHashMap<String, CompletableDeferred<List<Bar>>>()
 
     // ---- app → page
-    fun send(type: String, vararg fields: Pair<String, Any?>) {
+    fun send(type: String, vararg fields: Pair<String, Any?>) = sendTo(null, type, *fields)
+
+    // (to: another page's WebView than the chart's, e.g. the sign-in page)
+    fun sendTo(to: WebView?, type: String, vararg fields: Pair<String, Any?>) {
         val o = JSONObject().put("type", type)
         for ((k, v) in fields) o.put(k, v ?: JSONObject.NULL)
         val js = "window.__tpApp&&window.__tpApp.cmd(${JSONObject.quote(o.toString())})"
-        main.post { webView?.evaluateJavascript(js, null) }
+        main.post { (to ?: webView)?.evaluateJavascript(js, null) }
     }
 
     fun setSymbol(s: String) = send("setSymbol", "symbol" to s)
@@ -92,7 +95,7 @@ object Bridge {
         val m = try { JSONObject(json) } catch (_: Exception) { return }
         when (m.optString("type")) {
             "ready" -> { _ready.value = true; send("refresh") }
-            "googleSignIn" -> main.post { startGoogleSignIn() }
+            "googleSignIn" -> main.post { startGoogleSignIn(webView) }
             "state" -> _chart.value = ChartState(
                 m.optString("symbol"), m.optString("interval"), m.optString("theme", "dark"),
                 m.optBoolean("replay"), m.optBoolean("draw"), m.optBoolean("bottom"),
@@ -146,15 +149,17 @@ object Bridge {
     // ---- Google sign-in: Google refuses it inside a WebView, so it runs in the phone's browser on the
     // site's /app-google page, which comes back to velorischarts://auth?state=…&token=… (MainActivity)
     private var googleState: String? = null
+    private var googleAsker: java.lang.ref.WeakReference<WebView>? = null
 
-    private fun startGoogleSignIn() {
-        val wv = webView ?: return
+    fun startGoogleSignIn(asker: WebView?) {
+        val wv = asker ?: webView ?: return
+        googleAsker = java.lang.ref.WeakReference(wv)
         val state = UUID.randomUUID().toString()
         googleState = state
         val origin = android.net.Uri.parse(wv.url ?: com.tradepilot.app.data.Connection.LIVE_SITE).let { "${it.scheme}://${it.authority}" }
         val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("$origin/app-google?state=$state"))
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        try { wv.context.startActivity(i) } catch (_: Exception) { send("googleToken", "token" to null) }
+        try { wv.context.startActivity(i) } catch (_: Exception) { sendTo(wv, "googleToken", "token" to null) }
     }
 
     /** The browser's answer: the token goes to the page when it's the sign-in this app started */
@@ -163,10 +168,22 @@ object Bridge {
         val token = uri.getQueryParameter("token")
         val ok = state != null && state == googleState && !token.isNullOrBlank()
         googleState = null
-        send("googleToken", "token" to if (ok) token else null)
+        val to = googleAsker?.get()
+        sendTo(to, "googleToken", "token" to if (ok) token else null)
+        // (the chart page signs in too when another page asked: the same account in the app)
+        if (ok && to != null && to !== webView) send("googleToken", "token" to token)
     }
 
     // The object the page sees as window.TradePilotAndroid
+    // Other pages' WebViews: only Google sign-in
+    class PagePort(private val view: WebView) {
+        @JavascriptInterface
+        fun postMessage(json: String) {
+            val m = try { JSONObject(json) } catch (_: Exception) { return }
+            if (m.optString("type") == "googleSignIn") main.post { startGoogleSignIn(view) }
+        }
+    }
+
     class JsPort {
         @JavascriptInterface
         fun postMessage(json: String) = receive(json)

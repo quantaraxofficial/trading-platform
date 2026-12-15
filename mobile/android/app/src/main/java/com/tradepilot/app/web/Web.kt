@@ -74,7 +74,8 @@ object Web {
         val script = rewriteScript(c)
         val earlyScript = WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
         if (earlyScript) WebViewCompat.addDocumentStartJavaScript(w, script, setOf("*"))
-        if (chart) w.addJavascriptInterface(Bridge.JsPort(), "TradePilotAndroid")
+        // (other pages — sign-in, menu pages — only ask for Google sign-in through it)
+        w.addJavascriptInterface(if (chart) Bridge.JsPort() else Bridge.PagePort(w), "TradePilotAndroid")
 
         w.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
