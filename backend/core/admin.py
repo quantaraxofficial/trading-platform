@@ -195,8 +195,8 @@ class TraderProfileForm(forms.ModelForm):
 
 
 class CreateAccountForm(forms.Form):
-    site = forms.ChoiceField(choices=TraderProfile._meta.get_field('site').choices, initial='tradepilot', required=False,
-                             help_text="Which site the account is for: TradePilot and VelorisCharts accounts are separate")
+    site = forms.ChoiceField(choices=list(TraderProfile._meta.get_field('site').choices) + [('both', 'Both sites (the same sign-in on each)')], initial='tradepilot', required=False,
+                             help_text="Which site the account is for. Both sites: the same email / user ID and password work on TradePilot and on VelorisCharts")
     name = forms.CharField(max_length=255)
     login = forms.CharField(max_length=254, label="Email or user ID",
                             help_text="An email, or a user ID (3–32 letters, digits, . - _) they sign in with instead")
@@ -455,7 +455,7 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
     search_fields = ('name', 'email', 'phone', 'uid')
     ordering = ('-created_at',)
     inlines = [SubscriptionInline]
-    actions = [_extend_days_action(7), _extend_action(1), _extend_action(3), _extend_action(6), _extend_action(12), 'end_access', 'send_reset', 'sign_out_devices', 'release_device']
+    actions = [_extend_days_action(7), _extend_action(1), _extend_action(3), _extend_action(6), _extend_action(12), 'end_access', 'send_reset', 'sign_out_devices', 'release_device', 'give_other_site']
 
     @admin.display(description='Subscription')
     def access_status(self, obj):
@@ -484,6 +484,31 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
         self.message_user(request, f"Ended access for {queryset.count()} account(s)", messages.WARNING)
 
     @admin.action(description="Send a password reset email")
+    @admin.action(description="Give them a sign-in on the other site too (TradePilot ⇄ VelorisCharts)")
+    def give_other_site(self, request, queryset):
+        """The same email / user ID on the other site, with a new password (theirs can't be read back) shown
+        here to pass on, and the same access until the same date"""
+        from django.utils import timezone
+        for p in queryset:
+            other = 'veloris' if p.site == 'tradepilot' else 'tradepilot'
+            if TraderProfile.objects.filter(site=other, email__iexact=p.email).exists():
+                self.message_user(request, f"{p.name}: already has a {other} account", messages.WARNING)
+                continue
+            password = access.new_password()
+            try:
+                uid = access.create_login(p.email, password, p.name, other)
+            except Exception as e:  # noqa: BLE001
+                self.message_user(request, f"{p.name}: couldn't create the sign-in: {e}", messages.ERROR)
+                continue
+            twin = TraderProfile.objects.create(uid=uid, site=other, name=p.name, email=p.email, phone=p.phone, tier=p.tier,
+                                                device_policy=p.device_policy, max_devices=p.max_devices,
+                                                disabled_features=list(p.disabled_features or []))
+            until = access.access_until(p)
+            if until and until > timezone.now():
+                access.extend(twin, days=max(1, (until - timezone.now()).days + 1), note=f"Same access as their {p.site} account")
+            login = access.user_id_of(p.email) or p.email
+            self.message_user(request, f"{p.name} on {'VelorisCharts' if other == 'veloris' else 'TradePilot'}: sign in with {login} / password {password}", messages.SUCCESS)
+
     def send_reset(self, request, queryset):
         sent = 0
         for p in queryset:
@@ -533,15 +558,29 @@ class TraderProfileAdmin(TraderCategoriesMixin, admin.ModelAdmin):
             email = d['login']
             user_id = access.user_id_of(email)
             site = d.get('site') or 'tradepilot'
-            if TraderProfile.objects.filter(site=site, email__iexact=email).exists():
+            sites = ['tradepilot', 'veloris'] if site == 'both' else [site]
+            site = sites[0]
+            if any(TraderProfile.objects.filter(site=s_, email__iexact=email).exists() for s_ in sites):
                 ctx.update(form=form, error=f"An account with this {'user ID' if user_id else 'email'} already exists here: open it and extend its subscription instead")
                 return TemplateResponse(request, "admin/core/create_account.html", ctx)
             password = access.new_password()
-            try:
-                uid = access.create_login(email, password, d['name'], site)
-            except (access.FirebaseError, Exception) as e:
-                ctx.update(form=form, error=f"Couldn't create the sign-in: {e}")
-                return TemplateResponse(request, "admin/core/create_account.html", ctx)
+            uids = {}
+            for s_ in sites:
+                try:
+                    uids[s_] = access.create_login(email, password, d['name'], s_)
+                except (access.FirebaseError, Exception) as e:
+                    ctx.update(form=form, error=f"Couldn't create the sign-in{' on ' + s_ if len(sites) > 1 else ''}: {e}"
+                               + (" (the other site's sign-in was made: open it there)" if uids else ""))
+                    return TemplateResponse(request, "admin/core/create_account.html", ctx)
+            uid = uids[site]
+            for s_ in sites[1:]:
+                twin = TraderProfile.objects.create(uid=uids[s_], site=s_, name=d['name'], email=email, phone=d.get('phone') or '', tier=d.get('plan') or 'pro',
+                                                    device_policy=d.get('device_policy') or '', max_devices=d.get('max_devices') or 0,
+                                                    disabled_features=[k for k in FEATURE_KEYS if k not in (d.get('features') or [])])
+                if d['months'] == -1:
+                    access.extend(twin, days=access.UNLIMITED_DAYS, amount='', note='Unlimited, created from admin (both sites)')
+                else:
+                    access.extend(twin, months=d['months'], days=d.get('days') or 0, amount='', note='Created from admin (both sites)')
             with transaction.atomic():
                 p = TraderProfile.objects.create(uid=uid, site=site, name=d['name'], email=email, phone=d.get('phone') or '', tier=d.get('plan') or 'pro',
                                                referred_by=(reseller if reseller and not request.user.is_superuser else d.get('referred_by')),

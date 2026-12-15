@@ -32,3 +32,27 @@ class AccountFeaturesTests(TestCase):
         r = self.client.get(f"/admin/core/traderprofile/{p.pk}/change/")
         self.assertContains(r, 'name="features"')
         self.assertNotContains(r, 'value="collab" checked')
+
+
+class BothSitesTests(TestCase):
+    def setUp(self):
+        self.client.force_login(get_user_model().objects.create_superuser("boss2", "b2@x.com", "x-pass-123"))
+
+    @mock.patch('core.access.create_login', side_effect=lambda email, pw, name, site: f"uid-{site}")
+    def test_create_on_both_sites(self, login):
+        r = self.client.post("/admin/core/traderprofile/create-account/", {
+            "site": "both", "name": "Both", "login": "both@x.com", "months": 1, "days": 0, "plan": "pro", "features": KEYS, "max_devices": 0})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(set(TraderProfile.objects.filter(email="both@x.com").values_list("site", flat=True)), {"tradepilot", "veloris"})
+        pws = {c.args[1] for c in login.call_args_list}
+        self.assertEqual(len(pws), 1)   # the same password on both
+        self.assertTrue(access.access_of(TraderProfile.objects.get(email="both@x.com", site="veloris"))["active"])
+
+    @mock.patch('core.access.create_login', return_value="uid-vc")
+    def test_give_other_site(self, _login):
+        p = TraderProfile.objects.create(uid="tp1", name="Old", email="old@x.com", site="tradepilot")
+        access.extend(p, months=2)
+        r = self.client.post("/admin/core/traderprofile/", {"action": "give_other_site", "_selected_action": [p.pk]}, follow=True)
+        self.assertContains(r, "password")
+        vc = TraderProfile.objects.get(email="old@x.com", site="veloris")
+        self.assertTrue(access.access_of(vc)["active"])
