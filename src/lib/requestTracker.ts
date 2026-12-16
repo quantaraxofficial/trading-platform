@@ -56,3 +56,19 @@ export function reportServerFailure(r: FailureReport): void {
     }).catch(() => { /* ignore */ });
   } catch { /* ignore */ }
 }
+
+// A strategy put on the chart (saved or not), kept for the admin's "Strategies users ran".
+// Fire-and-forget like reportFailure; signed out it isn't sent.
+export function reportStrategyRun(r: { code: string; name?: string; language?: string; saved?: boolean; symbol?: string; interval?: string }): void {
+  try {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    const key = sessionKeyOf();
+    if (!key) return;
+    void fetch(REPORT_URL.replace(/track-failure\/$/, "strategy-run/") + `?session_key=${encodeURIComponent(key)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(r),
+    }).catch(() => { /* ignore */ });
+  } catch { /* ignore */ }
+}
+

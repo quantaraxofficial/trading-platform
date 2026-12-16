@@ -50,6 +50,7 @@ import OptimizerDialog from "./pine/OptimizerDialog";
 import { useOptimizer } from "../lib/optimizer/manager";
 import PublishDialog from "./pine/PublishDialog";
 import { reportPineError } from "@/lib/actionWatch";
+import { reportStrategyRun } from "@/lib/requestTracker";
 import { github, githubUrl, languageOfPath, scriptNameOfPath, shortLink, type GitHubAccount, type GitHubLink, type PulledFile, type PushResult } from "../lib/github";
 
 // The optimizer's button: sliders being tuned
@@ -365,6 +366,8 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
       }
       result.warnings.forEach(w => log(w, "warning"));
       log("Compiled.");
+      // (a strategy, saved or not, kept for the admin's "Strategies users ran")
+      if (result.meta.isStrategy) reportStrategyRun({ code, name: result.meta.title || scriptName, language, saved: !!currentScriptId, symbol, interval: appInterval });
       // Where the script lives on the site (its settings templates are kept under this): a saved
       // script by its id, an unchanged built-in by its name; anything else isn't saved yet
       const builtin = BUILTIN_SCRIPTS.find(b => b.code === code);
