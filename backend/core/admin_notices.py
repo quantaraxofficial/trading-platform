@@ -17,7 +17,7 @@ MAX_SEEN_IDS = 500
 
 
 def _kinds():
-    from .models import BrokerAlert, ContactMessage, FailedRequest, FeedbackMessage, FeedOutage
+    from .models import BrokerAlert, ContactMessage, FeedbackMessage, FeedOutage, TradePilotError, VelorisChartsError
 
     def error_title(o):
         return f"{o.method} {o.path} → {o.status_code or 'no connection'}"
@@ -39,8 +39,11 @@ def _kinds():
         "feeds": {"model": FeedOutage, "label": "live feeds stopped", "one": "live feed stopped",
                   "title": lambda o: f"{o.symbol}: live feed stopped in market hours", "sub": feed_sub,
                   "related": (), "toast": "{n} — check the data feeds"},
-        "errors": {"model": FailedRequest, "label": "errors", "one": "error", "title": error_title, "sub": error_sub,
-                   "related": ("user",), "toast": "new {n} — check them out"},
+        # (each site's errors in their own section; "errors" keeps the admins' seen state from before)
+        "errors": {"model": TradePilotError, "label": "TradePilot errors", "one": "TradePilot error", "title": error_title,
+                   "sub": error_sub, "related": ("user",), "toast": "new {n} — check them out"},
+        "errors_vc": {"model": VelorisChartsError, "label": "VelorisCharts errors", "one": "VelorisCharts error",
+                      "title": error_title, "sub": error_sub, "related": ("user",), "toast": "new {n} — check them out"},
         "contact": {"model": ContactMessage, "label": "contact messages", "one": "contact message",
                     "title": lambda o: f"{o.name} <{o.email}>", "sub": lambda o: o.message[:100], "related": ("profile",),
                     "toast": "new {n} from the Contact page"},
@@ -60,7 +63,7 @@ def _notifiable(kind, qs):
     """Errors worth a notification. Kept in Failed requests but not notified: a user's own network
     going away (live connections that couldn't connect or dropped, requests with no answer — sleep,
     Wi-Fi changes, VPNs), and alert firings (information, not errors)."""
-    if kind != "errors":
+    if not kind.startswith("errors"):
         return qs
     from django.db.models import Q
     return qs.exclude(Q(reason_code__in=("connection_failed", "alert_fired"))
@@ -150,6 +153,7 @@ def mark_all_seen(request):
         row.save(update_fields=["seen_until", "seen_ids"])
         # Errors marked seen are deleted (to free the space): every one up to now, the noise kept out of
         # the notifications too (it's in the same table)
-        if kind == "errors":
-            _kinds()["errors"]["model"].objects.filter(created_at__lte=now).delete()
+        # (only that site's: each site's section deletes its own)
+        if kind.startswith("errors"):
+            _kinds()[kind]["model"].objects.filter(created_at__lte=now).delete()
     return JsonResponse(state(request.user))

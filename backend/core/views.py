@@ -556,6 +556,7 @@ def track_failure(request):
         details=str(data.get("details") or "")[:100_000],
         user_agent=str(request.headers.get("User-Agent", ""))[:300],
         ip=get_client_ip(request),
+        site=FailedRequest.site_of(request),
     )
     return Response({"success": True})
 

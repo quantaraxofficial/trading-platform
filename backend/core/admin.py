@@ -8,7 +8,7 @@ from django.utils import timezone
 import json
 from decimal import Decimal
 from django.utils.html import format_html, format_html_join
-from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
+from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, TradePilotError, VelorisChartsError, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
 from .models import LockedFeature, PlanSettings, Subscription, Earning, Reseller
 from .models import BacktestRun, TradeJournal, ReplaySession, SavedReplay, SessionRecording
 from . import access
@@ -67,11 +67,11 @@ class FeedbackMessageAdmin(admin.ModelAdmin):
 @admin.register(FailedRequest)
 class FailedRequestAdmin(admin.ModelAdmin):
     """Why a user's request did not come back: who, which endpoint, status, and the reason."""
-    list_display = ("created_at", "user", "source", "path", "symbol", "method", "status_code", "reason_code", "ip")
-    list_filter = ("source", "status_code", "reason_code", "user")
+    list_display = ("created_at", "site", "user", "source", "path", "symbol", "method", "status_code", "reason_code", "ip")
+    list_filter = ("site", "source", "status_code", "reason_code", "user")
     date_hierarchy = "created_at"  # day/week/month drill-down (change_list block; the default admin index template doesn't render list_filter)
     search_fields = ("path", "reason_message", "user__name", "user__email", "session_key")
-    readonly_fields = ("created_at", "user", "session_key", "source", "path", "symbol",
+    readonly_fields = ("created_at", "site", "user", "session_key", "source", "path", "symbol",
                        "method", "status_code", "reason_code", "reason_message", "details_code",
                        "user_agent", "ip")
     exclude = ("details",)
@@ -104,6 +104,18 @@ class FailedRequestAdmin(admin.ModelAdmin):
         return False   # records are system-generated, not hand-entered
     def has_change_permission(self, request, obj=None):
         return False   # read-only detail view
+
+
+# Each site's errors in a list of its own (both sites share this backend); "Failed requests" has them all
+@admin.register(TradePilotError)
+class TradePilotErrorAdmin(FailedRequestAdmin):
+    list_display = tuple(f for f in FailedRequestAdmin.list_display if f != "site")
+    list_filter = tuple(f for f in FailedRequestAdmin.list_filter if f != "site")
+
+
+@admin.register(VelorisChartsError)
+class VelorisChartsErrorAdmin(TradePilotErrorAdmin):
+    pass
 
 class SubscriptionInline(admin.TabularInline):
     """Their payments: every paid period (6 months, then 1 month…), each editable — dates, length,

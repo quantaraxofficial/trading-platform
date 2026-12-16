@@ -220,13 +220,59 @@ class FailedRequest(models.Model):
     details = models.TextField(blank=True)                         # longer text: a failed Pine script's whole code
     user_agent = models.CharField(max_length=300, blank=True)
     ip = models.GenericIPAddressField(null=True, blank=True)
+    # Which site it came from (both share this backend): from the browser's Origin / Referer,
+    # the Android app by its user agent; "" when nothing says (records from before this was kept)
+    class Site(models.TextChoices):
+        TRADEPILOT = "tradepilot", "TradePilot"
+        VELORISCHARTS = "velorischarts", "VelorisCharts"
+    site = models.CharField(max_length=20, choices=Site.choices, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["created_at"]),
                    models.Index(fields=["status_code"]),
-                   models.Index(fields=["source", "created_at"])]
+                   models.Index(fields=["source", "created_at"]),
+                   models.Index(fields=["site", "created_at"])]
+
+    @staticmethod
+    def site_of(request):
+        from urllib.parse import urlsplit
+        for h in ("Origin", "Referer"):
+            host = (urlsplit(str(request.headers.get(h, ""))).hostname or "").lower()
+            if host:
+                return "velorischarts" if "velorischart" in host else "tradepilot"
+        ua = str(request.headers.get("User-Agent", ""))
+        if "okhttp" in ua or "Dalvik" in ua:   # the VelorisCharts Android app's own requests
+            return "velorischarts"
+        return ""
+
+
+class _SiteErrors(models.Manager):
+    def __init__(self, site):
+        super().__init__()
+        self.site = site
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        # (TradePilot's list also takes the ones no site was known for)
+        return qs.filter(site="velorischarts") if self.site == "velorischarts" else qs.exclude(site="velorischarts")
+
+
+class TradePilotError(FailedRequest):
+    objects = _SiteErrors("tradepilot")
+
+    class Meta:
+        proxy = True
+        verbose_name, verbose_name_plural = "TradePilot error", "TradePilot errors"
+
+
+class VelorisChartsError(FailedRequest):
+    objects = _SiteErrors("velorischarts")
+
+    class Meta:
+        proxy = True
+        verbose_name, verbose_name_plural = "VelorisCharts error", "VelorisCharts errors"
 
     def __str__(self):
         return f"{self.source} {self.method} {self.path} -> {self.status_code} ({self.reason_code})"

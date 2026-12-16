@@ -152,6 +152,7 @@ class FailedRequestMiddleware(MiddlewareMixin):
                 details=str(body.get("failure_details") or body.get("detail") or "")[:2000] if isinstance(body, dict) else "",
                 user_agent=str(request.headers.get("User-Agent", ""))[:300],
                 ip=get_client_ip(request),
+                site=FailedRequest.site_of(request),
             )
         except Exception:
             # Never let tracking take down a real request.
