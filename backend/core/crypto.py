@@ -65,6 +65,31 @@ _LOCKS: dict = {}
 
 
 def query(symbol: str, unit: str, n: int, span: int, end: int | None, start: int | None, limit: int) -> list:
+    # Days, weeks and months from the stored daily bars (core/daybars); if those can't be had, as before
+    if span >= 86400:
+        from . import daybars
+        try:
+            daybars.refresh("binance", symbol, lambda a, b: _query_direct(symbol, "DAY", 1, 86400, b, a, 100000),
+                            lambda: _first_bar(symbol))
+            rows = daybars.read("binance", symbol, bucket_sql(unit, n, span), "toDateTime(d, 'UTC') AS ts", end, start, limit)
+            return [[int(k), float(o), float(h), float(l), float(c), float(v), float(bv) if int(nb) else None]
+                    for k, o, h, l, c, v, bv, nb in rows]
+        except Exception as e:  # noqa: BLE001
+            log.warning("day bars unavailable for %s, adding them up: %s", symbol, e)
+    return _query_direct(symbol, unit, n, span, end, start, limit)
+
+
+def _first_bar(symbol: str) -> int | None:
+    ch = _ch()
+    sql = (f"SELECT toUnixTimestamp(min(ts)) FROM {MD_DB}.bars_1m WHERE source = 'binance' AND symbol = '{symbol}' "
+           "FORMAT TabSeparated")
+    r = ch._session.post(f"{ch._base}/", data=sql.encode(), timeout=30)
+    r.raise_for_status()
+    v = int(r.text.strip() or "0")
+    return v or None
+
+
+def _query_direct(symbol: str, unit: str, n: int, span: int, end: int | None, start: int | None, limit: int) -> list:
     upto = end if end is not None else int(time.time())
     lo = start - span if start is not None else upto - limit * span - span
     where = [f"source = 'binance'", f"symbol = '{symbol}'",

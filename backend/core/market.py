@@ -256,6 +256,30 @@ def _clock_sql(symbol: str) -> str:
 
 
 def query_bars(symbol: str, kind: str, n: int, end: int | None, start: int | None, limit: int) -> list:
+    # Days, weeks and months from the stored daily bars (core/daybars); if those can't be had, as before
+    if kind != "intraday" and not symbol.endswith(DUKAS_SUFFIX):
+        from . import daybars
+        try:
+            daybars.refresh("live", symbol, lambda a, b: _query_bars_direct(symbol, "day", 1, b, a, 100000),
+                            lambda: _first_bar(symbol))
+            rows = daybars.read("live", symbol, _bucket_sql(kind, n), "d AS s, d AS u", end, start, limit)
+            return [[int(k), float(o), float(h), float(l), float(c), int(v)] for k, o, h, l, c, v, _bv, _nb in rows]
+        except Exception as e:  # noqa: BLE001
+            import logging
+            logging.getLogger("core.market").warning("day bars unavailable for %s, adding them up: %s", symbol, e)
+    return _query_bars_direct(symbol, kind, n, end, start, limit)
+
+
+def _first_bar(symbol: str) -> int | None:
+    ch = _ch()
+    sql = f"SELECT toUnixTimestamp(min(ts)) FROM {_db()}.tick_bars WHERE symbol = '{symbol}' FORMAT TabSeparated"
+    r = ch._session.post(f"{ch._base}/", params={"database": _db()}, data=sql.encode(), timeout=20)
+    r.raise_for_status()
+    v = int(r.text.strip() or "0")
+    return v or None
+
+
+def _query_bars_direct(symbol: str, kind: str, n: int, end: int | None, start: int | None, limit: int) -> list:
     span = _span(kind, n)
     where = [f"symbol = '{symbol}'"]
     having = []
