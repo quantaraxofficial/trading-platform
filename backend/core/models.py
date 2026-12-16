@@ -224,7 +224,7 @@ class FailedRequest(models.Model):
     # the Android app by its user agent; "" when nothing says (records from before this was kept)
     class Site(models.TextChoices):
         TRADEPILOT = "tradepilot", "TradePilot"
-        VELORISCHARTS = "velorischarts", "VelorisCharts"
+        VELORISCHARTS = "veloris", "VelorisCharts"   # (the value TraderProfile.site and the VelorisCharts admin use)
     site = models.CharField(max_length=20, choices=Site.choices, blank=True, default="")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -241,10 +241,10 @@ class FailedRequest(models.Model):
         for h in ("Origin", "Referer"):
             host = (urlsplit(str(request.headers.get(h, ""))).hostname or "").lower()
             if host:
-                return "velorischarts" if "velorischart" in host else "tradepilot"
+                return "veloris" if "velorischart" in host else "tradepilot"
         ua = str(request.headers.get("User-Agent", ""))
         if "okhttp" in ua or "Dalvik" in ua:   # the VelorisCharts Android app's own requests
-            return "velorischarts"
+            return "veloris"
         return ""
 
 
@@ -256,7 +256,7 @@ class _SiteErrors(models.Manager):
     def get_queryset(self):
         qs = super().get_queryset()
         # (TradePilot's list also takes the ones no site was known for)
-        return qs.filter(site="velorischarts") if self.site == "velorischarts" else qs.exclude(site="velorischarts")
+        return qs.filter(site="veloris") if self.site == "veloris" else qs.exclude(site="veloris")
 
 
 class TradePilotError(FailedRequest):
@@ -268,7 +268,7 @@ class TradePilotError(FailedRequest):
 
 
 class VelorisChartsError(FailedRequest):
-    objects = _SiteErrors("velorischarts")
+    objects = _SiteErrors("veloris")
 
     class Meta:
         proxy = True
@@ -1716,3 +1716,31 @@ class Maintenance(models.Model):
 
     def is_on(self):
         return self.mode == 'on' or (self.mode == 'auto' and BrokerAlert.objects.filter(resolved_at__isnull=True).exists())
+
+
+class StrategyRun(models.Model):
+    """A strategy a user put on their chart (Add to chart / Update on chart in the script editor),
+    saved or not: its code as it ran, once per different code (running the same code again counts up)"""
+    user = models.ForeignKey(TraderProfile, on_delete=models.CASCADE, related_name='strategy_runs')
+    site = models.CharField(max_length=20, choices=FailedRequest.Site.choices, blank=True, default="")
+    name = models.CharField(max_length=120, blank=True)
+    language = models.CharField(max_length=10, default='pine')
+    code = models.TextField()
+    code_hash = models.CharField(max_length=64)
+    saved = models.BooleanField(default=False)   # whether it was a saved script when it ran
+    symbol = models.CharField(max_length=40, blank=True)
+    interval = models.CharField(max_length=20, blank=True)
+    runs = models.PositiveIntegerField(default=1)
+    first_run_at = models.DateTimeField(auto_now_add=True)
+    last_run_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-last_run_at"]
+        constraints = [models.UniqueConstraint(fields=["user", "code_hash"], name="strategyrun_user_code")]
+        indexes = [models.Index(fields=["site", "last_run_at"])]
+        verbose_name = "Strategy users ran"
+        verbose_name_plural = "Strategies users ran"
+
+    def __str__(self):
+        return f"{self.name or 'Untitled'} ({self.user})"
+

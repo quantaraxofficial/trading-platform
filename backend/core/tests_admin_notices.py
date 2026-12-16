@@ -80,11 +80,11 @@ class AdminNoticesTests(TestCase):
         from .models import FailedRequest
         from django.test import RequestFactory
         rf = RequestFactory()
-        self.assertEqual(FailedRequest.site_of(rf.get("/", HTTP_ORIGIN="https://velorischart.com")), "velorischarts")
+        self.assertEqual(FailedRequest.site_of(rf.get("/", HTTP_ORIGIN="https://velorischart.com")), "veloris")
         self.assertEqual(FailedRequest.site_of(rf.get("/", HTTP_REFERER="https://tradepilot-frontend-x.a.run.app/chart")), "tradepilot")
-        self.assertEqual(FailedRequest.site_of(rf.get("/", HTTP_USER_AGENT="okhttp/4.12")), "velorischarts")
+        self.assertEqual(FailedRequest.site_of(rf.get("/", HTTP_USER_AGENT="okhttp/4.12")), "veloris")
         self.assertEqual(FailedRequest.site_of(rf.get("/")), "")
-        FailedRequest.objects.create(path="/api/users/x/", method="GET", status_code=500, reason_code="e", site="velorischarts")
+        FailedRequest.objects.create(path="/api/users/x/", method="GET", status_code=500, reason_code="e", site="veloris")
         from .admin_notices import state
         counts = {k["kind"]: k["count"] for k in state(self.admin)["kinds"]}
         self.assertEqual((counts["errors"], counts["errors_vc"]), (2, 1))

@@ -561,6 +561,37 @@ def track_failure(request):
     return Response({"success": True})
 
 
+# --- Strategies users put on their charts (for the admin: Strategies users ran) ---
+
+@api_view(['POST'])
+@throttle_classes([ReportThrottle])
+def strategy_run(request):
+    """The script editor's Add to chart / Update on chart with a strategy, saved or not: its code is
+    kept once per user and code (the same code again counts up). Signed-out runs aren't kept.
+    Always 200 and fire-and-forget, like track-failure."""
+    import hashlib
+    from django.db.models import F
+    from .models import StrategyRun
+    owner = session_owner(request)
+    data = request.data or {}
+    code = str(data.get("code") or "")[:200_000]
+    if owner is None or not code.strip():
+        return Response({"success": False})
+    h = hashlib.sha256(code.encode("utf-8")).hexdigest()
+    fields = {"name": str(data.get("name") or "")[:120], "language": str(data.get("language") or "pine")[:10],
+              "saved": bool(data.get("saved")), "symbol": str(data.get("symbol") or "")[:40],
+              "interval": str(data.get("interval") or "")[:20], "site": FailedRequest.site_of(request),
+              "last_run_at": timezone.now()}
+    n = StrategyRun.objects.filter(user=owner, code_hash=h).update(runs=F("runs") + 1, **fields)
+    if not n:
+        from django.db import IntegrityError
+        try:
+            StrategyRun.objects.create(user=owner, code_hash=h, code=code, **fields)
+        except IntegrityError:   # (two at once: the other one made it)
+            StrategyRun.objects.filter(user=owner, code_hash=h).update(runs=F("runs") + 1, **fields)
+    return Response({"success": True})
+
+
 # --- Feedback / bug report (from the chart's "Send feedback" button) ---------
 #
 # A user (signed in or not) attaches screenshots and sends a bug report

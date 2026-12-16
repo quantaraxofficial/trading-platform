@@ -32,6 +32,7 @@ urlpatterns = [
     path('telemetry/actions/log/<str:uid>/', views.log_telemetry_actions, name='log_telemetry_actions'),
     path('bot/predict/', views.predict_bot_action, name='predict_bot_action'),
     path('track-failure/', views.track_failure, name='track_failure'),
+    path('strategy-run/', views.strategy_run, name='strategy_run'),
     path('feedback/', views.submit_feedback, name='submit_feedback'),
     # Live data read endpoints (ClickHouse -> the site)
     path('live/last-prices/', views.get_last_prices, name='live_last_prices'),

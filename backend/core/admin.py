@@ -8,7 +8,7 @@ from django.utils import timezone
 import json
 from decimal import Decimal
 from django.utils.html import format_html, format_html_join
-from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, TradePilotError, VelorisChartsError, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
+from .models import TraderProfile, BacktestSession, UserActionLog, FailedRequest, StrategyRun, TradePilotError, VelorisChartsError, FeedbackMessage, CollabRoom, CollabMember, CollabMessage, CollabJoinRequest
 from .models import LockedFeature, PlanSettings, Subscription, Earning, Reseller
 from .models import BacktestRun, TradeJournal, ReplaySession, SavedReplay, SessionRecording
 from . import access
@@ -116,6 +116,28 @@ class TradePilotErrorAdmin(FailedRequestAdmin):
 @admin.register(VelorisChartsError)
 class VelorisChartsErrorAdmin(TradePilotErrorAdmin):
     pass
+
+@admin.register(StrategyRun)
+class StrategyRunAdmin(admin.ModelAdmin):
+    """Every strategy users put on a chart, saved or not (one row per different code)"""
+    list_display = ("last_run_at", "site", "user", "name", "language", "saved", "symbol", "interval", "runs")
+    list_filter = ("site", "saved", "language", "user")
+    date_hierarchy = "last_run_at"
+    search_fields = ("name", "code", "user__name", "user__email", "symbol")
+    readonly_fields = ("last_run_at", "first_run_at", "site", "user", "name", "language", "saved", "symbol",
+                       "interval", "runs", "code_view")
+    exclude = ("code", "code_hash")
+
+    @admin.display(description="Code")
+    def code_view(self, obj):
+        return format_html(
+            '<div><button type="button" class="button" onclick="navigator.clipboard.writeText(this.parentNode.querySelector(\'pre\').innerText);this.textContent=\'Copied\'">Copy</button>'
+            '<pre style="max-height:600px;overflow:auto;white-space:pre;margin-top:6px;padding:8px;border:1px solid var(--hairline-color,#ddd);border-radius:4px">{}</pre></div>', obj.code)
+
+    def has_add_permission(self, request):
+        return False
+    def has_change_permission(self, request, obj=None):
+        return False
 
 class SubscriptionInline(admin.TabularInline):
     """Their payments: every paid period (6 months, then 1 month…), each editable — dates, length,
