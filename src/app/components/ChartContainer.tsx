@@ -2182,6 +2182,15 @@ export default function ChartContainer({
     let all = fullDataRef.current || [];
     setHistoryLimit(null);
     if (all.length === 0) return all;
+    // A chart holding only past bars (after Go to date, or a timeframe change while an old period was in
+    // view) ends there: a period after its last bar would have nothing to test, so the newest bars come
+    // back first (as the chart's go-to-latest button does; not in a replay, which keeps its own date)
+    const wantsNewer = range.kind !== "custom" || (range.to !== undefined && range.to > all[all.length - 1].time);
+    if (historicRef.current && modeRef.current === 'idle' && wantsNewer) {
+      await reloadLatestRef.current();
+      all = fullDataRef.current || [];
+      if (all.length === 0) return all;
+    }
     let neededFrom: number | null = null;
     if (range.kind === "days" && range.days) {
       neededFrom = all[all.length - 1].time - range.days * 86400;
