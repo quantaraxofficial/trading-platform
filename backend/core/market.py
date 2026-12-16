@@ -57,6 +57,7 @@ MAX_CLOSED_PER_POST = 20000
 LIVE: dict[str, dict] = {}
 _lock = threading.Lock()
 _cache: dict[tuple, tuple[float, list]] = {}
+_KEY_LOCKS: dict[tuple, threading.Lock] = {}
 
 # Raw ticks (bid / ask, to the millisecond), kept for the replay "like the live market": every tick
 # the collector sends for TICKS_SYMBOLS (gold) is stored, in batches (ClickHouse wants few large
@@ -339,23 +340,33 @@ def candles(request):
         end = None    # "up to the future" is the latest window
 
     key = (sym, kind, n, end, start, limit)
-    now = time.time()
     hit = _cache.get(key)
-    if hit and hit[0] > now:
+    if hit and hit[0] > time.time():
         bars = [b[:] for b in hit[1]]
     else:
-        try:
-            bars = query_bars(sym, kind, n, end, start, limit)
-        except Exception as e:
-            import logging
-            logging.getLogger("core.market").warning("candles unavailable for %s: %s", sym, e)
-            # A failure, not "no bars": the chart retries instead of taking it as an empty store
-            return Response({"error": "candles unavailable", "meta": {"symbol": sym, "source": "unavailable"}},
-                            status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        if len(_cache) > 300:
-            _cache.clear()
-        # The latest window is re-read every few seconds; older windows don't change
-        _cache[key] = (now + (5 if end is None else 600), [b[:] for b in bars])
+        # One query per window at a time: the others wait for it and take its answer (daily bars are
+        # built from millions of second bars; several charts asking at once overloaded ClickHouse)
+        with _KEY_LOCKS.setdefault(key, threading.Lock()):
+            hit = _cache.get(key)
+            if hit and hit[0] > time.time():
+                bars = [b[:] for b in hit[1]]
+            else:
+                try:
+                    bars = query_bars(sym, kind, n, end, start, limit)
+                except Exception as e:
+                    import logging
+                    logging.getLogger("core.market").warning("candles unavailable for %s: %s", sym, e)
+                    # A failure, not "no bars": the chart retries instead of taking it as an empty store
+                    return Response({"error": "candles unavailable", "meta": {"symbol": sym, "source": "unavailable"}},
+                                    status=status.HTTP_503_SERVICE_UNAVAILABLE)
+                if len(_cache) > 300:
+                    _cache.clear()
+                if len(_KEY_LOCKS) > 600:
+                    _KEY_LOCKS.clear()
+                # The latest window is re-read every few seconds (hourly and longer bars once a minute: the
+                # live price still moves their last bar, _with_live below); older windows don't change
+                big = kind != "intraday" or n >= 3600
+                _cache[key] = (time.time() + ((60 if big else 5) if end is None else 600), [b[:] for b in bars])
     if end is None:
         bars = _with_live(sym, kind, n, bars)
     return Response({"bars": bars, "meta": {"symbol": sym, "interval": request.query_params.get("interval") or "30s",

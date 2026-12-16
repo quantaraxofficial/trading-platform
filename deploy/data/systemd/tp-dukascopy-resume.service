@@ -1,0 +1,5 @@
+[Unit]
+Description=TradePilot: resume the Dukascopy history download over the weekend
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl start tp-dukascopy_history.service

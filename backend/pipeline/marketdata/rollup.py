@@ -11,6 +11,7 @@ read with FINAL, so a second stored twice (history file and live stream) counts 
   python -m pipeline.marketdata.rollup            # every minute (systemd timer)
   python -m pipeline.marketdata.rollup --all
 """
+import os
 import argparse
 import logging
 import sys
@@ -21,6 +22,29 @@ from .store import Store
 log = logging.getLogger("pipeline.marketdata.rollup")
 RECENT_S = 3 * 3600
 
+
+
+STATE = os.path.join(os.environ.get("MD_STATE_DIR", "/var/lib/tradepilot-md"), "rollup_last_ver")
+
+
+def _last_ver() -> str | None:
+    try:
+        with open(STATE) as f:
+            v = f.read().strip()
+        return v if v.isdigit() else None
+    except OSError:
+        return None
+
+
+def _save_ver(ver: int) -> None:
+    try:
+        os.makedirs(os.path.dirname(STATE), exist_ok=True)
+        tmp = STATE + ".tmp"
+        with open(tmp, "w") as f:
+            f.write(str(ver))
+        os.replace(tmp, STATE)
+    except OSError:
+        pass   # (next run finds it the slow way)
 
 def schema(db: str) -> str:
     return f"""CREATE TABLE IF NOT EXISTS {db}.bars_1m (
@@ -83,7 +107,12 @@ def main(argv=None) -> int:
     start = (ver - RECENT_S) // 60 * 60
     rebuild(st, f"ts >= toDateTime64({start}, 3, 'UTC')", ver)
     # history periods finished since the last run (the newest minute version is that run)
-    last = st._sql(f"SELECT max(ver) FROM {st.db}.bars_1m WHERE ver < {ver} FORMAT TabSeparated").strip() or "0"
+    # (the last run's version is kept in a small file: finding it with max(ver) read every 1-minute bar,
+    # tens of millions of rows, every minute)
+    last = _last_ver()
+    if last is None:
+        last = st._sql(f"SELECT max(ver) FROM {st.db}.bars_1m WHERE ver < {ver} FORMAT TabSeparated").strip() or "0"
+    _save_ver(ver)
     since = max(int(last) - 120, ver - 86400) if last != "0" else ver - 3600
     rows = st._sql(f"SELECT source, symbol, period FROM {st.db}.ingest_log WHERE done_at >= toDateTime({since}, 'UTC') "
                    "FORMAT TabSeparated").split("\n")

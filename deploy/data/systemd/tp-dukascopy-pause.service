@@ -1,0 +1,5 @@
+[Unit]
+Description=TradePilot: pause the Dukascopy history download while the markets are open
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl stop tp-dukascopy_history.service

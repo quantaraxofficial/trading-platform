@@ -158,7 +158,13 @@ def _complete(url, key, model, messages):
     if r.status_code == 429:
         raise ProviderError("HTTP 429", busy=True)
     if r.status_code != 200:
-        raise ProviderError(f"HTTP {r.status_code}")
+        # (the provider's own short reason, e.g. "context length exceeded", for the admin's records)
+        try:
+            err = r.json().get("error")
+            msg = (err.get("message") if isinstance(err, dict) else err) or ""
+        except ValueError:
+            msg = ""
+        raise ProviderError(f"HTTP {r.status_code}" + (f" {str(msg)[:160]}" if msg else ""))
     try:
         return r.json()["choices"][0]["message"]["content"] or ""
     except (ValueError, KeyError, IndexError, TypeError):

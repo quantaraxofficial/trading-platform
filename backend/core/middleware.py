@@ -148,6 +148,8 @@ class FailedRequestMiddleware(MiddlewareMixin):
                 status_code=response.status_code,
                 reason_code=reason_code,
                 reason_message=reason_message,
+                # (why, for the admin only: e.g. each AI provider's error)
+                details=str(body.get("failure_details") or body.get("detail") or "")[:2000] if isinstance(body, dict) else "",
                 user_agent=str(request.headers.get("User-Agent", ""))[:300],
                 ip=get_client_ip(request),
             )

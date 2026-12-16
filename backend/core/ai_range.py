@@ -9,6 +9,7 @@ The AI is the voice assistant's (core/voice: Groq, then Gemini). It only describ
 given; it never invents prices or news.
 """
 import json
+import logging
 import time
 
 from rest_framework import status
@@ -75,11 +76,13 @@ def ai_range(request, uid):
         return Response({"error": "The AI isn't set up on this server"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
     messages = [{"role": "system", "content": PROMPT}, {"role": "user", "content": json.dumps(ctx, separators=(",", ":"))}]
     busy = False
+    why = []
     for name, url, key, model in providers:
         try:
             out = _parse(_complete(url, key, model, messages))
         except ProviderError as e:
             busy = busy or e.busy
+            why.append(f"{name}: {e}")
             continue
         levels = []
         for lv in (out.get("levels") or [])[:6]:
@@ -93,4 +96,6 @@ def ai_range(request, uid):
             "bias": bias if bias in ("bullish", "bearish", "neutral") else "neutral",
             "levels": levels, "provider": name,
         })
-    return Response({"error": "The AI is busy: try again in a minute" if busy else "The AI couldn't answer just now"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+    logging.getLogger("core.ai_range").warning("AI range failed: %s", "; ".join(why))
+    return Response({"error": "The AI is busy: try again in a minute" if busy else "The AI couldn't answer just now",
+                     "failure_details": "; ".join(why)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)

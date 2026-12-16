@@ -1,0 +1,7 @@
+[Unit]
+Description=TradePilot: Dukascopy history download runs only while forex is closed (Friday 22:00 to Sunday 22:00 UTC): it wrote into the ClickHouse the charts read, and with traders on the charts the candles timed out
+[Timer]
+OnCalendar=Fri *-*-* 22:00:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
