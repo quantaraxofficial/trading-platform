@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { X, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Clock } from "lucide-react";
 import { useEscapeClose } from "../lib/useEscapeClose";
+import { createPortal } from "react-dom";
 
 interface GoToModalProps {
   onClose: () => void;
@@ -96,7 +97,9 @@ export default function GoToModal({ onClose, selectedDate, setSelectedDate, sele
     onClose();
   };
 
-  return (
+  // (drawn on the page itself: inside the bottom bar it sat under the Strategy Tester, its button hidden)
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <div style={{
       position: "fixed",
       inset: 0,
@@ -104,7 +107,7 @@ export default function GoToModal({ onClose, selectedDate, setSelectedDate, sele
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
-      zIndex: 1000,
+      zIndex: 10060,
     }}>
       <div style={{
         backgroundColor: "var(--tv-color-pane-background, #ffffff)",
@@ -347,5 +350,5 @@ export default function GoToModal({ onClose, selectedDate, setSelectedDate, sele
         </div>
       </div>
     </div>
-  );
+  , document.body);
 }

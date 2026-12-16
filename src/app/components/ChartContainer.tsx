@@ -2200,7 +2200,32 @@ export default function ChartContainer({
       // "Entire history": everything the data source has, back to its first bar
       neededFrom = 1;
     }
-    if (neededFrom === null || neededFrom >= all[0].time) return all;
+    // A hole in the loaded bars (Go to date loads the bars around the date picked beside the newest
+    // ones, with nothing between): filled for the period tested, so a backtest doesn't skip it
+    const fillGaps = async (bars: any[], from: number): Promise<any[]> => {
+      const sym = symbolRef.current, iv = intervalRef.current;
+      let tries = 0;
+      for (;;) {
+        let i = bars.findIndex((b: any, k: number) => k > 0 && b.time > from && b.time - bars[k - 1].time > 7 * 86400);
+        if (i < 0 || tries >= 12 || modeRef.current !== 'idle') return bars;
+        tries++;
+        const before = bars[i - 1], after = bars[i];
+        let got: any[] = [];
+        try {
+          got = await fetchStockData(sym, iv, new Date(after.time * 1000).toISOString().split('T')[0], after.close, new Date(before.time * 1000).toISOString().split('T')[0]);
+        } catch { return bars; }
+        if (sym !== symbolRef.current || iv !== intervalRef.current) return bars;
+        const add = (got || []).filter((d: any) => d.time > before.time && d.time < after.time && !weekendBar(sym, d.time));
+        if (!add.length) return bars;   // (the source has nothing there: a real pause in trading)
+        const map = new Map<number, any>();
+        bars.forEach((d: any) => map.set(d.time, d));
+        add.forEach((d: any) => { if (!map.has(d.time)) map.set(d.time, d); });
+        bars = Array.from(map.values()).sort((x: any, y: any) => x.time - y.time);
+        fullDataRef.current = bars;
+        (window as any).__chartFullData = bars; (window as any).__chartDataKey = `${sym}|${iv}`;
+      }
+    };
+    if (neededFrom === null || neededFrom >= all[0].time) return fillGaps(all, neededFrom ?? all[0].time);
 
     const symbol = symbolRef.current;
     const interval = intervalRef.current;
@@ -2237,7 +2262,7 @@ export default function ChartContainer({
     if (all.length && all[0].time > neededFrom + 86400 && range.kind !== "history") {
       setHistoryLimit({ reason: guard >= 8 ? "cap" : "source", from: all[0].time, to: all[all.length - 1].time, bars: all.length });
     }
-    return all;
+    return fillGaps(all, neededFrom);
   }
 
   // Re-runs the last-run script over a filtered slice of the full loaded bar
