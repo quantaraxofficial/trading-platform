@@ -8,7 +8,7 @@ import { BACKEND_URL, backendFetch } from "@/lib/backend";
 import { setAccess } from "@/lib/access";
 import { VcBrand } from "@/app/components/VcLogo";
 
-type Info = { valid: boolean; name?: string; days?: number };
+type Info = { valid: boolean; expired?: boolean; name?: string; days?: number };
 
 export default function ClaimTrial() {
   const { code } = useParams<{ code: string }>();
@@ -19,7 +19,7 @@ export default function ClaimTrial() {
 
   useEffect(() => {
     fetch(`${BACKEND_URL}/api/users/referral/${encodeURIComponent(code)}/`)
-      .then(r => r.json()).then(d => setInfo(d?.valid ? d : { valid: false })).catch(() => setInfo({ valid: false }));
+      .then(r => r.json()).then(d => setInfo(d?.valid ? d : { valid: false, expired: !!d?.expired, name: d?.name })).catch(() => setInfo({ valid: false }));
   }, [code]);
 
   const claim = async () => {
@@ -48,8 +48,8 @@ export default function ClaimTrial() {
         {!info ? <div style={{ opacity: 0.6 }}>Loading…</div>
           : !info.valid ? (
             <>
-              <h1 style={{ fontSize: 22, margin: "0 0 10px" }}>This link isn&apos;t valid</h1>
-              <p style={{ opacity: 0.7, margin: "0 0 22px", lineHeight: 1.6 }}>The free-trial link has ended or was typed wrong.</p>
+              <h1 style={{ fontSize: 22, margin: "0 0 10px" }}>{info.expired ? "This trial link has expired" : "This link isn\u2019t valid"}</h1>
+              <p style={{ opacity: 0.7, margin: "0 0 22px", lineHeight: 1.6 }}>{info.expired ? `${info.name ? `${info.name}\u2019s free-trial link` : "This free-trial link"} can\u2019t be claimed any more.` : "The free-trial link was typed wrong or doesn\u2019t exist."}</p>
               <a href="/chart" style={primary}>Open the chart</a>
             </>
           ) : state === "done" ? (
