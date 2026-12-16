@@ -527,11 +527,12 @@ export default function PineEditorPanel({ theme, onClose, initialCode, initialSc
   const [ghDialog, setGhDialog] = useState<null | "connect" | "pull" | "push" | "push-new">(null);
   const [ghBusy, setGhBusy] = useState(false);
   useEffect(() => {
-    if (!uid) { setGhAccount(null); return; }
+    // (GitHub is premium with the extras: others aren't asked, the server would refuse with premium_only)
+    if (!uid || !extras) { setGhAccount(null); return; }
     let alive = true;
     github.account(uid).then(a => { if (alive) setGhAccount(a); }).catch(() => { if (alive) setGhAccount({ connected: false }); });
     return () => { alive = false; };
-  }, [uid]);
+  }, [uid, extras]);
   // The link changed (pushed, pulled, unlinked): the saved script remembers it
   function rememberLink(link: GitHubLink | null) {
     setGhLink(link);
