@@ -1,5 +1,6 @@
 "use client";
 
+import { intervalSeconds } from "../lib/intervals";
 import { VcSpinner, VcBadge, VcMark, VcWordmark } from "./VcLogo";
 import { observeStrategy } from '../lib/messageFilters';
 import { gameRules } from "@/app/lib/games";
@@ -2185,8 +2186,13 @@ export default function ChartContainer({
     // A chart holding only past bars (after Go to date, or a timeframe change while an old period was in
     // view) ends there: a period after its last bar would have nothing to test, so the newest bars come
     // back first (as the chart's go-to-latest button does; not in a replay, which keeps its own date)
+    // ("Last N days" counts back from the newest bar: from an old period's last bar the window would
+    // move by however far back that period is, a year when a timeframe change kept an old date in view)
     const wantsNewer = range.kind !== "custom" || (range.to !== undefined && range.to > all[all.length - 1].time);
-    if (historicRef.current && modeRef.current === 'idle' && wantsNewer) {
+    // (also a chart whose bars stop days before now without being marked as past, as a timeframe
+    // built from the cached smaller bars can: a weekend and a holiday are allowed for)
+    const endsLongAgo = Date.now() / 1000 - all[all.length - 1].time > 5 * 86400 + intervalSeconds(intervalRef.current);
+    if ((historicRef.current || endsLongAgo) && modeRef.current === 'idle' && wantsNewer) {
       await reloadLatestRef.current();
       all = fullDataRef.current || [];
       if (all.length === 0) return all;
