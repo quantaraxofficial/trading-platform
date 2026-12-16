@@ -23,6 +23,10 @@ def referral_info(request, code):
     """Whose link it is and how long its trial is (for the claim page, signed out too)"""
     link = _link(code)
     if not link:
+        # (an expired or switched-off link says so, and isn't an error: only an unknown code is a 404)
+        old = ReferralLink.objects.filter(code=(code or '').strip().lower()).first()
+        if old:
+            return Response({"valid": False, "expired": True, "name": old.name})
         return Response({"valid": False}, status=status.HTTP_404_NOT_FOUND)
     return Response({"valid": True, "name": link.name, "days": link.trial_days, "site": link.site})
 
@@ -34,6 +38,8 @@ def referral_claim(request, uid):
         return denied
     link = _link((request.data or {}).get('code'))
     if not link:
+        if ReferralLink.objects.filter(code=str((request.data or {}).get('code') or '').strip().lower()).exists():
+            return Response({"error": "This trial link has expired."}, status=status.HTTP_410_GONE)
         return Response({"error": "This trial link isn't valid any more."}, status=status.HTTP_404_NOT_FOUND)
     if (profile.site or 'tradepilot') != link.site:
         return Response({"error": "This trial is for another site's accounts."}, status=status.HTTP_403_FORBIDDEN)

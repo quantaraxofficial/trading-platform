@@ -1325,7 +1325,27 @@ from .models import ReferralLink, ReferralClaim
 SITE_URLS = {'veloris': 'https://velorischart.com', 'tradepilot': 'https://34-93-138-162.sslip.io'}
 
 
+def _future_expiry(form):
+    """An expiry set (or changed) to a time already past is refused: the link would be dead from the
+    start (harsh-free was saved with 2026 for 2027). An old one left as it was is fine."""
+    v = form.cleaned_data.get('expires_at')
+    if v is not None and ('expires_at' in form.changed_data or not form.instance.pk):
+        from django.utils import timezone
+        if v <= timezone.now():
+            raise forms.ValidationError(f"This date has already passed ({timezone.localtime(v):%d %b %Y}): the link would be expired from the start. Check the year.")
+    return v
+
+
+class ReferralLinkExpiryForm(forms.ModelForm):
+    """The list's editable expiry, with the same check"""
+    def clean_expires_at(self):
+        return _future_expiry(self)
+
+
 class ReferralLinkForm(forms.ModelForm):
+    def clean_expires_at(self):
+        return _future_expiry(self)
+
     class Meta:
         model = ReferralLink
         fields = ['name', 'code', 'trial_days', 'active', 'expires_at', 'site', 'note']
@@ -1371,6 +1391,10 @@ class ReferralLinkAdmin(admin.ModelAdmin):
     def get_changeform_initial_data(self, request):
         from .sites import admin_site_of
         return {'site': admin_site_of(request), 'trial_days': 60}
+
+    def get_changelist_form(self, request, **kwargs):
+        kwargs.setdefault('form', ReferralLinkExpiryForm)
+        return super().get_changelist_form(request, **kwargs)
 
     def get_queryset(self, request):
         from django.db.models import Count
